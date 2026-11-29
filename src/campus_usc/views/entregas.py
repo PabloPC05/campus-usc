@@ -12,7 +12,7 @@ import re
 from datetime import datetime, timedelta
 from typing import Any
 
-from .. import sources
+from .. import plano, sources
 from ..courses import CourseNotFound, find
 from ..style import BLUE, RED, WHITE, bold, link, muted, paint, term_width, truncate, width
 from ..ui import (
@@ -21,6 +21,7 @@ from ..ui import (
     block,
     countdown,
     course_chip,
+    course_title,
     empty,
     parse_moment,
 )
@@ -111,19 +112,31 @@ def entry_lines(
     return [first, indent + chip]
 
 
+def _selection(
+    result: sources.Result, args: argparse.Namespace, now: datetime
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], dict[int, int]]:
+    """(due soon, late but open, number of each), narrowed to the course asked for.
+
+    Raises ``CourseNotFound``.
+    """
+
+    soon, late = upcoming(result.data, days=args.dias, now=now)
+    numbers = {id(item): number for number, item in numbered(result.data, now)}
+    if args.curso:
+        wanted = find(_courses_from(result.data), args.curso)["id"]
+        soon = [item for item in soon if item.get("course_id") == wanted]
+        late = [item for item in late if item.get("course_id") == wanted]
+    return soon, late, numbers
+
+
 def _render(results: dict[str, sources.Result], args: argparse.Namespace) -> list[str]:
     cells = term_width()
     now = datetime.now()
     result = results["pendientes"]
-    soon, late = upcoming(result.data, days=args.dias, now=now)
-    numbers = {id(item): number for number, item in numbered(result.data, now)}
-    if args.curso:
-        try:
-            wanted = find(_courses_from(result.data), args.curso)["id"]
-        except CourseNotFound as exc:
-            return ["", empty(str(exc))]
-        soon = [item for item in soon if item.get("course_id") == wanted]
-        late = [item for item in late if item.get("course_id") == wanted]
+    try:
+        soon, late, numbers = _selection(result, args, now)
+    except CourseNotFound as exc:
+        return ["", empty(str(exc))]
     lines = [block("Próximas entregas", f"{len(soon)} nos próximos {args.dias} días", cells)]
     if not result.ok:
         return lines
@@ -154,6 +167,41 @@ def _render(results: dict[str, sources.Result], args: argparse.Namespace) -> lis
     return lines
 
 
+def plain_row(item: dict[str, Any], number: int | None, now: datetime) -> str:
+    """``N<TAB>2026-12-01 01:59<TAB>name<TAB>course<TAB>en 2 días``: ``campus entregar N``."""
+
+    when = parse_moment(item.get("sort_at") or item.get("starts_at"))
+    left = countdown(when, now)[0] if when else ""
+    if not item.get("actionable") and when is not None and when >= now:
+        left = "aínda non aberta"
+    return plano.row(
+        number, plano.moment(when), activity_name(item), course_title(item.get("course_name")), left
+    )
+
+
+def _plain(results: dict[str, sources.Result], args: argparse.Namespace) -> list[str]:
+    now = datetime.now()
+    result = results["pendientes"]
+    try:
+        soon, late, numbers = _selection(result, args, now)
+    except CourseNotFound as exc:
+        return [plano.note(str(exc))]
+    shown = soon[: args.max] if args.max else soon
+    lines = [
+        plain_row(item, numbers.get(id(item)), now) for item in (late if args.atrasadas else [])
+    ]
+    lines += [plain_row(item, numbers.get(id(item)), now) for item in shown]
+    if len(shown) < len(soon):
+        lines.append(plano.note(f"{len(soon) - len(shown)} más (sin -n salen todas)"))
+    if late and not args.atrasadas:
+        lines.append(
+            plano.note(f"{len(late)} atrasadas que aún admiten entrega: campus entregas -a")
+        )
+    if not lines:
+        lines.append(plano.note(f"sin entregas en los próximos {args.dias} días"))
+    return lines
+
+
 def run(args: argparse.Namespace) -> int:
     words_as_flags(args, "curso", {"atrasadas": {"atrasadas", "atrasada", "atrasados", "atrasado"}})
 
@@ -161,7 +209,7 @@ def run(args: argparse.Namespace) -> int:
         data = results["pendientes"].data
         soon, late = upcoming(data, days=args.dias)
         wanted = {id(item) for item in (late + soon if args.atrasadas else soon)}
-        return [
+        found = [
             {
                 **item,
                 "numero": number,
@@ -172,8 +220,28 @@ def run(args: argparse.Namespace) -> int:
             for number, item in numbered(data)
             if id(item) in wanted
         ]
+        if plano.full_json(args):
+            return found
+        # Lean: every item is an assignment and «not late» is the default.
+        derivable = {"event_id", "module", "action_name"}
+        return [
+            {
+                key: value
+                for key, value in item.items()
+                if key not in derivable and not (key == "atrasada" and value is False)
+            }
+            for item in found
+        ]
 
-    return show(args, ["pendientes"], _render, ["Taboleiro", "Entregas"], json_payload=payload)
+    return show(
+        args,
+        ["pendientes"],
+        _render,
+        ["Taboleiro", "Entregas"],
+        json_payload=payload,
+        plain=_plain,
+        lean=True,
+    )
 
 
 def configure(parser: argparse.ArgumentParser) -> None:

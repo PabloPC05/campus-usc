@@ -2224,6 +2224,60 @@ async def _waits_for_person(context: Any, campus_host: str | None) -> bool:
     return False
 
 
+async def _harvest_moodle_session(
+    context: Any,
+    settings: Settings,
+    *,
+    deadline: float,
+    timeout: float,
+    give_up_when_asked: bool,
+) -> str:
+    """Opens the Campus's Microsoft sign-in in ``context`` and returns the MoodleSession that
+    Moodle accepts as logged in ("" at the deadline, or once Microsoft needs a person when
+    ``give_up_when_asked``). Shared by every login path: whoever built ``context`` decides
+    where its cookies live (the persistent profile, or memory only)."""
+
+    base_url = validate_usc_url(settings.moodle_url, campus=True).rstrip("/")
+    session_cookie = ""
+    # Moodle issues a new MoodleSession when the login completes, so a guest cookie that
+    # was already rejected is only re-checked now and then instead of every second.
+    rejected_at: dict[str, float] = {}
+    asked = 0
+    page = context.pages[0] if context.pages else await context.new_page()
+    # Straight to «Acceder con Microsoft»: the login page has only that button.
+    await page.goto(
+        validate_usc_url(urljoin(f"{base_url}/", "auth/oidc/?source=loginpage"), campus=True),
+        wait_until="domcontentloaded",
+        timeout=min(timeout * 1_000, 120_000),
+    )
+    campus_host = urlparse(base_url).hostname
+    while time.monotonic() < deadline:
+        if not any(urlparse(open_page.url).hostname == campus_host for open_page in context.pages):
+            # Still on Microsoft's sign-in pages: nothing to check yet (this
+            # avoided ~100 Campus requests during one live MFA login).
+            if give_up_when_asked and await _waits_for_person(context, campus_host):
+                asked += 1
+                if asked >= 2:  # seen twice: not a page in transit
+                    break
+            await asyncio.sleep(1)
+            continue
+        for cookie in await context.cookies([base_url]):
+            if cookie.get("name") != "MoodleSession" or not cookie.get("value"):
+                continue
+            candidate = str(cookie["value"])
+            checked = rejected_at.get(candidate)
+            if checked is not None and time.monotonic() - checked < _LOGIN_RECHECK_SECONDS:
+                continue
+            if await _cookie_is_authenticated(settings, candidate):
+                session_cookie = candidate
+                break
+            rejected_at[candidate] = time.monotonic()
+        if session_cookie:
+            break
+        await asyncio.sleep(1)
+    return session_cookie
+
+
 async def _capture_session(
     settings: Settings,
     *,
@@ -2237,7 +2291,6 @@ async def _capture_session(
     needs a person (the silent renewal then hands over to the visible window).
     """
 
-    base_url = validate_usc_url(settings.moodle_url, campus=True).rstrip("/")
     try:
         from playwright.async_api import async_playwright
     except ImportError as exc:
@@ -2248,53 +2301,17 @@ async def _capture_session(
 
     deadline = time.monotonic() + timeout
     session_cookie = ""
-    # Moodle issues a new MoodleSession when the login completes, so a guest cookie that
-    # was already rejected is only re-checked now and then instead of every second.
-    rejected_at: dict[str, float] = {}
-    asked = 0
     try:
         async with async_playwright() as playwright:
             context = await _open_login_context(playwright, settings, headless=headless)
             try:
-                page = context.pages[0] if context.pages else await context.new_page()
-                # Straight to «Acceder con Microsoft»: the login page has only that button.
-                await page.goto(
-                    validate_usc_url(
-                        urljoin(f"{base_url}/", "auth/oidc/?source=loginpage"), campus=True
-                    ),
-                    wait_until="domcontentloaded",
-                    timeout=min(timeout * 1_000, 120_000),
+                session_cookie = await _harvest_moodle_session(
+                    context,
+                    settings,
+                    deadline=deadline,
+                    timeout=timeout,
+                    give_up_when_asked=give_up_when_asked,
                 )
-                campus_host = urlparse(base_url).hostname
-                while time.monotonic() < deadline:
-                    if not any(
-                        urlparse(open_page.url).hostname == campus_host
-                        for open_page in context.pages
-                    ):
-                        # Still on Microsoft's sign-in pages: nothing to check yet (this
-                        # avoided ~100 Campus requests during one live MFA login).
-                        if give_up_when_asked and await _waits_for_person(context, campus_host):
-                            asked += 1
-                            if asked >= 2:  # seen twice: not a page in transit
-                                break
-                        await asyncio.sleep(1)
-                        continue
-                    for cookie in await context.cookies([base_url]):
-                        if cookie.get("name") != "MoodleSession" or not cookie.get("value"):
-                            continue
-                        candidate = str(cookie["value"])
-                        checked = rejected_at.get(candidate)
-                        if checked is not None and time.monotonic() - checked < (
-                            _LOGIN_RECHECK_SECONDS
-                        ):
-                            continue
-                        if await _cookie_is_authenticated(settings, candidate):
-                            session_cookie = candidate
-                            break
-                        rejected_at[candidate] = time.monotonic()
-                    if session_cookie:
-                        break
-                    await asyncio.sleep(1)
             finally:
                 await context.close()
     except (TimeoutError, CampusError):

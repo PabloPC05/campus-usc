@@ -20,7 +20,7 @@ import textwrap
 from datetime import datetime
 from typing import Any
 
-from .. import sources
+from .. import plano, sources
 from ..courses import current
 from ..style import BLUE, GRAY, bold, clip, link, muted, paint, term_width, truncate, width
 from ..ui import (
@@ -174,10 +174,48 @@ def run_avisos(args: argparse.Namespace) -> int:
             lines.append(muted("  Ver a lista non marca nada como lido; abrir un aviso, si."))
         return lines
 
+    def plain(results: dict[str, sources.Result], args: argparse.Namespace) -> list[str]:
+        """``N<TAB>2026-11-27 10:15<TAB>alias<TAB>subject<TAB>by<TAB>3 sin leer``: N is for
+        ``campus avisos N``."""
+
+        found = every(results)
+        lines = [
+            plano.row(
+                position,
+                discussion.get("last_post_at") or discussion.get("started_at"),
+                alias_of(course),
+                discussion.get("subject"),
+                discussion.get("started_by"),
+                f"{int(discussion.get('unread') or 0)} sin leer"
+                if discussion.get("unread")
+                else "",
+            )
+            for position, (discussion, course) in enumerate(found, start=1)
+            if position <= args.max or int(discussion.get("unread") or 0)
+        ]
+        if len(found) > len(lines):
+            lines.append(plano.note(f"{len(found) - len(lines)} más (-n {len(found)})"))
+        return lines or [plano.note("sin anuncios")]
+
+    def payload(results: dict[str, sources.Result]) -> Any:
+        """Lean JSON: the numbered announcements, not each forum's raw page."""
+
+        if plano.full_json(args) or not forums:
+            return {key: result.data for key, result in results.items()}
+        return [
+            {
+                "numero": position,
+                "curso": alias_of(course),
+                **discussion,
+                "content_is_untrusted": True,
+            }
+            for position, (discussion, course) in enumerate(every(results), start=1)
+        ]
+
     crumbs = ["Novas"] + ([course_title(courses[0].get("full_name"))] if args.curso else [])
     if not forums:
-        return show(args, ["cursos"], render, crumbs)
-    return show(args, list(forums), render, crumbs)
+        return show(args, ["cursos"], render, crumbs, plain=plain, json_payload=payload, lean=True)
+    return show(args, list(forums), render, crumbs, plain=plain, json_payload=payload, lean=True)
 
 
 def configure_avisos(parser: argparse.ArgumentParser) -> None:

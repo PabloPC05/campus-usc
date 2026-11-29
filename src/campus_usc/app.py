@@ -29,7 +29,16 @@ VIEW_MODULES = (  # the order of `campus ayuda`: what a student uses most comes 
     "curso",
     "calendario",
 )
-_GLOBAL_FLAGS = {"--json": "json", "-f": "fresco", "--fresco": "fresco", "--sin-color": "no_color"}
+_GLOBAL_FLAGS = {
+    "--json": "json",
+    "-f": "fresco",
+    "--fresco": "fresco",
+    "--sin-color": "no_color",
+    "--plano": "plano",  # one tab-separated line per item, for agents (or CAMPUS_PLANO=1)
+    "--no-plano": "no_plano",
+    "--completo": "completo",  # --json with every field and description, indented
+    "--descripciones": "completo",
+}
 
 
 def _commands() -> list[Command]:
@@ -50,7 +59,14 @@ def _commands() -> list[Command]:
 
 
 def _split_globals(argv: list[str]) -> tuple[dict[str, bool], list[str]]:
-    flags = {"json": False, "fresco": False, "no_color": False}
+    flags = {
+        "json": False,
+        "fresco": False,
+        "no_color": False,
+        "plano": False,
+        "no_plano": False,
+        "completo": False,
+    }
     rest = []
     for value in argv:
         if value in _GLOBAL_FLAGS:
@@ -483,8 +499,9 @@ def _help(commands: list[Command]) -> None:
     lines.append("")
     lines.append(muted("  Asignaturas por alias, código o nombre: ia, soi, asr, redes, G4012224…"))
     lines.append(
-        muted("  Para programas y agentes: --json  ·  --fresco (sin lo guardado)  ·  --sin-color")
+        muted("  Para programas y agentes: --plano (una línea por dato)  ·  --json (--completo)")
     )
+    lines.append(muted("  Siempre: --fresco (sin lo guardado)  ·  --sin-color  ·  CAMPUS_PLANO=1"))
     out(lines)
 
 
@@ -542,6 +559,7 @@ def main(argv: list[str] | None = None) -> None:
         argv = ["inicio"] if "inicio" in handlers else ["pendientes"]
     args = parser.parse_args(argv)
     args.json, args.fresco = flags["json"], flags["fresco"]
+    args.plano, args.no_plano, args.completo = flags["plano"], flags["no_plano"], flags["completo"]
     try:
         code = handlers[args.command](args)
     except KeyboardInterrupt:

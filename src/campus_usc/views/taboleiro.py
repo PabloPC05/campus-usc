@@ -12,7 +12,7 @@ import importlib
 from datetime import date, datetime
 from typing import Any
 
-from .. import modulos, sources
+from .. import modulos, plano, sources
 from ..style import BLUE, GRAY, RED, WHITE, clip, muted, pad, paint, term_width
 from ..ui import block, empty, long_day
 from . import Command, show
@@ -201,6 +201,38 @@ def _deliveries_today(pendientes: sources.Result, cells: int, now: datetime) -> 
     return [item_lines(item, cells, now=now)[0] for item in today[:6]]
 
 
+def plain(results: dict[str, sources.Result], args: argparse.Namespace) -> list[str]:
+    """For agents: the summary, the next 7 days and the courses, one tab-separated line each.
+
+    ``resumen`` (what is due today, this week, overdue, unread notifications), then
+    ``pendiente`` lines like ``campus pendientes --plano``, then ``curso`` lines like
+    ``campus cursos --plano``. Installed modules' blocks (classes, exams) are not included.
+    """
+
+    from . import cronograma, cursos
+
+    now = datetime.now()
+    overdue, soon, week = _counts(results["pendientes"].data, now)
+    notices = results.get("notificaciones")
+    unread = (notices.data or {}).get("unread", 0) if notices and notices.ok else 0
+    lines = [
+        plano.row(
+            "resumen",
+            f"hoy={soon}",
+            f"semana={week}",
+            f"atrasadas={overdue}",
+            f"notificaciones_sin_leer={unread}",
+        )
+    ]
+    items, _hidden = cronograma.items_in_window(
+        results["pendientes"].data, days=7, overdue=False, now=now
+    )
+    lines += [f"pendiente\t{cronograma.plain_row(item, now)}" for item in items]
+    cursos_args = argparse.Namespace(todos=False)
+    lines += [f"curso\t{line}" for line in cursos._plain(results, cursos_args) if "\t" in line]
+    return lines
+
+
 def run(args: argparse.Namespace) -> int:
     today = date.today()
     keys = ["pendientes", "cursos", "notificaciones", *modulos.collect("taboleiro_keys", today)]
@@ -215,7 +247,7 @@ def run(args: argparse.Namespace) -> int:
     cached = store.read("perfil")
     if cached is not None:
         profile.update(cached[0] or {})
-    return show(args, keys, draw, ["Taboleiro"], defer_slow=True)
+    return show(args, keys, draw, ["Taboleiro"], defer_slow=True, plain=plain, lean=plano.BODIES)
 
 
 def configure(parser: argparse.ArgumentParser) -> None:

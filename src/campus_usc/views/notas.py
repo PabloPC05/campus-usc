@@ -14,7 +14,7 @@ import argparse
 import textwrap
 from typing import Any
 
-from .. import sources, store
+from .. import plano, sources, store
 from ..courses import course_year, current
 from ..style import AMBER, BLUE, GREEN, RED, bold, link, muted, paint, term_width, truncate, width
 from ..ui import (
@@ -106,6 +106,50 @@ def _overview(results: dict[str, sources.Result], args: argparse.Namespace) -> l
     return lines
 
 
+def _overview_plain(results: dict[str, sources.Result], args: argparse.Namespace) -> list[str]:
+    """``alias<TAB>course<TAB>grade``: every course of this year (``--todos``: all)."""
+
+    result = results["notas"]
+    rows = list((result.data or {}).get("courses") or [])
+    cached = store.read("cursos")
+    known = {int(course["id"]): course for course in (cached[0] if cached else None) or []}
+    if not args.todos:
+        this_year = {int(course["id"]) for course in current(list(known.values()))}
+        rows = [row for row in rows if row.get("course_id") in this_year] or rows
+    lines = []
+    for row in rows:
+        name = (known.get(int(row.get("course_id") or 0)) or row).get("full_name") or row.get(
+            "course_name"
+        )
+        lines.append(
+            plano.row(
+                course_alias(name) or row.get("course_id"),
+                course_title(name),
+                row.get("grade") if row.get("grade") not in (None, "") else "-",
+            )
+        )
+    return lines or [plano.note("el Campus no muestra cualificaciones")]
+
+
+def report_plain(report: dict[str, Any]) -> list[str]:
+    """``total|categoria|item<TAB>name<TAB>grade<TAB>range<TAB>feedback`` for one course."""
+
+    lines = [plano.row("total", "curso", report.get("course_total"))]
+    for item in report.get("items") or []:
+        if item.get("kind") == "category" and int(item.get("level") or 1) == 1:
+            continue  # the course itself, said above
+        lines.append(
+            plano.row(
+                {"category": "categoria", "total": "total"}.get(str(item.get("kind")), "item"),
+                item.get("name"),
+                item.get("grade") if item.get("grade") not in (None, "") else "-",
+                item.get("range"),
+                item.get("feedback"),
+            )
+        )
+    return lines
+
+
 # --- one course ------------------------------------------------------------------------------
 
 
@@ -182,12 +226,21 @@ def _course(course: dict[str, Any]) -> Any:
 
 def run(args: argparse.Namespace) -> int:
     if not args.curso:
-        return show(args, ["notas"], _overview, ["Cualificacións"])
+        return show(
+            args, ["notas"], _overview, ["Cualificacións"], plain=_overview_plain, lean=True
+        )
     course = resolve_course(args.curso)
     if course is None:
         return 1
     key, render = _course(course)
-    return show(args, [key], render, ["Cualificacións", course_title(course.get("full_name"))])
+    return show(
+        args,
+        [key],
+        render,
+        ["Cualificacións", course_title(course.get("full_name"))],
+        plain=lambda results, _args: report_plain(results[key].data or {}),
+        lean=True,
+    )
 
 
 def configure(parser: argparse.ArgumentParser) -> None:

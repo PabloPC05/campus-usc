@@ -11,7 +11,7 @@ import argparse
 from datetime import datetime
 from typing import Any
 
-from .. import sources
+from .. import plano, sources
 from ..courses import course_year, current
 from ..style import (
     AMBER,
@@ -283,6 +283,31 @@ def _payload(results: dict[str, sources.Result], args: argparse.Namespace) -> An
     ]
 
 
+def _plain(results: dict[str, sources.Result], args: argparse.Namespace) -> list[str]:
+    """``alias<TAB>G4012224<TAB>Redes<TAB>0<TAB>2<TAB>en 2 días`` (overdue, pending, next)."""
+
+    cursos = results["cursos"]
+    if not cursos.ok:
+        return []
+    pendientes = results.get("pendientes")
+    pending = pending_by_course(pendientes.data if pendientes and pendientes.ok else None)
+    lines = []
+    for course in _sorted(visible_courses(cursos.data, todos=args.todos)):
+        entry = pending.get(int(course["id"])) or {}
+        following = entry.get("next")
+        lines.append(
+            plano.row(
+                course_alias(course.get("full_name")) or course["id"],
+                course_code(course.get("full_name")),
+                course_title(course.get("full_name")),
+                entry.get("overdue", 0),
+                entry.get("upcoming", 0),
+                countdown(following)[0] if following else "",
+            )
+        )
+    return lines or [plano.note("sin cursos")]
+
+
 def run(args: argparse.Namespace) -> int:
     return show(
         args,
@@ -290,6 +315,8 @@ def run(args: argparse.Namespace) -> int:
         _render,
         ["Os meus cursos"],
         json_payload=lambda results: _payload(results, args),
+        plain=_plain,
+        lean=True,
     )
 
 
