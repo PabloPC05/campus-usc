@@ -11,7 +11,6 @@ mcp-usc's one-time confirmation like every other write.
 from __future__ import annotations
 
 import argparse
-import json
 import re
 import sys
 import textwrap
@@ -19,7 +18,7 @@ import time
 from datetime import datetime
 from typing import Any
 
-from .. import sources, store
+from .. import plano, sources, store
 from ..style import BLUE, GREEN, bold, link, muted, paint, term_width, truncate, width
 from ..ui import ACTIVITY, MONTHS, activity_icon, block, empty, fold, long_day, navbar, out
 from . import Command, fail, show
@@ -125,6 +124,38 @@ def _render(results: dict[str, sources.Result], args: argparse.Namespace) -> lis
         muted(hint or "  Nada se marca como leído al mirar la lista.")
         + (muted("  ·  --sin-leer") if items and not args.sin_leer else "")
     )
+    return lines
+
+
+def _plain(results: dict[str, sources.Result], args: argparse.Namespace) -> list[str]:
+    """``N<TAB>nueva|leída<TAB>2026-11-28 10:15<TAB>subject`` (N: ``campus notificaciones N``)."""
+
+    result = results["notificaciones"]
+    lines = [
+        plano.row(
+            number,
+            "leída" if item.get("read") else "nueva",
+            plano.stamp(item.get("timecreated")),
+            clean(item.get("subject")) or "(sin asunto)",
+        )
+        for number, item in numbered(result.data, unread_only=args.sin_leer)
+    ]
+    return lines or [plano.note("sin notificaciones" + (" nuevas" if args.sin_leer else ""))]
+
+
+def plain_one(item: dict[str, Any], number: int) -> list[str]:
+    """One notification in full: its line, then its text, then its link."""
+
+    head = plano.row(
+        number,
+        "leída" if item.get("read") else "nueva",
+        plano.stamp(item.get("timecreated")),
+        clean(item.get("subject")) or "(sin asunto)",
+    )
+    text = str(item.get("text") or "").strip() or clean(item.get("smallmessage"))
+    lines = [head, *[line.rstrip() for line in text.splitlines() if line.strip()]]
+    if item.get("contexturl"):
+        lines.append(plano.row("enlace", item.get("contexturl")))
     return lines
 
 
@@ -235,10 +266,13 @@ def run_one(args: argparse.Namespace) -> int:
             _remember_read(loaded.data, item.get("id"))
             item = {**item, "read": True}
     if args.json:
-        payload = {"numero": number, **item}
+        payload = {"numero": number, **item, "content_is_untrusted": True}
         if marked is not None:
             payload["marcada_leida"] = marked.get("outcome") == "reported_by_moodle"
-        print(json.dumps(payload, ensure_ascii=False, indent=2, default=str))
+        plano.printable(payload, args)  # one notification: its text is what was asked for
+        return 0
+    if plano.wanted(args):
+        out([plano.UNTRUSTED, *plain_one(item, number)])
         return 0
     cells = term_width()
     user = ((store.read("perfil") or ({}, 0))[0] or {}).get("fullname")
@@ -270,8 +304,15 @@ def run(args: argparse.Namespace) -> int:
         ["Notificacións"],
         json_payload=lambda results: {
             **(results["notificaciones"].data or {}),
-            "items": select(results["notificaciones"].data, unread_only=args.sin_leer),
+            "items": [
+                {"numero": number, **item, "content_is_untrusted": True}
+                for number, item in numbered(
+                    results["notificaciones"].data, unread_only=args.sin_leer
+                )
+            ],
         },
+        plain=_plain,
+        lean=plano.BODIES,
     )
 
 

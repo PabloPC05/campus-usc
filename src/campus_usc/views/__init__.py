@@ -7,14 +7,13 @@ returns lines; :func:`show` does the rest (cache policy, --json, navbar, footer)
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
-from .. import sources
+from .. import plano, sources
 from ..ui import navbar, out, status_line
 
 
@@ -29,6 +28,8 @@ class Command:
 
 
 Render = Callable[[dict[str, sources.Result], argparse.Namespace], list[str]]
+# The compact twin of a Render (``--plano``): one tab-separated line per item, nothing else.
+Plain = Callable[[dict[str, sources.Result], argparse.Namespace], list[str]]
 
 
 def words_as_flags(args: argparse.Namespace, field: str, flags: dict[str, set[str]]) -> None:
@@ -62,6 +63,18 @@ def add_max(parser: argparse.ArgumentParser, default: int | None, what: str) -> 
     )
 
 
+def plain_problems(results: dict[str, sources.Result]) -> list[str]:
+    """What went wrong, one plain line each (for stderr in ``--plano``)."""
+
+    lines = []
+    if any(r.login_needed for r in results.values()):
+        lines.append("! sesión caducada o sin entrar: ejecuta `campus entrar`")
+    for result in results.values():
+        if result.error and not result.login_needed:
+            lines.append(f"! {result.key.split('/')[0]}: {plano.clean(result.error)}")
+    return lines
+
+
 def show(
     args: argparse.Namespace,
     keys: list[str],
@@ -70,21 +83,44 @@ def show(
     *,
     json_payload: Callable[[dict[str, sources.Result]], Any] | None = None,
     defer_slow: bool = False,
+    plain: Plain | None = None,
+    lean: bool | frozenset[str] = False,
 ) -> int:
-    """Load ``keys`` (plus the profile, for the navbar), print the screen, return status."""
+    """Load ``keys`` (plus the profile, for the navbar), print the screen, return status.
+
+    ``--json`` prints ``json_payload`` (lean when ``lean``, unless ``--completo``);
+    ``--plano`` prints ``plain``'s lines, or, for a screen without a compact form, the
+    normal one without colours or navbar.
+    """
 
     started = time.perf_counter()
-    wanted = [*keys, "perfil"] if not args.json else list(keys)
-    results = sources.load(wanted, force=args.fresco, defer_slow=defer_slow and not args.json)
+    as_json = bool(args.json)
+    as_plain = plano.wanted(args) and not as_json
+    wanted = [*keys, "perfil"] if not (as_json or as_plain) else list(keys)
+    results = sources.load(wanted, force=args.fresco, defer_slow=defer_slow and not as_json)
     main = {key: results[key] for key in keys}
-    if args.json:
+    if as_json:
         payload = (
             json_payload(main)
             if json_payload
             else (main[keys[0]].data if len(keys) == 1 else {k: r.data for k, r in main.items()})
         )
-        print(json.dumps(payload, ensure_ascii=False, indent=2, default=str))
+        plano.printable(payload, args, lean)
         return 0 if all(r.ok for r in main.values()) else 1
+    if as_plain:
+        if plain is None:
+            from ..style import caps
+
+            caps.reset(color=False)
+        lines = (
+            plain(main, args)
+            if plain
+            else [x for line in render(main, args) for x in line.split("\n") if x.strip()]
+        )
+        out([plano.UNTRUSTED, *lines])
+        for problem in plain_problems(main):
+            sys.stderr.write(problem + "\n")
+        return 0 if any(r.ok or r.refreshing for r in main.values()) else 1
     user = (results.get("perfil").data or {}).get("fullname") if results.get("perfil") else None
     lines = [navbar(crumbs, user)]
     lines.extend(render(main, args))

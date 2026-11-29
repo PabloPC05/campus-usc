@@ -33,3 +33,10 @@ def _no_personal_profile(tmp_path_factory: pytest.TempPathFactory, monkeypatch) 
 
     missing = tmp_path_factory.mktemp("config") / "perfil.json"
     monkeypatch.setattr(academic_profile, "default_profile_path", lambda: missing)
+
+
+@pytest.fixture(autouse=True)
+def _never_ask_a_real_safari(monkeypatch) -> None:
+    """A developer's safari-use exporter must never see a test's request (it shows an alert)."""
+
+    monkeypatch.setenv("CAMPUS_SIN_SAFARI", "1")

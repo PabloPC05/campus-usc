@@ -13,9 +13,10 @@ from __future__ import annotations
 
 import argparse
 import re
+from datetime import datetime
 from typing import Any
 
-from .. import sources, store
+from .. import plano, sources, store
 from ..courses import current
 from ..style import (
     GREEN,
@@ -31,7 +32,16 @@ from ..style import (
     truncate,
     width,
 )
-from ..ui import activity_icon, block, course_alias, course_chip, course_title, empty
+from ..ui import (
+    activity_icon,
+    block,
+    countdown,
+    course_alias,
+    course_chip,
+    course_title,
+    empty,
+    parse_moment,
+)
 from . import Command, fail, show
 from .curso import _pending_badge, pending_by_module, resolve_course
 
@@ -71,7 +81,63 @@ def _list(courses: list[dict[str, Any]], numbered: bool) -> Any:
             lines += ["", empty("Non hai cuestionarios.")]
         return lines
 
-    return keys, render
+    def plain(results: dict[str, sources.Result], args: argparse.Namespace) -> list[str]:
+        """``alias<TAB>N<TAB>name<TAB>module_id<TAB>pendiente: en 2 días``; N: ``campus
+        cuestionarios alias N``."""
+
+        cached = store.read("pendientes")
+        pending = pending_by_module(cached[0] if cached else None)
+        now = datetime.now()
+        lines = []
+        for course, key in zip(courses, keys, strict=True):
+            alias = course_alias(course.get("full_name")) or str(course["id"])
+            for number, quiz in enumerate(quizzes_of(results[key].data), start=1):
+                lines.append(
+                    plano.row(
+                        alias,
+                        number,
+                        quiz.get("name"),
+                        quiz.get("module_id"),
+                        _pending_word(pending.get(int(quiz.get("module_id") or 0)), now)
+                        or ("non dispoñible" if quiz.get("visible") is False else ""),
+                    )
+                )
+        return lines or [plano.note("sin cuestionarios")]
+
+    def payload(results: dict[str, sources.Result]) -> Any:
+        """Lean JSON: the quizzes themselves, not the course pages they were found in."""
+
+        found = []
+        for course, key in zip(courses, keys, strict=True):
+            alias = course_alias(course.get("full_name")) or str(course["id"])
+            for number, quiz in enumerate(quizzes_of(results[key].data), start=1):
+                found.append(
+                    {
+                        "curso": alias,
+                        "numero": number,
+                        "module_id": quiz.get("module_id"),
+                        "name": quiz.get("name"),
+                        "url": quiz.get("activity_url"),
+                        "visible": quiz.get("visible"),
+                        "content_is_untrusted": True,
+                    }
+                )
+        return found
+
+    return keys, render, plain, payload
+
+
+def _pending_word(event: dict[str, Any] | None, now: datetime) -> str:
+    """«atrasada», «pechada», «aínda non aberta» or the time left, as plain words."""
+
+    moment = parse_moment((event or {}).get("sort_at") or (event or {}).get("starts_at"))
+    if moment is None:
+        return ""
+    if moment < now:
+        return "atrasada" if (event or {}).get("actionable") else "pechada"
+    if not (event or {}).get("actionable"):
+        return "aínda non aberta"
+    return countdown(moment, now)[0]
 
 
 _SCORE = re.compile(r"(\d+(?:[,.]\d+)?)\s*/\s*(\d+(?:[,.]\d+)?)")
@@ -120,19 +186,62 @@ def truncate_row(row: str, right: str, cells: int) -> str:
     )
 
 
+def _json(args: argparse.Namespace, payload: Any) -> Any:
+    """The lean list of quizzes, or with ``--completo`` the course pages as the Campus gave them."""
+
+    def build(results: dict[str, sources.Result]) -> Any:
+        if plano.full_json(args):
+            return {key: result.data for key, result in results.items()}
+        return payload(results)
+
+    return build
+
+
+def detail_plain(data: dict[str, Any], quiz: dict[str, Any]) -> list[str]:
+    """One quiz: ``label<TAB>value`` per date or setting, the grade and each attempt."""
+
+    lines = [plano.row("nombre", data.get("name") or quiz.get("name"))]
+    for label, value in {**(data.get("dates") or {}), **(data.get("info") or {})}.items():
+        lines.append(plano.row(label, value))
+    if data.get("final_grade"):
+        lines.append(plano.row("nota", data.get("final_grade")))
+    for number, attempt in enumerate(data.get("attempts") or [], start=1):
+        lines.append(plano.row(f"intento {number}", *(v for v in attempt.values() if v)))
+    lines.append(plano.row("se_puede_intentar", "sí" if data.get("can_attempt") else "no"))
+    if quiz.get("activity_url"):
+        lines.append(plano.row("url", quiz.get("activity_url")))
+    return lines
+
+
 def run(args: argparse.Namespace) -> int:
     if not args.curso:
         loaded = sources.load(["cursos"]).get("cursos")
         courses = current(loaded.data or []) if loaded and loaded.ok else []
-        keys, render = _list(courses, numbered=False)
-        return show(args, keys, render, ["Cuestionarios"])
+        keys, render, plain, payload = _list(courses, numbered=False)
+        return show(
+            args,
+            keys,
+            render,
+            ["Cuestionarios"],
+            json_payload=_json(args, payload),
+            plain=plain,
+            lean=True,
+        )
     course = resolve_course(args.curso)
     if course is None:
         return 1
     title = course_title(course.get("full_name"))
     if args.numero is None:
-        keys, render = _list([course], numbered=True)
-        return show(args, keys, render, ["Os meus cursos", title, "Cuestionarios"])
+        keys, render, plain, payload = _list([course], numbered=True)
+        return show(
+            args,
+            keys,
+            render,
+            ["Os meus cursos", title, "Cuestionarios"],
+            json_payload=_json(args, payload),
+            plain=plain,
+            lean=True,
+        )
     key = f"contenidos/{course['id']}"
     contents = sources.load([key])[key]
     quizzes = quizzes_of(contents.data if contents.ok else None)
@@ -157,7 +266,13 @@ def run(args: argparse.Namespace) -> int:
             lines.append("  " + link(muted(str(url)), str(url)))
         return lines
 
-    return show(args, [detail_key], render_detail, ["Os meus cursos", title, "Cuestionarios"])
+    return show(
+        args,
+        [detail_key],
+        render_detail,
+        ["Os meus cursos", title, "Cuestionarios"],
+        plain=lambda results, _args: detail_plain(results[detail_key].data or {}, quiz),
+    )
 
 
 def configure(parser: argparse.ArgumentParser) -> None:

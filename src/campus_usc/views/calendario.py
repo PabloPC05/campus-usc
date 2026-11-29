@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from typing import Any
 
-from .. import modulos, sources
+from .. import modulos, plano, sources
 from ..style import (
     BLUE,
     GRAY,
@@ -374,6 +374,42 @@ def render_month(
     return lines
 
 
+def plain_month(
+    year: int,
+    month: int,
+    events: list[dict[str, Any]] | None,
+    extra: list[Entry] | None,
+    *,
+    now: datetime,
+) -> list[str]:
+    """``2026-12-01 01:59<TAB>entrega<TAB>name<TAB>course<TAB>atrasada`` (exams: ``exame``,
+    with their time range and rooms in the last column)."""
+
+    entries = sorted(
+        (
+            entry
+            for entry in [*_deadline_entries(events), *(extra or [])]
+            if (entry.when.year, entry.when.month) == (year, month)
+        ),
+        key=lambda entry: (entry.when, entry.kind),
+    )
+    lines = []
+    for entry in entries:
+        exam = entry.kind == "exam"
+        lines.append(
+            plano.row(
+                plano.moment(entry.when),
+                "exame" if exam else "entrega",
+                "Exame" if exam else entry.title,
+                course_title(entry.course_name),
+                " ".join(filter(None, [entry.span, entry.rooms]))
+                if exam
+                else ("atrasada" if entry.when < now else ""),
+            )
+        )
+    return lines or [plano.note(f"sin eventos en {year}-{month:02d}")]
+
+
 # --- command ----------------------------------------------------------------------------
 
 
@@ -400,6 +436,16 @@ def run(args: argparse.Namespace) -> int:
             have_deliveries=pending.ok,
         )
 
+    def plain(results: dict[str, sources.Result], _args: argparse.Namespace) -> list[str]:
+        pending = results["pendientes"]
+        return plain_month(
+            year,
+            month,
+            pending.data if pending.ok else None,
+            modulos.collect("calendar_entries", results),
+            now=_now(),
+        )
+
     def payload(results: dict[str, sources.Result]) -> Any:
         pending = results["pendientes"]
         in_month = [
@@ -413,7 +459,15 @@ def run(args: argparse.Namespace) -> int:
             found.update(extra)
         return found
 
-    return show(args, keys, render, ["Taboleiro", "Calendario"], json_payload=payload)
+    return show(
+        args,
+        keys,
+        render,
+        ["Taboleiro", "Calendario"],
+        json_payload=payload,
+        plain=plain,
+        lean=True,
+    )
 
 
 def configure(parser: argparse.ArgumentParser) -> None:

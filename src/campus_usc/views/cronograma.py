@@ -12,7 +12,7 @@ import re
 from datetime import date, datetime, timedelta
 from typing import Any
 
-from .. import sources
+from .. import plano, sources
 from ..courses import CourseNotFound, find
 from ..style import (
     BLUE,
@@ -196,6 +196,44 @@ def _render(results: dict[str, sources.Result], args: argparse.Namespace) -> lis
     return lines
 
 
+def plain_row(item: dict[str, Any], now: datetime | None = None) -> str:
+    """``2026-12-01 01:59<TAB>name<TAB>course<TAB>assign<TAB>en 2 días``."""
+
+    now = now or datetime.now()
+    moment = parse_moment(item.get("sort_at") or item.get("starts_at"))
+    if moment is None:
+        left = ""
+    elif moment < now and not still_open(item):
+        left = "pechada"
+    else:
+        left = countdown(moment, now)[0]
+        if moment >= now and not item.get("actionable"):
+            left = "aínda non aberta"
+    return plano.row(
+        plano.moment(moment),
+        activity_name(item),
+        course_title(item.get("course_name")),
+        item.get("module"),
+        left,
+    )
+
+
+def _plain(results: dict[str, sources.Result], args: argparse.Namespace) -> list[str]:
+    result = results["pendientes"]
+    now = datetime.now()
+    items, hidden = items_in_window(result.data, days=args.dias, overdue=args.atrasadas, now=now)
+    if args.curso:
+        try:
+            wanted = find(_courses_from(result.data), args.curso)
+        except CourseNotFound as exc:
+            return [plano.note(str(exc))]
+        items = [item for item in items if item.get("course_id") == wanted["id"]]
+    lines = [plain_row(item, now) for item in items]
+    if hidden and not args.atrasadas:
+        lines.append(plano.note(f"{hidden} atrasadas sin entregar: campus pendientes atrasadas"))
+    return lines or [plano.note(f"nada pendiente en {args.dias} días")]
+
+
 def _courses_from(events: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
     """Courses to match a filter against: cached «Os meus cursos», else the events' own.
 
@@ -226,7 +264,15 @@ def run(args: argparse.Namespace) -> int:
         )
         return items
 
-    return show(args, ["pendientes"], _render, ["Taboleiro", "Cronograma"], json_payload=payload)
+    return show(
+        args,
+        ["pendientes"],
+        _render,
+        ["Taboleiro", "Cronograma"],
+        json_payload=payload,
+        plain=_plain,
+        lean=True,
+    )
 
 
 def configure(parser: argparse.ArgumentParser) -> None:

@@ -4,11 +4,15 @@
 
 1. **silently**, with no window: the login browser remembers your Microsoft account, like
    any browser does, and gets a new Campus session in a few seconds;
-2. if Microsoft needs you (the first time, a new password, MFA) and someone is at the
+2. with someone at the terminal and the safari-use exporter present, Microsoft's
+   «keep me signed in» cookies are asked of Safari (it shows a «Permitir / Denegar» alert)
+   and a throwaway headless browser signs in with them, in memory only; off with
+   ``CAMPUS_SIN_SAFARI=1``;
+3. if Microsoft still needs you (the first time, a new password, MFA) and someone is at the
    terminal, a window opens on the Campus's Microsoft sign-in and closes by itself.
 
-The background refresher only tries step 1. After a silent attempt fails it is not
-retried for ten minutes, so an expired account never keeps a browser busy.
+The background refresher only tries step 1 (it never pops an alert). After a silent attempt
+fails it is not retried for ten minutes, so an expired account never keeps a browser busy.
 """
 
 from __future__ import annotations
@@ -153,6 +157,47 @@ def silent(settings: Any | None = None) -> bool:
     return renewed
 
 
+def safari_present() -> bool:
+    """Whether Safari's Microsoft session can be asked for (exporter running, not disabled)."""
+
+    try:
+        from campus_usc_core import safari_cookies
+
+        return safari_cookies.available()
+    except Exception:  # noqa: BLE001 - only decides whether to try
+        return False
+
+
+def from_safari(settings: Any | None = None) -> bool:
+    """A new Campus session from the Microsoft cookies of Safari, with no window.
+
+    The exporter shows its own «Permitir / Denegar» alert; if it is denied, absent, or
+    Microsoft still wants a person, this says why in one line and returns False so the
+    sign-in window follows.
+    """
+
+    import asyncio
+
+    if not safari_present():
+        return False
+    from campus_usc_core.campus import CampusError
+    from campus_usc_core.safari_cookies import SafariCookiesError
+    from campus_usc_core.safari_session import renew_session_from_safari
+
+    _say("  Pidiendo tu sesión de Microsoft a Safari: pulsa Permitir en el aviso que ha salido…")
+    try:
+        asyncio.run(renew_session_from_safari(settings or _settings()))
+    except SafariCookiesError as exc:
+        _say(f"  {exc} (se puede desactivar con CAMPUS_SIN_SAFARI=1)")
+        return False
+    except (CampusError, TimeoutError, OSError) as exc:
+        _say(f"  No pude entrar con la sesión de Safari: {exc}")
+        return False
+    store.write(_MARK, {})
+    _say("  Sesión renovada con la de Safari.")
+    return True
+
+
 def window(settings: Any | None = None, minutes: int = 15) -> None:
     """The visible sign-in window; downloads its browser the first time if there is none."""
 
@@ -180,14 +225,15 @@ def window(settings: Any | None = None, minutes: int = 15) -> None:
 def ensure(*, interactive: bool, minutes: int = 15) -> bool:
     """True once there is a working Campus session again."""
 
-    if not available():
+    can_window = available()
+    if not can_window and not (interactive and safari_present()):
         return False
     from campus_usc_core.campus import CampusError
 
     from .sources import Spinner
 
     settings = _settings()
-    if not _recently_failed() and remembers_someone(settings):
+    if can_window and not _recently_failed() and remembers_someone(settings):
         spinner = Spinner("Renovando la sesión del Campus") if interactive else None
         if spinner:
             spinner.start()
@@ -198,6 +244,10 @@ def ensure(*, interactive: bool, minutes: int = 15) -> bool:
             if spinner:
                 spinner.stop()
     if not interactive:
+        return False
+    if from_safari(settings):  # asks Safari (and the person) before opening any window
+        return True
+    if not can_window:
         return False
     if not has_screen():
         _say("  " + NO_SCREEN)
@@ -236,6 +286,7 @@ __all__ = [
     "SessionExpired",
     "available",
     "ensure",
+    "from_safari",
     "run_with_session",
     "silent",
     "window",
