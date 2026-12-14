@@ -72,6 +72,9 @@ def plain_problems(results: dict[str, sources.Result]) -> list[str]:
     for result in results.values():
         if result.error and not result.login_needed:
             lines.append(f"! {result.key.split('/')[0]}: {plano.clean(result.error)}")
+        note = sources.truncation_note(result)
+        if note:
+            lines.append(f"! {result.key.split('/')[0]}: {plano.clean(note)}")
     return lines
 
 
@@ -105,7 +108,16 @@ def show(
             if json_payload
             else (main[keys[0]].data if len(keys) == 1 else {k: r.data for k, r in main.items()})
         )
-        plano.printable(payload, args, lean)
+        if plano.wants_meta(args):
+            # One shape for every command: `meta` (age, error, staleness) plus `datos`.
+            # The header is never leaned away: an empty answer still says why it is empty.
+            payload = plano.envelope(
+                plano.leaned(payload, args, lean),
+                sources.metadata(main, strict=bool(args.fresco)),
+            )
+            plano.printable(payload, args, False)
+        else:
+            plano.printable(payload, args, lean)
         return 0 if all(r.ok for r in main.values()) else 1
     if as_plain:
         if plain is None:

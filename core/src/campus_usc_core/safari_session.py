@@ -28,7 +28,7 @@ from . import safari_cookies
 from .campus import CampusError, _harvest_moodle_session
 from .credentials import CredentialStore
 from .safari_cookies import SafariCookiesError
-from .session_auth import SESSION_CREDENTIAL_NAME
+from .session_auth import start_session
 from .settings import Settings
 
 SIGN_IN_TIMEOUT = 45  # seconds for Microsoft + Moodle to hand the session over
@@ -98,5 +98,5 @@ async def renew_session_from_safari(
             "sso_incomplete",
             "Con tu sesión de Safari, Microsoft aún pide algo (¿caducó o hace falta el móvil?).",
         )
-    CredentialStore().set(SESSION_CREDENTIAL_NAME, session_cookie)
+    start_session(session_cookie, credential_store=CredentialStore())
     return True

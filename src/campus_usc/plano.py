@@ -24,6 +24,7 @@ from datetime import datetime
 from typing import Any
 
 ENV = "CAMPUS_PLANO"
+META_ENV = "CAMPUS_JSON_META"  # always add the `meta` header to --json
 _TRUE = {"1", "true", "yes", "si", "sí", "on"}
 _SPACES = re.compile(r"\s+")
 
@@ -53,6 +54,24 @@ def wanted(args: Any) -> bool:
 
 def full_json(args: Any) -> bool:
     return bool(getattr(args, "completo", False))
+
+
+def wants_meta(args: Any) -> bool:
+    """Whether ``--json`` carries the uniform ``meta`` header (``--meta``/``--fresco``).
+
+    ``--fresco`` always includes it: strict freshness is only useful if the answer says
+    how old the data is and why something could not be asked.
+    """
+
+    if os.environ.get(META_ENV, "").strip().casefold() in _TRUE:
+        return True
+    return bool(getattr(args, "meta", False)) or bool(getattr(args, "fresco", False))
+
+
+def envelope(payload: Any, meta: dict[str, Any]) -> dict[str, Any]:
+    """The one ``--json`` shape for programs: what was asked, and how it went."""
+
+    return {"meta": meta, "datos": payload}
 
 
 # --- the line format -------------------------------------------------------------------
@@ -124,6 +143,15 @@ def _lean(value: Any, heavy: frozenset[str]) -> Any:
     return value
 
 
+def leaned(payload: Any, args: Any, lean: bool | frozenset[str] = False) -> Any:
+    """``payload`` without the heavy and empty fields, when the screen asked for that."""
+
+    if full_json(args) or not lean:
+        return payload
+    extra = lean if isinstance(lean, frozenset) else frozenset()
+    return _lean(payload, _HEAVY | extra)
+
+
 def dumps(payload: Any, args: Any, lean: bool | frozenset[str] = False) -> str:
     """The ``--json`` text. With ``--completo``: all of it, indented, as it always was.
     Otherwise compact (no indentation) and, for the screens that ask for ``lean`` (a set
@@ -131,10 +159,9 @@ def dumps(payload: Any, args: Any, lean: bool | frozenset[str] = False) -> str:
 
     if full_json(args):
         return json.dumps(payload, ensure_ascii=False, indent=2, default=str)
-    if lean:
-        extra = lean if isinstance(lean, frozenset) else frozenset()
-        payload = _lean(payload, _HEAVY | extra)
-    return json.dumps(payload, ensure_ascii=False, separators=(",", ":"), default=str)
+    return json.dumps(
+        leaned(payload, args, lean), ensure_ascii=False, separators=(",", ":"), default=str
+    )
 
 
 def printable(payload: Any, args: Any, lean: bool | frozenset[str] = False) -> None:
@@ -151,11 +178,14 @@ __all__ = [
     "BODIES",
     "clean",
     "dumps",
+    "envelope",
     "full_json",
+    "leaned",
     "moment",
     "note",
     "printable",
     "row",
     "stamp",
     "wanted",
+    "wants_meta",
 ]

@@ -38,6 +38,9 @@ _GLOBAL_FLAGS = {
     "--no-plano": "no_plano",
     "--completo": "completo",  # --json with every field and description, indented
     "--descripciones": "completo",
+    # --json with the uniform `meta` header (age, staleness, errors). --fresco implies it.
+    "--meta": "meta",
+    "--metadatos": "meta",
 }
 
 
@@ -66,6 +69,7 @@ def _split_globals(argv: list[str]) -> tuple[dict[str, bool], list[str]]:
         "plano": False,
         "no_plano": False,
         "completo": False,
+        "meta": False,
     }
     rest = []
     for value in argv:
@@ -132,7 +136,7 @@ def _limpiar(args: argparse.Namespace) -> int:
     from . import store
     from .ui import out
 
-    removed = store.clear()
+    removed = store.clear() + store.sweep_temporaries()
     # The engine's own disk caches (subject locations, timetable discovery) live beside it.
     from campus_usc_core.disk_cache import disk_cache_root
 
@@ -319,9 +323,14 @@ def _salir(args: argparse.Namespace) -> int:
     if profile.exists():
         shutil.rmtree(profile, ignore_errors=True)
         lines.append(done("La ventana de entrar ya no recuerda tu cuenta de Microsoft."))
+    # The cache belongs to the account that just left: forget it as well, so the next
+    # person to log in on this computer starts with nothing of the previous one.
+    forgot = store.forget_identity()
     removed = store.clear()
     if removed:
         lines.append(done(f"Borrados {removed} datos guardados (notas, mensajes, tareas…)."))
+    if forgot:
+        lines.append(done("La caché ya no está asociada a tu cuenta: nadie leerá tus datos."))
     out(lines + ["", muted("  Para volver a entrar: ") + bold("campus entrar")])
     return 0
 
@@ -374,10 +383,13 @@ def _estado(args: argparse.Namespace) -> int:
     except Exception as exc:  # noqa: BLE001 - shown to the person, never raised
         session = paint(" ✗ ", WHITE, RED, bold=True) + f" {exc}  →  {bold('campus entrar')}"
         code = 1
-    lines = [navbar(["Estado"]), "", " " + session, block("Caché local", str(store.cache_dir()))]
-    entries = sorted(store.cache_dir().glob("*.json")) if store.cache_dir().is_dir() else []
-    for path in entries:
-        key = path.stem
+    lines = [navbar(["Estado"]), "", " " + session, block("Caché local", str(store.account_dir()))]
+    entries = store.entries()  # only the account in use: never another student's
+    if not store.current_scope():
+        lines.append(
+            muted("  Sin cuenta asociada todavía: la primera consulta la asociará a tu sesión.")
+        )
+    for key, _path in entries:
         name = key.split("_", 1)[0]
         cached = store.read(key)
         if name not in sources.SOURCES or cached is None:
@@ -560,6 +572,7 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
     args.json, args.fresco = flags["json"], flags["fresco"]
     args.plano, args.no_plano, args.completo = flags["plano"], flags["no_plano"], flags["completo"]
+    args.meta = flags["meta"]
     try:
         code = handlers[args.command](args)
     except KeyboardInterrupt:

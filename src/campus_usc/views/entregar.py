@@ -34,7 +34,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from .. import sources, store
+from .. import plano, sources, store
 from ..auth import SessionExpired, run_with_session
 from ..style import (
     AMBER,
@@ -96,8 +96,16 @@ def _matches(query: list[str], name: list[str]) -> bool:
     return all(one(word) for word in query)
 
 
-def find_task(tasks: list[dict[str, Any]], query: str) -> dict[str, Any]:
-    """By its number in the list, its Moodle id or the words of its name."""
+def find_task(
+    tasks: list[dict[str, Any]], query: str, *, allow_position: bool = True
+) -> dict[str, Any]:
+    """By its Moodle id, the words of its name, or —only when asked to— its place in the list.
+
+    ``allow_position=False`` is what a *write* without a person in front uses: a number
+    then means a Moodle ``module_id`` and nothing else. A position is only a position in
+    the list this run happens to have; a task added, hidden or renamed earlier shifts
+    every number, and the wrong assignment would be handed in without anybody noticing.
+    """
 
     text = query.strip()
     if text.isdigit():
@@ -105,8 +113,14 @@ def find_task(tasks: list[dict[str, Any]], query: str) -> dict[str, Any]:
         for task in tasks:
             if task.get("module_id") == number:
                 return task
-        if 1 <= number <= len(tasks):
+        if allow_position and 1 <= number <= len(tasks):
             return tasks[number - 1]
+        if not allow_position:
+            raise TaskNotFound(
+                f"No hay ninguna tarea con el id de Moodle {number}. Los ids no cambian de "
+                "orden como los números de la lista.",
+                tasks,
+            )
     wanted = fold(text)
     exact = [task for task in tasks if fold(clean_text(task.get("name"))) == wanted]
     if len(exact) == 1:
@@ -349,7 +363,17 @@ async def _hand_in(
 
     def finish(code: int) -> int:
         if json_mode:
-            print(json.dumps(report, ensure_ascii=False, indent=2, default=str))
+            payload: Any = report
+            if plano.wants_meta(args):
+                payload = plano.envelope(
+                    report,
+                    sources.write_metadata(
+                        ok=code == 0,
+                        strict=bool(args.fresco),
+                        extra={"tarea": {"module_id": cmid, "course_id": course["id"]}},
+                    ),
+                )
+            print(json.dumps(payload, ensure_ascii=False, indent=2, default=str))
         return code
 
     say(navbar(["Os meus cursos", title, "Engadir entrega"], user, cells))
@@ -584,6 +608,20 @@ def _from_entregas(number: int) -> tuple[dict[str, Any], int] | None:
     return None
 
 
+def unattended(args: argparse.Namespace) -> bool:
+    """Whether nothing will be asked: ``--si``/``--enviar``/``--json``, or nobody there.
+
+    These are the runs whose target must be a stable Moodle id: there is no person to see
+    that the number pointed at a different assignment than the one expected.
+    """
+
+    if getattr(args, "si", False) or getattr(args, "enviar", False):
+        return True
+    if getattr(args, "json", False) or getattr(args, "retirar", False):
+        return True
+    return not _interactive()
+
+
 def _resolve(args: argparse.Namespace) -> tuple[dict[str, Any], str, list[str]] | int:
     """(course, task words, files) from what was typed, or an exit code."""
 
@@ -592,6 +630,13 @@ def _resolve(args: argparse.Namespace) -> tuple[dict[str, Any], str, list[str]] 
     known = store.read("cursos")
     course_ids = {int(course["id"]) for course in (known[0] if known else None) or []}
     if target.isdigit() and int(target) not in course_ids:
+        if unattended(args):
+            return fail(
+                f"«{target}» es el número {target} de `campus entregas`, o sea una posición en "
+                "una lista que cambia. Sin nadie delante, di la asignatura y el id de la tarea: "
+                f"`campus entregar <asignatura> <id> … --si` (los ids, con "
+                "`campus entregar <asignatura> --json`)."
+            )
         found = _from_entregas(int(target))
         if found is None:
             return fail(f"No hay entrega número {target}: mira los números con `campus entregas`.")
@@ -642,7 +687,7 @@ def run(args: argparse.Namespace) -> int:
         out(lines)
         return 0
     try:
-        task = find_task(tasks, task_words)
+        task = find_task(tasks, task_words, allow_position=not unattended(args))
     except TaskNotFound as exc:
         fail(str(exc))
         for line in task_lines(exc.options, cells):

@@ -332,10 +332,15 @@ def status_line(results: dict[str, Any], started: float | None = None) -> str:
             + bold(how)
             + (" (mostrando lo último guardado)" if ages else "")
         )
+    from .sources import truncation_note
+
     for result in results.values():
+        label = result.key.split("/")[0]
         if result.error and not result.login_needed:
-            label = result.key.split("/")[0]
             problems.append(paint(" ! ", WHITE, AMBER, bold=True) + f" {label}: {result.error}")
+        note = truncation_note(result)
+        if note:
+            problems.append(paint(" ! ", WHITE, AMBER, bold=True) + f" {label}: {note}")
     return "\n".join(filter(None, [*problems, line]))
 
 
