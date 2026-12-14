@@ -40,19 +40,21 @@ jobs:
 
       # The four local pieces, from this checkout (not the published zip): the motor
       # (campus-usc-core), the MCP server (mcp-usc), the CLI (campus-usc) and the horarios module.
+      # `-c constraints.txt` fixes the exact combination that is tested: two runs of CI
+      # (and two installs of a student) use the same versions, not "whatever PyPI had".
       - name: Install the four packages (editable, local)
         run: |
           uv venv
-          uv pip install -e "./core[dev]"
-          uv pip install "mcp>=1.29,<2"
-          uv pip install --no-deps -e ./mcp -e . -e ./modulos/horarios
+          uv pip install -c constraints.txt -e "./core[dev]"
+          uv pip install -c constraints.txt "mcp>=1.29,<2"
+          uv pip install -c constraints.txt --no-deps -e ./mcp -e . -e ./modulos/horarios
           if [ -f .venv/bin/python ]; then PY="$(pwd)/.venv/bin/python"; else PY="$(pwd)/.venv/Scripts/python"; fi
           echo "PY=$PY" >> "$GITHUB_ENV"
 
       - name: Lint
         run: |
-          "$PY" -m ruff check core/src mcp/src mcp/tests src tests modulos instalar.py ci
-          "$PY" -m ruff format --check core/src mcp/src mcp/tests src tests modulos instalar.py ci
+          "$PY" -m ruff check core/src mcp/src mcp/tests src tests modulos instalar.py ci benchmarks
+          "$PY" -m ruff format --check core/src mcp/src mcp/tests src tests modulos instalar.py ci benchmarks
 
       - name: Test the motor and the MCP server
         run: |
@@ -72,3 +74,41 @@ jobs:
           uv build core
           uv build mcp
           uv build .
+
+  # The promises this project makes are «starts in milliseconds» and «renders from the
+  # cache instantly». Both are measurable, so they are measured: the hot paths have a
+  # budget, a regression fails the run, and the distribution is built twice to prove the
+  # same sources give the same bytes.
+  rendimiento:
+    name: Rutas calientes y build reproducible
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Install uv and Python
+        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          python-version: "3.14"
+
+      - name: Install the four packages (editable, local)
+        run: |
+          uv venv
+          uv pip install -c constraints.txt -e "./core[dev]"
+          uv pip install -c constraints.txt "mcp>=1.29,<2"
+          uv pip install -c constraints.txt --no-deps -e ./mcp -e . -e ./modulos/horarios
+          echo "PY=$(pwd)/.venv/bin/python" >> "$GITHUB_ENV"
+
+      - name: Hot paths within their budget
+        run: "$PY benchmarks/rutas_calientes.py"
+
+      - name: Two builds, the same bytes
+        run: "$PY ci/comprobar_reproducibilidad.py"

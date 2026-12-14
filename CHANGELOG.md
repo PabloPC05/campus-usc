@@ -4,6 +4,57 @@
 
 Primera versión, separada de mcp-usc en su propio repositorio.
 
+### Corregido tras la auditoría (seguridad, compatibilidad y velocidad)
+
+- **La caché es de una cuenta, no del ordenador.** Cada respuesta se guarda bajo el
+  identificador de la cuenta que la dio (`user_id` de Moodle, aprendido en la primera respuesta
+  autenticada) y al cambiar de cuenta se borra la anterior, así que dos personas en el mismo
+  equipo no pueden leer las notas del otro. `USC_MOODLE_SESSION`/`USC_MOODLE_TOKEN` con otro
+  valor cuentan como otra cuenta. `campus salir` olvida también de quién era la caché, y las
+  entradas del formato anterior se adoptan (no se pierde nada al actualizar). `campus estado`
+  enseña la carpeta de la cuenta en uso, no la raíz.
+- **Entregar sin nadie delante ya no va por posición.** Con `--si`, `--enviar`, `--json` o sin
+  terminal, el número es el `module_id` de Moodle y una posición se rechaza con un mensaje que
+  dice cómo obtener el id (`campus entregar <asignatura> --json`). Una tarea nueva, oculta o
+  renombrada desplaza las posiciones, y entregar en la tarea equivocada no tiene vuelta atrás.
+  Con alguien delante se sigue pudiendo usar el número de la lista.
+- **Carrera entre cerrar sesión y refrescar el token.** Un contador de generación de sesión
+  (`campus_usc_core.session_state`, en un fichero, para que lo vean el CLI, el servidor MCP y el
+  refresco en segundo plano) se mueve en cada entrar/importar/salir. Una respuesta que llega
+  cuando ya no corresponde a la sesión actual se descarta y **no** reescribe su cookie rotada:
+  antes podía resucitar en el equipo una sesión recién cerrada.
+- **`--fresco` es estricto de verdad.** No cae a lo guardado cuando el Campus no responde: sale
+  el error y el código 1. Sin `--fresco` se mantiene lo de siempre (lo último guardado, avisando).
+- **Contrato JSON uniforme, con antigüedad y error.** `--meta` (`CAMPUS_JSON_META=1`) envuelve la
+  respuesta en `{"meta": {…}, "datos": …}` para *todos* los comandos, con `ok`, `strict`,
+  `generated_at` y, por fuente, `age_seconds`, `stale`, `refreshing`, `truncated`, `login_needed` y
+  `error`. `--fresco --json` siempre lo lleva. Sin la bandera, la salida `--json` no cambia.
+- **Paginación explícita.** `contenidos`, `notificaciones` y `mensajes` recorren todas las páginas
+  de Moodle; si una lista no se puede terminar, es un error visible, no una lista a medias. El
+  Cronograma avisa cuando llega al techo de 200 tareas de Moodle, en la pantalla y en `--plano`.
+- **Bloqueos con dueño.** El fichero de bloqueo del refresco se crea con `O_EXCL` (dos procesos no
+  pueden creer que lo tienen), registra `pid`, `host` y un `token`, solo lo libera su dueño y un
+  bloqueo abandonado se toma de forma segura (renombrado atómico) tras 120 s.
+- **Credenciales y limpieza.** El orden entre las fuentes de credenciales (petición, entorno,
+  fichero de token, llavero, fichero privado) está documentado en el README; los errores siguen
+  llevando código y acción, nunca la cookie ni el token; los temporales de un corte de luz se
+  barren a la hora.
+
+### Distribución y pruebas
+
+- **Versiones fijadas y build reproducible.** Nuevo `constraints.txt` con la combinación exacta
+  probada; CI instala con `-c`. Con `SOURCE_DATE_EPOCH`, `ci/comprobar_reproducibilidad.py`
+  comprueba que dos builds de los cuatro paquetes dan el mismo wheel y sdist.
+- **Rendimiento medido en CI.** `benchmarks/rutas_calientes.py` mide las rutas calientes con
+  presupuesto y comparación contra la implementación anterior; el job `rendimiento` falla si hay
+  regresión.
+- **CI ampliada** (linux/windows/macOS × Python 3.11/3.14): lint (ahora también `ci` y
+  `benchmarks`), las tres suites, build de los paquetes, banco de pruebas y reproducibilidad.
+- **Pruebas de regresión** nuevas para cada corrección: `tests/test_cache_identity.py`,
+  `tests/test_fresco_estricto.py`, `tests/test_paginacion.py`,
+  `tests/test_dependencias_fijadas.py` y `mcp/tests/test_session_generation.py`.
+
+
 - **Salida compacta para agentes de IA.** Nuevo `--plano` (o `CAMPUS_PLANO=1`; `--no-plano` lo
   quita): una línea por dato con tabuladores, sin colores, rayas ni cabeceras, con los números
   que usan `entregar`, `notificaciones` y `avisos`. Está en `entregas`, `pendientes`, `inicio`,
