@@ -200,8 +200,10 @@ La decisión la calcula `auditoria.cli criterios()`, no la prosa. Hoy sale **no-
 
 ## 9. Lo que esta auditoría **no** ha verificado
 
-- **Windows y Linux en CI**: el workflow `rust-audit.yml` los ejecuta, pero esta sesión sólo
-  tenía macOS. Los números de §6 son de una máquina.
+- **Windows y Linux**: `rust-audit.yml` los ejecuta y la matriz reveló tres defectos que en
+  macOS no se ven —`import resource`, el `socketpair` de `asyncio` contado como conexión real,
+  y una ruta POSIX en una prueba—; los tres están corregidos y verificados en CI. Los números
+  de §6, en cambio, son de una sola máquina macOS: no se extrapolan a los otros dos sistemas.
 - **La USC de verdad**: ni una petición real, ni una credencial, ni un llavero, ni un perfil de
   navegador. Todo el Campus es sintético y está declarado.
 - **Los efectos del piloto**: no observables (§2). La paridad de peticiones al webservice queda

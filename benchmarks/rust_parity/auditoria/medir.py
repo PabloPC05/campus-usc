@@ -260,9 +260,14 @@ def resumen_legible(documento: dict[str, Any]) -> str:
     filas = [documento["oraculo"]]
     if documento.get("piloto_medido"):
         filas.append(documento["piloto_medido"])
+
+    def _mb(valor: float | None) -> str:
+        # Sin `ps` no hay memoria que citar: «—» no es 0,0 MB, y confundirlos sería peor.
+        return f"{valor / 1024:6.1f} MB" if valor else f"{'—':>6s}"
+
     cabecera = (
-        f"{'lado':24s} {'arranque':>9s} {'RSS':>8s} {'lista':>8s} "
-        f"{'herram.':>8s} {'20 llam.':>9s} {'pico':>8s}"
+        f"{'lado':24s} {'arranque':>9s} {'RSS':>9s} {'lista':>8s} "
+        f"{'herram.':>8s} {'20 llam.':>9s} {'pico':>9s}"
     )
     lineas = [cabecera]
     for fila in filas:
@@ -270,11 +275,11 @@ def resumen_legible(documento: dict[str, Any]) -> str:
         lineas.append(
             f"{fila['lado']:24s} "
             f"{fila['arranque_ms']:>7.0f} ms "
-            f"{(fila['rss_reposo_kb'] or 0) / 1024:>6.1f} MB "
+            f"{_mb(fila['rss_reposo_kb']):>9s} "
             f"{fila['latencia_lista_mediana_ms']:>6.2f} ms "
             f"{fila['latencia_mediana_ms']:>6.2f} ms "
             f"{carga['total_ms']:>7.0f} ms "
-            f"{(carga['rss_pico_kb'] or 0) / 1024:>6.1f} MB"
+            f"{_mb(carga['rss_pico_kb']):>9s}"
         )
     return "\n".join(lineas)
 

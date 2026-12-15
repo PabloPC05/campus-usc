@@ -110,6 +110,21 @@ def test_el_paso_de_importaciones_no_toca_resource_en_windows() -> None:
     assert 'errors="replace"' in fuente
 
 
+def test_una_conexion_de_loopback_no_cuenta_como_red() -> None:
+    """Windows hace el autotubo de `asyncio` con un socketpair TCP a 127.0.0.1.
+
+    Sin este filtro, el informe diría «una conexión real» en cada arranque de Windows y el
+    trabajo saldría rojo por un falso positivo, no por una fuga de red.
+    """
+
+    modulo = _banco()
+    assert modulo.conexion_externa(("127.0.0.1", 59672)) is None  # type: ignore[attr-defined]
+    assert modulo.conexion_externa(("::1", 59672, 0, 0)) is None  # type: ignore[attr-defined]
+    assert modulo.conexion_externa(("localhost", 8080)) is None  # type: ignore[attr-defined]
+    assert modulo.conexion_externa(("cv.usc.es", 443)) == "cv.usc.es:443"  # type: ignore[attr-defined]
+    assert modulo.conexion_externa("no-es-tupla") is None  # type: ignore[attr-defined]
+
+
 def test_la_sonda_de_importaciones_mide_algo() -> None:
     completado = subprocess.run(
         [sys.executable, "benchmarks/mcp_proceso.py", "--solo-importaciones", "1", "--json"],

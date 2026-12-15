@@ -45,6 +45,10 @@ línea de fondo:
 - Y todas las llamadas a `subprocess.run(text=True)` llevan `encoding="utf-8"`:
   `text=True` decodifica con cp1252 en Windows y es la misma clase de fallo que ya apareció en
   #34.
+- Y el registro de «conexiones reales» ignora **loopback**: en Windows, `asyncio` hace su
+  autotubo con un `socketpair` que por debajo es una conexión TCP a `127.0.0.1`, así que el
+  banco se denunciaba a sí mismo (`FUERA DE LÍMITE: conexiones reales: [('127.0.0.1', …)]`) en
+  cada arranque. Es el mismo falso positivo que #34 ya documentó para `asyncio`.
 
 Verificación local (macOS):
 

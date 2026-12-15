@@ -346,6 +346,29 @@ def _texto(resultado: dict[str, Any]) -> Any:
 # --------------------------------------------------------------------------------------
 
 
+#: Direcciones que no son «salir a la red»: el propio equipo y el autotubo de `asyncio`.
+LOOPBACK = frozenset({"127.0.0.1", "::1", "localhost"})
+
+
+def conexion_externa(direccion: Any) -> str | None:
+    """La dirección, si es una conexión **fuera** de loopback; `None` si es local.
+
+    El banco quiere demostrar que el servidor no abre red. Contar cualquier socket no vale:
+    en Windows, `asyncio` implementa su autotubo con un `socketpair` que por debajo es una
+    conexión TCP a 127.0.0.1, y sin este filtro el informe diría «una conexión real» en cada
+    arranque de Windows. Es el mismo falso positivo que #34 documentó para `asyncio` en las
+    pruebas del prototipo modular.
+    """
+
+    if not isinstance(direccion, tuple) or not direccion:
+        return None
+    host = str(direccion[0])
+    if host in LOOPBACK:
+        return None
+    puerto = direccion[1] if len(direccion) > 1 else ""
+    return f"{host}:{puerto}"
+
+
 def _tabla_procesos() -> dict[int, tuple[int, int, float]]:
     """pid -> (ppid, RSS en kB, CPU acumulada en segundos). POSIX vía `ps`."""
 
@@ -626,7 +649,9 @@ def _servidor() -> int:  # pragma: no cover - se ejecuta en el proceso hijo
 
         def conectar_registrando(socket_: Any, direccion: Any) -> Any:
             if socket_.family in (socket.AF_INET, socket.AF_INET6):
-                conexiones.append(str(direccion))
+                externa = conexion_externa(direccion)
+                if externa is not None:
+                    conexiones.append(externa)
             return conectar_original(socket_, direccion)
 
         socket.socket.connect = conectar_registrando  # type: ignore[method-assign]
