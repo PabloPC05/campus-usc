@@ -8,8 +8,14 @@
 //!
 //! Este fichero añade esa mitad, y nada más: escanea el código fuente y no construye, lee, escribe
 //! ni borra ninguna entrada de ningún llavero. No hay `get`, ni `set`, ni `delete`, ni una llamada a
-//! `keyring` en todo el fichero. Si mañana una prueba inline construye el llavero nativo, esto falla
-//! antes de que esa prueba llegue a ejecutarse contra el almacén de quien lanza `cargo test`.
+//! `keyring` en todo el fichero.
+//!
+//! Qué es y qué no es: cada fichero de `tests/` es un binario de prueba distinto y `cargo test` los
+//! ejecuta en paralelo, sin orden garantizado. Esto es **detección**, no prevención: si alguien
+//! escribe una prueba inline que construya el llavero nativo, este escaneo lo denuncia en la misma
+//! tanda, no impide que esa prueba corra. La prevención de verdad es
+//! `LlaveroSistema::nuevo_de_prueba()`, que devuelve `None` cuando hay backend nativo; esto solo
+//! cierra el hueco de que nadie la usara.
 //!
 //! Ver `docs/AUDITORIA-VERTICAL-LECTURA.md`, hallazgo H-3.
 
@@ -26,6 +32,9 @@ const PROHIBIDO: [&str; 2] = [
     concat!("LlaveroSistema::", "nuevo()"),
     concat!("Almacen::", "desde_entorno()"),
 ];
+
+/// La firma que documenta H-4, tal y como está hoy en `almacen.rs`.
+const FIRMA_CON_LLAVERO: &str = "pub fn con_llavero(llavero: Arc<dyn Llavero>) -> Self";
 
 /// Los `src/` de todos los crates del workspace.
 fn raices_de_src() -> Vec<PathBuf> {
@@ -63,14 +72,15 @@ fn ficheros_rust(directorio: &Path, salida: &mut Vec<PathBuf>) {
 
 /// Las líneas de un fichero que están dentro de un módulo `#[cfg(test)]`, con su número.
 ///
-/// Es un escaneo de texto, no un análisis sintáctico: desde el primer `#[cfg(test)]` hasta el final
-/// del fichero. Basta para lo que se busca —una prueba inline no puede estar *antes* de su marca— y
-/// falla del lado seguro: si alguien parte el módulo, se miran más líneas, no menos.
+/// Es un escaneo de texto, no un análisis sintáctico: desde la primera marca hasta el final del
+/// fichero. La marca se busca al principio de la línea, no como línea exacta, para no saltarse un
+/// `#[cfg(test)] mod tests {` escrito en una sola línea. Falla del lado seguro: si alguien parte el
+/// módulo o pone una marca antes, se miran más líneas, no menos.
 fn lineas_de_prueba(texto: &str) -> Vec<(usize, &str)> {
     let Some((indice, _)) = texto
         .lines()
         .enumerate()
-        .find(|(_, linea)| linea.trim() == "#[cfg(test)]")
+        .find(|(_, linea)| linea.trim_start().starts_with("#[cfg(test)]"))
     else {
         return Vec::new();
     };
@@ -144,7 +154,9 @@ fn ninguna_prueba_inline_de_src_construye_el_llavero_nativo() {
 ///
 /// Esta prueba no ejecuta nada del llavero: comprueba el texto de `almacen.rs` y falla si el
 /// constructor deja de delegar (lo que sería el arreglo) para que alguien actualice este hallazgo a
-/// propósito en vez de que la nota se quede obsoleta.
+/// propósito en vez de que la nota se quede obsoleta. Mira la firma y, justo detrás, la delegación,
+/// en dos comprobaciones sueltas: partir los argumentos en varias líneas no la rompe, cambiar el
+/// comportamiento sí.
 #[test]
 fn con_llavero_hereda_el_entorno_y_se_sabe() {
     let almacen = raices_de_src()
@@ -154,10 +166,19 @@ fn con_llavero_hereda_el_entorno_y_se_sabe() {
         .expect("campus-auth/src/almacen.rs tiene que existir");
     let texto = fs::read_to_string(&almacen).expect("el fuente se puede leer");
     let normalizado: String = texto.split_whitespace().collect::<Vec<_>>().join(" ");
+    let Some(desde) = normalizado.find(FIRMA_CON_LLAVERO) else {
+        panic!(
+            "con_llavero ya no tiene la firma que documenta H-4: si el constructor cambió, \
+             actualiza el hallazgo y esta prueba a propósito"
+        );
+    };
+    // El cuerpo empieza justo después de la firma; si en vez de delegar recibiera la política y la
+    // ruta, aquí no habría `..Self::desde_entorno()` y eso es exactamente lo que se quiere saber.
+    let cuerpo: String = normalizado[desde..].chars().take(240).collect();
     assert!(
-        normalizado.contains("pub fn con_llavero(llavero: Arc<dyn Llavero>) -> Self { Self { llavero, ..Self::desde_entorno() } }"),
+        cuerpo.contains("..Self::desde_entorno()"),
         "con_llavero ya no delega en desde_entorno(): si se separó el entorno del llavero, el \
-         hallazgo H-3 está cerrado y esta prueba y su nota en docs/AUDITORIA-VERTICAL-LECTURA.md \
-         hay que quitarlas a propósito"
+         hallazgo H-4 está cerrado y esta prueba y su nota en docs/AUDITORIA-VERTICAL-LECTURA.md \
+         hay que quitarlas a propósito. Cuerpo leído: {cuerpo}"
     );
 }

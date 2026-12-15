@@ -161,11 +161,12 @@ fn el_curso_declarado_se_lee_y_el_transporte_recibe_ese_curso() {
         "una lectura de una asignatura no puede pedir el catálogo ni la matrícula: {:?}",
         espia.funciones()
     );
-    // Y no hay efecto: la respuesta dice que no se ha descargado nada.
-    assert_eq!(
-        respuesta.valor.get("downloaded"),
-        Some(&json!(false)),
-        "{}",
+    // Que no haya efecto no se puede medir en `downloaded: false`: el motor lo escribe siempre, así
+    // que esa aserción no podría fallar. Lo que sí se mide es que la lectura devolvió el contenido
+    // del espía y que la única función pedida fue la de lectura.
+    assert!(
+        respuesta.texto.contains("Material sintético"),
+        "la lectura no devolvió el módulo del espía: {}",
         respuesta.texto
     );
 }
@@ -265,7 +266,6 @@ fn la_ruta_global_se_para_antes_de_red() {
         "la ruta global no debió preguntar nada: {:?}",
         espia.llamadas()
     );
-    assert!(!espia.leyo_matricula());
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -375,15 +375,17 @@ fn el_metadato_ambiguo_o_ausente_aborta_en_vez_de_elegir() {
 #[test]
 fn sin_credencial_el_error_de_sesion_es_el_del_oraculo() {
     let transporte = SinCredencial::nuevo();
+    let alcance = alcance_de_validacion();
     let registro = Registro::del_piloto();
     let contexto = Contexto {
         transporte: &transporte,
         ahora: 0,
-        alcance: None,
+        alcance: Some(&alcance),
     };
 
-    // `auth_status` es de las que no dependen de un curso, así que la guarda la deja pasar y lo que
-    // se mide es el transporte cerrado: el texto es el del oráculo, y no hay datos.
+    // `auth_status` está en `SIN_CURSO`, así que aquí la guarda **sí** se aplica y la deja pasar:
+    // esta llamada mide las dos cosas, que la clasificación no para una lectura de cuenta y que el
+    // transporte cerrado contesta el error de sesión del oráculo.
     let error = registro
         .invocar(
             &Pedido {

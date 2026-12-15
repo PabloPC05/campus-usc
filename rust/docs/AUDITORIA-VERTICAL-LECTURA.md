@@ -141,10 +141,18 @@ vertical debe rechazar.
 «donde el adaptador nativo tiene que existir para el binario». Correcto para producción, pero hay
 **74** ficheros con un módulo `#[cfg(test)]` dentro de `src/`, y esos también son pruebas.
 
-Estado real, verificado: **ninguno** de los 74 construye el llavero nativo (`grep` sobre `src/`
-completo). No hay incidente; hay un hueco de cobertura. Se cierra con
-`crates/campus-auth/tests/llavero_sin_contacto.rs`, que escanea solo las líneas posteriores al
-primer `#[cfg(test)]` de cada fichero y no construye, lee ni escribe nada del llavero.
+Estado real, verificado: **ninguno de los módulos `#[cfg(test)]` de esos 74 ficheros** construye el
+llavero nativo. Dicho con precisión, porque el matiz importa: un `grep` sobre `src/` **entero** sí
+devuelve dos apariciones, `almacen.rs:425` y `sesion.rs:743`, y las dos son producción legítima
+dentro de `desde_entorno()`. Lo que no hay es ninguna dentro de un módulo de prueba. No hay
+incidente; hay un hueco de cobertura. Se cierra con
+`crates/campus-auth/tests/llavero_sin_contacto.rs`, que escanea solo las líneas posteriores a la
+primera marca `#[cfg(test)]` de cada fichero y no construye, lee ni escribe nada del llavero.
+
+Ese escaneo es **detección, no prevención**: cada fichero de `tests/` es un binario distinto y
+`cargo test` los corre en paralelo, así que el escaneo denuncia en la misma tanda pero no impide que
+otra prueba construya el llavero. La prevención es `LlaveroSistema::nuevo_de_prueba()`, que devuelve
+`None` con backend nativo; esto solo cierra el hueco de que nadie la usara.
 
 ### H-4 · bajo · `Almacen::con_llavero` hereda el entorno en vez de sustituirlo
 
