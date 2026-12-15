@@ -4,6 +4,17 @@
 
 Primera versión, separada de mcp-usc en su propio repositorio.
 
+- **`campus descargar`: simulación, novedades y carpetas.** El manifiesto de cada carpeta pasa a
+  apuntar el id del material, su nombre, tamaño, fecha y SHA-256, así que ahora distingue lo nuevo,
+  lo que sigue igual, lo que desapareció de la carpeta y lo que has editado tú. Lo editado no se
+  sobrescribe sin `--forzar` (antes `--forzar` duplicaba el archivo: ahora lo reemplaza en su sitio).
+  Nuevos `--simular` (enseña el plan sin escribir ni abrir actividades), `--solo-nuevos`,
+  `--actualizados` (tamaño distinto según el Campus), `--destino` (alias de `--carpeta`),
+  `--sin-secciones` y `--todos`. Al terminar informa de descargados, ya estaban, sin tocar y
+  fallidos, con una línea por archivo en `--plano`. Cada archivo se escribe aparte y se mueve a su
+  sitio al terminar; nunca se escribe fuera de la carpeta ni a través de un enlace simbólico, y las
+  descargas directas van como mucho de cuatro en cuatro. El servidor MCP no cambia.
+
 - **Salida compacta para agentes de IA.** Nuevo `--plano` (o `CAMPUS_PLANO=1`; `--no-plano` lo
   quita): una línea por dato con tabuladores, sin colores, rayas ni cabeceras, con los números
   que usan `entregar`, `notificaciones` y `avisos`. Está en `entregas`, `pendientes`, `inicio`,
