@@ -96,9 +96,12 @@ const SIMULATE_GRADE: &str = include_str!("../../../fixtures/protocol/tools/simu
 static MANIFIESTO: &str = include_str!("../../../fixtures/golden/tools_manifest.json");
 
 /// Las entradas de `tools/list` del binario del piloto, en el orden del oráculo.
+///
+/// Son las cuatro de [`HERRAMIENTAS_ANUNCIADAS`] y **solo** esas: quien anuncia es el binario, y el
+/// binario del piloto lleva un transporte sintético que no sabe contestar las demás.
 static ANUNCIADAS: LazyLock<Vec<Value>> = LazyLock::new(|| {
     let todas = herramientas_implementadas();
-    let anunciadas: Vec<Value> = HERRAMIENTAS_ANUNCIADAS
+    HERRAMIENTAS_ANUNCIADAS
         .iter()
         .map(|nombre| {
             todas
@@ -107,8 +110,7 @@ static ANUNCIADAS: LazyLock<Vec<Value>> = LazyLock::new(|| {
                 .cloned()
                 .unwrap_or_else(|| panic!("{nombre} no está entre las implementadas"))
         })
-        .collect();
-    anunciadas
+        .collect()
 });
 
 /// Todas las entradas implementadas, en el orden del oráculo.
@@ -171,9 +173,34 @@ pub fn manifiesto() -> &'static [Value] {
 }
 
 /// Las entradas de `tools/list` que anuncia el binario del piloto, en el orden del oráculo.
+///
+/// Es la función **pura**: no mira el entorno, para que una prueba no dependa de cómo esté la
+/// máquina. Quien quiera el catálogo con el módulo de correo encendido usa [`herramientas_con`] o,
+/// si es el binario, [`herramientas_por_entorno`].
 #[must_use]
 pub fn herramientas() -> &'static [Value] {
     &ANUNCIADAS
+}
+
+/// Las entradas de `tools/list` mirando los interruptores del entorno.
+///
+/// Es lo que llama el binario. Con el módulo de correo apagado —lo normal— son las cuatro de
+/// siempre; con `CAMPUS_USC_RS_CORREO=1`, el crate de correo añade **una** herramienta de estado que
+/// dice lo que hay y lo que falta, y ninguna de lectura, porque el permiso no está demostrado.
+#[must_use]
+pub fn herramientas_por_entorno() -> Vec<Value> {
+    herramientas_con(campus_mail::capacidad::activa())
+}
+
+/// Las entradas de `tools/list` con el módulo de correo encendido o apagado, sin mirar el entorno.
+///
+/// Existe para poder probar las dos ramas sin variable de entorno: en Rust 2024 escribir el entorno
+/// de un proceso de prueba no es algo que este workspace permita.
+#[must_use]
+pub fn herramientas_con(correo_activo: bool) -> Vec<Value> {
+    let mut anunciadas: Vec<Value> = herramientas().to_vec();
+    anunciadas.extend(campus_mail::capacidad::herramientas_con(correo_activo));
+    anunciadas
 }
 
 /// Las entradas de `tools/list` de todo lo implementado, en el orden del oráculo.

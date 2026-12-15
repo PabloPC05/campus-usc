@@ -3,7 +3,7 @@
 # Qué se comprueba y por qué:
 #   fmt        — el formato no se discute en la revisión.
 #   clippy     — con -D warnings, incluidos los lints pedantic del workspace.
-#   test       — 18 pruebas: paridad contra los dorados del oráculo, protocolo por stdio y dominio.
+#   test       — 124 pruebas: paridad contra los dorados del oráculo, protocolo por stdio, dominio y correo.
 #   build      — release con --locked, para que lo que se mide sea lo que se compila.
 #   dependencias — el árbol normal puede tener cliente HTTP (reqwest/hyper/rustls) pero no la
 #                  pila TLS del sistema (openssl, native-tls): el binario sigue siendo portátil.

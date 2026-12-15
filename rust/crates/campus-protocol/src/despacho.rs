@@ -85,8 +85,11 @@ pub fn invocar(
     transporte: &dyn TransporteCampus,
     ahora: i64,
 ) -> Result<Respuesta, ErrorInvocacion> {
+    // Una sola tabla para anunciar y para despachar. `por_entorno` añade la herramienta
+    // opt-in del correo cuando su interruptor está encendido; apagada, son las mismas de
+    // siempre y su nombre no existe para el cliente.
     static REGISTRO: std::sync::LazyLock<crate::registro::Registro> =
-        std::sync::LazyLock::new(crate::registro::Registro::del_piloto);
+        std::sync::LazyLock::new(crate::registro::Registro::por_entorno);
     let contexto = crate::registro::Contexto { transporte, ahora };
     REGISTRO.invocar(pedido, &contexto)
 }

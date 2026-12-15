@@ -1,0 +1,20 @@
+{
+  "origen": "desktop/outlook-usc (#39)",
+  "rama": "desktop/outlook-usc",
+  "commit": "2c1ca5a37204de4f71df1a48cf71bdc2031d80da",
+  "ficheros": {
+    "core/src/campus_usc_core/correo/contrato.py": "ea261ba0556205e661f37e4bd347466c923b33c9bd9bda347dc171d96a6699dd",
+    "docs/correo/fixtures/correo_sintetico.json": "fb0bfbb5876325c70c131835bc9a6feb12bf419697d9974104b3cc4088992277"
+  },
+  "sha1_de_las_copias": {
+    "core/src/campus_usc_core/correo/contrato.py": "c608220545010341fc13ff7edfd2d49acaa87db3",
+    "docs/correo/fixtures/correo_sintetico.json": "cde9ac0f85f27df27478728912d04534b7e94822"
+  },
+  "comando": "python3 rust/tools/correo-paridad/make_golden.py",
+  "avisos": [
+    "El contrato y las fixtures son de este repositorio (MIT): se copian como datos.",
+    "El motor privado de Pablo no se ha copiado: no declara licencia.",
+    "Ningún caso contiene un buzón real: el dominio .test lo garantiza."
+  ],
+  "casos": 94
+}

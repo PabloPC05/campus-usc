@@ -58,9 +58,6 @@ pub mod secreto;
 pub mod servicio;
 pub mod sesion;
 pub mod sintetico;
-pub mod servicio;
-pub mod sesion;
-pub mod sintetico;
 
 use serde_json::Value;
 

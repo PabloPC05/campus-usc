@@ -17,6 +17,6 @@ pub mod registro;
 pub use despacho::{ErrorInvocacion, Pedido, Respuesta, invocar};
 pub use herramientas::{
     HERRAMIENTAS_ANUNCIADAS, HERRAMIENTAS_IMPLEMENTADAS, herramienta, herramientas,
-    herramientas_implementadas,
+    herramientas_con, herramientas_implementadas, herramientas_por_entorno, manifiesto,
 };
 pub use registro::{Contexto, ErrorRegistro, Herramienta, Registro};

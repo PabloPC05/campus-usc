@@ -99,7 +99,7 @@ fn manifiesto() -> ExitCode {
             "transport": "stdio",
             "source": "synthetic",
         },
-        "tools": campus_protocol::herramientas(),
+        "tools": campus_protocol::herramientas_por_entorno(),
     });
     match serde_json::to_string_pretty(&documento) {
         Ok(texto) => {

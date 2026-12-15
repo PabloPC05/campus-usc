@@ -44,6 +44,12 @@ pub enum ClaseFallo {
     SinSesion,
     /// El Campus no expone esa función: nada salió de aquí.
     NoDisponible,
+    /// Lo rechazó la política local antes de construir la petición: nada salió de aquí.
+    ///
+    /// No es [`ClaseFallo::SinSesion`] —reconectar no lo arregla— ni
+    /// [`ClaseFallo::NoDisponible`] —el Campus no tiene la culpa—, y desde luego no es
+    /// [`ClaseFallo::Incierto`]: la petición no llegó a existir.
+    Rechazado,
     /// Se pudo enviar y no hay respuesta que valga: no se sabe si ocurrió.
     Incierto,
 }
@@ -175,6 +181,44 @@ fn traducir(error: TransporteError) -> FalloProveedor {
             "Moodle no devolvió una identidad válida.",
         ),
         TransporteError::Protocolo(detalle) => FalloProveedor::nuevo(ClaseFallo::Incierto, detalle),
+        // La política de destinos rechaza la URL **antes** de construir la petición: nada salió de
+        // aquí, y por eso el token se puede volver a usar sin miedo a duplicar el efecto.
+        TransporteError::DestinoNoPermitido => FalloProveedor::nuevo(
+            ClaseFallo::Rechazado,
+            "La URL del Campus no pasa la política de destinos: no se envió nada.",
+        ),
+        TransporteError::CredencialRechazada => FalloProveedor::nuevo(
+            ClaseFallo::SinSesion,
+            "La credencial del Campus Virtual no es válida o ha caducado. Ejecuta de nuevo \
+             `mcp-usc login` o configura un token válido.",
+        ),
+        TransporteError::SesionCaducada => FalloProveedor::nuevo(
+            ClaseFallo::SinSesion,
+            "La sesión del Campus Virtual ha caducado. Ejecuta `mcp-usc login`.",
+        ),
+        // Un `401`/`403` es sesión, no red. Cualquier otro estado llegó después de enviar la
+        // escritura, así que el efecto es incierto y no se reintenta.
+        TransporteError::Http { estado } => match estado {
+            401 | 403 => FalloProveedor::nuevo(
+                ClaseFallo::SinSesion,
+                "La sesión del Campus Virtual ha caducado. Ejecuta `mcp-usc login`.",
+            ),
+            _ => FalloProveedor::nuevo(
+                ClaseFallo::Incierto,
+                format!("El Campus Virtual devolvió un error HTTP {estado}."),
+            ),
+        },
+        TransporteError::Red => FalloProveedor::nuevo(
+            ClaseFallo::Incierto,
+            "No se pudo conectar por HTTP con el Campus Virtual.",
+        ),
+        TransporteError::RespuestaDemasiadoGrande => FalloProveedor::nuevo(
+            ClaseFallo::Incierto,
+            "La respuesta supera el límite de bytes configurado.",
+        ),
+        TransporteError::Configuracion(detalle) => {
+            FalloProveedor::nuevo(ClaseFallo::Rechazado, detalle)
+        }
     }
 }
 

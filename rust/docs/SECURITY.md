@@ -15,12 +15,20 @@ ni acceder a su cuenta.**
 | Saltarse MFA | no hay flujo de autenticación: el transporte ni siquiera tiene forma de pedir un token |
 | Abrir navegador o ventana | no hay toolkit gráfico en el árbol |
 | Arrancar un daemon o un servidor de red | `serve` vive mientras viva stdin; no hay `bind`, ni hilos de fondo, ni temporizadores |
-| Tocar correo real | no hay cliente de correo ni de mensajería |
+| Tocar correo real | `campus-mail` trae el contrato y los adaptadores, pero **no** un cliente de red: solo los traits `ConexionHttp` y `CanalImap`; sin token real, sin OAuth y sin ruta a un buzón |
 
 Verificación estructural, no promesa: el perfil release del workspace fija `panic = "abort"` y
 `strip = "symbols"`, y las dependencias directas del binario son `rmcp`, `tokio`, `serde_json`,
 `rust_decimal`, `unicode-normalization`, `caseless` y `thiserror`. La CI falla si ese árbol gana
 `reqwest`, `hyper`, `openssl`, `native-tls` o `rustls`, y no hay ninguna otra ruta de red.
+
+El crate de correo merece una línea aparte porque su nombre engaña: `campus-mail` **no lee correo**.
+Lo que hay es el contrato de datos de `#39` portado, dos adaptadores que hablan con un buzón sintético
+y un HTTP de bucle local, el saneado del contenido no confiable y un registro opt-in que, encendido,
+publica `correo_motor_estado` con `lectura_disponible: false`. No pide tokens, no abre navegadores, no
+toca el llavero y no guarda nada en disco salvo un adjunto que se pida explícitamente. Las pruebas de
+bucle local usan `std::net` contra `127.0.0.1`: es sintético y solo en pruebas, y hay una que
+comprueba que en reposo no se abre ninguna conexión. Ver `docs/CORREO-MOTOR.md`.
 
 Matiz que conviene decir entero: `tokio` compila su módulo `net` porque el SDK lo usa para reabrir
 las tuberías de stdin/stdout en Linux; compilar ese módulo no abre nada. El servidor no llama a

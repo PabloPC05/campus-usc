@@ -94,6 +94,22 @@ impl Registro {
         registro
     }
 
+    /// El registro del binario: lo del piloto más la herramienta opt-in del correo.
+    ///
+    /// El interruptor se lee **una vez** por proceso, que es lo que hace el `LazyLock` de
+    /// [`crate::despacho::invocar`]: un catálogo que cambia a mitad de sesión no es un catálogo.
+    /// Apagado —lo normal— esto es exactamente [`Registro::del_piloto`].
+    #[must_use]
+    pub fn por_entorno() -> Self {
+        let mut registro = Self::del_piloto();
+        if campus_mail::capacidad::activa() {
+            registro
+                .anadir(Box::new(CorreoEstado))
+                .unwrap_or_else(|error| panic!("el registro del binario está mal: {error}"));
+        }
+        registro
+    }
+
     /// Añade una herramienta.
     ///
     /// # Errors
@@ -206,6 +222,43 @@ impl Registro {
             self.anadir(herramienta)
                 .unwrap_or_else(|error| panic!("el registro del piloto está mal: {error}"));
         }
+    }
+}
+
+/// La herramienta de estado del motor de correo, como miembro del registro.
+///
+/// El catálogo y la ejecución los pone `campus-mail`: aquí solo se traduce su contrato al trait
+/// [`Herramienta`], para que el correo entre por la misma puerta que todo lo demás y no por un
+/// `if` al principio del despacho.
+#[derive(Debug, Clone, Copy)]
+struct CorreoEstado;
+
+impl Herramienta for CorreoEstado {
+    fn nombre(&self) -> &'static str {
+        campus_mail::capacidad::HERRAMIENTA
+    }
+
+    fn entrada(&self) -> &'static Value {
+        static ENTRADA: std::sync::LazyLock<Value> = std::sync::LazyLock::new(|| {
+            campus_mail::capacidad::herramientas_con(true)
+                .into_iter()
+                .next()
+                .unwrap_or_else(|| {
+                    panic!("el crate de correo no publica la herramienta que dice publicar")
+                })
+        });
+        &ENTRADA
+    }
+
+    fn invocar(&self, argumentos: &Value, _contexto: &Contexto<'_>) -> Result<Value, String> {
+        campus_mail::capacidad::despachar_con(true, self.nombre(), argumentos).unwrap_or_else(
+            || {
+                Err(format!(
+                    "{} no está publicada por el módulo de correo",
+                    self.nombre()
+                ))
+            },
+        )
     }
 }
 
