@@ -1,4 +1,5 @@
-"""RFC 5545 (iCalendar) text: the file `campus calendario --ics` writes.
+"""RFC 5545 (iCalendar) text: the file `campus calendario --ics` writes, and the tool
+``export_calendar_ics`` returns.
 
 Only the standard library, and deliberately no ``zoneinfo``: reading Europe/Madrid from the
 system's zone database needs the ``tzdata`` package on Windows, which would be a dependency
@@ -11,8 +12,9 @@ The text follows the RFC where clients are unforgiving: CRLF after every line, l
 at 75 octets and never inside a UTF-8 sequence, TEXT values escaped, and nothing that comes
 from the Campus (a teacher's title) able to start a new property or a new component.
 
-This module knows nothing about Moodle: the screens build :class:`Event` objects and
-:func:`calendar` lays them out.
+Nothing here knows about Moodle or about screens: the surfaces build :class:`Event` objects —
+:func:`delivery_events` does it for the Campus's own deadlines — and :func:`calendar` lays them
+out. That is what keeps the CLI and the MCP server writing the same calendar.
 """
 
 from __future__ import annotations
@@ -24,6 +26,9 @@ from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
+from .campus_text import course_title, fold
+from .domain import MADRID
+
 ZONE = "Europe/Madrid"
 PRODID = "-//campus-usc//campus calendario//ES"
 MAX_LINE = 75  # octets per line, the line break excluded (RFC 5545 §3.1)
@@ -32,6 +37,12 @@ MAX_TEXT = 900  # a summary is a line in a calendar, not a document
 _CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 _URI = re.compile(r"^https?://[^\s\x00-\x1f\x7f]+$", re.IGNORECASE)
 _KIND = re.compile(r"[^a-z0-9]+")
+# Moodle names a deadline «Práctica 4 (Grupo 3)» or «Práctica 4 está pendiente»: the second
+# half is a state, not part of the name.
+_DUE_SUFFIX = re.compile(
+    r"\s+(?:pendente de entrega|está pendiente|is due|vence|debe entregarse|péchase|closes)$",
+    re.IGNORECASE,
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -47,6 +58,76 @@ class Event:
     url: str = ""
     categories: str = ""
     all_day: bool = False  # a day, not a moment: DTSTART;VALUE=DATE
+
+
+# --- reading what the Campus says --------------------------------------------------------
+
+
+def moment(value: Any) -> datetime | None:
+    """``2026-12-01T01:59:00+01:00`` → that instant as Europe/Madrid's wall clock.
+
+    The gateway writes the times with their offset; a naive value is already a wall clock and
+    is left alone. Anything unreadable is ``None``: a calendar with an invented date is worse
+    than a calendar without that event.
+    """
+
+    if not value:
+        return None
+    try:
+        found = datetime.fromisoformat(str(value))
+    except (TypeError, ValueError):
+        return None
+    if found.tzinfo is None:
+        return found
+    return found.astimezone(MADRID).replace(tzinfo=None)
+
+
+def activity_name(item: dict[str, Any]) -> str:
+    """The activity's name without the «está pendiente» Moodle appends to a deadline."""
+
+    return _DUE_SUFFIX.sub("", str(item.get("name") or "")).strip()
+
+
+def delivery_events(
+    items: Iterable[dict[str, Any]] | None, first: date, last: date, *, limit: int = 500
+) -> list[Event]:
+    """The Campus's own events (deadlines, quizzes…) that fall inside ``[first, last]``.
+
+    A moment at midnight is a day, not an hour: it is written all-day instead of inventing a
+    time. Each event keeps Moodle's id as its identity, so moving a deadline updates the event
+    in the calendar instead of duplicating it. ``limit`` stops a runaway list; the caller says
+    when it was hit.
+    """
+
+    found: list[Event] = []
+    for item in items or []:
+        if len(found) >= limit:
+            break
+        if not isinstance(item, dict):
+            continue
+        start = moment(item.get("sort_at") or item.get("starts_at"))
+        if start is None or not first <= start.date() <= last:
+            continue
+        name = activity_name(item)
+        try:
+            seconds = max(0, int(float(item.get("duration_seconds") or 0)))
+        except (TypeError, ValueError):
+            seconds = 0
+        all_day = (start.hour, start.minute, start.second) == (0, 0, 0) and not seconds
+        identity = item.get("event_id") or start.isoformat()
+        found.append(
+            Event(
+                uid=uid("entrega", identity, item.get("course_id") or "", fold(name)),
+                start=start,
+                end=start + timedelta(seconds=seconds) if seconds else None,
+                summary=f"Entrega: {name}",
+                description=course_title(item.get("course_name")) or "",
+                url=str(item.get("url") or ""),
+                categories=course_title(item.get("course_name")) or "",
+                all_day=all_day,
+            )
+        )
+    return found
 
 
 # --- text -------------------------------------------------------------------------------
@@ -274,11 +355,14 @@ __all__ = [
     "PRODID",
     "ZONE",
     "Event",
+    "activity_name",
     "calendar",
     "dedupe",
+    "delivery_events",
     "escape_text",
     "fold_line",
     "merge",
+    "moment",
     "offset_hours",
     "safe_url",
     "switch_hours",

@@ -9,8 +9,7 @@ import re
 from datetime import UTC, datetime
 
 import pytest
-
-from campus_usc import ics
+from campus_usc_core import calendar_ics as ics
 
 CRLF = "\r\n"
 _UNFOLD = re.compile(r"\r\n[ \t]")

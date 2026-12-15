@@ -308,7 +308,7 @@ def test_the_ics_hooks_the_cli_asks_for_are_the_ones_the_module_answers(monkeypa
         assert list(events.parameters) == ["results", "pieces", "start", "end"]
 
         # Y lo que devuelven encaja con lo que el escritor de .ics espera.
-        from campus_usc import ics
+        from campus_usc_core import calendar_ics as ics
 
         found = module.calendar_ics_events({}, ("horario", "examenes"), date.today(), date.today())
         assert isinstance(found, list)
