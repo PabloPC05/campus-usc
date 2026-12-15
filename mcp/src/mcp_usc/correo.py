@@ -105,9 +105,7 @@ def _sesion(alcance: str | None = None) -> SesionCorreo:
     if alcance is not None and alcance.strip():
         elegido = alcance.strip().casefold()
         if elegido not in ALCANCES:
-            raise AjustesInvalidos(
-                f"alcance desconocido: {alcance}. Usa lectura, envio o escritura."
-            )
+            raise AjustesInvalidos(f"alcance desconocido: {alcance}. Usa lectura o envio.")
         ajustes = replace(ajustes, alcance=elegido)
     return SesionCorreo(ajustes)
 
@@ -148,9 +146,9 @@ def _registrar_herramientas(servidor: FastMCP) -> None:
         """Conecta la cuenta universitaria con el permiso delegado mínimo; abre tu navegador.
 
         ``cuenta`` es la dirección que esperas usar y se comprueba: si el navegador entra con otra,
-        no se guarda nada. ``alcance`` es ``lectura`` (por defecto), ``envio`` o ``escritura``, y
-        cada uno se consiente aparte. Esta herramienta no lee ni envía correo: solo deja el acceso
-        guardado en el llavero del sistema.
+        no se guarda nada. ``alcance`` es ``lectura`` (por defecto) o ``envio``, y cada uno se
+        consiente aparte: no se pide permiso para escribir en el buzón. Esta herramienta no lee ni
+        envía correo: solo deja el acceso guardado en el llavero del sistema.
         """
 
         try:

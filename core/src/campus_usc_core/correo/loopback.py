@@ -16,6 +16,7 @@ aplicación nativa; una URL https o un host remoto se rechazan antes de escuchar
 from __future__ import annotations
 
 import queue
+import socket
 import threading
 from dataclasses import dataclass
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -103,7 +104,18 @@ class _Manejador(BaseHTTPRequestHandler):
         self.wfile.write(cuerpo)
 
 
-class _Servidor(HTTPServer):
+class _ServidorV4(HTTPServer):
+    resultado: queue.Queue[RespuestaVuelta]
+
+    def __init__(self, direccion: tuple[str, int], resultado: queue.Queue[RespuestaVuelta]):
+        self.resultado = resultado
+        super().__init__(direccion, _Manejador)
+
+
+class _ServidorV6(HTTPServer):
+    """El mismo servidor, en IPv6. ``localhost`` puede resolver a ``::1`` en Windows y en macOS."""
+
+    address_family = socket.AF_INET6
     resultado: queue.Queue[RespuestaVuelta]
 
     def __init__(self, direccion: tuple[str, int], resultado: queue.Queue[RespuestaVuelta]):
@@ -117,51 +129,81 @@ class _Servidor(HTTPServer):
 
 
 class EscuchaDeVuelta:
-    """Escucha una sola vuelta del navegador en un puerto libre de la interfaz local."""
+    """Escucha una sola vuelta del navegador en un puerto libre de la interfaz local.
+
+    Se escucha en **las dos familias** de la interfaz de bucle local, en el mismo puerto: en macOS y
+    en Windows ``localhost`` resuelve muchas veces primero a ``::1``, y un servidor que solo escucha
+    en IPv4 deja al navegador con «conexión rechazada» y a la herramienta esperando su tiempo
+    máximo. Si el sistema no tiene IPv6, se sigue solo con IPv4.
+    """
 
     def __init__(self, host: str = "localhost") -> None:
         if host not in ("localhost", "127.0.0.1"):
             raise VueltaInvalida("La vuelta del navegador solo puede escuchar en local")
         self.host = host
-        self._servidor: _Servidor | None = None
-        self._hilo: threading.Thread | None = None
+        self._servidores: list[HTTPServer] = []
+        self._hilos: list[threading.Thread] = []
+        self._resultado: queue.Queue[RespuestaVuelta] = queue.Queue()
+        self._puerto = 0
 
     def __enter__(self) -> EscuchaDeVuelta:
-        direccion = "127.0.0.1"
-        self._servidor = _Servidor((direccion, 0), queue.Queue(maxsize=1))
-        self._hilo = threading.Thread(
-            target=self._servidor.serve_forever, name="correo-vuelta", daemon=True
-        )
-        self._hilo.start()
+        # La cola no tiene tope: un `put` bloqueado dejaría el hilo del servidor sin volver y el
+        # cierre esperaría para siempre. Las peticiones de más se descartan al cerrar.
+        primero = _ServidorV4(("127.0.0.1", 0), self._resultado)
+        self._servidores.append(primero)
+        self._puerto = int(primero.server_address[1])
+        try:
+            segundo = _ServidorV6(("::1", self._puerto), self._resultado)
+        except OSError:
+            segundo = None  # sin IPv6 utilizable en este equipo
+        if segundo is not None:
+            self._servidores.append(segundo)
+        for servidor in self._servidores:
+            hilo = threading.Thread(
+                target=servidor.serve_forever, name="correo-vuelta", daemon=True
+            )
+            hilo.start()
+            self._hilos.append(hilo)
         return self
 
     def __exit__(self, *excepcion: object) -> None:
         self.cerrar()
 
     @property
-    def redirect_uri(self) -> str:
-        if self._servidor is None:
+    def puerto(self) -> int:
+        if not self._servidores:
             raise VueltaInvalida("La escucha no está abierta")
-        puerto = self._servidor.server_address[1]
-        return f"http://{self.host}:{puerto}"
+        return self._puerto
+
+    @property
+    def direcciones(self) -> tuple[str, ...]:
+        """Dónde escucha de verdad, para que una prueba pueda comprobarlo y no solo leer la URI."""
+
+        return tuple(str(servidor.server_address[0]) for servidor in self._servidores)
+
+    @property
+    def redirect_uri(self) -> str:
+        if not self._servidores:
+            raise VueltaInvalida("La escucha no está abierta")
+        return f"http://{self.host}:{self._puerto}"
 
     def esperar(self, timeout: float) -> RespuestaVuelta:
         """La respuesta del navegador, o ``VueltaInvalida`` si no llega a tiempo."""
 
-        if self._servidor is None:
+        if not self._servidores:
             raise VueltaInvalida("La escucha no está abierta")
         try:
-            return self._servidor.resultado.get(timeout=timeout)
+            return self._resultado.get(timeout=timeout)
         except queue.Empty:
             raise VueltaInvalida(
                 "El navegador no volvió a tiempo. No se ha guardado ningún permiso."
             ) from None
 
     def cerrar(self) -> None:
-        if self._servidor is not None:
-            self._servidor.shutdown()
-            self._servidor.server_close()
-            self._servidor = None
-        if self._hilo is not None:
-            self._hilo.join(timeout=5)
-            self._hilo = None
+        for servidor in self._servidores:
+            servidor.shutdown()
+            servidor.server_close()
+        self._servidores = []
+        for hilo in self._hilos:
+            hilo.join(timeout=5)
+        self._hilos = []

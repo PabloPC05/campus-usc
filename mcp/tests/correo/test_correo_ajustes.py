@@ -95,11 +95,15 @@ def test_el_envio_no_trae_escritura_del_buzon() -> None:
     assert "https://graph.microsoft.com/Mail.ReadWrite" not in envio
 
 
-def test_la_escritura_es_su_propio_alcance() -> None:
-    escritura = ambitos("graph", "escritura")
+def test_no_hay_alcance_que_pida_escribir_en_el_buzon() -> None:
+    """Sin motor no hay nada que escribir: pedir `Mail.ReadWrite` sería pedir permiso de más."""
 
-    assert "https://graph.microsoft.com/Mail.ReadWrite" in escritura
-    assert "https://graph.microsoft.com/Mail.Read" in escritura
+    with pytest.raises(AjustesInvalidos, match="alcance desconocido"):
+        ambitos("graph", "escritura")
+
+    for via in ("imap", "graph"):
+        for alcance in ("lectura", "envio"):
+            assert not any(ambito.endswith("Mail.ReadWrite") for ambito in ambitos(via, alcance))
 
 
 def test_nunca_se_piden_permisos_de_aplicacion() -> None:
@@ -110,12 +114,11 @@ def test_nunca_se_piden_permisos_de_aplicacion() -> None:
         "https://outlook.office365.com/SMTP.Send",
         "https://graph.microsoft.com/Mail.Read",
         "https://graph.microsoft.com/Mail.Send",
-        "https://graph.microsoft.com/Mail.ReadWrite",
     }
     reservados = {"offline_access", "openid", "profile"}
 
     for via in ("imap", "graph"):
-        for alcance in ("lectura", "envio", "escritura"):
+        for alcance in ("lectura", "envio"):
             pedidos = ambitos(via, alcance)
             assert set(pedidos) <= permitidos
             assert not set(pedidos) & reservados, "MSAL rechaza los ámbitos reservados"

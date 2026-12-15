@@ -109,7 +109,7 @@ público. Por eso este repositorio **no lleva ninguno de los dos**: el módulo n
 | El motor (`correo.js`, IMAP/SMTP/Graph) | **no se copia** | JavaScript atado a su servidor (base de datos de lisa-web, `correo.json`, el Badulaque), sin licencia que permita redistribuirlo; y portarlo a Python sería escribir otro motor, que es justo lo que no se quiere |
 | La CLI `correo` (`correo.mjs`) | **no se copia** | para la USC no tiene camino local: llama a las herramientas `correo_*` del Badulaque |
 | Los ámbitos delegados (`IMAP.AccessAsUser.All` + `SMTP.Send`, o `Mail.Read`) | **sí, como conocimiento del protocolo** | están en la interfaz de acceso nueva, que pide cada alcance por separado |
-| La evidencia de que el tenant da `AADSTS65001` | **sí, como documentación** | es la prueba de que hoy un permiso de Graph no está consentido; está en `docs/CORREO-PERMISOS.md` |
+| La evidencia de que el tenant da `AADSTS65001` | **sí, como documentación** | es la prueba de que hoy un permiso de Graph no está consentido; está en `docs/CORREO-CONTRATO-MOTOR.md`, apartado 3 |
 | El nombre de las herramientas (`correo_*`) | **sí, como convención** | el prefijo del encargo es `correo_usc_`; se mantiene la forma para que un motor futuro encaje sin renombrar nada |
 
 Lo que esta rama entrega, entonces, es **la interfaz de autenticación**, no un motor: permiso

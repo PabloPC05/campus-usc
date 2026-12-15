@@ -64,6 +64,34 @@ def test_un_fallo_del_llavero_se_cuenta_sin_repetir_el_valor(
     assert "detalle del backend" not in str(capturado.value)
 
 
+def test_un_fallo_que_no_es_de_keyring_se_cuenta_sin_traza(monkeypatch: pytest.MonkeyPatch) -> None:
+    """El Credential Manager de Windows relanza su propio error, que no es ``KeyringError``."""
+
+    from campus_usc_core.correo import boveda
+
+    def revienta(*_args, **_kwargs):
+        raise RuntimeError("pywintypes.error: (1312, 'CredWrite', 'no se pudo')")
+
+    monkeypatch.setattr(boveda.keyring, "set_password", revienta)
+
+    with pytest.raises(BovedaError) as capturado:
+        boveda.BovedaTokens(servicio="prueba").guardar_tokens('{"RefreshToken": {}}')
+
+    assert "pywintypes" not in str(capturado.value)
+    assert "No se ha guardado nada" in str(capturado.value)
+
+
+def test_el_tope_por_defecto_cabe_en_el_llavero_de_windows(monkeypatch: pytest.MonkeyPatch) -> None:
+    """El Administrador de credenciales admite unos 2560 bytes; el defecto tiene que caber."""
+
+    from campus_usc_core.correo import boveda
+
+    monkeypatch.setattr(boveda, "llavero_activo", lambda: boveda.Llavero("prueba", "prueba"))
+    almacen = boveda.BovedaTokens(servicio="prueba")
+
+    assert almacen.max_bytes <= 2_560
+
+
 def test_lo_guardado_se_lee_igual(boveda: BovedaTokens) -> None:
     boveda.guardar_tokens('{"AccessToken": {"a": 1}}')
 

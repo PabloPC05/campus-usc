@@ -16,7 +16,6 @@ import importlib.util
 
 from .ajustes import (
     ALCANCE_ENVIO,
-    ALCANCE_ESCRITURA,
     ALCANCE_LECTURA,
     ALCANCES,
     VIA_GRAPH,
@@ -39,7 +38,6 @@ from .sesion import AccesoRechazado, CuentaNoCoincide, SesionCorreo, SinMotor, s
 __all__ = [
     "ACCESO",
     "ALCANCE_ENVIO",
-    "ALCANCE_ESCRITURA",
     "ALCANCE_LECTURA",
     "ALCANCES",
     "AjustesCorreo",

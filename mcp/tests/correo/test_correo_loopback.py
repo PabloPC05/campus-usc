@@ -83,6 +83,20 @@ def test_la_escucha_es_local_y_en_claro() -> None:
         assert puerto > 0
 
 
+def test_la_escucha_mira_la_direccion_de_verdad() -> None:
+    """No basta con que la URI diga «localhost»: se comprueba dónde está escuchando el servidor."""
+
+    with EscuchaDeVuelta() as escucha:
+        direcciones = escucha.direcciones
+        puerto = escucha.puerto
+        uri = escucha.redirect_uri
+
+    assert "127.0.0.1" in direcciones, direcciones
+    assert all(direccion in {"127.0.0.1", "::1"} for direccion in direcciones), direcciones
+    assert uri == f"http://localhost:{puerto}"
+    assert 0 < puerto < 65_536
+
+
 def test_un_host_que_no_es_local_se_rechaza() -> None:
     with pytest.raises(VueltaInvalida):
         EscuchaDeVuelta("mal.example.com")

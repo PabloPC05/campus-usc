@@ -50,7 +50,7 @@ se publican juntas y se piden entre sí con `==0.11.0`.
   token de un solo uso; `desconectar` no hace nada sin él ni con otro parámetro. No toca la sesión
   del Campus, y una fixture de las pruebas hace fallar cualquier lectura o escritura del almacén de
   credenciales del Campus para que siga siendo verdad.
-- **84 pruebas sintéticas, sin red, sin Microsoft y sin navegador**, en `mcp/tests/correo/`, más la
+- **107 pruebas sintéticas, sin red, sin Microsoft y sin navegador**, en `mcp/tests/correo/`, más la
   matriz de CI que ya corre `mcp` en macOS, Windows y Linux (ahora instala MSAL para la prueba de la
   biblioteca real). Y la documentación del contrato de capacidades para las tres ramas de escritorio,
   que no se tocan desde aquí: `docs/CORREO-CONTRATO-CAPACIDADES.md`.
@@ -69,6 +69,17 @@ se publican juntas y se piden entre sí con `==0.11.0`.
   el dominio reservado `.test` y con una prueba que falla si alguien copia un buzón real. Son lo que
   el piloto en Rust (autorizado, **no** escrito) tendría que cumplir, y lo que evita una segunda
   implementación con formas distintas.
+- **Revisión independiente aplicada, y lo que encontró.** Seis defectos reales, corregidos con su
+  prueba: el alcance `escritura` pedía `Mail.ReadWrite` sin que hubiera nada que escribir (fuera);
+  la raíz de una respuesta del motor no estaba cerrada, así que un `access_token` o un campo
+  `instrucciones` colado en ella se aceptaba; en Windows el backend relanza su propio error —no
+  `KeyringError`— y el tope de la caché (8000 bytes) no cabía en el Administrador de credenciales
+  (ahora 2400, y la caché se guarda sin tokens de acceso, que caducan en una hora); desconectar una
+  cuenta que no estaba podía borrar la caché guardada; el `state` se comprobaba solo si venía; y la
+  escucha no se comprobaba por su dirección real. Además: `webbrowser.open` que falla ya se cuenta
+  en vez de esperar cinco minutos, el bucle local escucha en IPv4 **y** IPv6 en el mismo puerto
+  (``localhost`` resuelve a ``::1`` en macOS y Windows) y una cola sin tope evita que el cierre se
+  quede esperando.
 - **Rust: se porta el comportamiento, no el código.** El repositorio del motor de referencia no
   declara licencia, así que el piloto sería una implementación nueva a partir de la especificación y
   las fixtures de aquí, no una traducción del JavaScript. Lo que se reutiliza tal cual es el contrato,

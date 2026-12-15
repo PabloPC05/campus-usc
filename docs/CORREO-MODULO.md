@@ -40,19 +40,21 @@ pasar ese contrato. El detalle, con la auditoría del motor existente y qué se 
 | `MCP_USC_CORREO_CLIENT_ID` | identificador (GUID) de **tu** aplicación registrada en Microsoft Entra | ninguno: sin esto el módulo no conecta y lo explica |
 | `MCP_USC_CORREO_TENANT` | `organizations`, `common`, el identificador del tenant de la universidad o su dominio | `organizations` |
 | `MCP_USC_CORREO_VIA` | `imap` (IMAP/SMTP) o `graph` (Microsoft Graph) | `imap` |
-| `MCP_USC_CORREO_ALCANCE` | `lectura`, `envio` o `escritura` | `lectura` |
+| `MCP_USC_CORREO_ALCANCE` | `lectura` o `envio` (no hay alcance de escritura del buzón) | `lectura` |
 | `MCP_USC_CORREO_ESPERA` | segundos que se espera la vuelta del navegador (30–900) | `300` |
 | `MCP_USC_CORREO_MAX_CACHE_BYTES` | tope de la lista de tokens en una entrada del llavero (1024–65536) | `8000` |
 | `MCP_USC_CORREO_VUELTA_HOST` | `localhost` o `127.0.0.1` | `localhost` |
 
 La herramienta `correo_usc_conectar_cuenta` acepta además un `alcance` por llamada, para pedir el
 envío en un momento concreto sin cambiar el entorno del proceso: el consentimiento incremental se
-pide aparte, nunca de golpe.
+pide aparte, nunca de golpe. No existe —a propósito— un alcance que pida `Mail.ReadWrite`: no hay
+motor que escriba en el buzón, y pedir al tenant un permiso que nadie usa es pedir de más. Cuando lo
+haya, será su propio alcance y su propia revisión.
 
 **El módulo no trae identificador de cliente y no acepta el de otro programa.** Si se le pasa el
 cliente público de Thunderbird (o el de Office, o el de una CLI de Microsoft), lo rechaza con el
 motivo: ese consentimiento vale para ese programa y no para este. Ver
-[CORREO-PERMISOS.md](CORREO-PERMISOS.md).
+[CORREO-CONTRATO-MOTOR.md](CORREO-CONTRATO-MOTOR.md), apartado 3, y los permisos y sus límites están en el mismo documento.
 
 ## Qué se guarda y dónde
 
@@ -87,19 +89,26 @@ que aprobar quien administra el tenant. No hay atajo, y este módulo no lo busca
 
 ## Qué se comprueba en las pruebas
 
-`mcp/tests/correo/` (84 pruebas, sin red, sin Microsoft y sin navegador):
+`mcp/tests/correo/` (107 pruebas, sin red, sin Microsoft y sin navegador):
 
 - **Ningún cliente por defecto**: sin `MCP_USC_CORREO_CLIENT_ID` no se arranca; el cliente de
   Thunderbird se rechaza con su motivo; solo se acepta un GUID.
-- **Ámbitos mínimos y separados**: lectura pide `IMAP.AccessAsUser.All` (o `Mail.Read`) y
-  `offline_access`; envío añade `SMTP.Send` (o `Mail.Send`) y **no** trae `Mail.ReadWrite`; nunca
-  aparece un permiso de aplicación (`.default`).
+- **Ámbitos mínimos y separados**: lectura pide `IMAP.AccessAsUser.All` (o `Mail.Read`); envío
+  añade `SMTP.Send` (o `Mail.Send`) y **no** trae `Mail.ReadWrite`, que no existe como alcance;
+  nunca aparece un permiso de aplicación (`.default`). `offline_access`, `openid` y `profile` no se
+  piden: MSAL los añade él y rechaza que se los pases.
 - **`state` y cuenta**: una respuesta con otro `state` no guarda nada; una cuenta distinta de la
   pedida no se queda y se retira de la lista.
 - **Errores tal cual**: `AADSTS65001`, `interaction_required` y una cancelación del navegador llegan
   con su código; el mensaje explica el consentimiento de administrador.
 - **Llavero o nada**: sin llavero no se escribe; una lista ilegible o demasiado grande falla
-  cerrada; borrar lo que no está no es un error.
+  cerrada; borrar lo que no está no es un error; un fallo del backend que no sea de `keyring` (el de
+  Windows relanza el suyo) se cuenta como error del llavero, sin traza.
+- **Desconexión sin daño colateral**: desconectar una cuenta que no está no borra la caché guardada;
+  desconectar la última sí, y solo esa entrada.
+- **La caché guardada es la mínima**: se quitan los tokens de acceso (caducan en una hora y se
+  renuevan) y se quedan el de refresco y la cuenta, que es lo que hace que quepa en el Administrador
+  de credenciales de Windows.
 - **Llavero nativo por sistema**: se aceptan los cuatro almacenes del sistema y se rechazan el
   backend sin protección, el de archivo y cualquier desconocido; una cadena de llaveros no puede
   colar un eslabón sin protección; un backend que revienta no propaga su traza.

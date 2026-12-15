@@ -14,7 +14,7 @@ local son distintas y se piden por separado:
 * ``graph``: ``Mail.Read`` (y ``Mail.Send`` / ``Mail.ReadWrite``) sobre Microsoft Graph.
 
 Ninguna de las dos da nada sin que el tenant de la universidad lo consienta, y eso no lo puede
-decidir un alumno. Ver ``docs/CORREO-PERMISOS.md``.
+decidir un alumno. Ver ``docs/CORREO-CONTRATO-MOTOR.md``, apartado 3.
 """
 
 from __future__ import annotations
@@ -30,16 +30,19 @@ VIA_GRAPH = "graph"
 VIAS = (VIA_IMAP, VIA_GRAPH)
 
 # Alcances incrementales: cada uno se pide aparte y se consiente aparte.
+#
+# No hay alcance de escritura del buzón (`Mail.ReadWrite`, ni mover ni marcar). No es un olvido: no
+# hay motor que escriba, así que pedirlo sería pedir un permiso que nadie va a usar, y el
+# consentimiento que se pide al tenant tiene que ser el que se usa. Cuando exista motor, será su
+# propio alcance, con su propio consentimiento y su propia revisión.
 ALCANCE_LECTURA = "lectura"
 ALCANCE_ENVIO = "envio"
-ALCANCE_ESCRITURA = "escritura"
-ALCANCES = (ALCANCE_LECTURA, ALCANCE_ENVIO, ALCANCE_ESCRITURA)
+ALCANCES = (ALCANCE_LECTURA, ALCANCE_ENVIO)
 
 IMAP_LECTURA = "https://outlook.office365.com/IMAP.AccessAsUser.All"
 IMAP_ENVIO = "https://outlook.office365.com/SMTP.Send"
 GRAPH_LECTURA = "https://graph.microsoft.com/Mail.Read"
 GRAPH_ENVIO = "https://graph.microsoft.com/Mail.Send"
-GRAPH_ESCRITURA = "https://graph.microsoft.com/Mail.ReadWrite"
 # ``offline_access``, ``openid`` y ``profile`` no se piden aquí a propósito: MSAL los añade él y
 # rechaza que se los pases ("You cannot use any scope value that is reserved"). Lo que se pide en
 # esta lista es **solo** el permiso del buzón, que es lo que el tenant tiene que consentir.
@@ -135,14 +138,12 @@ def ambitos(via: str, alcance: str) -> tuple[str, ...]:
         raise AjustesInvalidos(f"alcance desconocido: {alcance}")
     if via == VIA_IMAP:
         elegidos = [IMAP_LECTURA]
-        if alcance in (ALCANCE_ENVIO, ALCANCE_ESCRITURA):
+        if alcance == ALCANCE_ENVIO:
             elegidos.append(IMAP_ENVIO)
     else:
         elegidos = [GRAPH_LECTURA]
         if alcance == ALCANCE_ENVIO:
             elegidos.append(GRAPH_ENVIO)
-        elif alcance == ALCANCE_ESCRITURA:
-            elegidos.extend([GRAPH_ESCRITURA, GRAPH_ENVIO])
     return tuple(elegidos)
 
 
@@ -155,7 +156,7 @@ class AjustesCorreo:
     via: str = VIA_IMAP
     alcance: str = ALCANCE_LECTURA
     espera_segundos: float = 300.0
-    max_cache_bytes: int = 8_000
+    max_cache_bytes: int = 2_400
     # Dónde escucha la vuelta del navegador. Solo 127.0.0.1 o localhost, y solo http.
     host_vuelta: str = "localhost"
 
@@ -183,7 +184,7 @@ class AjustesCorreo:
             via=via if via in VIAS else _via_invalida(via),
             alcance=alcance or ALCANCE_LECTURA,
             espera_segundos=_flotante("MCP_USC_CORREO_ESPERA", 300.0, 30.0, 900.0),
-            max_cache_bytes=_entero("MCP_USC_CORREO_MAX_CACHE_BYTES", 8_000, 1_024, 65_536),
+            max_cache_bytes=_entero("MCP_USC_CORREO_MAX_CACHE_BYTES", 2_400, 1_024, 65_536),
             host_vuelta=host,
         )
 

@@ -139,7 +139,7 @@ def _comprobar_cuenta(cuenta: str) -> str:
 class BovedaTokens:
     """Una entrada del llavero con la lista de tokens serializada, más la cuenta elegida."""
 
-    def __init__(self, servicio: str = SERVICIO, max_bytes: int = 8_000) -> None:
+    def __init__(self, servicio: str = SERVICIO, max_bytes: int = 2_400) -> None:
         if not 1_024 <= max_bytes <= 65_536:
             raise BovedaError("max_bytes fuera de rango")
         self.servicio = servicio
@@ -157,9 +157,15 @@ class BovedaTokens:
                 "Instala o desbloquea el llavero (Keychain, Credential Manager o libsecret) y "
                 "vuelve a conectar la cuenta."
             ) from None
-        except KeyringError:
+        except (KeyringError, OSError, ValueError):
             raise BovedaError(
                 "No se pudo leer el llavero del sistema; no se ha tocado ningún token."
+            ) from None
+        except Exception:
+            # El backend de Windows relanza `pywintypes.error`, que no es KeyringError. Cualquier
+            # fallo del almacén se cuenta igual, sin arrastrar su traza ni su mensaje.
+            raise BovedaError(
+                "El llavero del sistema falló al leer; no se ha tocado nada."
             ) from None
         if valor is not None and len(valor.encode("utf-8")) > self.max_bytes:
             raise CacheDemasiadoGrande(
@@ -183,8 +189,14 @@ class BovedaTokens:
                 "No hay llavero del sistema, y los tokens del correo no se escriben en un archivo. "
                 "No se ha guardado nada."
             ) from None
-        except KeyringError:
+        except (KeyringError, OSError, ValueError):
             raise BovedaError("No se pudo escribir en el llavero del sistema.") from None
+        except Exception:
+            raise BovedaError(
+                "El llavero del sistema rechazó el valor (en Windows, el Administrador de "
+                "credenciales no admite una entrada grande). No se ha guardado nada: desconecta "
+                "alguna cuenta y vuelve a conectar."
+            ) from None
 
     def borrar_tokens(self) -> None:
         self._borrar(ENTRADA_TOKENS)
@@ -202,8 +214,10 @@ class BovedaTokens:
             raise SinLlavero(
                 "No hay llavero del sistema: no hay cuenta de correo elegida."
             ) from None
-        except KeyringError:
+        except (KeyringError, OSError, ValueError):
             raise BovedaError("No se pudo leer el llavero del sistema.") from None
+        except Exception:
+            raise BovedaError("El llavero del sistema falló al leer.") from None
 
     def elegir_cuenta(self, cuenta: str) -> None:
         llavero_activo()
@@ -212,8 +226,14 @@ class BovedaTokens:
             keyring.set_password(self.servicio, ENTRADA_CUENTA, limpia)
         except _SIN_LLAVERO:
             raise SinLlavero("No hay llavero del sistema: no se puede fijar la cuenta.") from None
-        except KeyringError:
+        except (KeyringError, OSError, ValueError):
             raise BovedaError("No se pudo escribir en el llavero del sistema.") from None
+        except Exception:
+            raise BovedaError(
+                "El llavero del sistema rechazó el valor (en Windows, el Administrador de "
+                "credenciales no admite una entrada grande). No se ha guardado nada: desconecta "
+                "alguna cuenta y vuelve a conectar."
+            ) from None
 
     def olvidar_cuenta(self) -> None:
         self._borrar(ENTRADA_CUENTA)
@@ -225,8 +245,10 @@ class BovedaTokens:
             keyring.delete_password(self.servicio, entrada)
         except (keyring.errors.PasswordDeleteError, *_SIN_LLAVERO):
             return
-        except KeyringError:
+        except (KeyringError, OSError, ValueError):
             raise BovedaError("No se pudo borrar del llavero del sistema.") from None
+        except Exception:
+            raise BovedaError("El llavero del sistema falló al borrar.") from None
 
 
 def leer_json(texto: str | None) -> dict:

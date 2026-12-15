@@ -96,9 +96,9 @@ público es de quien lleve el paquete; aquí solo queda el requisito y el nombre
 
 ## Qué se comprueba antes de fusionar cualquiera de las tres ramas
 
-- `python -m pytest mcp/tests/correo` pasa (84 pruebas, sin red) en macOS, Windows y Linux: la
+- `python -m pytest mcp/tests/correo` pasa (107 pruebas, sin red) en macOS, Windows y Linux: la
   matriz de `ci.yml` ya corre `mcp` en los tres, e instala MSAL para la prueba de la biblioteca real.
-- `python -m pytest` en `mcp/` sigue en 1106 pruebas verdes, con el inventario congelado intacto.
+- `python -m pytest` en `mcp/` sigue en verde (1146 pruebas), con el inventario congelado intacto.
 - El paquete no enciende `MCP_USC_CORREO` por su cuenta: se revisa en su propio diff.
 - El paquete no incluye ningún identificador de cliente ni ningún token: se revisa en su propio
   diff, y el módulo rechaza el más habitual de todos modos.

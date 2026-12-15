@@ -11,7 +11,15 @@ import asyncio
 import json
 
 import pytest
-from arnes_correo import CLIENT_ID_PROPIO
+from arnes_correo import (
+    CLIENT_ID_PROPIO,
+    TOKEN_QUE_NO_PUEDE_SALIR,
+    EscuchaFalsa,
+    MotorFalso,
+    resultado_bueno,
+)
+from campus_usc_core.correo import AjustesCorreo, SesionCorreo
+from campus_usc_core.correo.boveda import BovedaTokens
 from mcp.server.fastmcp import FastMCP
 
 from mcp_usc import correo
@@ -168,7 +176,7 @@ def test_el_token_de_una_cuenta_no_sirve_para_otra(monkeypatch: pytest.MonkeyPat
     assert sesion.desconectadas == []
 
 
-def test_conectar_comprueba_la_cuenta_pedida_y_no_devuelve_token(
+def test_conectar_comprueba_la_cuenta_pedida(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     sesion = _SesionFalsa()
@@ -180,8 +188,37 @@ def test_conectar_comprueba_la_cuenta_pedida_y_no_devuelve_token(
 
     assert hecho["cuenta"] == "alumno@usc.es"
     assert sesion.conectadas == ["alumno@usc.es"]
-    assert "access_token" not in json.dumps(hecho)
-    assert "refresh_token" not in json.dumps(hecho)
+
+
+def test_conectar_por_la_herramienta_no_devuelve_el_token(
+    monkeypatch: pytest.MonkeyPatch,
+    ajustes: AjustesCorreo,
+    boveda: BovedaTokens,
+    escucha: EscuchaFalsa,
+    navegador_abierto: list[str],
+) -> None:
+    """Con la sesión de verdad y un motor falso: lo que sale de la herramienta, no un doble."""
+
+    real = SesionCorreo(
+        ajustes,
+        boveda=boveda,
+        motor=MotorFalso(resultado=resultado_bueno()),
+        abrir_navegador=navegador_abierto.append,
+        escucha=lambda: escucha,
+    )
+    monkeypatch.setattr(correo, "_sesion", lambda alcance=None: real)
+    servidor = _servidor(monkeypatch)
+
+    hecho = _json(
+        asyncio.run(servidor.call_tool("correo_usc_conectar_cuenta", {"cuenta": "alumno@usc.es"}))
+    )
+
+    assert hecho["cuenta"] == "alumno@usc.es"
+    serializado = json.dumps(hecho)
+    assert TOKEN_QUE_NO_PUEDE_SALIR not in serializado
+    assert "access_token" not in serializado
+    assert "refresh_token" not in serializado
+    assert boveda.leer_tokens() is not None
 
 
 def test_un_alcance_inventado_se_rechaza(monkeypatch: pytest.MonkeyPatch) -> None:

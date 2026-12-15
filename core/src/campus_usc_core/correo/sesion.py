@@ -24,6 +24,7 @@ el permiso, aquí se ve el error tal cual y se para.
 
 from __future__ import annotations
 
+import json
 import re
 import webbrowser
 from collections.abc import Callable
@@ -158,6 +159,27 @@ class MsalTokens:
         return None
 
 
+def cache_minima(serializada: str) -> str:
+    """La caché sin los tokens de acceso: se quedan el de refresco, la cuenta y el id token.
+
+    Un token de acceso dura una hora y se vuelve a pedir con el de refresco, así que guardarlo no
+    aporta nada y ocupa. Importa por una razón concreta: el Administrador de credenciales de Windows
+    no admite una entrada grande, y con la caché completa una cuenta podía no caber. Se quita lo
+    caducable y lo que queda es lo que hace falta para renovar.
+    """
+
+    try:
+        datos = json.loads(serializada)
+    except ValueError:
+        return serializada
+    if not isinstance(datos, dict):
+        return serializada
+    limpio = {
+        clave: valor for clave, valor in datos.items() if not str(clave).startswith("AccessToken.")
+    }
+    return json.dumps(limpio, ensure_ascii=False, separators=(",", ":"))
+
+
 @dataclass(frozen=True, slots=True)
 class ResumenCuenta:
     cuenta: str
@@ -280,7 +302,12 @@ class SesionCorreo:
                 raise AccesoRechazado(
                     "autorizacion_invalida", "Microsoft no devolvió una dirección de acceso válida"
                 )
-            self._abrir_navegador(url)
+            if self._abrir_navegador(url) is False:
+                raise AccesoRechazado(
+                    "sin_navegador",
+                    "No se pudo abrir el navegador del sistema (¿una sesión sin escritorio?). "
+                    "El acceso se hace en el navegador; no se ha guardado nada.",
+                )
             try:
                 vuelta = escucha.esperar(self.ajustes.espera_segundos)
             except VueltaInvalida as exc:
@@ -290,7 +317,13 @@ class SesionCorreo:
             raise AccesoRechazado(vuelta.error, detalle)
         if not vuelta.code:
             raise AccesoRechazado("sin_codigo", "El navegador no devolvió ningún código.")
-        if flujo.get("state") and vuelta.state != flujo["state"]:
+        estado_pedido = flujo.get("state")
+        if not estado_pedido:
+            # Sin state no hay forma de saber que esta respuesta es la nuestra: no se sigue.
+            raise AccesoRechazado(
+                "state_ausente", "La petición de acceso no trajo un state que comprobar."
+            )
+        if vuelta.state != estado_pedido:
             # El state es lo que impide que una respuesta de otro sitio se cuele en esta sesión.
             raise AccesoRechazado(
                 "state_invalido", "La respuesta del navegador no corresponde a esta petición."
@@ -314,7 +347,7 @@ class SesionCorreo:
             )
         serializada = motor.serializar()
         if serializada:
-            self.boveda.guardar_tokens(serializada)
+            self.boveda.guardar_tokens(cache_minima(serializada))
         self.boveda.elegir_cuenta(usuario)
         concedidos = str(resultado.get("scope") or " ".join(self.ajustes.ambitos)).split()
         return {
@@ -359,10 +392,14 @@ class SesionCorreo:
         ]
         if encontrada is not None:
             motor.quitar(encontrada)
-        if restantes:
+        if encontrada is None:
+            # No estaba: no se toca ni una entrada. Antes, con una lista vacía en memoria, se
+            # borraba la caché guardada sin haber desconectado nada.
+            restantes = cuentas
+        elif restantes:
             serializada = motor.serializar()
             if serializada:
-                self.boveda.guardar_tokens(serializada)
+                self.boveda.guardar_tokens(cache_minima(serializada))
         else:
             self.boveda.borrar_tokens()
         if (self.boveda.cuenta_elegida() or "").casefold() in {"", objetivo}:

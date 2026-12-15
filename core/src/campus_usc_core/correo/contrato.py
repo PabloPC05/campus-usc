@@ -42,6 +42,31 @@ LIMITES = {
     "espera_maxima_reintento_segundos": 120,
 }
 
+# Las claves que puede tener la raíz de cada respuesta. Cerrado a propósito: un campo de más en la
+# raíz es por donde se colaría un `access_token` en la respuesta de una herramienta.
+CLAVES_RAIZ = {
+    CARPETAS: {"carpetas"},
+    BUSCAR: {"mensajes", "siguiente_pagina"},
+    LEER: {
+        "id",
+        "cuenta",
+        "asunto",
+        "de",
+        "para",
+        "fecha",
+        "texto",
+        "html",
+        "adjuntos",
+        "hilo",
+        "content_is_untrusted",
+    },
+    HILO: {"mensajes"},
+    ADJUNTO: {"nombre", "tipo", "bytes", "contenido"},
+    BORRADOR: {"borrador", "guardado_sin_enviar"},
+    ENVIAR: {"mensaje", "enviado"},
+}
+CLAVES_ERROR = {"error", "retry_after"}
+
 # Lo que un motor puede contestar cuando algo va mal. Son códigos, no mensajes: el mensaje lo pone
 # la interfaz, que es la que habla con la persona.
 ERRORES = (
@@ -232,6 +257,7 @@ def validar_respuesta(operacion: str, carga: dict[str, Any]) -> None:
     if not isinstance(carga, dict):
         raise ContratoIncumplido("la respuesta tiene que ser un objeto")
     if "error" in carga:
+        _sin_claves_de_mas(carga, CLAVES_ERROR, "una respuesta de error")
         codigo = carga["error"]
         if codigo not in ERRORES:
             raise ContratoIncumplido(f"código de error desconocido: {codigo}")
@@ -243,6 +269,7 @@ def validar_respuesta(operacion: str, carga: dict[str, Any]) -> None:
                     f"{LIMITES['espera_maxima_reintento_segundos']} s: se deja de reintentar"
                 )
         return
+    _sin_claves_de_mas(carga, CLAVES_RAIZ[operacion], f"la respuesta de {operacion}")
     if operacion == CARPETAS:
         carpetas = _lista(carga, "carpetas")
         if len(carpetas) > LIMITES["carpetas_max"]:

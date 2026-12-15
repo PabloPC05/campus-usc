@@ -66,7 +66,7 @@ def test_conectar_guarda_el_permiso_y_no_devuelve_el_token(
         "offline_access",
     ]
     assert TOKEN_QUE_NO_PUEDE_SALIR not in json.dumps(resumen)
-    assert boveda.leer_tokens() == motor.serializacion
+    assert json.loads(boveda.leer_tokens() or "{}") == json.loads(motor.serializacion)
     assert boveda.cuenta_elegida() == "alumno@usc.es"
     assert navegador_abierto and navegador_abierto[0].startswith(
         "https://login.microsoftonline.com/"
@@ -102,6 +102,65 @@ def test_un_estado_que_no_coincide_no_guarda_nada(
     assert capturado.value.codigo == "state_invalido"
     assert boveda.leer_tokens() is None
     assert motor.completados == []
+
+
+def test_sin_state_en_la_peticion_no_se_completa_nada(
+    ajustes: AjustesCorreo, boveda: BovedaTokens, navegador_abierto: list[str]
+) -> None:
+    """Antes se comprobaba solo si venía; si no venía, se seguía adelante."""
+
+    class _SinEstado(MotorFalso):
+        def iniciar(self, redirect_uri: str) -> dict:
+            flujo = super().iniciar(redirect_uri)
+            flujo.pop("state")
+            return flujo
+
+    motor = _SinEstado(resultado=resultado_bueno())
+    escucha = EscuchaFalsa(vuelta=RespuestaVuelta(code="codigo", state=""))
+
+    with pytest.raises(AccesoRechazado) as capturado:
+        _sesion(ajustes, boveda, motor, escucha, navegador_abierto).conectar()
+
+    assert capturado.value.codigo == "state_ausente"
+    assert boveda.leer_tokens() is None
+
+
+def test_si_no_hay_navegador_se_dice_en_vez_de_esperar(
+    ajustes: AjustesCorreo, boveda: BovedaTokens, escucha: EscuchaFalsa
+) -> None:
+    motor = MotorFalso(resultado=resultado_bueno())
+    sesion = SesionCorreo(
+        ajustes,
+        boveda=boveda,
+        motor=motor,
+        abrir_navegador=lambda _url: False,
+        escucha=lambda: escucha,
+    )
+
+    with pytest.raises(AccesoRechazado) as capturado:
+        sesion.conectar()
+
+    assert capturado.value.codigo == "sin_navegador"
+    assert boveda.leer_tokens() is None
+
+
+def test_la_cache_guardada_no_lleva_tokens_de_acceso() -> None:
+    """Se guarda lo que renueva; un token de acceso caduca en una hora y ocupa el llavero."""
+
+    from campus_usc_core.correo.sesion import cache_minima
+
+    serializada = json.dumps(
+        {
+            "AccessToken.uno": {"secret": "caduca"},
+            "RefreshToken.uno": {"secret": "vale"},
+            "Account.uno": {"username": "alumno@usc.test"},
+        }
+    )
+
+    limpia = json.loads(cache_minima(serializada))
+
+    assert list(limpia) == ["RefreshToken.uno", "Account.uno"]
+    assert cache_minima("no es json") == "no es json"
 
 
 def test_si_el_navegador_se_cancela_se_cuenta_el_error(
@@ -258,7 +317,7 @@ def test_desconectar_una_cuenta_deja_las_demas(
     assert resultado["desconectada"] is True
     assert resultado["quedan"] == ["otra@usc.es"]
     assert resultado["sesion_del_campus_intacta"] is True
-    assert boveda.leer_tokens() == motor.serializacion
+    assert json.loads(boveda.leer_tokens() or "{}") == json.loads(motor.serializacion)
     assert boveda.cuenta_elegida() is None
 
 
@@ -287,7 +346,7 @@ def test_desconectar_algo_que_no_esta_no_toca_los_tokens_de_otra(
     resultado = sesion.desconectar("alumno@usc.es")
 
     assert resultado["desconectada"] is False
-    assert boveda.leer_tokens() == motor.serializacion
+    assert json.loads(boveda.leer_tokens() or "{}") == json.loads(motor.serializacion)
 
 
 def test_los_ajustes_no_dependen_del_cliente_de_nadie() -> None:
@@ -314,7 +373,7 @@ def test_msal_de_verdad_acepta_los_ambitos_y_genera_pkce(
     from campus_usc_core.correo.sesion import MsalTokens
 
     for via in ("imap", "graph"):
-        for alcance in ("lectura", "envio", "escritura"):
+        for alcance in ("lectura", "envio"):
             con_alcance = AjustesCorreo(client_id=CLIENT_ID_PROPIO, via=via, alcance=alcance)
             flujo = MsalTokens(con_alcance).iniciar("http://localhost:8731")
             url = flujo["auth_uri"]
