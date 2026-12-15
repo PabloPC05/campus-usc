@@ -8,7 +8,7 @@ Campus **sintético**: sin red, sin credenciales y sin tocar la USC.
 cargo build --release
 ./target/release/campus-mcp-rs          # servidor MCP por stdio
 ./target/release/campus-mcp-rs doctor   # qué transporte, qué reloj, qué herramientas
-cargo test                              # 234 pruebas: paridad, stdio, dominio, correo y transporte
+cargo test                              # 250 pruebas: paridad, stdio, dominio, correo y transporte
 ```
 
 | Documento | Qué cuenta |

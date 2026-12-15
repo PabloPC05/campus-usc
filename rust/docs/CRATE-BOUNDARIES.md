@@ -23,7 +23,7 @@ campus-cli ────────────────┴─► campus-ui  
 | `campus-transporte` | `campus-mail`, `serde_json`, `thiserror` | `rmcp`, `tokio`, `campus-protocol`, cualquier cliente TLS, HTTP o de sockets | el contrato del transporte: canal TLS, aplicación propia, costura de token de `#45`, envío de prueba y los dos adaptadores sobre ese canal |
 | `campus-protocol` | `campus-core`, `campus-auth`, `campus-mail`, `serde_json`, `rust_decimal`, `thiserror` | `rmcp`, `tokio`, `campus-transporte` | las cuatro entradas de `tools/list` (más la del correo, opt-in), el despacho y los mensajes de error del cable |
 | `campus-ui` | `serde_json` | todo lo demás | bloques y filas para pintar una respuesta; es la costura de la futura ventana |
-| `campus-cli` | los cuatro anteriores, `rmcp`, `tokio`, `serde_json` | — | el binario: adaptador `rmcp`, órdenes (`serve`, `manifest`, `call`, `doctor`) y el reloj inyectable |
+| `campus-cli` | `campus-core`, `campus-auth`, `campus-mail`, `campus-protocol`, `campus-ui`, `rmcp`, `tokio`, `serde_json` | `campus-transporte` (el binario no tiene transporte de correo) | el binario: adaptador `rmcp`, órdenes (`serve`, `manifest`, `call`, `doctor`) y el reloj inyectable |
 
 ## Lo que cada frontera compra
 

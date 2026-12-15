@@ -221,6 +221,42 @@ fn lo_escrito_queda_en_la_bandeja_del_canal() {
 }
 
 #[test]
+fn el_debug_del_canal_sintetico_no_ensena_la_credencial_que_se_escribio() {
+    /// La marca del token, para poder buscarla en cualquier texto que se imprima.
+    const MARCA: &str = "TOKEN-QUE-NO-DEBE-SALIR-7f3a";
+
+    // La bandeja del doble guarda lo que se le escribe, y lo que se le escribe al autenticarse es la
+    // respuesta SASL de XOAUTH2: `user=…`, `auth=Bearer <token>`, separados por `\x01` y en base64.
+    // O sea: la credencial. El `Debug` derivado la imprimía.
+    let credencial = campus_mail::codificacion::base64_codificar(
+        format!("user=alumno@usc.test\x01auth=Bearer {MARCA}\x01\x01").as_bytes(),
+    );
+    let escrito = format!("a1 AUTHENTICATE XOAUTH2 {credencial}\r\n");
+    let mut canal = canal_con_guion();
+    match canal.saludar(&destino(), &PoliticaTls::por_defecto()) {
+        Ok(_) => {}
+        Err(fallo) => panic!("el saludo de las pruebas tendría que entrar: {fallo}"),
+    }
+    assert_eq!(canal.escribir(escrito.as_bytes()), Ok(()));
+
+    let texto = format!("{canal:?}");
+    assert!(!texto.contains(MARCA), "el token en claro: {texto}");
+    assert!(
+        !texto.contains(&credencial),
+        "la credencial en base64: {texto}"
+    );
+    // Y tampoco la bandeja volcada como lista de bytes, que es la forma que tomaba el `Debug` del
+    // `Vec<u8>`: buscar la marca no bastaría para detectarlo.
+    assert!(
+        !texto.contains(format!("{:?}", escrito.as_bytes()).as_str()),
+        "la bandeja entera: {texto}"
+    );
+    // Lo que sí se imprime es cuánto ocupa, que sirve para depurar sin filtrar nada.
+    assert!(texto.contains("bandeja_bytes"), "{texto}");
+    assert!(texto.contains(&escrito.len().to_string()), "{texto}");
+}
+
+#[test]
 fn un_destino_invalido_se_rechaza_con_su_motivo() {
     let demasiado_largo = "a".repeat(300);
     let casos = [

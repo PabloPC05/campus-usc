@@ -22,9 +22,21 @@
 //!   pueden confundir por concatenación.
 //! - [`AprobacionDeEnvio`] liga una [`AprobacionHumana`] —que la interfaz emite después de enseñar
 //!   el mensaje— a esa huella. [`despachar`] exige que coincidan y **gasta** el permiso con
-//!   `ACCION_ENVIAR` antes de llamar al ejecutor: el mismo plan no se despacha dos veces, el permiso
-//!   no se puede duplicar (no es `Clone`) y un fallo del ejecutor no se reintenta, porque un efecto
-//!   ambiguo no se repite.
+//!   `ACCION_ENVIAR` antes de llamar al ejecutor, y le pasa un [`VistoDeDespacho`] que solo
+//!   `despachar` puede construir: sin pasar por ahí, un ejecutor no se puede llamar.
+//!
+//! Y lo anterior, con el alcance que tiene de verdad, porque prometer de más es lo que había:
+//!
+//! - **Una aprobación no se reutiliza.** [`AprobacionDeEnvio`] no es `Clone` y la
+//!   [`AprobacionHumana`] de dentro se gasta una sola vez. Eso ata un permiso a un plan; **no**
+//!   impide que se emitan dos aprobaciones nuevas para el mismo plan, porque
+//!   `AprobacionHumana::emitir` es público.
+//! - **Un plan no se despacha dos veces en la vida de este proceso.** Cada ejecutor apunta las
+//!   huellas que ya despachó y contesta [`ErrorEnvio::Repetido`] a la segunda, que es lo que cubre
+//!   el caso de las dos aprobaciones nuevas. Esa memoria es del proceso: **no sobrevive a un
+//!   reinicio**, y un proceso nuevo vuelve a admitir el mismo plan.
+//! - **Un fallo no se reintenta.** El permiso se gasta antes de llamar al ejecutor y el ejecutor
+//!   apunta la huella antes de tocar la red: un efecto ambiguo no se repite.
 //!
 //! `ModoEnvio::Produccion` no se puede planificar. No es un olvido ni una comodidad: no hay
 //! consentimiento del tenant demostrado ni aplicación registrada, y sin eso un envío real a un
@@ -92,6 +104,15 @@ pub enum ErrorEnvio {
     /// La aprobación humana era para otra acción.
     #[error("la aprobación humana es de otra acción: un permiso para guardar un borrador no envía")]
     AprobacionDeOtraAccion,
+    /// El ejecutor ya despachó un plan con esta misma huella.
+    #[error("ese plan ya se despachó: un efecto ambiguo no se repite")]
+    Repetido,
+    /// El remitente del plan no es el buzón del que es el token.
+    #[error(
+        "el mensaje sale de una dirección que no es el buzón de esta cuenta: el token es de un \
+         buzón y el servidor rechaza un envío desde otro"
+    )]
+    RemitenteDeOtroBuzon,
     /// Enviar de verdad a un buzón real no está autorizado todavía.
     #[error(
         "el envío en producción no está autorizado: no hay consentimiento del tenant demostrado \
@@ -122,6 +143,8 @@ impl ErrorEnvio {
             Self::DemasiadoGrande { .. } => "demasiado_grande",
             Self::AprobacionNoCoincide => "aprobacion_no_coincide",
             Self::AprobacionDeOtraAccion => "aprobacion_de_otra_accion",
+            Self::Repetido => "repetido",
+            Self::RemitenteDeOtroBuzon => "remitente_de_otro_buzon",
             Self::ProduccionNoAutorizada => "produccion_no_autorizada",
             Self::Bloqueado { .. } => "bloqueado",
         }
@@ -319,15 +342,19 @@ impl MensajeDePrueba {
     }
 }
 
-/// Un mensaje ya validado, con la huella que lo identifica.
+/// Un mensaje ya validado, con la huella que lo identifica y el modo en que se planificó.
 ///
 /// No se construye a mano: la única forma es [`planificar`], porque un plan es la afirmación de que
-/// ese contenido pasó los rechazos. No guarda el modo porque solo hay uno, y no guarda los adjuntos
-/// porque no existen.
+/// ese contenido pasó los rechazos. No guarda los adjuntos porque no existen.
+///
+/// Guarda el modo aunque hoy solo se construya con [`ModoEnvio::Prueba`]: el camino de envío tiene que
+/// poder comprobar el modo **del plan**, y leerlo de un valor que el propio plan fabrica con una
+/// constante (el `modo` de [`PlanEnvio::como_json`]) no comprobaba nada.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlanEnvio {
     huella: String,
     mensaje: MensajeDePrueba,
+    modo: ModoEnvio,
 }
 
 impl PlanEnvio {
@@ -341,6 +368,12 @@ impl PlanEnvio {
     #[must_use]
     pub fn mensaje(&self) -> &MensajeDePrueba {
         &self.mensaje
+    }
+
+    /// El modo con el que se planificó. Hoy siempre [`ModoEnvio::Prueba`].
+    #[must_use]
+    pub fn modo(&self) -> ModoEnvio {
+        self.modo
     }
 
     /// El plan como dato, para enseñarlo antes de pedir la aprobación.
@@ -357,7 +390,7 @@ impl PlanEnvio {
             "cuerpo": self.mensaje.cuerpo,
             "cuerpo_bytes": self.mensaje.cuerpo.len(),
             "tope_bytes": TOPE_BYTES,
-            "modo": ModoEnvio::Prueba.como_texto(),
+            "modo": self.modo.como_texto(),
             "real": false,
         })
     }
@@ -433,14 +466,20 @@ pub fn planificar(
         ])
         .as_bytes(),
     );
-    Ok(PlanEnvio { huella, mensaje })
+    Ok(PlanEnvio {
+        huella,
+        mensaje,
+        modo,
+    })
 }
 
 /// El permiso de un envío: la aprobación humana, atada a la huella del plan.
 ///
-/// No es `Clone`, y es lo que hace que el segundo despacho del mismo plan no se pueda ni escribir:
-/// [`despachar`] se lleva el permiso por valor y no hay forma de duplicarlo. Además la aprobación
-/// humana de dentro se gasta, así que ni siquiera una copia del permiso (que no existe) serviría.
+/// No es `Clone`, y [`despachar`] se lleva el permiso por valor: **un permiso concreto no se usa dos
+/// veces**. Lo que este tipo no puede impedir es que se emitan dos permisos nuevos para el mismo
+/// plan —[`AprobacionDeEnvio::emitir`] y `AprobacionHumana::emitir` son públicos, y quien ejecute
+/// código en este proceso puede fabricarse los dos—, así que el segundo envío lo corta el ejecutor
+/// con [`ErrorEnvio::Repetido`], que solo recuerda lo despachado mientras viva el proceso.
 #[derive(Debug)]
 pub struct AprobacionDeEnvio {
     huella: String,
@@ -542,25 +581,52 @@ impl ResultadoEnvio {
     }
 }
 
+/// El testigo de que este envío pasó por [`despachar`].
+///
+/// Su constructor es privado del crate, así que fuera de aquí no hay forma de fabricar uno: llamar a
+/// [`EjecutorEnvio::enviar`] por cuenta propia **no compila**, y la comprobación de la huella y el
+/// gasto de la aprobación dejan de ser una convención que hay que recordar.
+///
+/// No lleva datos: acredita el camino, no el contenido del mensaje. Por eso tampoco es `Clone` —una
+/// aprobación gastada no se duplica— y por eso el ejecutor puede recibirlo prestado sin mirarlo.
+#[derive(Debug)]
+pub struct VistoDeDespacho {
+    /// Campo privado a propósito: cierra la construcción desde fuera del crate.
+    _testigo: (),
+}
+
+impl VistoDeDespacho {
+    /// El testigo que [`despachar`] le entrega al ejecutor, y que solo este módulo puede construir.
+    pub(crate) fn nuevo() -> Self {
+        Self { _testigo: () }
+    }
+}
+
 /// La costura por la que sale un mensaje. Es lo único que hay que implementar para tener transporte.
 ///
 /// Un ejecutor real tendrá que hablar SMTP o Graph, y hoy no existe ninguno: los dos de este crate
 /// son sintéticos y uno de ellos ni lo intenta. Lo que la costura **no** deja decidir es el cuándo ni
-/// el permiso: `despachar` ya gastó la aprobación cuando llama aquí.
+/// el permiso: `despachar` ya gastó la aprobación cuando llama aquí, y el [`VistoDeDespacho`] que
+/// recibe es la prueba de que se pasó por ahí.
+///
+/// El ejecutor es también quien tiene el estado que impide repetir un plan. Lo que se le pide es que
+/// apunte la huella antes de hacer el efecto y conteste [`ErrorEnvio::Repetido`] a la segunda.
 pub trait EjecutorEnvio: Send + Sync {
-    /// Intenta el envío una vez. No se llama dos veces con el mismo plan.
+    /// Intenta el envío una vez, con el testigo de haber pasado por [`despachar`].
     ///
     /// # Errors
     ///
+    /// [`ErrorEnvio::Repetido`] si este ejecutor ya despachó un plan con esta huella;
     /// [`ErrorEnvio::Bloqueado`] si no se puede ni intentar. Un fallo se propaga tal cual, sin
     /// reintento: repetir un envío de efecto ambiguo es como se manda dos veces un correo.
-    fn enviar(&self, plan: &PlanEnvio) -> Result<EstadoEnvio, ErrorEnvio>;
+    fn enviar(&self, plan: &PlanEnvio, visto: &VistoDeDespacho) -> Result<EstadoEnvio, ErrorEnvio>;
 }
 
 /// Un ejecutor que apunta la huella y no habla con nadie. Devuelve [`EstadoEnvio::Simulado`].
 ///
 /// Apuntar la huella es lo que permite comprobar que un despacho llegó al ejecutor sin que se haya
-/// mandado nada. No hay red: no hay ni dónde.
+/// mandado nada, y es además la memoria con la que rechaza el segundo despacho del mismo plan. No hay
+/// red: no hay ni dónde.
 #[derive(Debug, Default)]
 pub struct EjecutorSintetico {
     enviados: Mutex<Vec<String>>,
@@ -589,11 +655,22 @@ impl EjecutorSintetico {
 }
 
 impl EjecutorEnvio for EjecutorSintetico {
-    fn enviar(&self, plan: &PlanEnvio) -> Result<EstadoEnvio, ErrorEnvio> {
+    fn enviar(
+        &self,
+        plan: &PlanEnvio,
+        _visto: &VistoDeDespacho,
+    ) -> Result<EstadoEnvio, ErrorEnvio> {
         let mut apunte = self
             .enviados
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
+        // La huella se apunta al admitir el plan y no al terminar: si ya estaba, este plan ya se
+        // despachó en este proceso y volver a simularlo sería contarlo dos veces. El caso que cubre
+        // no es el del permiso reutilizado —eso lo corta `AprobacionHumana::consumir`—, es el de dos
+        // aprobaciones nuevas y frescas para el mismo plan.
+        if apunte.iter().any(|vista| vista.as_str() == plan.huella()) {
+            return Err(ErrorEnvio::Repetido);
+        }
         apunte.push(plan.huella().to_owned());
         Ok(EstadoEnvio::Simulado)
     }
@@ -619,9 +696,17 @@ impl EjecutorBloqueado {
 }
 
 impl EjecutorEnvio for EjecutorBloqueado {
-    fn enviar(&self, _plan: &PlanEnvio) -> Result<EstadoEnvio, ErrorEnvio> {
+    fn enviar(
+        &self,
+        _plan: &PlanEnvio,
+        _visto: &VistoDeDespacho,
+    ) -> Result<EstadoEnvio, ErrorEnvio> {
         // `Ok` con estado bloqueado y no `Err`: el despacho se completó y lo que hay que contar es
         // un estado, no un fallo del camino.
+        //
+        // Este ejecutor no apunta huellas porque no hace ningún efecto: repetir un despacho contra
+        // él no manda nada dos veces, y negarse a la segunda solo añadiría un error donde lo que hay
+        // es el mismo «bloqueado» de siempre.
         Ok(EstadoEnvio::Bloqueado {
             motivo: self.motivo.clone(),
         })
@@ -634,11 +719,14 @@ impl EjecutorEnvio for EjecutorBloqueado {
 ///
 /// [`ErrorEnvio::AprobacionNoCoincide`] si la huella aprobada no es la del plan, o si la aprobación
 /// humana ya se gastó (el enum está cerrado y no lleva el motivo, así que los dos casos se cuentan
-/// igual: en ambos, ese permiso no autoriza este envío). Lo que devuelva el ejecutor se propaga.
+/// igual: en ambos, ese permiso no autoriza este envío). Lo que devuelva el ejecutor se propaga, y
+/// eso incluye [`ErrorEnvio::Repetido`].
 ///
-/// El plan y la aprobación entran por valor a propósito: es lo que hace que el segundo despacho no
-/// se pueda ni escribir. Por eso se acepta el aviso de «no se consume»: lo que se consume aquí no es
-/// el dato, es el permiso de usarlo una vez.
+/// El plan y la aprobación entran por valor a propósito: es lo que hace que el permiso no se pueda
+/// reutilizar. El ejecutor recibe además un [`VistoDeDespacho`] que solo esta función construye, de
+/// modo que llamarlo por su cuenta no compila. Lo que **no** se puede escribir aquí es la promesa de
+/// que un plan no se envía dos veces: dos aprobaciones nuevas y frescas para el mismo plan se pueden
+/// emitir, y quien las corta es el ejecutor con [`ErrorEnvio::Repetido`] mientras viva el proceso.
 #[allow(clippy::needless_pass_by_value)]
 pub fn despachar(
     plan: PlanEnvio,
@@ -655,7 +743,7 @@ pub fn despachar(
         .consumir(ACCION_ENVIAR)
         .map_err(|_| ErrorEnvio::AprobacionNoCoincide)?;
 
-    let estado = ejecutor.enviar(&plan)?;
+    let estado = ejecutor.enviar(&plan, &VistoDeDespacho::nuevo())?;
     Ok(ResultadoEnvio {
         estado,
         huella: plan.huella().to_owned(),

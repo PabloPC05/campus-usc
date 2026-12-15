@@ -91,8 +91,8 @@ poder leer un mensaje sin haber buscado antes y sin guardar estado entre llamada
 lista, adjuntos con `isInline`, `conversationId` para el hilo. Pagina con `@odata.nextLink` —el
 contrato prohíbe calcular un `skip` a mano— y traduce los estados: `401`/`403` a `sin_permiso`,
 `404` a `no_existe`, `429`/`503` a `throttled` con su `Retry-After`, y por encima de 120 s a
-`limite` («se deja de reintentar»). Un `429` sin `Retry-After` se reintenta con 30 s, y está escrito
-que es una suposición.
+`limite`. **El adaptador no reintenta nada**: devuelve la espera y quien llama decide. Un `429` sin
+`Retry-After` devuelve `throttled` con 30 s, y está escrito que ese número es una suposición.
 
 ### El contenido no confiable
 

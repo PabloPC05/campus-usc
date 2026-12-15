@@ -35,11 +35,12 @@
 //!   petición y se lee una respuesta.
 
 use std::fmt;
+use std::sync::Mutex;
 
 use campus_mail::http::{ConexionHttp, HttpError, Metodo, PedidoHttp, RespuestaHttp, TokenAcceso};
-use serde_json::{Value, json};
+use serde_json::json;
 
-use crate::envio::{EjecutorEnvio, ErrorEnvio, EstadoEnvio, ModoEnvio, PlanEnvio};
+use crate::envio::{EjecutorEnvio, ErrorEnvio, EstadoEnvio, ModoEnvio, PlanEnvio, VistoDeDespacho};
 use crate::tls::{Destino, ErrorTls, PoliticaTls, SesionTls, TROZO_MAXIMO};
 
 /// El único servidor con el que habla esta conexión.
@@ -337,8 +338,9 @@ fn componer(pedido: &PedidoHttp, ruta: &str) -> Result<Vec<u8>, HttpError> {
 /// Lee la respuesta: línea de estado, cabeceras y cuerpo, con el tope propio.
 fn leer_respuesta(sesion: &mut dyn SesionTls) -> Result<RespuestaEnPartes, HttpError> {
     let mut datos: Vec<u8> = Vec::new();
+    let mut rastreo = RastreoCabeceras::nuevo();
     let fin_cabeceras = loop {
-        if let Some(posicion) = buscar(&datos, b"\r\n\r\n", 0) {
+        if let Some(posicion) = rastreo.buscar(&datos) {
             break posicion;
         }
         if !leer_mas(sesion, &mut datos)? {
@@ -428,13 +430,60 @@ fn leer_respuesta(sesion: &mut dyn SesionTls) -> Result<RespuestaEnPartes, HttpE
     Ok((estado, cabeceras, cuerpo))
 }
 
-/// El primer sitio donde aparece `buscado` a partir de `desde`.
-fn buscar(datos: &[u8], buscado: &[u8], desde: usize) -> Option<usize> {
-    let ventana = datos.get(desde..)?;
-    ventana
-        .windows(buscado.len())
-        .position(|trozo| trozo == buscado)
-        .map(|posicion| desde + posicion)
+/// Lo que separa las cabeceras del cuerpo en una respuesta HTTP/1.1.
+const FIN_DE_CABECERAS: &[u8] = b"\r\n\r\n";
+
+/// Busca `FIN_DE_CABECERAS` en un búfer que va creciendo, sin volver a empezar desde el principio.
+///
+/// Guarda hasta dónde ha mirado. Al crecer el búfer, un terminador nuevo solo puede empezar en los
+/// últimos `FIN_DE_CABECERAS.len() - 1` bytes que ya estaban: uno que venga partido entre dos trozos
+/// empieza antes del final del trozo anterior, y ninguno entero puede aparecer antes de lo ya
+/// explorado. Volver a empezar en cada trozo costaría O(n²) —con el tope de 32 MiB, alrededor de un
+/// segundo de reloj para contestar «esto no son cabeceras»—, así que el desplazamiento se guarda.
+///
+/// Es público porque las pruebas de integración tienen que poder contar cuántos bytes se exploran.
+/// Sin el contador, la única forma de comprobar que la búsqueda no se repite sería medir el reloj, y
+/// una prueba de tiempo es una prueba que falla en la máquina de al lado.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct RastreoCabeceras {
+    /// Dónde puede empezar el próximo terminador que aún no se ha descartado.
+    desde: usize,
+    /// Bytes explorados desde el principio: la medida que se comprueba en las pruebas.
+    explorado: usize,
+}
+
+impl RastreoCabeceras {
+    /// Un rastreo que aún no ha mirado nada.
+    #[must_use]
+    pub fn nuevo() -> Self {
+        Self::default()
+    }
+
+    /// Busca el terminador en lo que se lleva leído. `None` si todavía no está entero.
+    ///
+    /// Cuando lo encuentra se devuelve y no se vuelve a llamar: un terminador que ya está no cambia
+    /// de sitio porque el búfer crezca, y el bucle de lectura corta ahí.
+    pub fn buscar(&mut self, datos: &[u8]) -> Option<usize> {
+        let ventana = datos.get(self.desde..).unwrap_or_default();
+        self.explorado = self.explorado.saturating_add(ventana.len());
+        let encontrado = ventana
+            .windows(FIN_DE_CABECERAS.len())
+            .position(|trozo| trozo == FIN_DE_CABECERAS);
+        if let Some(posicion) = encontrado {
+            return Some(self.desde + posicion);
+        }
+        // Solo quedan sin mirar los últimos bytes de `datos`, que no bastan para formar el
+        // terminador. Un terminador partido entre dos trozos empieza ahí, así que ahí se vuelve a
+        // mirar cuando el búfer crezca: ni se pierde el partido ni se repite lo ya explorado.
+        self.desde = datos.len().saturating_sub(FIN_DE_CABECERAS.len() - 1);
+        None
+    }
+
+    /// Los bytes que se han explorado desde el principio, contando el solape de cada vuelta.
+    #[must_use]
+    pub fn explorado(&self) -> usize {
+        self.explorado
+    }
 }
 
 /// Escribe todos los bytes, en trozos que no pasen del tope del canal.
@@ -473,18 +522,25 @@ fn leer_mas(sesion: &mut dyn SesionTls, datos: &mut Vec<u8>) -> Result<bool, Htt
 /// El pedido `POST /v1.0/me/sendMail` de un plan de envío de prueba.
 ///
 /// El JSON es el de Graph y no lleva más que lo que el plan tiene: `message.subject`,
-/// `message.body` en texto y `toRecipients` con **una** dirección. Ni `cc` ni `bcc`: el plan no los
-/// tiene, así que aquí no hay de dónde sacarlos.
+/// `message.body` en texto, `toRecipients` con **una** dirección y `from` con el remitente del plan.
+/// Ni `cc` ni `bcc`: el plan no los tiene, así que aquí no hay de dónde sacarlos.
+///
+/// `from` va puesto porque la ruta es `/me/sendMail` y el buzón del token manda desde sí mismo si no
+/// se le dice otra cosa: sin este campo, el remitente aprobado —el que la huella cubre— se quedaba en
+/// casa y se enviaba desde otro. **El token tiene que ser del buzón que va en `from`**: Graph rechaza
+/// con un `403` (`ErrorSendAsDenied`) un `from` que no sea el buzón autenticado, así que el pedido no
+/// se manda si el remitente del plan no es el buzón del token; de eso se encarga el ejecutor, que es
+/// el único que sabe de qué buzón es su token.
 ///
 /// # Errors
 ///
 /// [`ErrorEnvio::ProduccionNoAutorizada`] si el plan no declara el modo prueba. Hoy un
 /// [`PlanEnvio`] solo se puede construir con [`crate::envio::planificar`], que rechaza producción,
 /// así que este rechazo no tiene caso alcanzable: está para que un constructor futuro no lo salte
-/// en silencio.
+/// en silencio. Se compara con `plan.modo()`, que es el modo que el plan guarda, y no con el campo
+/// `modo` de su JSON, que el propio plan fabrica y por tanto no podía ser otra cosa que la constante.
 pub fn pedido_de_envio(plan: &PlanEnvio, token: &TokenAcceso) -> Result<PedidoHttp, ErrorEnvio> {
-    if plan.como_json().get("modo").and_then(Value::as_str) != Some(ModoEnvio::Prueba.como_texto())
-    {
+    if plan.modo() != ModoEnvio::Prueba {
         return Err(ErrorEnvio::ProduccionNoAutorizada);
     }
     let mensaje = plan.mensaje();
@@ -494,6 +550,9 @@ pub fn pedido_de_envio(plan: &PlanEnvio, token: &TokenAcceso) -> Result<PedidoHt
             "body": {
                 "contentType": "text",
                 "content": mensaje.cuerpo(),
+            },
+            "from": {
+                "emailAddress": { "address": mensaje.de() },
             },
             "toRecipients": [
                 { "emailAddress": { "address": mensaje.para() } },
@@ -517,22 +576,68 @@ pub fn pedido_de_envio(plan: &PlanEnvio, token: &TokenAcceso) -> Result<PedidoHt
 /// **Solo un `202` es un envío aceptado.** Cualquier otro estado es un error con su código: Graph
 /// devuelve `202 Accepted` para `sendMail` porque no hay nada que devolver, y un `200` o un `201`
 /// de esta ruta no significan «enviado».
+///
+/// Guarda el buzón del que es el token porque el remitente del plan tiene que ser ese: la ruta es
+/// `/me/sendMail`, y un `from` distinto del buzón autenticado se contesta con un `403`. Comprobarlo
+/// aquí no es redundante con el servidor, es no gastar un pedido para averiguarlo.
+///
+/// Y guarda las huellas que ya despachó. Es lo único que impide que dos aprobaciones nuevas y frescas
+/// del mismo plan manden el mismo correo dos veces; la memoria es del proceso y **no sobrevive a un
+/// reinicio**.
 pub struct EjecutorEnvioGraph<C: ConexionHttp> {
     conexion: C,
     token: TokenAcceso,
+    buzon: String,
+    despachados: Mutex<Vec<String>>,
 }
 
 impl<C: ConexionHttp> EjecutorEnvioGraph<C> {
-    /// Un ejecutor que manda por esa conexión con ese token.
+    /// Un ejecutor que manda por esa conexión, con ese token y desde ese buzón.
+    ///
+    /// `buzon` es la dirección del buzón al que pertenece el token: el `from` de todo plan que este
+    /// ejecutor acepte. Se pide en el constructor y no se averigua después porque averiguarlo es una
+    /// petición a Graph, y sin este dato el ejecutor enviaría desde un buzón que no ha comprobado.
     #[must_use]
-    pub fn nuevo(conexion: C, token: TokenAcceso) -> Self {
-        Self { conexion, token }
+    pub fn nuevo(conexion: C, token: TokenAcceso, buzon: impl Into<String>) -> Self {
+        Self {
+            conexion,
+            token,
+            buzon: buzon.into(),
+            despachados: Mutex::new(Vec::new()),
+        }
+    }
+
+    /// Apunta la huella al admitir el plan; si ya estaba, no se despacha otra vez.
+    ///
+    /// Se apunta **antes** de tocar la red a propósito: si el pedido sale y la respuesta se pierde,
+    /// el efecto es ambiguo y repetirlo es cómo se manda un correo dos veces. Un intento fallido
+    /// también queda apuntado, y eso es lo que se quiere.
+    fn apuntar(&self, huella: &str) -> Result<(), ErrorEnvio> {
+        let mut despachados = self
+            .despachados
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if despachados.iter().any(|vista| vista.as_str() == huella) {
+            return Err(ErrorEnvio::Repetido);
+        }
+        despachados.push(huella.to_owned());
+        Ok(())
     }
 }
 
 impl<C: ConexionHttp> EjecutorEnvio for EjecutorEnvioGraph<C> {
-    fn enviar(&self, plan: &PlanEnvio) -> Result<EstadoEnvio, ErrorEnvio> {
+    fn enviar(
+        &self,
+        plan: &PlanEnvio,
+        _visto: &VistoDeDespacho,
+    ) -> Result<EstadoEnvio, ErrorEnvio> {
+        // El remitente aprobado tiene que ser el buzón del token: si no, Graph contesta `403` y el
+        // envío no se hace. Se dice antes de componer nada.
+        if !plan.mensaje().de().eq_ignore_ascii_case(&self.buzon) {
+            return Err(ErrorEnvio::RemitenteDeOtroBuzon);
+        }
         let pedido = pedido_de_envio(plan, &self.token)?;
+        self.apuntar(plan.huella())?;
         let respuesta = self
             .conexion
             .enviar(&pedido)

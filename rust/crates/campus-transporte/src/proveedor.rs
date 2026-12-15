@@ -20,8 +20,10 @@
 //! - **Con secreto de cliente no se sigue.** Esta aplicación es pública y usa PKCE; un
 //!   `client_secret` en el entorno dice que alguien ha registrado un cliente confidencial, y eso no
 //!   es lo que este crate sabe manejar. Se rechaza en vez de ignorarlo.
-//! - **La vía es `imap` o `graph`**, y los alcances no son intercambiables: son otras cadenas y otro
-//!   protocolo. Cualquier otro valor se rechaza con el valor dentro.
+//! - **La vía es `imap` o `graph`, y es obligatoria.** Los alcances no son intercambiables: son
+//!   otras cadenas y otro protocolo. Cualquier otro valor se rechaza con el valor dentro, y su
+//!   ausencia no se rellena con `imap`: elegir la vía es elegir el permiso, y eso no se decide por
+//!   omisión.
 //! - **La autoridad no puede ser genérica.** `organizations`, `common` y `consumers` valen para
 //!   cualquier tenant, y este permiso lo consiente el de la universidad: hay que nombrarlo. El GUID
 //!   del tenant o su dominio sí valen.
@@ -176,8 +178,9 @@ impl Proveedor {
     /// # Errors
     ///
     /// Lo mismo que [`Proveedor::con`], más [`ErrorProveedor::ViaDesconocida`] si
-    /// [`VARIABLE_VIA`] trae algo que no es `imap` ni `graph` y [`ErrorProveedor::SecretoDeCliente`]
-    /// si [`VARIABLE_SECRETO`] tiene valor.
+    /// [`VARIABLE_VIA`] trae algo que no es `imap` ni `graph`, [`ErrorProveedor::Falta`] con
+    /// [`VARIABLE_VIA`] si no trae nada —no hay vía por defecto— y
+    /// [`ErrorProveedor::SecretoDeCliente`] si [`VARIABLE_SECRETO`] tiene valor.
     pub fn desde_entorno() -> Result<Self, ErrorProveedor> {
         Self::desde_lector(|nombre| std::env::var(nombre).ok())
     }
@@ -198,12 +201,18 @@ impl Proveedor {
         if leer(VARIABLE_SECRETO).is_some_and(|valor| !valor.trim().is_empty()) {
             return Err(ErrorProveedor::SecretoDeCliente);
         }
+        // La vía no tiene valor por defecto. Elegir IMAP por omisión sería tomar aquí una decisión
+        // de alcance —con qué permiso se pide el token— que nadie ha tomado, y el documento la da
+        // por obligatoria: si falta, falta.
         let via = match leer(VARIABLE_VIA).map(|valor| valor.trim().to_owned()) {
-            None => Via::Imap,
-            Some(valor) if valor.is_empty() => Via::Imap,
-            Some(valor) => Via::desde_texto(&valor).ok_or(ErrorProveedor::ViaDesconocida {
-                valor: valor.clone(),
-            })?,
+            Some(valor) if !valor.is_empty() => {
+                Via::desde_texto(&valor).ok_or(ErrorProveedor::ViaDesconocida { valor })?
+            }
+            _ => {
+                return Err(ErrorProveedor::Falta {
+                    variable: VARIABLE_VIA,
+                });
+            }
         };
         let autoridad = validar_autoridad(leer(VARIABLE_AUTORIDAD).as_deref())?;
         Ok(Self {
@@ -484,6 +493,7 @@ mod pruebas {
         let entero = |nombre: &str| match nombre {
             VARIABLE_CLIENT_ID => Some(PROPIO.to_owned()),
             VARIABLE_AUTORIDAD => Some("usc.test".to_owned()),
+            VARIABLE_VIA => Some("imap".to_owned()),
             VARIABLE_SECRETO => Some("este-no-es-un-secreto-real".to_owned()),
             _ => None,
         };
@@ -495,6 +505,7 @@ mod pruebas {
         let vacio = |nombre: &str| match nombre {
             VARIABLE_CLIENT_ID => Some(PROPIO.to_owned()),
             VARIABLE_AUTORIDAD => Some("usc.test".to_owned()),
+            VARIABLE_VIA => Some("imap".to_owned()),
             VARIABLE_SECRETO => Some("  ".to_owned()),
             _ => None,
         };
@@ -505,6 +516,7 @@ mod pruebas {
     fn una_via_desconocida_se_rechaza_con_su_valor() {
         let lector = |nombre: &str| match nombre {
             VARIABLE_CLIENT_ID => Some(PROPIO.to_owned()),
+            VARIABLE_AUTORIDAD => Some("usc.test".to_owned()),
             VARIABLE_VIA => Some("pop3".to_owned()),
             _ => None,
         };
@@ -514,19 +526,50 @@ mod pruebas {
                 valor: "pop3".to_owned()
             })
         );
-        // La variable es opcional y su ausencia no es un error: la vía por defecto es imap.
-        let sin_via = |nombre: &str| match nombre {
-            VARIABLE_CLIENT_ID => Some(PROPIO.to_owned()),
-            VARIABLE_AUTORIDAD => Some("usc.test".to_owned()),
-            _ => None,
-        };
-        let proveedor = Proveedor::desde_lector(sin_via);
-        assert_eq!(proveedor.as_ref().map(Proveedor::via), Ok(Via::Imap));
         // Y se acepta escrita como sea, que es lo que hace un humano.
         for (texto, esperada) in [("IMAP", Via::Imap), (" graph ", Via::Graph)] {
             assert_eq!(Via::desde_texto(texto), Some(esperada));
         }
         assert_eq!(Via::desde_texto("smtp"), None);
+    }
+
+    #[test]
+    fn la_via_es_obligatoria_y_su_ausencia_se_dice() {
+        // Una decisión de alcance no se toma por omisión: sin `MCP_USC_CORREO_VIA` no hay proveedor,
+        // aunque todo lo demás esté. Antes se asumía imap, que es elegir el permiso por el usuario.
+        for sin_via in [None, Some(""), Some("   ")] {
+            let lector = move |nombre: &str| match nombre {
+                VARIABLE_CLIENT_ID => Some(PROPIO.to_owned()),
+                VARIABLE_AUTORIDAD => Some("usc.test".to_owned()),
+                VARIABLE_VIA => sin_via.map(str::to_owned),
+                _ => None,
+            };
+            let error = Proveedor::desde_lector(lector);
+            assert_eq!(
+                error,
+                Err(ErrorProveedor::Falta {
+                    variable: VARIABLE_VIA
+                }),
+                "sin vía ({sin_via:?}) no hay proveedor"
+            );
+            if let Err(fallo) = error {
+                assert!(fallo.to_string().contains(VARIABLE_VIA), "{fallo}");
+                assert_eq!(fallo.como_texto(), "falta una variable");
+            }
+        }
+        // Con la vía puesta, el mismo entorno da proveedor.
+        let con_via = |nombre: &str| match nombre {
+            VARIABLE_CLIENT_ID => Some(PROPIO.to_owned()),
+            VARIABLE_AUTORIDAD => Some("usc.test".to_owned()),
+            VARIABLE_VIA => Some("graph".to_owned()),
+            _ => None,
+        };
+        assert_eq!(
+            Proveedor::desde_lector(con_via)
+                .as_ref()
+                .map(Proveedor::via),
+            Ok(Via::Graph)
+        );
     }
 
     #[test]

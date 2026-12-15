@@ -28,17 +28,18 @@ use campus_mail::http::{ConexionHttp, PedidoHttp, TokenAcceso};
 use campus_mail::imap::{CanalImap, Imap, ImapError};
 use campus_mail::motor::{ACCION_ENVIAR, AprobacionHumana, MotorCorreo, MotorError};
 use campus_transporte::envio::{
-    AgendaPropia, AprobacionDeEnvio, DireccionPropia, EjecutorEnvio, ErrorEnvio, EstadoEnvio,
-    MensajeDePrueba, ModoEnvio, PlanEnvio, despachar, planificar,
+    AgendaPropia, AprobacionDeEnvio, DireccionPropia, ErrorEnvio, EstadoEnvio, MensajeDePrueba,
+    ModoEnvio, PlanEnvio, despachar, planificar,
 };
 use campus_transporte::graph_tls::{
     ConexionGraph, EjecutorEnvioGraph, FabricaBloqueada, FabricaSesiones, HOST_GRAPH,
     pedido_de_envio,
 };
 use campus_transporte::imap_tls::{CanalImapTls, ErrorCanalImap, TOPE_LITERAL};
-use campus_transporte::proveedor::IMAP_LECTURA;
+use campus_transporte::proveedor::{GRAPH_LECTURA, IMAP_LECTURA};
 use campus_transporte::tls::{
-    Destino, ErrorTls, Negociacion, PoliticaTls, SesionTls, TROZO_MAXIMO, TlsBloqueado, Version,
+    Destino, ErrorTls, Negociacion, PoliticaTls, SesionTls, TROZO_MAXIMO, TlsBloqueado,
+    TlsSintetico, Version,
 };
 use campus_transporte::token::{
     Cuenta, ErrorToken, ProveedorBloqueado, ProveedorFijo, ProveedorToken, TokenConcedido,
@@ -451,6 +452,42 @@ fn el_login_es_xoauth2_una_vez_y_el_token_no_sale_por_ninguna_parte() {
 }
 
 #[test]
+fn el_token_no_aparece_en_el_debug_del_canal_ni_en_el_de_lo_que_lo_contiene() {
+    /// Un envoltorio que imprime el canal: si el `Debug` del canal calla, el de arriba también.
+    #[derive(Debug)]
+    struct ConCanal {
+        canal: CanalImapTls,
+    }
+
+    let proveedor: Arc<dyn ProveedorToken> =
+        Arc::new(ProveedorDePruebas::con_token(MARCA, vec![IMAP_LECTURA]));
+    // La sesión es el doble sintético, que sí apunta lo que se le escribe: después del
+    // `AUTHENTICATE`, la credencial XOAUTH2 en base64 está dentro del objeto que el canal guarda.
+    let sesion = TlsSintetico::con_guion(SERVIDOR, vec![tras_el_login("a2 OK NOOP\r\n")]);
+    let envuelto = ConCanal {
+        canal: CanalImapTls::abrir(
+            Box::new(sesion),
+            destino_imap(),
+            PoliticaTls::por_defecto(),
+            proveedor,
+            cuenta(),
+        )
+        .expect("el canal se abre"),
+    };
+
+    let credencial = respuesta_xoauth2(MARCA);
+    for texto in [format!("{:?}", envuelto.canal), format!("{envuelto:?}")] {
+        assert!(!texto.contains(MARCA), "el token en claro: {texto}");
+        assert!(!texto.contains(&credencial), "la credencial SASL: {texto}");
+    }
+    // Y el canal sigue sirviendo: el `Debug` no se ha arreglado rompiendo el canal.
+    assert_eq!(
+        envuelto.canal.mandar("NOOP").as_deref(),
+        Ok("a2 OK NOOP\r\n")
+    );
+}
+
+#[test]
 fn el_canal_pone_una_etiqueta_por_orden_y_las_numera() {
     let guion = tras_el_login("a2 OK uno\r\na3 OK dos\r\n");
     let (canal, _, escrito) = abrir_con_guion(&guion, 512);
@@ -558,6 +595,58 @@ fn un_literal_por_encima_del_tope_es_un_error_y_no_una_lectura_a_ciegas() {
         .expect_err("un literal imposible no se lee");
     assert!(matches!(error, ImapError::Protocolo(_)), "{error:?}");
     assert!(error.to_string().contains("caben"), "{error}");
+}
+
+#[test]
+fn una_respuesta_que_no_se_entiende_rompe_el_canal_y_la_siguiente_orden_no_lo_usa() {
+    // La orden 1 contesta con un literal8 (`{5+}`), que este canal no sabe medir y no adivina. Al
+    // fallar a mitad, lo leído se tira y el resto de la respuesta se queda en el flujo: si el canal
+    // no se marca como roto, la orden 2 empieza a leer por donde quedó la 1, junta dos respuestas y
+    // el `NO` del servidor viaja dentro de un `Ok`.
+    let guion = tras_el_login(
+        "* 1 FETCH (BODY[] {5+}\r\na2 NO no sigas\r\na2 OK la de la segunda orden\r\n",
+    );
+    let (canal, apuntes, escrito) = abrir_con_guion(&guion, 7);
+    let canal = canal.expect("el canal se abre");
+    let primera = canal
+        .mandar("UID FETCH 1 (BODY.PEEK[])")
+        .expect_err("un literal8 no se lee");
+    assert!(matches!(primera, ImapError::Protocolo(_)), "{primera:?}");
+    // Y la sesión se cierra en el mismo instante: no queda abierta una conexión que ya no se usa.
+    assert_eq!(
+        Apuntes::cuantos(&apuntes.cierres),
+        1,
+        "la sesión se cierra al romperse el canal"
+    );
+
+    let escrituras = Apuntes::cuantos(&apuntes.escrituras);
+    let lecturas = Apuntes::cuantos(&apuntes.lecturas);
+    let escrito_antes = escrito_de(&escrito);
+    let segunda = canal
+        .mandar("NOOP")
+        .expect_err("un canal roto no manda nada");
+    assert!(matches!(segunda, ImapError::Canal(_)), "{segunda:?}");
+    assert!(segunda.to_string().contains("roto"), "{segunda}");
+    // Ni un byte de la respuesta a medias llega a la orden 2, y por el canal no sale nada más.
+    assert!(
+        !segunda.to_string().contains("no sigas"),
+        "el error repite lo que llegó: {segunda}"
+    );
+    assert_eq!(
+        Apuntes::cuantos(&apuntes.escrituras),
+        escrituras,
+        "no se escribe nada más"
+    );
+    assert_eq!(
+        Apuntes::cuantos(&apuntes.lecturas),
+        lecturas,
+        "ni se lee nada más: los bytes de la orden 1 no se gastan aquí"
+    );
+    assert_eq!(
+        escrito_de(&escrito),
+        escrito_antes,
+        "ni un byte nuevo por el canal"
+    );
 }
 
 #[test]
@@ -709,6 +798,124 @@ fn sin_token_no_se_abre_la_sesion_y_se_propaga_el_error_del_proveedor() {
         assert!(
             escrito_de(&escrito).is_empty(),
             "y no se escribe nada por el canal"
+        );
+    }
+}
+
+#[test]
+fn un_token_solo_de_graph_no_abre_el_canal_de_imap() {
+    // `Mail.Read` no es `IMAP.AccessAsUser.All`: son otras cadenas y otro protocolo. Con la puerta
+    // mirando «cubre la lectura» de cualquiera de las dos vías, este token pasaba y el canal mandaba
+    // el XOAUTH2 al servidor de IMAP, que lo rechazaba: un intento de autenticación fallido —rastro
+    // de auditoría— y una sesión abierta para nada.
+    let (sesion, apuntes, escrito) = canal_de_guion(SERVIDOR, "* OK listo\r\n", 8);
+    let proveedor: Arc<dyn ProveedorToken> =
+        Arc::new(ProveedorDePruebas::con_token(MARCA, vec![GRAPH_LECTURA]));
+    let error = CanalImapTls::abrir(
+        sesion,
+        destino_imap(),
+        PoliticaTls::por_defecto(),
+        proveedor,
+        cuenta(),
+    )
+    .expect_err("un token de Graph no abre el canal de IMAP");
+    // El error es de alcance, y dice cuál falta; no es un error del canal TLS ni una autenticación
+    // rechazada por el servidor.
+    match &error {
+        ErrorCanalImap::Token(ErrorToken::SinAlcance { alcance }) => {
+            assert_eq!(*alcance, IMAP_LECTURA);
+        }
+        otro => panic!("tendría que ser un alcance que falta, no {otro:?}"),
+    }
+    assert!(error.to_string().contains(IMAP_LECTURA), "{error}");
+    // Y no se ha tocado el canal: ni saludo, ni un byte escrito.
+    assert_eq!(
+        Apuntes::cuantos(&apuntes.saludos),
+        0,
+        "sin alcance no se saluda siquiera"
+    );
+    assert!(
+        escrito_de(&escrito).is_empty(),
+        "y no se manda el XOAUTH2 al servidor"
+    );
+}
+
+/// Una sesión de pruebas que saluda bien y falla al escribir o al leer.
+///
+/// Sirve para lo único que un guion correcto no puede probar: que un fallo a mitad de la apertura no
+/// deje la sesión abierta. Cuenta los cierres como los demás dobles.
+struct CanalQueFalla {
+    apuntes: Arc<Apuntes>,
+    /// Si falla al leer en vez de al escribir: son los dos caminos que salían con `?`.
+    falla_leyendo: bool,
+}
+
+impl SesionTls for CanalQueFalla {
+    fn saludar(
+        &mut self,
+        _destino: &Destino,
+        _politica: &PoliticaTls,
+    ) -> Result<Negociacion, ErrorTls> {
+        self.apuntes.saludos.fetch_add(1, Ordering::SeqCst);
+        Ok(Negociacion {
+            version: Version::Tls12,
+            alpn: None,
+        })
+    }
+
+    fn escribir(&mut self, bytes: &[u8]) -> Result<(), ErrorTls> {
+        self.apuntes.escrituras.fetch_add(1, Ordering::SeqCst);
+        if self.falla_leyendo {
+            return Ok(());
+        }
+        Err(ErrorTls::ConexionRechazada {
+            motivo: format!("el canal no traga {} bytes", bytes.len()),
+        })
+    }
+
+    fn leer(&mut self, _max: usize) -> Result<Vec<u8>, ErrorTls> {
+        self.apuntes.lecturas.fetch_add(1, Ordering::SeqCst);
+        Err(ErrorTls::ConexionRechazada {
+            motivo: "la lectura se ha cortado".to_owned(),
+        })
+    }
+
+    fn cerrar(&mut self) -> Result<(), ErrorTls> {
+        self.apuntes.cierres.fetch_add(1, Ordering::SeqCst);
+        Ok(())
+    }
+}
+
+#[test]
+fn si_falla_el_envio_o_la_lectura_la_sesion_queda_cerrada() {
+    // Los dos caminos salían con `?` dejando viva la sesión TLS que se acababa de saludar. Un recurso
+    // abierto y un rastro de conexión que nadie pidió.
+    for falla_leyendo in [false, true] {
+        let apuntes = Arc::new(Apuntes::default());
+        let sesion: Box<dyn SesionTls> = Box::new(CanalQueFalla {
+            apuntes: Arc::clone(&apuntes),
+            falla_leyendo,
+        });
+        let proveedor: Arc<dyn ProveedorToken> =
+            Arc::new(ProveedorDePruebas::con_token(MARCA, vec![IMAP_LECTURA]));
+        let error = CanalImapTls::abrir(
+            sesion,
+            destino_imap(),
+            PoliticaTls::por_defecto(),
+            proveedor,
+            cuenta(),
+        )
+        .expect_err("sin escribir o sin leer no hay canal");
+        assert!(matches!(error, ErrorCanalImap::Tls(_)), "{error:?}");
+        assert_eq!(
+            Apuntes::cuantos(&apuntes.saludos),
+            1,
+            "se llegó a saludar: la sesión estaba abierta"
+        );
+        assert_eq!(
+            Apuntes::cuantos(&apuntes.cierres),
+            1,
+            "y se cierra, falle al escribir ({falla_leyendo}) o al leer"
         );
     }
 }
@@ -1594,7 +1801,7 @@ fn el_ejecutor_solo_dice_enviado_con_un_202() {
     // El camino completo: plan, aprobación atada a la huella y despacho contra el ejecutor.
     let fabrica = FabricaDeGuion::nueva(&[respuesta_http(202, &[], "")]);
     let conexion = ConexionGraph::nueva(fabrica.clone()).expect("la conexión se construye");
-    let ejecutor = EjecutorEnvioGraph::nuevo(conexion, TokenAcceso::nuevo(MARCA));
+    let ejecutor = EjecutorEnvioGraph::nuevo(conexion, TokenAcceso::nuevo(MARCA), CUENTA);
     let plan = plan_de_prueba();
     let aprobacion = AprobacionDeEnvio::emitir(&plan, AprobacionHumana::emitir(ACCION_ENVIAR))
         .expect("la aprobación es de esta acción");
@@ -1627,9 +1834,13 @@ fn el_ejecutor_solo_dice_enviado_con_un_202() {
     for estado in [200_u16, 201, 400, 500] {
         let fabrica = FabricaDeGuion::nueva(&[respuesta_http(estado, &[], "")]);
         let conexion = ConexionGraph::nueva(fabrica).expect("la conexión se construye");
-        let ejecutor = EjecutorEnvioGraph::nuevo(conexion, TokenAcceso::nuevo(MARCA));
+        let ejecutor = EjecutorEnvioGraph::nuevo(conexion, TokenAcceso::nuevo(MARCA), CUENTA);
         let plan = plan_de_prueba();
-        match ejecutor.enviar(&plan) {
+        let aprobacion = AprobacionDeEnvio::emitir(&plan, AprobacionHumana::emitir(ACCION_ENVIAR))
+            .expect("la aprobación es de esta acción");
+        // Se despacha y no se llama al ejecutor: `enviar` pide el testigo que solo construye
+        // `despachar`, así que este es el único camino que compila.
+        match despachar(plan, aprobacion, &ejecutor) {
             Err(ErrorEnvio::Bloqueado { motivo }) => {
                 assert!(
                     motivo.contains(&estado.to_string()),
@@ -1646,9 +1857,12 @@ fn un_fallo_del_canal_no_se_reintenta_y_se_dice() {
     // La fábrica no tiene guion: la primera petición falla al abrir el canal.
     let fabrica = FabricaDeGuion::nueva(&[]);
     let conexion = ConexionGraph::nueva(fabrica.clone()).expect("la conexión se construye");
-    let ejecutor = EjecutorEnvioGraph::nuevo(conexion, TokenAcceso::nuevo(MARCA));
+    let ejecutor = EjecutorEnvioGraph::nuevo(conexion, TokenAcceso::nuevo(MARCA), CUENTA);
     let plan = plan_de_prueba();
-    match ejecutor.enviar(&plan) {
+    let aprobacion = AprobacionDeEnvio::emitir(&plan, AprobacionHumana::emitir(ACCION_ENVIAR))
+        .expect("la aprobación es de esta acción");
+    // También aquí se pasa por `despachar`: `enviar` no se puede llamar desde fuera del crate.
+    match despachar(plan, aprobacion, &ejecutor) {
         Err(ErrorEnvio::Bloqueado { motivo }) => {
             assert!(motivo.contains("no está implementado"), "{motivo}");
         }

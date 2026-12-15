@@ -1,13 +1,18 @@
 //! Las reglas del envío de prueba, una por prueba: lo que se acepta, lo que se rechaza y lo que no
 //! se puede repetir. Ninguna prueba habla con nadie: el único ejecutor que se usa aquí apunta una
-//! huella en memoria o dice que no.
+//! huella en memoria o dice que no, y la conexión de Graph de las pruebas cuenta pedidos sin mandarlos.
 
+use std::sync::{Arc, Mutex};
+
+use campus_mail::http::{ConexionHttp, HttpError, PedidoHttp, RespuestaHttp, TokenAcceso};
 use campus_mail::motor::{ACCION_ENVIAR, ACCION_GUARDAR_BORRADOR, AprobacionHumana};
 use campus_transporte::envio::{
     AgendaPropia, AprobacionDeEnvio, DireccionPropia, EjecutorBloqueado, EjecutorEnvio,
-    EjecutorSintetico, ErrorEnvio, EstadoEnvio, MensajeDePrueba, ModoEnvio, PlanEnvio, despachar,
-    planificar,
+    EjecutorSintetico, ErrorEnvio, EstadoEnvio, MensajeDePrueba, ModoEnvio, PlanEnvio,
+    VistoDeDespacho, despachar, planificar,
 };
+use campus_transporte::graph_tls::{EjecutorEnvioGraph, RastreoCabeceras, pedido_de_envio};
+use serde_json::json;
 
 /// Las direcciones de .test del piloto: dos verificadas y una que nadie verificó.
 fn agenda() -> AgendaPropia {
@@ -36,11 +41,58 @@ fn plan() -> PlanEnvio {
 struct EjecutorQueFalla;
 
 impl EjecutorEnvio for EjecutorQueFalla {
-    fn enviar(&self, _plan: &PlanEnvio) -> Result<EstadoEnvio, ErrorEnvio> {
+    fn enviar(
+        &self,
+        _plan: &PlanEnvio,
+        _visto: &VistoDeDespacho,
+    ) -> Result<EstadoEnvio, ErrorEnvio> {
         Err(ErrorEnvio::Bloqueado {
             motivo: "no hay cliente SMTP en el árbol de dependencias".to_owned(),
         })
     }
+}
+
+/// Una conexión de Graph que no habla con nadie: apunta el pedido y contesta `202`.
+///
+/// Es la forma de mirar lo que el ejecutor manda sin red y sin servidor, y de contar cuántos pedidos
+/// llegaron: un segundo despacho del mismo plan tiene que dejar la cuenta en uno. Comparte el
+/// apunte con quien la construyó porque el ejecutor se la queda.
+#[derive(Clone)]
+struct ConexionContada {
+    pedidos: Arc<Mutex<Vec<PedidoHttp>>>,
+}
+
+impl ConexionContada {
+    fn nueva() -> Self {
+        Self {
+            pedidos: Arc::new(Mutex::new(Vec::new())),
+        }
+    }
+
+    fn pedidos(&self) -> Vec<PedidoHttp> {
+        let pedidos = self
+            .pedidos
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        pedidos.clone()
+    }
+}
+
+impl ConexionHttp for ConexionContada {
+    fn enviar(&self, pedido: &PedidoHttp) -> Result<RespuestaHttp, HttpError> {
+        let mut pedidos = self
+            .pedidos
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        pedidos.push(pedido.clone());
+        Ok(RespuestaHttp::nueva(202, ""))
+    }
+}
+
+/// Una aprobación nueva y fresca de ese plan: la que se puede emitir las veces que haga falta.
+fn aprobado(plan: &PlanEnvio) -> AprobacionDeEnvio {
+    AprobacionDeEnvio::emitir(plan, AprobacionHumana::emitir(ACCION_ENVIAR))
+        .expect("la aprobación es de esta acción")
 }
 
 #[test]
@@ -434,21 +486,178 @@ fn una_aprobacion_gastada_no_despacha() {
 }
 
 #[test]
-fn el_mismo_plan_se_despacha_una_sola_vez() {
-    // El segundo despacho no se puede ni escribir: `despachar` se lleva la aprobación por valor y
-    // `AprobacionDeEnvio` no es `Clone`. Lo que esta prueba fija es lo demás: que un envío llega una
-    // vez, y que volver a planificar el mismo mensaje da la misma huella (o sea, que si se pudiera
-    // escribir, coincidiría).
+fn el_mismo_plan_con_dos_aprobaciones_nuevas_se_rechaza() {
+    // Lo que impide el segundo envío no es el tipo del permiso: `AprobacionHumana::emitir` y
+    // `AprobacionDeEnvio::emitir` son públicos, así que dos aprobaciones nuevas y frescas del mismo
+    // plan se pueden escribir. Lo corta el ejecutor, que apunta las huellas que ya despachó. Esa
+    // memoria es del proceso y no sobrevive a un reinicio: lo que esta prueba fija es el proceso.
     let sintetico = EjecutorSintetico::nuevo();
-    let aprobacion = AprobacionDeEnvio::emitir(&plan(), AprobacionHumana::emitir(ACCION_ENVIAR))
-        .expect("misma acción");
-    let resultado = despachar(plan(), aprobacion, &sintetico).expect("despacho correcto");
+    let primera = aprobado(&plan());
+    let resultado = despachar(plan(), primera, &sintetico).expect("el primer despacho se completa");
+    let huella = resultado.huella().to_owned();
+    assert_eq!(sintetico.enviados(), vec![huella.clone()]);
+
+    let segunda = aprobado(&plan());
+    let fallo =
+        despachar(plan(), segunda, &sintetico).expect_err("el mismo plan no se despacha dos veces");
+    assert_eq!(fallo, ErrorEnvio::Repetido);
+    assert_eq!(fallo.como_texto(), "repetido");
+    assert!(fallo.to_string().contains("ya se despachó"), "{fallo}");
+    // Una sola huella apuntada: el segundo despacho no llegó a contar como envío.
+    assert_eq!(sintetico.enviados(), vec![huella]);
+    // Y volver a planificar el mismo mensaje da la misma huella, que es por lo que el ejecutor la
+    // reconoce como repetida.
+    assert_eq!(plan().huella(), resultado.huella());
+}
+
+#[test]
+fn el_unico_camino_al_ejecutor_es_despachar() {
+    // La mitad importante de esto es de compilación, no de ejecución: `EjecutorEnvio::enviar` pide un
+    // `VistoDeDespacho`, que tiene el constructor privado del crate. Ninguna de estas dos líneas
+    // compila desde fuera, y por eso la aprobación no se puede saltar llamando al ejecutor:
+    //
+    //     sintetico.enviar(&plan());                    // falta el testigo
+    //     let visto = VistoDeDespacho { _testigo: () }; // campo privado
+    //
+    // Lo que sí se puede afirmar ejecutando es la otra mitad: el camino que existe llega al ejecutor.
+    let sintetico = EjecutorSintetico::nuevo();
+    let resultado = despachar(plan(), aprobado(&plan()), &sintetico).expect("el camino existe");
+    assert_eq!(resultado.estado(), &EstadoEnvio::Simulado);
     assert_eq!(sintetico.enviados(), vec![resultado.huella().to_owned()]);
+}
+
+#[test]
+fn el_pedido_de_envio_lleva_el_remitente_del_plan() {
+    // Sin `from`, Graph manda desde el buzón del token y el remitente aprobado —el que la huella
+    // cubre— se queda en casa. El JSON tiene que decir de qué dirección sale.
+    let plan = plan();
+    let pedido = pedido_de_envio(&plan, &TokenAcceso::nuevo("token-de-prueba"))
+        .expect("el pedido se compone");
+    let cuerpo = pedido.cuerpo.clone().expect("lleva cuerpo");
+    let dato: serde_json::Value = serde_json::from_str(&cuerpo).expect("es JSON");
     assert_eq!(
-        planificar(&agenda(), ModoEnvio::Prueba, mensaje())
-            .expect("válido")
-            .huella(),
-        resultado.huella()
+        dato["message"]["from"]["emailAddress"]["address"],
+        json!(plan.mensaje().de()),
+        "el remitente del plan viaja en el pedido: {cuerpo}"
+    );
+    // Y es el del plan, no otro: el destinatario va aparte y no se confunden.
+    assert_eq!(
+        dato["message"]["toRecipients"][0]["emailAddress"]["address"],
+        json!(plan.mensaje().para())
+    );
+}
+
+#[test]
+fn un_remitente_que_no_es_el_buzon_del_token_no_sale() {
+    // La ruta es `/me/sendMail`: el servidor solo deja enviar desde el buzón del token y contesta
+    // `403` a un `from` distinto. El ejecutor lo dice antes de gastar el pedido, así que un plan que
+    // sale de otra dirección propia —verificada, pero no la de esta cuenta— no pasa de aquí.
+    let conexion = ConexionContada::nueva();
+    let ejecutor = EjecutorEnvioGraph::nuevo(
+        conexion.clone(),
+        TokenAcceso::nuevo("token-de-prueba"),
+        "alumno@usc.test",
+    );
+    let desde_segunda = planificar(
+        &agenda(),
+        ModoEnvio::Prueba,
+        MensajeDePrueba::nuevo(
+            "segunda@usc.test",
+            "alumno@usc.test",
+            "[TEST] desde otra dirección",
+            "cuerpo",
+        ),
+    )
+    .expect("segunda@usc.test está verificada, así que se planifica");
+    let aprobacion = aprobado(&desde_segunda);
+    let fallo = despachar(desde_segunda, aprobacion, &ejecutor)
+        .expect_err("el remitente no es el buzón del token");
+    assert_eq!(fallo, ErrorEnvio::RemitenteDeOtroBuzon);
+    assert_eq!(fallo.como_texto(), "remitente_de_otro_buzon");
+    assert!(fallo.to_string().contains("buzón"), "{fallo}");
+    // Y no se ha mandado nada: la puerta está antes del pedido, no después de la respuesta.
+    assert!(
+        conexion.pedidos().is_empty(),
+        "no se ha gastado ni un pedido: {:?}",
+        conexion.pedidos()
+    );
+}
+
+#[test]
+fn el_ejecutor_de_graph_no_manda_dos_veces_el_mismo_plan() {
+    let conexion = ConexionContada::nueva();
+    let ejecutor = EjecutorEnvioGraph::nuevo(
+        conexion.clone(),
+        TokenAcceso::nuevo("token-de-prueba"),
+        "alumno@usc.test",
+    );
+    let resultado = despachar(plan(), aprobado(&plan()), &ejecutor).expect("el primer envío sale");
+    assert_eq!(resultado.estado(), &EstadoEnvio::Enviado);
+
+    let fallo = despachar(plan(), aprobado(&plan()), &ejecutor)
+        .expect_err("el mismo plan no se manda dos veces");
+    assert_eq!(fallo, ErrorEnvio::Repetido);
+    // Un pedido, no dos: el segundo despacho no llegó al cable.
+    assert_eq!(
+        conexion.pedidos().len(),
+        1,
+        "se ha mandado un pedido y solo uno"
+    );
+}
+
+#[test]
+fn el_modo_del_plan_es_el_que_mira_el_camino_de_envio() {
+    // El control de producción comparaba con `plan.como_json()["modo"]`, un valor que el propio plan
+    // fabricaba con una constante: no podía fallar. Ahora el modo está en el plan y se compara con
+    // él, así que el JSON y el plan no pueden discrepar sin que se note.
+    let plan = plan();
+    assert_eq!(plan.modo(), ModoEnvio::Prueba);
+    assert_eq!(plan.como_json()["modo"], json!(plan.modo().como_texto()));
+    assert!(pedido_de_envio(&plan, &TokenAcceso::nuevo("token-de-prueba")).is_ok());
+}
+
+#[test]
+fn la_busqueda_del_terminador_no_vuelve_a_empezar() {
+    // Una respuesta sin terminador, entregada trozo a trozo como la entrega el canal. Si cada vuelta
+    // empezara en el byte cero, se explorarían los prefijos enteros: la mitad de n por cada uno de
+    // los n/trozo pasos, o sea el coste cuadrático que se ha quitado. No se mide el reloj: se cuenta
+    // lo explorado.
+    let trozo = campus_transporte::tls::TROZO_MAXIMO;
+    let total = 4 * 1024 * 1024;
+    let datos = vec![b'x'; total];
+    let mut rastreo = RastreoCabeceras::nuevo();
+    let mut leidos = 0;
+    while leidos < total {
+        let fin = (leidos + trozo).min(total);
+        let vista = datos.get(..fin).expect("el búfer es todo lo leído");
+        assert!(
+            rastreo.buscar(vista).is_none(),
+            "en {fin} bytes no hay terminador"
+        );
+        leidos = fin;
+    }
+    let vueltas = total.div_ceil(trozo);
+    // Cada vuelta vuelve a mirar tres bytes como mucho —el solape donde cabe un terminador partido—,
+    // así que lo explorado es lo leído más tres por vuelta, no la suma de lo leído en cada vuelta.
+    let margen = 3 * vueltas;
+    assert!(
+        rastreo.explorado() <= leidos + margen,
+        "se han explorado {} bytes para {} leídos: eso es volver a empezar",
+        rastreo.explorado(),
+        leidos
+    );
+}
+
+#[test]
+fn un_terminador_partido_entre_dos_trozos_se_encuentra() {
+    // El solape no puede pasarse de corto: un terminador que empieza en el último byte del trozo
+    // anterior tiene que verse en cuanto llega el resto.
+    let mut rastreo = RastreoCabeceras::nuevo();
+    assert_eq!(rastreo.buscar(b"HTTP/1.1 202\r\nA: b\r\n\r"), None);
+    assert_eq!(
+        rastreo.buscar(b"HTTP/1.1 202\r\nA: b\r\n\r\ncuerpo"),
+        Some(18),
+        "el terminador está donde está, partido o no"
     );
 }
 
@@ -541,6 +750,8 @@ fn los_textos_de_estado_y_de_error_son_estables() {
             ErrorEnvio::AprobacionDeOtraAccion,
             "aprobacion_de_otra_accion",
         ),
+        (ErrorEnvio::Repetido, "repetido"),
+        (ErrorEnvio::RemitenteDeOtroBuzon, "remitente_de_otro_buzon"),
         (
             ErrorEnvio::ProduccionNoAutorizada,
             "produccion_no_autorizada",

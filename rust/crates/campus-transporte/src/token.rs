@@ -15,7 +15,10 @@
 //!   con el motivo si no es una dirección: pedir el token de una cuenta que no es una cuenta es un
 //!   error de quien llama, y se dice antes.
 //! - **[`TokenConcedido::cubre`] compara con las cadenas de [`crate::proveedor`]**, no con una lista
-//!   copiada: si el alcance mínimo cambia allí, aquí cambia solo.
+//!   copiada: si el alcance mínimo cambia allí, aquí cambia solo. Y pregunta por **la vía** que se va
+//!   a usar, porque las cadenas de IMAP y de Graph son distintas: un `Mail.Read` no cubre la lectura
+//!   por IMAP, y darlo por bueno convertía un rechazo previsto en un intento de autenticación
+//!   fallido contra el servidor.
 //!
 //! ## Lo que falta para que esto sea de verdad: el adaptador de `#45`
 //!
@@ -178,18 +181,21 @@ impl TokenConcedido {
         &self.alcances
     }
 
-    /// Si el token cubre el mínimo de ese alcance.
+    /// Si el token cubre el mínimo de esa vía para ese alcance.
     ///
-    /// Se compara con [`crate::proveedor::alcances`], que es la lista del contrato, y vale cualquiera
-    /// de las dos vías: el token no dice por cuál se pidió, y las cadenas de IMAP y de Graph son
-    /// distintas, así que un token de una vía no puede pasar por el de la otra.
+    /// Se compara con [`crate::proveedor::alcances`], que es la lista del contrato, y se compara
+    /// contra la vía que se le dice: las cadenas de IMAP y de Graph son distintas, así que un token
+    /// de `Mail.Read` no cubre la lectura por IMAP ni al revés. Sin la vía, «cubre la lectura» sería
+    /// verdad para un token que no sirve para el canal que se va a abrir, y el rechazo llegaría del
+    /// servidor como un intento de autenticación fallido en vez de quedarse aquí.
+    ///
+    /// De envío se piden también las dos cadenas de la vía: en este contrato no hay envío sin
+    /// lectura.
     #[must_use]
-    pub fn cubre(&self, alcance: Alcance) -> bool {
-        Via::TODAS.into_iter().any(|via| {
-            proveedor::alcances(via, alcance)
-                .into_iter()
-                .all(|necesario| self.alcances.contains(&necesario))
-        })
+    pub fn cubre(&self, via: Via, alcance: Alcance) -> bool {
+        proveedor::alcances(via, alcance)
+            .into_iter()
+            .all(|necesario| self.alcances.contains(&necesario))
     }
 }
 
@@ -451,32 +457,38 @@ mod pruebas {
     #[test]
     fn un_token_cubrelo_que_le_concedieron_y_nada_mas() {
         let lectura = TokenConcedido::nuevo(TokenAcceso::nuevo(MARCA), None, vec![IMAP_LECTURA]);
-        assert!(lectura.cubre(Alcance::Lectura));
+        assert!(lectura.cubre(Via::Imap, Alcance::Lectura));
         // Para enviar hace falta también el de envío, y no lo tiene.
-        assert!(!lectura.cubre(Alcance::Envio));
+        assert!(!lectura.cubre(Via::Imap, Alcance::Envio));
+        // Y la lectura de Graph no la cubre: las cadenas de una vía no valen para la otra.
+        assert!(!lectura.cubre(Via::Graph, Alcance::Lectura));
 
         let envio = TokenConcedido::nuevo(
             TokenAcceso::nuevo(MARCA),
             None,
             vec![IMAP_LECTURA, IMAP_ENVIO],
         );
-        assert!(envio.cubre(Alcance::Lectura));
-        assert!(envio.cubre(Alcance::Envio));
+        assert!(envio.cubre(Via::Imap, Alcance::Lectura));
+        assert!(envio.cubre(Via::Imap, Alcance::Envio));
+        assert!(!envio.cubre(Via::Graph, Alcance::Envio));
 
-        // Un token de Graph no cubre lo que pide IMAP, aunque se llame igual.
+        // Un token de Graph no cubre lo que pide IMAP, aunque el alcance se llame igual en las dos.
         let otro = TokenConcedido::nuevo(TokenAcceso::nuevo(MARCA), None, vec![GRAPH_LECTURA]);
-        assert!(otro.cubre(Alcance::Lectura));
-        assert!(!otro.cubre(Alcance::Envio));
+        assert!(otro.cubre(Via::Graph, Alcance::Lectura));
+        assert!(!otro.cubre(Via::Imap, Alcance::Lectura));
+        assert!(!otro.cubre(Via::Graph, Alcance::Envio));
         let grafo_completo = TokenConcedido::nuevo(
             TokenAcceso::nuevo(MARCA),
             None,
             vec![GRAPH_LECTURA, GRAPH_ENVIO],
         );
-        assert!(grafo_completo.cubre(Alcance::Envio));
+        assert!(grafo_completo.cubre(Via::Graph, Alcance::Envio));
+        assert!(!grafo_completo.cubre(Via::Imap, Alcance::Envio));
 
         // Con nada concedido no cubre nada.
         let vacio = TokenConcedido::nuevo(TokenAcceso::nuevo(MARCA), None, Vec::new());
-        assert!(!vacio.cubre(Alcance::Lectura));
+        assert!(!vacio.cubre(Via::Imap, Alcance::Lectura));
+        assert!(!vacio.cubre(Via::Graph, Alcance::Lectura));
     }
 
     #[test]
@@ -512,7 +524,7 @@ mod pruebas {
             fn token(&self, _cuenta: &Cuenta) -> Result<TokenConcedido, ErrorToken> {
                 let concedido =
                     TokenConcedido::nuevo(TokenAcceso::nuevo(MARCA), None, vec![IMAP_LECTURA]);
-                if concedido.cubre(Alcance::Envio) {
+                if concedido.cubre(Via::Imap, Alcance::Envio) {
                     Ok(concedido)
                 } else {
                     Err(ErrorToken::SinAlcance {

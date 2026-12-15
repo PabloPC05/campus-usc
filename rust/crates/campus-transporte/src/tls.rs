@@ -407,7 +407,10 @@ fn aplanar(respuestas: Vec<String>) -> Vec<u8> {
 ///
 /// **No cifra nada y no verifica ningún certificado.** Es un doble de prueba, y llamarlo TLS sería
 /// la clase de mentira que este crate evita.
-#[derive(Debug)]
+///
+/// La bandeja guarda lo que se le ha escrito, y después de un `AUTHENTICATE` eso es la credencial
+/// XOAUTH2 en base64. Por eso el `Debug` es manual y la resume por longitud: el derivado imprimía
+/// los bytes, y un `{:?}` del canal enseñaba el token.
 pub struct TlsSintetico {
     servidor: String,
     guion: Vec<u8>,
@@ -468,6 +471,24 @@ impl TlsSintetico {
         } else {
             Err(ErrorTls::SesionNoAbierta)
         }
+    }
+}
+
+impl fmt::Debug for TlsSintetico {
+    fn fmt(&self, formateador: &mut fmt::Formatter<'_>) -> fmt::Result {
+        // Ni la bandeja ni el guion se imprimen: la bandeja lleva la credencial tal como se escribió
+        // y el guion, lo que el servidor contestó. De los dos se dice cuánto ocupan, que es lo que
+        // sirve para entender un fallo sin volcar un token.
+        formateador
+            .debug_struct("TlsSintetico")
+            .field("servidor", &self.servidor)
+            .field("guion_bytes", &self.guion.len())
+            .field("cursor", &self.cursor)
+            .field("bandeja_bytes", &self.bandeja.len())
+            .field("version", &self.version)
+            .field("alpn", &self.alpn)
+            .field("abierta", &self.abierta)
+            .finish()
     }
 }
 

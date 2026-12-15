@@ -137,10 +137,10 @@ Pruebas del crate, por lo que cubren:
 | `../campus-transporte/tests/{tls_politica,envio,adaptadores_tls}.rs` y sus unitarias | el transporte: canal TLS, aplicación propia, token, envío y los dos adaptadores sobre el canal. Ver `CORREO-TRANSPORTE.md` |
 
 Estado en esta rama (macOS arm64, Rust 1.100.1): `fmt` limpio, `clippy` con `-D warnings` limpio,
-`cargo test --workspace --locked` **234 pruebas, 0 fallos** con el módulo apagado **y también con
+`cargo test --workspace --locked` **250 pruebas, 0 fallos** con el módulo apagado **y también con
 `CAMPUS_USC_RS_CORREO=1`**. El reparto, medido: 114 del crate de correo (94 unitarias, 7
-diferenciales, 6 de Graph en bucle local, 6 de IMAP en bucle local y 1 doc-test), 93 del transporte
-(32 unitarias, 10 de política TLS, 25 de envío y 26 de adaptadores), 7 del CLI, 6 de `campus-core`,
+diferenciales, 6 de Graph en bucle local, 6 de IMAP en bucle local y 1 doc-test), 108 del transporte
+(35 unitarias, 11 de política TLS, 32 de envío y 30 de adaptadores), 8 del CLI, 6 de `campus-core`,
 6 de `campus-ui`, 3 de opt-in y 5 de paridad del protocolo. Árbol de dependencias sin clientes de
 red y `Cargo.lock` con una sola entrada nueva por crate. Windows y Linux los comprueba la matriz de
 CI; aquí solo hay toolchain de macOS.

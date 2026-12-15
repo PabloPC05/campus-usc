@@ -72,8 +72,10 @@ el `Gestor` de `#45` guarda la sesión del **Campus**, y el correo es otra cosa.
 
 `planificar` construye un `PlanEnvio` a partir de tres cosas que tienen que estar:
 
-- una `AgendaPropia` con direcciones **verificadas** (el campo `verificada` existe porque Pablo tiene
-  que confirmar cada dirección antes de que valga; hoy la agenda está vacía en el binario);
+- una `AgendaPropia` con direcciones **verificadas**. El campo `verificada` es un booleano que pone
+  quien construye la agenda: este crate no tiene forma de saber si esa confirmación ocurrió, igual
+  que no puede saber quién emitió una aprobación. La agenda la llena la interfaz con las direcciones
+  que Pablo confirme, y hoy el binario no tiene ninguna ni usa este crate;
 - `ModoEnvio::Prueba` —`Produccion` no se puede planificar, y el motivo está escrito en el error—;
 - un asunto que empiece por `[TEST]`, un cuerpo que no esté vacío y un total de 64 KiB como mucho.
 
@@ -109,20 +111,56 @@ Y de documentación: el workspace tiene siete crates y tres documentos decían c
 `CanalImap` decía que la etiqueta la pone el adaptador y la pone el canal; este documento no existía y
 `lib.rs` lo enlazaba.
 
-Lo que la auditoría dejó **sin corregir**, y por qué: el saneado conserva `table` pero no `td`/`th`,
-así que el texto de una tabla sale pegado; es cosmético y su arreglo toca el saneado de `#39`, que no
-es de esta fase.
+Una segunda revisión, esta vez del código ya escrito, encontró once cosas más. Todas cerradas, con la
+prueba que falla sin el arreglo:
 
-## Pruebas: 93, y qué cubre cada grupo
+| Defecto | Arreglo |
+| --- | --- |
+| El mismo plan se despachaba dos veces: bastaba fabricar otra aprobación, porque `emitir` es público | cada ejecutor apunta la huella que admite y contesta `Repetido`; queda escrito que la garantía es del proceso y no sobrevive a un reinicio |
+| El remitente aprobado no viajaba: `sendMail` sale del buzón del token | el JSON lleva `from` con la dirección del plan, y el ejecutor rechaza un plan cuyo remitente no sea el buzón del token |
+| La aprobación se saltaba llamando al ejecutor directamente | `EjecutorEnvio::enviar` pide un testigo que solo puede construir `despachar`; sin pasar por él, el código no compila |
+| El análisis del terminador era cuadrático en Graph y en IMAP: un servidor podía tener decenas de segundos de CPU | los dos rastreos recuerdan desde dónde buscaron; la prueba cuenta bytes explorados, no milisegundos |
+| La puerta del canal IMAP miraba la vía equivocada: un token solo de Graph abría IMAP | se comprueban todas las cadenas de `alcances(Via::Imap, …)` |
+| Un error de protocolo dejaba el canal desincronizado y la orden siguiente leía la respuesta anterior | el canal se marca roto, se cierra y toda orden posterior falla sin escribir |
+| El `Debug` del canal sintético enseñaba la carga XOAUTH2 | `Debug` manual que resume por longitud |
+| El control de «solo modo prueba» comparaba contra un JSON que el plan fabricaba: no podía fallar | el modo vive en el plan y se lee de ahí |
+| La vía del proveedor era opcional y se asumía IMAP | es obligatoria; sin ella no hay proveedor y el error dice qué variable falta |
+| La sesión quedaba abierta si fallaba la apertura | un solo punto de cierre cubre saludo, escritura, lectura y rechazo |
+| Un identificador `..` sobrevivía en la ruta de Graph | un segmento `.` o `..` se codifica entero |
+
+Lo que quedó **sin corregir**, y por qué: el saneado conserva `table` pero no `td`/`th`, así que el
+texto de una tabla sale pegado; es cosmético y su arreglo toca el saneado de `#39`, que no es de esta
+fase.
+
+## Pruebas: 108, y qué cubre cada grupo
 
 | Fichero | Cuántas | Qué cubre |
 | --- | --- | --- |
-| `src/**` (unitarias) | 32 | política TLS, destinos, proveedor (GUID, clientes ajenos, secreto, autoridad, alcances), token (caducidad, alcance, `Debug`), envío (forma canónica, direcciones) |
-| `tests/tls_politica.rs` | 10 | nombre que no coincide, versión por debajo del mínimo, ALPN no acordado, leer sin saludar, tope por trozo, guion troceado, destino inválido, canal bloqueado |
-| `tests/envio.rs` | 25 | agenda y verificación, copia estructural, `[TEST]`, tope exacto, producción rechazada, huella, aprobación de otra acción y de otro plan, un solo despacho, ejecutores |
-| `tests/adaptadores_tls.rs` | 26 | XOAUTH2 sin token en el cable, literales troceados y anidados, continuación, topes, auth fallida sin reintento; Graph con paginación, `$filter`, 401, 429, 3xx rechazado, `chunked`, URL de otro host, JSON de envío sin cc ni bcc; motor completo por socket de bucle local |
+| `src/**` (unitarias) | 35 | política TLS, destinos, proveedor (GUID, clientes ajenos, secreto, autoridad, alcances), token (caducidad, alcance, `Debug`), envío (forma canónica, direcciones) |
+| `tests/tls_politica.rs` | 11 | nombre que no coincide, versión por debajo del mínimo, ALPN no acordado, leer sin saludar, tope por trozo, guion troceado, destino inválido, canal bloqueado |
+| `tests/envio.rs` | 32 | agenda y verificación, copia estructural, `[TEST]`, tope exacto, producción rechazada, huella, aprobación de otra acción y de otro plan, un solo despacho, ejecutores |
+| `tests/adaptadores_tls.rs` | 30 | XOAUTH2 con la carga SASL en base64 y sin el token en claro ni en ningún `Debug`, literales troceados y anidados, continuación, topes, auth fallida sin reintento; Graph con paginación, `$filter`, 401, 429, 3xx rechazado, `chunked`, URL de otro host, JSON de envío sin cc ni bcc; motor completo por socket de bucle local |
 
-En el workspace son **234 pruebas, 0 fallos**, con el módulo apagado y con `CAMPUS_USC_RS_CORREO=1`.
+En el workspace son **250 pruebas, 0 fallos**, con el módulo apagado y con `CAMPUS_USC_RS_CORREO=1`.
+
+## El interruptor y la interfaz
+
+La variable `CAMPUS_USC_RS_CORREO` se lee **en cada llamada** que consulta el catálogo, no una vez por
+proceso. Las dos vistas son coherentes dentro de cada respuesta, pero no hay una foto fija por sesión:
+si el entorno cambia a mitad de sesión, una herramienta anunciada puede dejar de existir sin aviso y
+el servidor anuncia `list_changed: false`. Desde dentro del proceso no puede cambiar (`forbid(unsafe_code)`
+prohíbe `set_var`), así que hoy solo lo mueve quien arranca el binario; queda escrito porque es una
+decisión, no un descuido.
+
+La única interfaz de esta fase es la de acceso y configuración, y se puede pedir al binario:
+
+```bash
+CAMPUS_USC_RS_CORREO=1 ./target/debug/campus-mcp-rs call correo_motor_estado --humano --acceso
+```
+
+Pinta el estado y, debajo, la pantalla de acceso: vía, autoridad, aplicación propia, alcance mínimo,
+consentimiento, llavero, modo de prueba y qué falta para conectarlo. Un dato que no está se pinta como
+`no configurado`; no se inventa una vía ni una dirección.
 
 ## Lo que sigue bloqueado, con nombre y apellidos
 

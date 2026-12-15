@@ -219,19 +219,24 @@ pub fn estado() -> Value {
         },
         "consentimiento": "no_verificado",
         // Lo que sigue no son garantías del motor: el contrato de `campus-mail` admite `cc` y `cco`
-        // en un borrador y no restringe destinatarios. La restricción y la aprobación ligada al
-        // contenido las pone el transporte de esta fase, y aquí se dice de quién son.
+        // en un borrador y no restringe destinatarios, y la firma del motor pide una aprobación por
+        // acción pero no puede saber quién la emitió. La restricción de destinatarios y la
+        // aprobación ligada al contenido las pone el transporte de esta fase, y aquí se dice de
+        // quién es cada cosa.
         "envio": {
             "modo_prueba": true,
-            "aprobacion": "la exige el transporte de esta fase (crates/campus-transporte::envio), \
-    ligada al contenido exacto; el contrato del motor no la impone",
+            "aprobacion": "la firma del motor ya exige una aprobación por acción; el transporte de \
+    esta fase (crates/campus-transporte::envio) además la liga al contenido exacto y la gasta una sola \
+    vez; ni una cosa ni la otra demuestran que la viera una persona distinta del proceso",
             "destinatarios": "los restringe el transporte de esta fase a direcciones propias \
     verificadas y sin copia; el contrato genérico del motor no restringe destinatarios",
             "alcance": "plan de prueba de crates/campus-transporte::envio: un destinatario propio \
     verificado, sin cc ni cco, asunto con [TEST], aprobación humana que se gasta al usarla y ejecutor \
     bloqueado; el borrador del contrato de campus-mail sigue admitiendo cc y cco",
         },
-        "red": "ninguna: el árbol de dependencias no tiene cliente HTTP",
+        "red": "ninguna: no hay biblioteca de red ni canal criptográfico; el árbol de \
+    dependencias no tiene cliente HTTP, y el HTTP/1.1 que hay en campus-transporte es un contrato \
+    que solo tiene dobles de prueba",
         "fixtures": "rust/fixtures/correo/correo_sintetico.json",
         "contrato": "portado de #39; la prueba diferencial compara el texto de cada rechazo",
         "secretos_expuestos": false,
@@ -447,8 +452,13 @@ mod pruebas {
             texto("destinatarios")
         );
         assert!(
-            texto("aprobacion").contains("no la impone"),
-            "la aprobación no la impone el contrato del motor: {:?}",
+            texto("aprobacion").contains("firma del motor ya exige"),
+            "la firma del motor sí pide aprobación; lo que el transporte añade es ligarla: {:?}",
+            texto("aprobacion")
+        );
+        assert!(
+            texto("aprobacion").contains("demuestran que la viera una persona"),
+            "la aprobación no puede leerse como garantía de quién la emitió: {:?}",
             texto("aprobacion")
         );
         assert!(

@@ -351,7 +351,7 @@ impl<C: ConexionHttp> MotorCorreo for Grafo<C> {
             .unwrap_or_default();
         let url = self.url(&format!(
             "me/messages/{}?$select={CAMPOS_MENSAJE}&$expand=attachments($select={CAMPOS_ADJUNTO})",
-            codificar(id)
+            codificar_segmento(id)
         ));
         let mensaje = self.pedir(Operacion::Leer, PedidoHttp::get(url))?;
         let resumen =
@@ -400,7 +400,7 @@ impl<C: ConexionHttp> MotorCorreo for Grafo<C> {
             .unwrap_or_default();
         let url = self.url(&format!(
             "me/messages/{}?$select=id,conversationId",
-            codificar(id)
+            codificar_segmento(id)
         ));
         let mensaje = self.pedir(Operacion::Hilo, PedidoHttp::get(url))?;
         let conversacion = mensaje
@@ -442,7 +442,7 @@ impl<C: ConexionHttp> MotorCorreo for Grafo<C> {
             .unwrap_or_default();
         let url = self.url(&format!(
             "me/messages/{}/attachments?$select={CAMPOS_ADJUNTO}",
-            codificar(id)
+            codificar_segmento(id)
         ));
         let cuerpo = self.pedir(Operacion::Adjunto, PedidoHttp::get(url))?;
         let lista = cuerpo
@@ -497,7 +497,10 @@ impl<C: ConexionHttp> Grafo<C> {
         let (filtro, busqueda) = busqueda::plan_graph(consulta);
         let mut url = match carpeta {
             Some(alias) if alias.starts_with("r:") => {
-                format!("me/mailFolders/{}/messages", codificar(&alias[2..]))
+                format!(
+                    "me/mailFolders/{}/messages",
+                    codificar_segmento(&alias[2..])
+                )
             }
             Some(alias) => match Self::carpeta_de(alias) {
                 Some(carpeta) => format!("me/mailFolders/{carpeta}/messages"),
@@ -529,6 +532,24 @@ impl<C: ConexionHttp> Grafo<C> {
         url.push_str(&parametros.join("&"));
         self.url(&url)
     }
+}
+
+/// Codifica un valor para que sea **un** segmento de ruta.
+///
+/// Es [`codificar`] más una regla: un valor que sea `.` o `..` se codifica entero. Sin eso,
+/// `..%2F..` sigue llevando dos puntos suspensivos y un servidor que normalice la ruta antes de mirar
+/// el `%2F` los convertiría en un salto de directorio. Los puntos de dentro de un identificador se
+/// dejan como están: los identificadores de Graph los llevan.
+fn codificar_segmento(valor: &str) -> String {
+    if valor == "." || valor == ".." {
+        use std::fmt::Write as _;
+        let mut codificado = String::with_capacity(valor.len() * 3);
+        for byte in valor.bytes() {
+            let _ = write!(codificado, "%{byte:02X}");
+        }
+        return codificado;
+    }
+    codificar(valor)
 }
 
 fn codificar(valor: &str) -> String {
@@ -693,6 +714,16 @@ mod pruebas {
             url.contains("me/messages/..%2F..%2Fme%2FsendMail%3F?"),
             "{url}"
         );
+        // Y un identificador que es exactamente `..` se codifica entero: dejarlo tal cual sería un
+        // salto de directorio para cualquier servidor que normalice antes de decodificar.
+        let otro = grafo_que_apunta("https://graph.test/v1.0", json!({"id": "x"}));
+        let _ = otro
+            .grafo
+            .leer(&json!({"cuenta": "alumno@usc.test", "id": ".."}));
+        let pedidos = otro.pedidos.lock().expect("el cerrojo no está envenenado");
+        let url = &pedidos.first().expect("la petición salió").url;
+        assert!(url.contains("me/messages/%2E%2E?"), "{url}");
+        assert!(!url.contains("/..?"), "{url}");
     }
 
     #[test]

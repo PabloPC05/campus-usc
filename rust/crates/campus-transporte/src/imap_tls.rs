@@ -26,6 +26,19 @@
 //!   canal no lo puede enseñar porque no lo tiene. Sin token no se saluda siquiera, y si el
 //!   servidor rechaza el `AUTHENTICATE` el canal se cierra y **no se reintenta**: repetir una
 //!   autenticación de efecto ambiguo es cómo se acaba con dos sesiones y dos rastros de auditoría.
+//! - **La puerta mira la vía de este canal.** Lo concedido tiene que cubrir **todas** las cadenas de
+//!   [`proveedor::alcances`]`(Via::Imap, Alcance::Lectura)`, no «el alcance de lectura de cualquier
+//!   vía»: un token concedido solo para Graph (`Mail.Read`) no abre este canal. Si lo abriera, el
+//!   rechazo llegaría del servidor y sería un intento de autenticación fallido —rastro de auditoría
+//!   y una sesión abierta para nada— en vez de un error de aquí.
+//! - **Una respuesta que no se entiende rompe el canal.** Si el análisis falla a mitad (un literal8,
+//!   un tamaño imposible), los bytes leídos ya no se sabe a qué respuesta pertenecen: se marcan las
+//!   dos cosas —el canal, roto, y la sesión, cerrada— y toda orden posterior falla sin escribir un
+//!   solo byte. Seguir leyendo mezclaría la respuesta anterior con la siguiente, y un `NO` del
+//!   servidor viajaría dentro de un `Ok`.
+//! - **Lo abierto se cierra siempre.** Un fallo al escribir o al leer no sale con `?` dejando la
+//!   sesión viva: se cierra antes de devolver el error, igual que en el rechazo del `AUTHENTICATE`.
+//!   Una sesión TLS abierta sin dueño es un recurso y un rastro de conexión que nadie pidió.
 //!
 //! ## Lo que este canal no puede hacer, y se dice
 //!
@@ -45,8 +58,12 @@
 //!   su implementación, no en este bucle.
 //! - **No hay borrado seguro del token.** Sin `unsafe` ni una dependencia de borrado, el token en
 //!   claro vive en el `String` de la respuesta SASL hasta que se suelta y la memoria del asignador
-//!   no se limpia. Lo que sí está garantizado es lo que importa para que no se filtre: no hay campo
-//!   donde quede, el `Debug` no lo tiene y ningún error lo repite.
+//!   no se limpia. Lo que sí está garantizado es lo que importa para que no se filtre: **este canal**
+//!   no guarda el token en ningún campo, su `Debug` no lo tiene y ningún error lo repite. En los
+//!   dobles de prueba sí queda: [`crate::tls::TlsSintetico`] apunta lo que se le escribe y, después
+//!   del `AUTHENTICATE`, eso es la credencial en base64, así que su `Debug` es manual y resume la
+//!   bandeja por longitud en vez de imprimirla. Decir «no hay campo donde quede» del doble sería
+//!   falso, y por eso está escrito aquí.
 
 use std::fmt;
 use std::sync::{Arc, Mutex};
@@ -54,9 +71,9 @@ use std::sync::{Arc, Mutex};
 use campus_mail::codificacion::base64_codificar;
 use campus_mail::imap::{CanalImap, ImapError};
 
-use crate::proveedor::{Alcance, IMAP_LECTURA};
+use crate::proveedor::{self, Alcance, Via};
 use crate::tls::{Destino, ErrorTls, PUERTO_IMAP, PoliticaTls, SesionTls, TROZO_MAXIMO, Version};
-use crate::token::{Cuenta, ErrorToken, ProveedorToken};
+use crate::token::{Cuenta, ErrorToken, ProveedorToken, TokenConcedido};
 
 /// El tope de un literal, en bytes.
 ///
@@ -135,6 +152,10 @@ struct Estado {
     /// línea etiquetada. `SesionTls` no sabe devolver bytes, así que si no se guardan aquí se
     /// pierden, y una lectura que traiga dos respuestas perdería la segunda.
     reserva: Vec<u8>,
+    /// Por qué el canal ya no sirve, si se rompió. Un fallo a mitad de una respuesta deja bytes sin
+    /// analizar en el flujo: la orden siguiente leería los de esta y mezclaría dos respuestas, así
+    /// que el canal se marca, se cierra la sesión y no se vuelve a escribir por él.
+    roto: Option<String>,
 }
 
 /// El canal de IMAP sobre TLS, autenticado con XOAUTH2 una sola vez.
@@ -174,14 +195,22 @@ impl CanalImapTls {
             });
         }
         let concedido = proveedor.token(&cuenta)?;
-        // Un token sin el alcance de lectura por IMAP no autentica este buzón: se dice antes de
-        // abrir la conexión en vez de mandarlo y esperar a que el servidor lo rechace.
-        if !concedido.cubre(Alcance::Lectura) {
-            return Err(ErrorCanalImap::Token(ErrorToken::SinAlcance {
-                alcance: IMAP_LECTURA,
-            }));
+        // La puerta mira la vía de este canal y pide todas sus cadenas, no «el alcance de lectura de
+        // cualquier vía»: un token solo de Graph no autentica este buzón. Se dice antes de saludar,
+        // porque mandarlo para que lo rechace el servidor convierte un rechazo previsto en un intento
+        // de autenticación fallido, que es lo que queda en la auditoría del tenant.
+        if let Some(alcance) = alcance_que_falta(&concedido) {
+            return Err(ErrorCanalImap::Token(ErrorToken::SinAlcance { alcance }));
         }
-        let negociacion = sesion.saludar(&destino, &politica)?;
+        let negociacion = match sesion.saludar(&destino, &politica) {
+            Ok(negociacion) => negociacion,
+            Err(fallo) => {
+                // Un fallo al saludar deja una sesión a medias: se cierra y lo que se devuelve es
+                // el fallo del saludo, no el del cierre, que no aporta nada.
+                let _ = sesion.cerrar();
+                return Err(ErrorCanalImap::Tls(fallo));
+            }
+        };
         if !negociacion.certificado_verificado() {
             // `Negociacion` contesta siempre `true`, así que hoy esto no se cumple nunca; está aquí
             // para que un canal futuro que no verifique no pueda pasar por este constructor.
@@ -211,45 +240,28 @@ impl CanalImapTls {
         orden.extend_from_slice(b" AUTHENTICATE XOAUTH2 ");
         orden.extend_from_slice(respuesta_sasl.as_bytes());
         orden.extend_from_slice(b"\r\n");
-        escribir(sesion.as_mut(), &orden)?;
 
-        let mut reserva = Vec::new();
-        let respuesta =
-            recibir(sesion.as_mut(), &mut reserva, &etiqueta).map_err(Fallo::apertura)?;
-        if una_continuacion(&respuesta) {
-            // El servidor pide el token en un segundo paso. Mandarlo otra vez cuando ya se mandó
-            // una vez es justo lo que no se hace con una credencial: se cierra y se dice.
-            let _ = sesion.cerrar();
-            return Err(ErrorCanalImap::Autenticacion {
-                motivo: "el servidor pide la respuesta SASL en un segundo paso («+») y este canal \
-                         no repite el token"
-                    .to_owned(),
-            });
-        }
-        let estado = estado_de_la_linea_final(&respuesta, &etiqueta);
-        // El estado se compara sin distinguir mayúsculas: el protocolo las escribe en mayúscula,
-        // pero quien decide es el valor, no la caja.
-        if !estado.is_some_and(|estado| estado.eq_ignore_ascii_case("OK")) {
-            let _ = sesion.cerrar();
-            // Del rechazo no se copia el texto del servidor: un servidor puede devolver lo que le
-            // llegó, y lo que le llegó es la credencial. Se cuenta el estado, y nada más.
-            return Err(ErrorCanalImap::Autenticacion {
-                motivo: format!(
-                    "ha contestado «{}» al AUTHENTICATE XOAUTH2",
-                    estado.unwrap_or("(sin estado legible)")
-                ),
-            });
-        }
-        Ok(Self {
-            estado: Mutex::new(Estado {
-                sesion,
-                contador: 1,
-                reserva,
+        // Desde aquí la sesión está abierta: salga como salga la autenticación —escritura, lectura,
+        // protocolo o rechazo del servidor—, se cierra antes de devolver el error. Un `?` en medio
+        // dejaba viva una sesión TLS sin dueño, que es un recurso y un rastro de conexión que nadie
+        // pidió.
+        match autenticar(sesion.as_mut(), &orden, &etiqueta) {
+            Ok(reserva) => Ok(Self {
+                estado: Mutex::new(Estado {
+                    sesion,
+                    contador: 1,
+                    reserva,
+                    roto: None,
+                }),
+                destino,
+                cuenta,
+                version: negociacion.version,
             }),
-            destino,
-            cuenta,
-            version: negociacion.version,
-        })
+            Err(fallo) => {
+                let _ = sesion.cerrar();
+                Err(fallo)
+            }
+        }
     }
 
     /// La cuenta con la que se autenticó el canal.
@@ -289,10 +301,20 @@ impl CanalImap for CanalImapTls {
         let mut estado = self.estado.lock().map_err(|_| {
             ImapError::Canal("el canal está envenenado: la sesión no se puede usar".to_owned())
         })?;
+        // Un canal roto no se vuelve a tocar. Lo que se leyó de la respuesta anterior sigue en el
+        // flujo y no se sabe dónde acaba: escribir otra orden haría que su respuesta se mezclara con
+        // los restos de la primera, y un `NO` de aquella viajaría dentro del `Ok` de esta.
+        if let Some(motivo) = &estado.roto {
+            return Err(ImapError::Canal(format!(
+                "el canal está roto: {motivo}. La sesión se cerró y no se manda nada más por él; hay \
+                 que abrir otro"
+            )));
+        }
         let Estado {
             sesion,
             contador,
             reserva,
+            roto,
         } = &mut *estado;
         *contador = contador.wrapping_add(1);
         let etiqueta = etiqueta_de(*contador);
@@ -301,8 +323,23 @@ impl CanalImap for CanalImapTls {
         linea.push(b' ');
         linea.extend_from_slice(orden.as_bytes());
         linea.extend_from_slice(b"\r\n");
-        escribir(sesion.as_mut(), &linea).map_err(|fallo| ImapError::Canal(fallo.to_string()))?;
-        let respuesta = recibir(sesion.as_mut(), reserva, &etiqueta).map_err(Fallo::imap)?;
+        let respuesta = escribir(sesion.as_mut(), &linea)
+            .map_err(Fallo::Canal)
+            .and_then(|()| recibir(sesion.as_mut(), reserva, &etiqueta));
+        let respuesta = match respuesta {
+            Ok(respuesta) => respuesta,
+            Err(fallo) => {
+                let error = fallo.imap();
+                // Cualquier fallo deja el canal a medias —un fallo de escritura pudo mandar media
+                // orden; uno de lectura deja bytes sin analizar—, así que se cierra la sesión y el
+                // canal queda marcado. El motivo se copia porque es lo único que explica a la orden
+                // siguiente por qué no se manda.
+                let _ = sesion.cerrar();
+                reserva.clear();
+                *roto = Some(error.to_string());
+                return Err(error);
+            }
+        };
         // La costura devuelve `String`: se intenta UTF-8 estricto y, si no lo es, se lee con
         // pérdida en vez de fallar una orden que sí llegó (ver la nota del módulo).
         Ok(match String::from_utf8(respuesta) {
@@ -328,6 +365,18 @@ impl fmt::Debug for CanalImapTls {
 /// La etiqueta de la orden número `numero`.
 fn etiqueta_de(numero: u32) -> String {
     format!("{RAIZ_ETIQUETA}{numero}")
+}
+
+/// El primer alcance de lectura **por IMAP** que al token concedido le falta, si le falta alguno.
+///
+/// Se piden todas las cadenas de [`proveedor::alcances`]`(Via::Imap, Alcance::Lectura)` una por una,
+/// en vez de preguntar «¿cubre la lectura?»: con la vía dentro, un token concedido solo para Graph
+/// deja de pasar por el canal de IMAP, que es lo que se quiere. Y se devuelve cuál falta, para que el
+/// error diga qué pedir y no solo que no.
+fn alcance_que_falta(concedido: &TokenConcedido) -> Option<&'static str> {
+    proveedor::alcances(Via::Imap, Alcance::Lectura)
+        .into_iter()
+        .find(|necesario| !concedido.alcances().contains(necesario))
 }
 
 /// Por qué no se pudo juntar una respuesta.
@@ -367,6 +416,43 @@ impl Fallo {
     }
 }
 
+/// Se autentica con XOAUTH2 sobre una sesión ya saludada y devuelve la reserva que quedó leída.
+///
+/// No cierra la sesión: de eso se encarga [`CanalImapTls::abrir`], que es el único sitio donde se
+/// sabe si había algo que cerrar. Así un mismo fallo no se cierra dos veces ni se olvida una vez.
+fn autenticar(
+    sesion: &mut dyn SesionTls,
+    orden: &[u8],
+    etiqueta: &str,
+) -> Result<Vec<u8>, ErrorCanalImap> {
+    escribir(sesion, orden)?;
+    let mut reserva = Vec::new();
+    let respuesta = recibir(sesion, &mut reserva, etiqueta).map_err(Fallo::apertura)?;
+    if una_continuacion(&respuesta) {
+        // El servidor pide el token en un segundo paso. Mandarlo otra vez cuando ya se mandó una vez
+        // es justo lo que no se hace con una credencial: se cierra (lo hace quien llama) y se dice.
+        return Err(ErrorCanalImap::Autenticacion {
+            motivo: "el servidor pide la respuesta SASL en un segundo paso («+») y este canal no \
+                     repite el token"
+                .to_owned(),
+        });
+    }
+    let estado = estado_de_la_linea_final(&respuesta, etiqueta);
+    // El estado se compara sin distinguir mayúsculas: el protocolo las escribe en mayúscula, pero
+    // quien decide es el valor, no la caja.
+    if !estado.is_some_and(|estado| estado.eq_ignore_ascii_case("OK")) {
+        // Del rechazo no se copia el texto del servidor: un servidor puede devolver lo que le llegó,
+        // y lo que le llegó es la credencial. Se cuenta el estado, y nada más.
+        return Err(ErrorCanalImap::Autenticacion {
+            motivo: format!(
+                "ha contestado «{}» al AUTHENTICATE XOAUTH2",
+                estado.unwrap_or("(sin estado legible)")
+            ),
+        });
+    }
+    Ok(reserva)
+}
+
 /// Junta la respuesta de una orden hasta la línea etiquetada.
 ///
 /// Lo que venía detrás de esa línea se queda en `reserva` para la orden siguiente: pedir al canal
@@ -383,17 +469,23 @@ fn recibir(
     // Bytes que faltan por consumir de un literal ya declarado. Mientras no sea cero, lo que llegue
     // son bytes de ese literal: ahí no se busca ni la etiqueta ni otro `{n}`.
     let mut literal = 0usize;
+    // La búsqueda del terminador recuerda por dónde iba: volver a empezarla en cada trozo costaba el
+    // cuadrado de lo leído, con el mutex de la sesión tomado.
+    let mut rastreo = RastreoLineas::nuevo();
     loop {
         if literal > 0 {
             if respuesta.len().saturating_sub(cursor) >= literal {
                 cursor += literal;
                 literal = 0;
+                // La línea continúa donde acabó el literal: ahí es donde puede empezar su terminador
+                // (y no en el `\r\n` que el propio literal pudiera llevar dentro).
+                rastreo.saltar_a(cursor);
                 continue;
             }
             leer_mas(sesion, &mut respuesta)?;
             continue;
         }
-        match buscar_crlf(&respuesta, cursor) {
+        match rastreo.buscar(&respuesta) {
             Some(fin) => {
                 let (es_final, declarado) = {
                     let linea = respuesta.get(cursor..fin).unwrap_or(&[]);
@@ -432,13 +524,55 @@ fn leer_mas(sesion: &mut dyn SesionTls, respuesta: &mut Vec<u8>) -> Result<(), F
     Ok(())
 }
 
-/// La posición del primer `\r\n` a partir de `desde`.
-fn buscar_crlf(datos: &[u8], desde: usize) -> Option<usize> {
-    datos
-        .get(desde..)?
-        .windows(2)
-        .position(|par| par == b"\r\n")
-        .map(|posicion| desde + posicion)
+/// Dónde va la búsqueda del terminador de línea dentro de lo que se lleva leído.
+///
+/// Antes de la línea etiquetada la respuesta puede tardar megabytes sin un solo `\r\n`. Volver a
+/// buscar desde el principio en cada trozo cuesta O(n²) —con el mutex de la sesión tomado, o sea con
+/// el canal entero parado—; esto guarda por dónde iba y solo vuelve a mirar el último byte, que es
+/// donde puede empezar un terminador partido entre dos trozos.
+#[derive(Debug, Default)]
+pub struct RastreoLineas {
+    /// Desde dónde puede empezar un terminador que aún no se ha descartado.
+    desde: usize,
+    /// Bytes explorados desde el principio: la medida que comprueban las pruebas.
+    explorado: usize,
+}
+
+impl RastreoLineas {
+    /// Un rastreo que todavía no ha mirado nada.
+    #[must_use]
+    pub fn nuevo() -> Self {
+        Self::default()
+    }
+
+    /// La posición del primer `\r\n` que empieza en `desde` o después, si ya está entero.
+    pub fn buscar(&mut self, datos: &[u8]) -> Option<usize> {
+        let ventana = datos.get(self.desde..).unwrap_or_default();
+        self.explorado = self.explorado.saturating_add(ventana.len());
+        if let Some(posicion) = ventana.windows(2).position(|par| par == b"\r\n") {
+            let fin = self.desde + posicion;
+            // La línea que acaba ahí está gastada: la siguiente empieza detrás del terminador, y sin
+            // esto se volvería a mirar lo ya leído en cada línea.
+            self.desde = fin + 2;
+            return Some(fin);
+        }
+        // Solo quedan sin mirar los últimos bytes, que no bastan para formar el terminador. Si el
+        // trozo acaba en el `\r`, el `\n` llega en el siguiente: ahí se vuelve a mirar, y así no se
+        // pierde un terminador partido entre dos trozos.
+        self.desde = datos.len().saturating_sub(1);
+        None
+    }
+
+    /// La línea sigue en `posicion`, porque delante venían los bytes de un literal.
+    pub fn saltar_a(&mut self, posicion: usize) {
+        self.desde = self.desde.max(posicion);
+    }
+
+    /// Los bytes que se han explorado, contando el solape de cada vuelta.
+    #[must_use]
+    pub fn explorado(&self) -> usize {
+        self.explorado
+    }
 }
 
 /// Si esa línea es la final: su primera palabra es la etiqueta.
@@ -554,5 +688,41 @@ mod pruebas {
         assert!(una_continuacion(b"+ listo\r\n"));
         assert!(una_continuacion(b"* 1 FETCH\r\n+ mas\r\n"));
         assert!(!una_continuacion(b"* 1 FETCH\r\na1 OK\r\n"));
+    }
+
+    #[test]
+    fn buscar_el_terminador_no_cuesta_el_cuadrado_de_lo_leido() {
+        // Cuatro mebibytes sin un solo `\r\n`, que es el caso que costaba O(n²) porque la búsqueda
+        // volvía a empezar en cada trozo. Se cuentan los bytes explorados en vez de mirar el reloj:
+        // un reloj haría la prueba dependiente de la máquina.
+        let total = 4 * 1024 * 1024;
+        let datos = vec![b'x'; total];
+        let mut rastreo = RastreoLineas::nuevo();
+        let mut leido = 0usize;
+        let mut vueltas = 0usize;
+        while leido < total {
+            leido = (leido + TROZO_MAXIMO).min(total);
+            vueltas += 1;
+            assert_eq!(rastreo.buscar(datos.get(..leido).unwrap_or_default()), None);
+        }
+        // El margen es la única vuelta que se repite: el último byte de cada trozo, por si el
+        // terminador cae partido entre dos.
+        assert!(
+            rastreo.explorado() <= leido + vueltas,
+            "se han explorado {} bytes para {leido} leídos en {vueltas} vueltas: eso es el cuadrado \
+             de lo leído, no una pasada",
+            rastreo.explorado()
+        );
+    }
+
+    #[test]
+    fn un_terminador_partido_entre_dos_trozos_no_se_pierde() {
+        let mut rastreo = RastreoLineas::nuevo();
+        // El primer trozo acaba en el `\r`: el `\n` todavía no ha llegado, así que no hay terminador
+        // y no se puede dar por perdido.
+        assert_eq!(rastreo.buscar(b"a1 OK\r"), None);
+        assert_eq!(rastreo.buscar(b"a1 OK\r\n"), Some(5));
+        // Y la línea siguiente se busca detrás del terminador ya gastado, no desde el principio.
+        assert_eq!(rastreo.buscar(b"a1 OK\r\notra\r\n"), Some(11));
     }
 }

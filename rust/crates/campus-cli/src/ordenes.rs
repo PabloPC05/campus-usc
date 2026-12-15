@@ -21,9 +21,10 @@ Uso:
   campus-mcp-rs                 arranca el servidor MCP por stdio
   campus-mcp-rs serve           lo mismo, explícito
   campus-mcp-rs manifest        imprime las herramientas que se anuncian, en JSON
-  campus-mcp-rs call <tool> [json] [--humano]
+  campus-mcp-rs call <tool> [json] [--humano] [--acceso]
                                 ejecuta una herramienta y escribe su respuesta
-                                (`--humano` la pinta como texto de terminal)
+                                (`--humano` la pinta como texto de terminal; `--acceso` añade la
+                                pantalla de acceso y configuración del correo)
   campus-mcp-rs doctor          dice con qué transporte y qué reloj arranca
   campus-mcp-rs --help          esta ayuda
 
@@ -116,6 +117,9 @@ fn manifiesto() -> ExitCode {
 
 fn llamar(resto: &[String]) -> ExitCode {
     let humano = resto.iter().any(|argumento| argumento == "--humano");
+    // La pantalla de acceso y configuración es la única interfaz de esta fase, y sin esta bandera
+    // solo la verían las pruebas. No inventa nada: se pinta con lo que el estado ya publica.
+    let acceso = resto.iter().any(|argumento| argumento == "--acceso");
     let posicionales: Vec<&String> = resto
         .iter()
         .filter(|argumento| !argumento.starts_with("--"))
@@ -145,6 +149,12 @@ fn llamar(resto: &[String]) -> ExitCode {
                 for bloque in bloques(nombre, &respuesta.valor) {
                     println!("{}", bloque.texto());
                     println!();
+                }
+                if acceso {
+                    for bloque in campus_ui::correo::acceso(&respuesta.valor) {
+                        println!("{}", bloque.texto());
+                        println!();
+                    }
                 }
             } else {
                 println!("{}", respuesta.texto);
