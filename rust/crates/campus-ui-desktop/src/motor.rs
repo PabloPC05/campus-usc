@@ -2,6 +2,9 @@
 //!
 //! Es la costura estrecha con las otras líneas del piloto:
 //!
+//! * [`SinMotor`] es el modo cerrado, el de por defecto: no hay sesión, ni datos, ni red, y
+//!   cualquier orden se rechaza diciéndolo. Es el mismo modo que el del servidor MCP cuando no se
+//!   enciende `CAMPUS_USC_RS_FIXTURES`.
 //! * [`Sintetico`] lee documentos de estado escritos a mano (`fixtures/*.json`) y contesta sin
 //!   red, sin llavero y sin navegador. Es lo que usan las pruebas y la demostración.
 //! * [`Proceso`] habla el contrato de líneas JSON de #40 (`docs/ONBOARDING-ESCRITORIO.md`) con un
@@ -9,7 +12,7 @@
 //!   ventana oficial y guarda la sesión: **aquí no hay ni una línea de eso**. La ventana no sabe
 //!   entrar en el Campus; solo pide y pinta.
 //!
-//! En los dos casos la regla es la misma: un proceso por orden, que se cierra al responder. Ni
+//! En los tres casos la regla es la misma: un proceso por orden, que se cierra al responder. Ni
 //! daemon, ni hilo de fondo, ni temporizador.
 
 use std::io::{BufRead, BufReader, Write};
@@ -27,6 +30,35 @@ pub trait Motor: std::fmt::Debug {
     /// Ejecuta una orden del contrato (`log_in`, `log_out`, `reconnect`, `install_browser`) y
     /// devuelve el estado que queda.
     fn ordenar(&mut self, orden: &str) -> Result<Documento, Fallo>;
+}
+
+/// El modo cerrado: no hay motor de acceso detrás.
+///
+/// Contesta siempre el documento cerrado —sin sesión, sin datos y sin ninguna acción que se pueda
+/// pulsar— y **rechaza cualquier orden** con un fallo que se lee. No inventa estados ni siquiera
+/// para `log_in`: un binario sin motor de acceso no puede fingir que entra.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct SinMotor;
+
+impl SinMotor {
+    /// El motor cerrado.
+    #[must_use]
+    pub fn nuevo() -> Self {
+        Self
+    }
+}
+
+impl Motor for SinMotor {
+    fn consultar(&mut self) -> Result<Documento, Fallo> {
+        Ok(Documento::cerrado())
+    }
+
+    fn ordenar(&mut self, orden: &str) -> Result<Documento, Fallo> {
+        Err(Fallo::propio(&format!(
+            "Esta ventana está en modo cerrado: no hay motor de acceso que pueda hacer «{orden}». \
+             No se ha cambiado nada y no se ha abierto ninguna ventana del navegador."
+        )))
+    }
 }
 
 /// El documento del Campus desconectado, tal como lo escribe el motor.
@@ -304,6 +336,39 @@ mod tests {
             fallo.arreglo,
             Some(campus_ui_state::Arreglo::DescargarNavegador)
         );
+    }
+
+    #[test]
+    fn el_modo_cerrado_no_tiene_sesion_ni_acepta_ordenes() {
+        let mut motor = SinMotor::nuevo();
+        let documento = motor.consultar().expect("el modo cerrado contesta siempre");
+        assert_eq!(documento.campus, EstadoCampus::Desconectado);
+        assert_eq!(documento.conexiones.len(), 2);
+        assert!(documento.principal.is_none());
+        assert_eq!(documento.secundarias.len(), 0);
+        assert!(!documento.sesion_guardada);
+        for orden in ["log_in", "log_out", "reconnect", "install_browser"] {
+            let fallo = motor.ordenar(orden).expect_err("no hay motor de acceso");
+            assert_eq!(fallo.codigo, "interfaz");
+            assert!(fallo.explicacion.contains(orden), "{}", fallo.explicacion);
+        }
+        // Y después de intentarlo, el estado no ha cambiado: nada de «conectando» fingido.
+        let despues = motor.consultar().expect("sigue contestando");
+        assert_eq!(despues, documento);
+    }
+
+    #[test]
+    fn el_modo_cerrado_contesta_el_mismo_documento_sin_leer_nada() {
+        let primero = SinMotor::nuevo().consultar();
+        let segundo = SinMotor::nuevo().consultar();
+        assert_eq!(primero, segundo);
+        let texto = format!("{primero:?}");
+        for prohibido in ["MoodleSession", "wstoken", "cookie", "/Users/"] {
+            assert!(
+                !texto.contains(prohibido),
+                "el documento cerrado lleva {prohibido}"
+            );
+        }
     }
 
     #[test]

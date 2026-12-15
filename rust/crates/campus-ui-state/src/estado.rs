@@ -265,6 +265,21 @@ impl Conexion {
             detalle: detalle.to_owned(),
         }
     }
+
+    /// La fila del Campus en modo cerrado. El valor es el mismo del contrato («Sin conexión»),
+    /// porque es verdad; el detalle no promete una sesión que este binario no puede dar ni
+    /// asegura que no exista: dice que aquí no hay quien la mire.
+    fn cerrada_del_campus() -> Self {
+        Self {
+            id: IdConexion::Campus,
+            tono: Tono::Neutro,
+            valor: EstadoCampus::Desconectado.texto().0.to_owned(),
+            detalle:
+                "Este binario no trae motor de acceso: no hay ninguna sesión que enseñar aquí \
+                      ni forma de crear una desde esta ventana."
+                    .to_owned(),
+        }
+    }
 }
 
 fn tono_campus(estado: EstadoCampus) -> Tono {
@@ -424,6 +439,41 @@ impl Documento {
             campus: EstadoCampus::Desconectado,
             conexiones: vec![
                 Conexion::del_campus(EstadoCampus::Desconectado),
+                Conexion::del_correo(EstadoCorreo::NoConfigurado),
+            ],
+            escrituras: Escrituras::apagadas(),
+            sesion_guardada: false,
+            credencial: UbicacionCredencial::Ninguna,
+        }
+    }
+
+    /// El documento del modo cerrado: el de por defecto del binario.
+    ///
+    /// No es «cargando» ni un estado del motor: es lo que hay cuando **no hay motor de acceso**.
+    /// Por eso no trae ninguna acción —ni entrar, ni reconectar, ni descargar nada—, porque
+    /// ninguna de ellas se podría cumplir desde aquí, y lo dice con todas las letras. Las dos
+    /// conexiones siguen estando, en su orden, porque son dos hechos y no una oferta: no hay sesión
+    /// del Campus y el correo es opcional.
+    #[must_use]
+    pub fn cerrado() -> Self {
+        Self {
+            titulo: "Campus USC".to_owned(),
+            pantalla: EstadoPantalla::Listo,
+            explicacion: "Lo único que se puede hacer desde aquí es leer cómo va la credencial y \
+                          dónde vive. Entrar, reconectar y descargar el navegador de acceso \
+                          necesitan el motor de acceso, y este binario no lo trae: por eso no hay \
+                          ni un botón para pedirlos."
+                .to_owned(),
+            principal: None,
+            secundarias: Vec::new(),
+            avisos: vec![
+                "Modo cerrado: es el modo por defecto del piloto, el mismo que el del servidor MCP \
+                 cuando no se enciende CAMPUS_USC_RS_FIXTURES."
+                    .to_owned(),
+            ],
+            campus: EstadoCampus::Desconectado,
+            conexiones: vec![
+                Conexion::cerrada_del_campus(),
                 Conexion::del_correo(EstadoCorreo::NoConfigurado),
             ],
             escrituras: Escrituras::apagadas(),
@@ -708,6 +758,45 @@ mod tests {
         }
         assert!(EstadoCampus::desde_clave("inventado").is_none());
         assert!(EstadoCorreo::desde_clave("inventado").is_none());
+    }
+
+    #[test]
+    fn el_documento_cerrado_no_ofrece_ninguna_accion_y_lo_dice() {
+        let documento = Documento::cerrado();
+        assert!(
+            documento.principal.is_none(),
+            "sin motor no se ofrece entrar"
+        );
+        assert_eq!(documento.secundarias.len(), 0);
+        assert!(!documento.escrituras.activas);
+        assert!(!documento.sesion_guardada);
+        assert_eq!(documento.credencial, UbicacionCredencial::Ninguna);
+        assert_eq!(documento.campus, EstadoCampus::Desconectado);
+        assert_eq!(documento.conexiones.len(), 2);
+        assert_eq!(documento.campus_fila().valor, "Sin conexión");
+        assert_eq!(documento.correo_fila().valor, "No configurado (opcional)");
+        assert_eq!(documento.campus_fila().tono, Tono::Neutro);
+        let avisos = documento.avisos.join(" ");
+        assert!(avisos.contains("Modo cerrado"), "{avisos}");
+        assert!(
+            documento
+                .campus_fila()
+                .detalle
+                .contains("no trae motor de acceso"),
+            "{}",
+            documento.campus_fila().detalle
+        );
+    }
+
+    #[test]
+    fn el_documento_cerrado_no_lleva_secretos_ni_rutas() {
+        let texto = format!("{:?}", Documento::cerrado());
+        for prohibido in ["MoodleSession", "wstoken", "cookie", "/Users/", "C:\\Users"] {
+            assert!(
+                !texto.contains(prohibido),
+                "el documento cerrado lleva {prohibido}"
+            );
+        }
     }
 
     #[test]

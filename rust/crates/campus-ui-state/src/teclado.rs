@@ -62,6 +62,10 @@ pub enum IdFoco {
     Aprobar,
     /// Rechazar la escritura que se está enseñando.
     Rechazar,
+    /// Abrir la configuración de la credencial. No necesita sesión: está en los tres modos.
+    Configuracion,
+    /// Volver de la configuración al estado de las conexiones.
+    Volver,
     /// Cambiar entre claro y oscuro.
     Tema,
 }
@@ -271,6 +275,21 @@ mod tests {
             ClaveSecundaria::desde_clave("use_safari", 3),
             ClaveSecundaria::Otra(3)
         );
+    }
+
+    #[test]
+    fn ir_y_volver_de_la_configuracion_son_controles_distintos_y_estables() {
+        let ida = Foco::nuevo(vec![IdFoco::Configuracion, IdFoco::Tema]);
+        let vuelta = Foco::nuevo(vec![IdFoco::Volver, IdFoco::Tema]);
+        assert_ne!(IdFoco::Configuracion, IdFoco::Volver);
+        assert_eq!(ida.orden()[0], IdFoco::Configuracion);
+        assert_eq!(vuelta.orden()[0], IdFoco::Volver);
+        // Al cambiar de pantalla, el foco que ya no existe cae al primero de la nueva: nunca se
+        // queda una ventana sin foco.
+        let mut foco = Foco::nuevo(vec![IdFoco::Configuracion, IdFoco::Tema]);
+        foco.enfocar(IdFoco::Configuracion);
+        foco.ajustar(vec![IdFoco::Volver, IdFoco::Tema]);
+        assert_eq!(foco.actual(), Some(IdFoco::Volver));
     }
 
     #[test]

@@ -88,9 +88,20 @@ proveedor simulado, su modo por defecto es solo lectura y sin aprobador humano n
 
 ## Qué garantiza la ventana nativa
 
+- **Nace cerrada.** El modo por defecto de `campus-usc-ui` no tiene motor de acceso: ni sesión, ni
+  datos, ni red. En ese modo no hay ningún botón que pida una sesión —ni entrar, ni reconectar, ni
+  descargar el navegador— y la ventana lo dice. Los datos sintéticos solo se sirven con
+  `--demostracion` o `--estado`, y ese modo lleva su aviso en la cabecera.
 - **No guarda secretos.** No tiene ningún campo para un token, una cookie o una contraseña; en el
   estado, `credential` es la *ubicación* del secreto y no su valor. Una prueba comprueba que un
   documento que traiga un secreto no lo propaga a la pantalla.
+- **No pide la credencial en ninguna pantalla.** La de configuración explica dónde la pone el motor
+  (llavero `mcp-usc` / `moodle-session`, o archivo privado 0600 dentro de una carpeta 0700, o
+  `USC_MOODLE_SESSION`), qué se guarda y cómo se borra, sin un cuadro de texto y sin un botón que
+  borre algo. No lee el llavero ni el archivo privado: no tiene código para hacerlo.
+- **No es un cliente académico.** No enseña cursos, ni notas, ni tareas, ni expediente, y no tiene de
+  dónde sacarlos: ningún crate de la interfaz depende de `campus-core`, `campus-auth`, `campus-mail`,
+  `campus-writes` ni `reqwest`. Una prueba lee los manifiestos y falla si alguien lo cambia.
 - **No escribe.** Lo que se envía por defecto es `SoloLectura`: no hay peticiones de aprobación y
   cualquier decisión se rechaza. El diálogo de aprobación existe y se prueba con dobles, pero
   detrás no hay nada hasta que llegue `campus-writes`.
