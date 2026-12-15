@@ -72,6 +72,21 @@ def _digest(value: str) -> str:
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
 
+# The two headers the local HTTP transport accepts, for a server on the student's own machine.
+_CREDENTIAL_HEADERS = frozenset({"x-usc-moodle-session", "x-usc-moodle-token"})
+
+
+def credential_headers(scope: Scope) -> list[str]:
+    """Which Campus-credential headers the request carries. Names only, never values."""
+
+    seen: list[str] = []
+    for key, _ in scope.get("headers", []):
+        name = key.decode("latin-1").casefold()
+        if name in _CREDENTIAL_HEADERS and name not in seen:
+            seen.append(name)
+    return seen
+
+
 @dataclass(frozen=True, slots=True)
 class Account:
     """One synthetic student: an identity, a credential, and the quota it may spend."""
@@ -320,6 +335,29 @@ class RemoteGateway:
             )
             return
 
+        # Closed by design, not only written down. On a computer of the student's own, the
+        # engine's advice for a missing login is «open your browser and paste the session»;
+        # on somebody else's server that sentence is an invitation to hand us the cookie,
+        # which is the option this project discards. A request carrying one is refused with
+        # a reason instead of being silently stripped, so a tired user cannot believe it
+        # worked and the credential never reaches the engine.
+        if credential_headers(scope):
+            await _send_json(
+                scope,
+                receive,
+                send,
+                {
+                    "error": "credential_header_not_accepted",
+                    "message": (
+                        "Este servicio no acepta la sesión del Campus en una cabecera: la "
+                        "credencial solo se pega en un servidor que corra en tu propio equipo. "
+                        "Aquí cada cuenta recibe la suya al darse de alta."
+                    ),
+                },
+                status_code=400,
+            )
+            return
+
         forwarded_scope = _without_sensitive_request_headers(scope)
         if path.endswith("/"):
             forwarded_scope["path"] = MCP_PATH
@@ -336,4 +374,5 @@ __all__ = [
     "RateLimits",
     "RemoteGateway",
     "build_prototype_server",
+    "credential_headers",
 ]

@@ -24,7 +24,10 @@ Este estudio no diseña el login ni la app: eso vive en otros dos documentos y a
 - **Acceso móvil ([PR #21](https://github.com/PabloPC05/campus-usc/pull/21), `ACCESO-MOVIL.md`)**:
   allí se diseñan la app nativa, la PWA y el puente en la red de casa; aquí solo se decide qué
   puede hacer un **servidor que no es del alumno**. La conclusión compartida es la misma: nada
-  de centralizar sesiones y nada de exportar cookies a un servidor.
+  de centralizar sesiones y nada de exportar cookies a un servidor. Tras reconciliarlo (commit
+  `e8266ca` de #21), la vía móvil de este documento es allí la **opción B0** —la recomendada para
+  «hoy, sin ordenador»— y el puente en casa baja a **B1**; hablamos de lo mismo con los mismos
+  límites, y este documento no reabre esa decisión.
 
 ## Veredicto en una tabla
 
@@ -104,6 +107,14 @@ y credenciales por petición (`x-usc-moodle-session`), sin escribir nada en disc
 > exportar la cookie al servidor, y por eso la fase 7 no la usa como base sin revisión de
 > seguridad y autorización expresa. El túnel de arriba solo es legítimo porque el servidor sigue
 > siendo el del alumno: si alguien propone «lo mismo, pero alojado», ya es la opción B.
+>
+> Y no basta con documentarlo: cuando en un servidor no hay navegador, el mensaje que devuelve
+> el motor para `no_browser` dice, literalmente, «entra con tu navegador y pega la sesión». En el
+> equipo del alumno eso es correcto; en un servicio ajeno es una invitación a pegar la cookie
+> **en el servidor**, que es justo la opción descartada. Por eso el prototipo **rechaza** la
+> petición que trae esa cabecera, con un motivo estable y sin repetir el valor
+> (`credential_header_not_accepted`, 400), en vez de ignorarla en silencio: un usuario cansado
+> elegirá lo que parezca funcionar, y aquí no puede parecerlo.
 
 ## 4. Opción B — servicio remoto multiusuario con sesión Moodle
 
@@ -119,15 +130,19 @@ y credenciales por petición (`x-usc-moodle-session`), sin escribir nada en disc
 La tentación es pensar que «solo hace falta que entren una vez». El contrato de la fase 2 dice
 exactamente lo contrario, y conviene verlo en el código:
 
-- `capabilities()` en un servidor sin pantalla devuelve `window: false` con
-  `window_unavailable: "no_screen"` (o `"no_browser"` si no hay Chrome/Edge ni el navegador
-  empaquetado), y `log_in()` **lanza `LoginUnavailable("no_screen")`** salvo que se pida
-  `headless=True`.
-- `headless` no es una puerta trasera: solo funciona **mientras el perfil del navegador recuerde
-  la cuenta**. Sin ventana no hay nadie para escribir la contraseña ni aceptar el MFA.
-- `renew()` es el único paso que puede correr sin nadie delante: no abre ventana, no pregunta al
-  navegador personal y devuelve `None` cuando Microsoft quiere una persona. Y funciona porque
-  `profile_remembers` es un **directorio de perfil en disco que contiene la sesión**.
+- `capabilities()` en un servidor sin navegador devuelve `window: false` con
+  `window_unavailable: "no_browser"`; si hay Chrome/Edge/Chromium (o el navegador empaquetado)
+  pero no pantalla, devuelve `window: true`, `screen: false` y `window_unavailable: "no_screen"`.
+  El orden importa para el coste: **sin navegador** hay que instalar uno en la imagen; **sin
+  pantalla** hay que añadir Xvfb. Y en ambos casos `log_in()` **lanza
+  `LoginUnavailable`** (`no_browser`/`no_screen`), sin abrir nada.
+- `headless` esquiva la comprobación de pantalla, **no** el MFA: solo funciona mientras el perfil
+  del navegador recuerde la cuenta y Microsoft no pida una persona.
+- `renew()` es el único paso que puede correr sin nadie delante: **ni siquiera mira la pantalla**,
+  no abre ventana y devuelve `None` cuando Microsoft quiere una persona. Eso es exactamente lo
+  que lo hace peligroso en un servidor: es un intento con navegador real, sin nadie delante, y
+  funciona porque `profile_remembers` es un **directorio de perfil en disco que contiene la
+  sesión**.
 - `import_cookie()` no mejora nada: es la misma custodia por otra puerta.
 
 Traducido a un servidor: haría falta un navegador instalado (Chrome/Edge en la imagen o el
@@ -135,6 +150,12 @@ Traducido a un servidor: haría falta un navegador instalado (Chrome/Edge en la 
 un directorio de perfil **por alumno** que es, en la práctica, la cookie de ese alumno en nuestro
 disco. Eso es lo que la hoja de ruta y `ACCESO-MOVIL.md` descartan, y por eso B no se implementa:
 no por falta de tiempo, sino porque el único camino que existe pasa por guardar sesiones ajenas.
+
+Y la puerta de atrás tiene que estar **cerrada en el código**, no solo descrita: el prototipo
+responde 400 `credential_header_not_accepted` a cualquier petición que traiga
+`x-usc-moodle-session` o `x-usc-moodle-token`, sin repetir el valor, y una prueba lo exige para
+las tres formas de escribir la cabecera. Si algún día se levanta un remoto de verdad, ese test es
+el que impide que la ruta «pega tu sesión» vuelva por descuido.
 
 ### Lo que sí está construido y probado aquí
 
@@ -167,11 +188,13 @@ contenedor para perfiles y cola.
 
 El «3 minutos» es generoso a propósito: un alta real necesita la ventana oficial con MFA, y el
 login de la fase 2 usa el **Chrome/Edge ya instalado por CDP** (sin Playwright) o el navegador
-empaquetado; en un servidor eso añade una imagen con navegador y una pantalla virtual para la
-primera entrada de cada persona. La renovación sin ventana (`renew()`) solo evita la persona
-mientras el perfil recuerde la cuenta, y ese perfil es la sesión en nuestro disco. Los números
-de abajo son, por tanto, un **suelo**: no cuentan el tiempo de soporte de «no me entra» ni el
-trabajo de cifrar y custodiar los perfiles.
+empaquetado. En un servidor eso son dos costes distintos según lo que falte, y `capabilities()`
+dice cuál: si responde `no_browser` hay que **meter un navegador en la imagen** (Chrome/Edge o
+`playwright`, ~160 MB); si responde `no_screen` hay que **añadir Xvfb** (o similar) para la
+primera entrada de cada persona. La renovación sin ventana (`renew()`) solo evita a la persona
+mientras el perfil recuerde la cuenta, y ese perfil es la sesión en nuestro disco. Los números de
+abajo son, por tanto, un **suelo**: no cuentan el tiempo de soporte de «no me entra», ni el
+trabajo de cifrar y custodiar los perfiles, ni la imagen más grande.
 
 | Estudiantes | Horas de navegador/mes | Browser Run | + Workers Paid | Total sin contenedor | Con contenedor 4 GiB 24/7 |
 |---:|---:|---:|---:|---:|---:|
@@ -221,6 +244,11 @@ ChatGPT, **512 MB por fichero**
 
 Lo que aporta el proyecto aquí es **una guía**, no un servidor: qué descargar, cómo nombrarlo y
 qué compartir. Cuesta cero y no toca credenciales.
+
+Con una precisión que ya está en `ACCESO-MOVIL.md` y que conviene repetir: «exportación
+voluntaria» significa el asistente **del alumno** —o su propio disco—, nunca un servidor del
+proyecto. Si algún día se interpretara al revés («súbelo a nuestra web y te lo pasamos a la IA»),
+dejaría de ser C2 y caería en la opción descartada.
 
 ### C3. PWA de consulta, en la pantalla de inicio
 
@@ -351,6 +379,7 @@ reescribir el motor sin necesidad.
 | Uso no oficial percibido por la USC | Media | Medio | Nombre no oficial, sin logos, sin dominio que parezca institucional, contacto y retirada inmediata si se pide |
 | Bloqueo técnico por parte de la USC (WAF, rate limit) | Baja | Medio | Caché pública, respeto de `robots.txt` y de las fuentes; el motor ya limita a 8 peticiones paralelas |
 | Presión para «ya que estamos, añade mi sesión» | Alta | **Muy alto** | Es una stop condition escrita: no se acepta cookie ni contraseña en ningún campo |
+| Que el alumno pegue su cookie en un servicio nuestro porque el motor se lo sugiere (`no_browser`) | Media | **Muy alto** | Cerrado por diseño, no solo documentado: 400 `credential_header_not_accepted` y prueba automática; y la guía nunca invita a pegar la sesión fuera del propio equipo |
 | Coste descontrolado si el conector se hace popular | Baja | Medio | Cuotas por IP y por token, caché agresiva, y alerta de gasto en la cuenta de Cloudflare |
 | Dependencia de un solo cliente (Claude) | Media | Medio | C2 funciona con cualquier asistente; la PWA no depende de nadie |
 | Que Claude cambie el plan Free o el límite de un conector | Media | Alto | Nada en el código depende de eso; la guía se actualiza |
@@ -371,9 +400,9 @@ reescribir el motor sin necesidad.
 **Probado aquí, sin red y con datos inventados** (todo en la suite `mcp`, en verde):
 
 - `remote_prototype.py`: aislamiento por cuenta bajo concurrencia, revocación inmediata, cuotas
-  por cuenta, cabecera de credencial colada que no cambia la identidad, metadatos RFC 9728,
-  token ausente de salud y de metadatos, credencial desligada al terminar la petición, y la
-  superficie de solo lectura.
+  por cuenta, **rechazo explícito de una cookie pegada en la cabecera** (400, sin repetir el
+  valor, en las tres formas de escribirla), metadatos RFC 9728, token ausente de salud y de
+  metadatos, credencial desligada al terminar la petición, y la superficie de solo lectura.
 - `public_deployment.py`: la lista de herramientas públicas existe, es de solo lectura, no
   incluye ninguna herramienta privada, no toca el servidor local y es la misma por HTTP.
 - Medidas locales de CPU (7,67 ms para 50 KB, 1,31 ms por `tools/list`) en este Mac.

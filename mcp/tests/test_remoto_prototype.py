@@ -185,18 +185,40 @@ def test_the_surface_is_read_only_plus_whoami() -> None:
     assert not any(name.startswith("preview_") for name in names)
 
 
-def test_a_smuggled_credential_header_cannot_change_the_bound_account() -> None:
+@pytest.mark.parametrize(
+    "header", ["x-usc-moodle-session", "x-usc-moodle-token", "X-USC-Moodle-Session"]
+)
+def test_a_pasted_campus_credential_is_refused_instead_of_silently_ignored(header: str) -> None:
+    """On somebody else's server, «paste your session» is the door this project closes.
+
+    The engine's own advice for a missing login is to paste the cookie; that is right on the
+    student's computer and wrong here, and a tired user will pick whatever seems to work. So
+    the request is refused with a stable reason and the value is never echoed.
+    """
+
+    registry = AccountRegistry()
+    token = registry.create("ana", credential="synthetic-session-ana")
+    with TestClient(_gateway(registry=registry)) as client:
+        response = _rpc(client, token, "tools/list", **{header: "cookie-pegada-por-error"})
+
+    assert response.status_code == 400
+    assert response.json()["error"] == "credential_header_not_accepted"
+    assert "cookie-pegada-por-error" not in response.text
+    assert "tu propio equipo" in response.json()["message"]
+
+
+def test_without_that_header_the_bound_account_is_still_the_tokens() -> None:
     registry = AccountRegistry()
     ana = registry.create("ana", credential="synthetic-session-ana")
     luis = registry.create("luis", credential="synthetic-session-luis")
 
     with TestClient(_gateway(registry=registry)) as client:
-        answer = _whoami(client, ana, **{"x-usc-moodle-session": "synthetic-session-luis"})
+        first = _whoami(client, ana)
         second = _whoami(client, luis)
 
-    assert answer["account"] == "ana"
+    assert first["account"] == "ana"
     assert second["account"] == "luis"
-    assert answer["credential_fingerprint"] != second["credential_fingerprint"]
+    assert first["credential_fingerprint"] != second["credential_fingerprint"]
 
 
 def test_two_accounts_interleaved_keep_their_own_credential() -> None:
