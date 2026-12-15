@@ -117,7 +117,9 @@ fn declara_esquema_de_salida(nombre: &str) -> bool {
         .iter()
         .any(|herramienta| {
             herramienta["name"].as_str() == Some(nombre)
-                && herramienta.get("outputSchema").is_some_and(|esquema| !esquema.is_null())
+                && herramienta
+                    .get("outputSchema")
+                    .is_some_and(|esquema| !esquema.is_null())
         })
 }
 

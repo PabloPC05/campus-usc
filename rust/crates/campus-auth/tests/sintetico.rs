@@ -51,7 +51,7 @@ fn una_credencial_rechazada_no_se_confunde_con_no_tener_sesion() {
     // que saber si volver a entrar cambia algo o no.
     let transporte = Sintetico::con_credencial(Credencial::Rechazada);
     let identidad = transporte.identidad().expect_err("la credencial no vale");
-    assert!(matches!(identidad, TransporteError::CredencialInvalida));
+    assert!(matches!(identidad, TransporteError::CredencialRechazada));
     assert_eq!(identidad.to_string(), CADUCADA);
     let lectura = transporte
         .invocar("core_webservice_get_site_info", &json!({}))

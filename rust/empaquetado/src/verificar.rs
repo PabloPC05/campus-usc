@@ -1950,21 +1950,53 @@ fn llamar(sesion: &mut Sesion, caso: &Value, limite: Duration) -> Result<String,
             "la llamada de referencia devolvió error: {llamada}"
         ));
     }
-    let devuelto = llamada["result"]["content"][0]["text"]
-        .as_str()
-        .ok_or_else(|| "la llamada no trae un bloque de texto".to_owned())?;
-    let esperado = caso["texto"]
-        .as_str()
-        .ok_or_else(|| "el dorado no trae el texto del caso".to_owned())?;
-    if devuelto != esperado {
+    // El dorado guarda el cable tal cual lo manda el oráculo: un bloque por elemento en las listas
+    // (`bloques`) y el `structuredContent` cuando lo hay. `texto` es el formato anterior de un solo
+    // bloque y se acepta como respaldo para dorados viejos.
+    let esperados: Vec<String> = match caso["bloques"].as_array() {
+        Some(bloques) => bloques
+            .iter()
+            .map(|bloque| {
+                bloque
+                    .as_str()
+                    .map(str::to_owned)
+                    .ok_or_else(|| format!("el dorado trae un bloque que no es texto: {bloque}"))
+            })
+            .collect::<Result<_, _>>()?,
+        None => vec![caso["texto"]
+            .as_str()
+            .ok_or_else(|| "el dorado no trae ni «bloques» ni «texto» del caso".to_owned())?
+            .to_owned()],
+    };
+    let devueltos: Vec<String> = llamada["result"]["content"]
+        .as_array()
+        .ok_or_else(|| "la llamada no trae bloques de contenido".to_owned())?
+        .iter()
+        .map(|bloque| {
+            bloque["text"]
+                .as_str()
+                .map(str::to_owned)
+                .ok_or_else(|| format!("la llamada trae un bloque que no es texto: {bloque}"))
+        })
+        .collect::<Result<_, _>>()?;
+    if devueltos != esperados {
         return Err(format!(
-            "el texto no es el del oráculo:\n  Rust:   {devuelto}\n  oráculo: {esperado}"
+            "los bloques no son los del oráculo:\n  Rust:    {devueltos:?}\n  oráculo: {esperados:?}"
         ));
     }
+    if let Some(estructurado) = caso.get("estructurado").filter(|valor| !valor.is_null()) {
+        let devuelto = &llamada["result"]["structuredContent"];
+        if devuelto != estructurado {
+            return Err(format!(
+                "el structuredContent no es el del oráculo:\n  Rust:    {devuelto}\n  oráculo: {estructurado}"
+            ));
+        }
+    }
+    let caracteres: usize = esperados.iter().map(|bloque| bloque.chars().count()).sum();
     Ok(format!(
-        "«{}» devuelve el texto del oráculo ({} caracteres)",
+        "«{}» devuelve {} bloque(s) y el texto del oráculo ({caracteres} caracteres)",
         caso["herramienta"].as_str().unwrap_or("?"),
-        esperado.chars().count()
+        esperados.len()
     ))
 }
 

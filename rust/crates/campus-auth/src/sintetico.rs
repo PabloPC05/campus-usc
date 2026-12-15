@@ -73,7 +73,7 @@ impl Sintetico {
         match self.credencial {
             Credencial::Valida => Ok(()),
             Credencial::Ausente => Err(TransporteError::SinSesion),
-            Credencial::Rechazada => Err(TransporteError::CredencialInvalida),
+            Credencial::Rechazada => Err(TransporteError::CredencialRechazada),
         }
     }
 }

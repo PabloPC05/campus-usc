@@ -867,9 +867,9 @@ fn una_lista_sale_en_un_bloque_por_elemento_y_con_su_estructurado() {
 
 #[test]
 fn sin_sesion_el_servidor_falla_cerrado_como_el_oraculo() {
-    // Sin credencial no se sirven fixtures: se dice que falta la sesión. Es el caso de una
-    // instalación recién hecha, y es el que el piloto no sabía contestar.
-    let mut cliente = Cliente::con_token(None);
+    // Sin el interruptor de fixtures el binario no tiene datos ni credencial: se dice que falta la
+    // sesión. Es el caso de una instalación recién hecha, y es el que el piloto no sabía contestar.
+    let mut cliente = Cliente::arrancar();
     cliente.inicializar();
     for (indice, herramienta) in ["list_courses", "list_pending_work", "get_my_grades"]
         .into_iter()

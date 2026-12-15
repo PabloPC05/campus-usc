@@ -30,13 +30,14 @@ fn golden() -> Value {
 /// Van aquí y no en el dorado a propósito: `auditoria_cases.json` es lo que contesta el oráculo y
 /// nada más, así que se puede regenerar sin perder la anotación. Si un día la divergencia se
 /// arregla, esta prueba falla pidiendo que se quite la entrada; si empeora, falla igual.
-const DIVERGENCIAS_CONOCIDAS: [(&str, &str); 1] = [
-    // HALLAZGO: con `course_ids: []` el oráculo **no** filtra (`set(course_ids or [])` es vacío y
-    // `if wanted:` no se cumple) y devuelve la lista de siempre; Rust convierte la lista vacía en un
-    // filtro vacío y contesta `[]`. Es una divergencia de paridad, no un caso raro del esquema: la
-    // lista vacía es un argumento válido.
-    ("auditoria_10_list_pending_work", "[]"),
-];
+/// Divergencias de paridad que siguen abiertas, con el texto exacto que devuelve Rust.
+///
+/// Estaba aquí `auditoria_10_list_pending_work` con `[]`: la auditoría encontró que con
+/// `course_ids: []` el oráculo no filtra (`set(course_ids or [])` es vacío y `if wanted:` no se
+/// cumple) y Rust convertía la lista vacía en un filtro vacío. **Cerrado en la base integrada**: la
+/// lista vacía ya no filtra, así que el caso vuelve a coincidir con el oráculo y el pin se quita. Si
+/// vuelve a divergir, el fallo lo dice con el caso y los dos textos delante.
+const DIVERGENCIAS_CONOCIDAS: [(&str, &str); 0] = [];
 
 fn divergencia_de(nombre: &str) -> Option<&'static str> {
     DIVERGENCIAS_CONOCIDAS
