@@ -1,6 +1,6 @@
 # Límites entre crates, y a qué crate va cada módulo Python
 
-Cinco crates, un solo sentido de dependencia. La regla que hace útil el reparto es una: **lo puro
+Siete crates, un solo sentido de dependencia. La regla que hace útil el reparto es una: **lo puro
 no sabe de red, lo de red no sabe de MCP y lo de MCP no sabe de dominios que no sean suyos.**
 
 ```
@@ -9,6 +9,7 @@ campus-core  ──────────────┐   (dominio puro: sin 
 campus-auth ───────────────┤   (transporte + cómo se pide; depende de core)
 campus-mail ───────────────┤   (motor de correo: contrato y costuras; depende de core)
    ▲                       │
+campus-transporte ─────────┤   (transporte del correo: TLS, proveedor, token y envío; depende de mail)
 campus-protocol ───────────┤   (contrato MCP: esquemas y despacho; depende de auth y core)
    ▲                       │
 campus-cli ────────────────┴─► campus-ui   (presentación; depende solo de valores JSON)
@@ -19,9 +20,10 @@ campus-cli ────────────────┴─► campus-ui  
 | `campus-core` | `serde_json`, `rust_decimal`, `unicode-normalization`, `caseless` | nada del workspace, ni red, ni async, ni `rmcp` | dominio: texto, fechas, cursos, eventos, notas, simulación, saneado |
 | `campus-auth` | `campus-core`, `serde_json`, `thiserror` | `rmcp`, `campus-protocol` | el trait `TransporteCampus`, el transporte sintético y la capa que sabe *cómo* se pide (paginación, clasificaciones, envoltorio de lectura) |
 | `campus-mail` | `campus-core`, `serde_json`, `thiserror` | `rmcp`, `tokio`, `campus-protocol`, cualquier cliente HTTP o de sockets | el contrato del motor de correo, los adaptadores IMAP/Graph sobre sus costuras, el saneado y el registro opt-in |
-| `campus-protocol` | `campus-core`, `campus-auth`, `campus-mail`, `serde_json`, `rust_decimal`, `thiserror` | `rmcp`, `tokio` | las cuatro entradas de `tools/list` (más la del correo, opt-in), el despacho y los mensajes de error del cable |
+| `campus-transporte` | `campus-mail`, `serde_json`, `thiserror` | `rmcp`, `tokio`, `campus-protocol`, cualquier cliente TLS, HTTP o de sockets | el contrato del transporte: canal TLS, aplicación propia, costura de token de `#45`, envío de prueba y los dos adaptadores sobre ese canal |
+| `campus-protocol` | `campus-core`, `campus-auth`, `campus-mail`, `serde_json`, `rust_decimal`, `thiserror` | `rmcp`, `tokio`, `campus-transporte` | las cuatro entradas de `tools/list` (más la del correo, opt-in), el despacho y los mensajes de error del cable |
 | `campus-ui` | `serde_json` | todo lo demás | bloques y filas para pintar una respuesta; es la costura de la futura ventana |
-| `campus-cli` | los cuatro anteriores, `rmcp`, `tokio`, `serde_json` | — | el binario: adaptador `rmcp`, órdenes (`serve`, `manifest`, `call`, `doctor`) y el reloj inyectable |
+| `campus-cli` | `campus-core`, `campus-auth`, `campus-mail`, `campus-protocol`, `campus-ui`, `rmcp`, `tokio`, `serde_json` | `campus-transporte` (el binario no tiene transporte de correo) | el binario: adaptador `rmcp`, órdenes (`serve`, `manifest`, `call`, `doctor`) y el reloj inyectable |
 
 ## Lo que cada frontera compra
 
@@ -31,6 +33,10 @@ campus-cli ────────────────┴─► campus-ui  
   ni el dominio ni el contrato, y hace imposible que una herramienta se salte la costura.
 - **`campus-mail` sin cliente HTTP ni de sockets** es lo que permite probar el motor de correo contra
   un buzón sintético y un bucle local, y dejar la red para la fase que tenga permiso.
+- **`campus-transporte` sin biblioteca TLS** deja la criptografía fuera de un crate que solo tiene
+  que decidir por dónde y qué se envía; la costura `SesionTls` es una sola y el día que entre una
+  biblioteca auditada no se toca ni el motor ni el protocolo. Y el protocolo no depende de este
+  crate: el estado del módulo describe el transporte sin poder construirlo.
 - **`campus-protocol` sin `rmcp`** separa «qué se contesta» de «cómo se serializa»: si el SDK
   cambia de versión mayor, se toca un fichero, no el contrato.
 - **`campus-ui` sin transporte** demuestra que la ventana futura no necesita el SDK ni el
@@ -38,7 +44,7 @@ campus-cli ────────────────┴─► campus-ui  
 
 ## `#![forbid(unsafe_code)]`
 
-Los seis crates lo llevan en su raíz. No hay ninguna excepción, ningún `#[allow]` y ninguna
+Los siete crates lo llevan en su raíz. No hay ninguna excepción, ningún `#[allow]` y ninguna
 dependencia con código `unsafe` propio (`rmcp`, `tokio` y `serde` lo tienen internamente; eso es
 otra discusión y va en `SECURITY.md`).
 

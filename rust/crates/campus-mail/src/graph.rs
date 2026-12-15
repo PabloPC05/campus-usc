@@ -1,9 +1,15 @@
 //! El adaptador de Microsoft Graph: JSON de Graph dentro, contrato del motor fuera.
 //!
 //! Lo que hace este módulo es traducción, y toda la traducción está a la vista: qué se pide
-//! (`$select`, `$expand`, `$filter`), cómo se pagina (`@odata.nextLink`, nunca un `$skip`
-//! calculado a mano) y qué se hace con un `429` (`Retry-After`, una sola vez, y por encima de dos
-//! minutos se deja de reintentar).
+//! (`$select`, `$expand`, `$filter`), cómo se pagina (`@odata.nextLink`, nunca un `$skip` calculado
+//! a mano) y qué se hace con un `429`.
+//!
+//! Sobre el `429`, el texto anterior decía que se reintentaba una sola vez, y no era verdad: este
+//! adaptador **no reintenta nada**. Lee `Retry-After` y devuelve [`MotorError::Throttled`] con los
+//! segundos que el proveedor pide, o [`MotorError::Limite`] si pide más de lo que el contrato
+//! permite esperar. Reintentar dentro del adaptador sería esconder una espera de hasta dos minutos
+//! dentro de una llamada, y repetir una petición que puede haber tenido efecto es justo lo que no se
+//! hace; quien decide esperar es quien llama.
 //!
 //! **No hay una ruta a un buzón real.** El adaptador habla por [`ConexionHttp`], y en este
 //! repositorio lo único que hay al otro lado es un buzón sintético y un socket de bucle local en
@@ -66,6 +72,32 @@ impl<C: ConexionHttp> Grafo<C> {
         format!("{}/{}", self.base, ruta.trim_start_matches('/'))
     }
 
+    /// Si un enlace de paginación se puede pedir sin llevarse el token a otro sitio.
+    ///
+    /// El `@odata.nextLink` lo escribe el servidor, y la petición sale con la cabecera
+    /// `Authorization` ya puesta: se acepta una ruta relativa —que se resuelve contra esta base— y una
+    /// URL absoluta solo si su origen es el mismo. `//otro.host` es una URL de otro origen escrita de
+    /// forma abreviada y se rechaza igual.
+    fn pagina_del_mismo_origen(&self, url: &str) -> bool {
+        if let Some(autoridad) = Self::autoridad(url) {
+            return Some(autoridad) == Self::autoridad(&self.base);
+        }
+        // Sin `://` no hay autoridad que comparar: o es una ruta, o es una URL mal escrita. Una ruta
+        // que empieza por `//` es un origen, y una que trae `://` en medio es una URL sin host.
+        !url.starts_with("//") && !url.contains("://")
+    }
+
+    /// La autoridad (`esquema://host[:puerto]`) de una URL, sin el resto.
+    ///
+    /// Sin dependencias y a propósito aburrido: se corta en el primer `/`, `?` o `#` que venga
+    /// después del esquema. Una URL sin esquema, o con el host vacío, no tiene autoridad y no pasa.
+    fn autoridad(url: &str) -> Option<&str> {
+        let corte = url.find("://")? + 3;
+        let resto = &url[corte..];
+        let fin = resto.find(['/', '?', '#']).unwrap_or(resto.len());
+        (fin > 0).then(|| &url[..corte + fin])
+    }
+
     /// Manda un pedido y devuelve el JSON, con los estados traducidos a lo que el contrato entiende.
     fn pedir(&self, operacion: Operacion, pedido: PedidoHttp) -> Result<Value, MotorError> {
         let pedido = pedido.con_cabecera("Authorization", self.token.cabecera_autorizacion());
@@ -100,8 +132,8 @@ impl<C: ConexionHttp> Grafo<C> {
                         crate::contrato::LIMITES.espera_maxima_reintento_segundos
                     ),
                 }),
-                // Un 429 sin `Retry-After` no dice cuánto: se reintenta como mucho una vez con la
-                // espera corta que el contrato permite, y se dice que fue una suposición.
+                // Un 429 sin `Retry-After` no dice cuánto: se devuelve la espera corta que el
+                // contrato permite, y quien llama sabrá de dónde sale ese número.
                 None => Err(MotorError::Throttled { segundos: 30 }),
             },
             estado => Err(MotorError::Proveedor { estado }),
@@ -269,9 +301,20 @@ impl<C: ConexionHttp> MotorCorreo for Grafo<C> {
             .unwrap_or(crate::contrato::LIMITES.mensajes_por_pagina);
         let carpeta = solicitud.get("carpeta").and_then(Value::as_str);
 
-        // Una página que ya viene dada es una URL de Graph: se pide tal cual.
+        // Una página que ya viene dada es una URL de Graph, pero no cualquier URL: se pide solo si su
+        // autoridad es la de este adaptador. El `@odata.nextLink` lo escribe el servidor, y pedirlo
+        // tal cual —con la cabecera `Authorization` ya puesta— es la forma más barata de que un token
+        // acabe en otro sitio: basta con que el servidor devuelva otro host en el enlace.
         let url = match solicitud.get("pagina").and_then(Value::as_str) {
-            Some(pagina) if pagina.starts_with("g:") => pagina.trim_start_matches("g:").to_owned(),
+            Some(pagina) if pagina.starts_with("g:") => {
+                let url = pagina.trim_start_matches("g:");
+                if !self.pagina_del_mismo_origen(url) {
+                    return Err(MotorError::Contrato(
+                        "la página de Graph apunta a otro origen: no se sigue".to_owned(),
+                    ));
+                }
+                url.to_owned()
+            }
             Some(pagina) if !pagina.is_empty() => {
                 return Err(MotorError::NoExiste {
                     que: format!("la página {pagina}"),
@@ -307,7 +350,8 @@ impl<C: ConexionHttp> MotorCorreo for Grafo<C> {
             .and_then(Value::as_str)
             .unwrap_or_default();
         let url = self.url(&format!(
-            "me/messages/{id}?$select={CAMPOS_MENSAJE}&$expand=attachments($select={CAMPOS_ADJUNTO})"
+            "me/messages/{}?$select={CAMPOS_MENSAJE}&$expand=attachments($select={CAMPOS_ADJUNTO})",
+            codificar_segmento(id)
         ));
         let mensaje = self.pedir(Operacion::Leer, PedidoHttp::get(url))?;
         let resumen =
@@ -354,7 +398,10 @@ impl<C: ConexionHttp> MotorCorreo for Grafo<C> {
             .get("id")
             .and_then(Value::as_str)
             .unwrap_or_default();
-        let url = self.url(&format!("me/messages/{id}?$select=id,conversationId"));
+        let url = self.url(&format!(
+            "me/messages/{}?$select=id,conversationId",
+            codificar_segmento(id)
+        ));
         let mensaje = self.pedir(Operacion::Hilo, PedidoHttp::get(url))?;
         let conversacion = mensaje
             .get("conversationId")
@@ -394,7 +441,8 @@ impl<C: ConexionHttp> MotorCorreo for Grafo<C> {
             .and_then(|indice| usize::try_from(indice).ok())
             .unwrap_or_default();
         let url = self.url(&format!(
-            "me/messages/{id}/attachments?$select={CAMPOS_ADJUNTO}"
+            "me/messages/{}/attachments?$select={CAMPOS_ADJUNTO}",
+            codificar_segmento(id)
         ));
         let cuerpo = self.pedir(Operacion::Adjunto, PedidoHttp::get(url))?;
         let lista = cuerpo
@@ -449,7 +497,10 @@ impl<C: ConexionHttp> Grafo<C> {
         let (filtro, busqueda) = busqueda::plan_graph(consulta);
         let mut url = match carpeta {
             Some(alias) if alias.starts_with("r:") => {
-                format!("me/mailFolders/{}/messages", codificar(&alias[2..]))
+                format!(
+                    "me/mailFolders/{}/messages",
+                    codificar_segmento(&alias[2..])
+                )
             }
             Some(alias) => match Self::carpeta_de(alias) {
                 Some(carpeta) => format!("me/mailFolders/{carpeta}/messages"),
@@ -481,6 +532,32 @@ impl<C: ConexionHttp> Grafo<C> {
         url.push_str(&parametros.join("&"));
         self.url(&url)
     }
+}
+
+/// Codifica un valor para que sea **un** segmento de ruta.
+///
+/// Es [`codificar`] más una regla: un valor que sea `.` o `..` se codifica entero. Sin eso,
+/// `..%2F..` sigue llevando dos puntos suspensivos y un servidor que normalice la ruta antes de mirar
+/// el `%2F` los convertiría en un salto de directorio. Los puntos de dentro de un identificador se
+/// dejan como están: los identificadores de Graph los llevan.
+fn codificar_segmento(valor: &str) -> String {
+    use std::fmt::Write as _;
+    let mut codificado = String::with_capacity(valor.len());
+    for byte in valor.bytes() {
+        match byte {
+            // El punto se codifica siempre: `..%2F..` sigue llevando dos puntos suspensivos, y un
+            // servidor que normalice la ruta antes de mirar el `%2F` los convertiría en un salto.
+            // `%2E` se decodifica a `.`, así que un identificador normal no cambia de valor.
+            b'.' => codificado.push_str("%2E"),
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'~' => {
+                codificado.push(char::from(byte));
+            }
+            otro => {
+                let _ = write!(codificado, "%{otro:02X}");
+            }
+        }
+    }
+    codificado
 }
 
 fn codificar(valor: &str) -> String {
@@ -587,5 +664,151 @@ mod pruebas {
             "una URL no lleva espacios crudos: {url}"
         );
         assert!(url.contains("$search="), "{url}");
+    }
+
+    /// Una conexión que apunta lo que se le pide y contesta lo que se le dice.
+    ///
+    /// Existe porque las dos defensas que se prueban aquí no se ven en el resultado, sino en la
+    /// petición: qué URL sale y qué cabecera lleva.
+    struct ConexionApuntada {
+        pedidos: std::sync::Arc<std::sync::Mutex<Vec<PedidoHttp>>>,
+        respuesta: serde_json::Value,
+    }
+
+    impl ConexionHttp for ConexionApuntada {
+        fn enviar(&self, pedido: &PedidoHttp) -> Result<RespuestaHttp, HttpError> {
+            if let Ok(mut apuntados) = self.pedidos.lock() {
+                apuntados.push(pedido.clone());
+            }
+            Ok(RespuestaHttp::nueva(200, self.respuesta.to_string()))
+        }
+    }
+
+    struct GrafoApuntado {
+        grafo: Grafo<ConexionApuntada>,
+        pedidos: std::sync::Arc<std::sync::Mutex<Vec<PedidoHttp>>>,
+    }
+
+    fn grafo_que_apunta(base: &str, respuesta: serde_json::Value) -> GrafoApuntado {
+        let pedidos = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let grafo = Grafo::nuevo(
+            ConexionApuntada {
+                pedidos: std::sync::Arc::clone(&pedidos),
+                respuesta,
+            },
+            base,
+            TokenAcceso::nuevo("TOKEN-QUE-NO-DEBE-SALIR"),
+            "alumno@usc.test",
+        );
+        GrafoApuntado { grafo, pedidos }
+    }
+
+    #[test]
+    fn un_identificador_no_puede_reescribir_la_ruta() {
+        // El contrato solo exige que el `id` sea texto, así que lo que impide que un id se convierta
+        // en otra ruta de Graph es la codificación, no la validación.
+        let apuntado = grafo_que_apunta("https://graph.test/v1.0", json!({"id": "x"}));
+        let _ = apuntado.grafo.leer(&json!({
+            "cuenta": "alumno@usc.test",
+            "id": "../../me/sendMail?",
+        }));
+        let pedidos = apuntado
+            .pedidos
+            .lock()
+            .expect("el cerrojo no está envenenado");
+        let url = &pedidos.first().expect("la petición salió").url;
+        assert!(!url.contains("../../"), "{url}");
+        assert!(
+            url.contains("me/messages/%2E%2E%2F%2E%2E%2Fme%2FsendMail%3F?"),
+            "{url}"
+        );
+        // Y un identificador que es exactamente `..` se codifica entero: dejarlo tal cual sería un
+        // salto de directorio para cualquier servidor que normalice antes de decodificar.
+        let otro = grafo_que_apunta("https://graph.test/v1.0", json!({"id": "x"}));
+        let _ = otro
+            .grafo
+            .leer(&json!({"cuenta": "alumno@usc.test", "id": ".."}));
+        let pedidos = otro.pedidos.lock().expect("el cerrojo no está envenenado");
+        let url = &pedidos.first().expect("la petición salió").url;
+        assert!(url.contains("me/messages/%2E%2E?"), "{url}");
+        assert!(!url.contains("/..?"), "{url}");
+    }
+
+    #[test]
+    fn un_enlace_a_otro_origen_no_se_sigue() {
+        for pagina in [
+            "g:https://otro.test/v1.0/me/messages?$skiptoken=1",
+            "g://otro.test/me/messages?$skiptoken=1",
+            "g:https://graph.test.evil/v1.0/me/messages?$skiptoken=1",
+        ] {
+            let apuntado = grafo_que_apunta("https://graph.test/v1.0", json!({"value": []}));
+            let fallo = apuntado
+                .grafo
+                .buscar(&json!({
+                    "cuenta": "alumno@usc.test",
+                    "carpeta": "entrada",
+                    "pagina": pagina,
+                }))
+                .expect_err("un enlace a otro origen no se sigue");
+            assert!(matches!(fallo, MotorError::Contrato(_)), "{fallo:?}");
+            let pedidos = apuntado
+                .pedidos
+                .lock()
+                .expect("el cerrojo no está envenenado");
+            assert!(
+                pedidos.is_empty(),
+                "no puede salir ninguna petición con el token para {pagina}"
+            );
+        }
+    }
+
+    #[test]
+    fn una_ruta_o_una_pagina_del_mismo_origen_si_se_piden() {
+        let casos = [
+            (
+                "https://graph.test/v1.0",
+                "g:/me/messages?$skiptoken=2",
+                "/me/messages?$skiptoken=2",
+            ),
+            (
+                "https://graph.test/v1.0",
+                "g:https://graph.test/v1.0/me/messages?$skiptoken=3",
+                "https://graph.test/v1.0/me/messages?$skiptoken=3",
+            ),
+        ];
+        for (base, pagina, esperada) in casos {
+            let apuntado = grafo_que_apunta(base, json!({"value": []}));
+            apuntado
+                .grafo
+                .buscar(&json!({
+                    "cuenta": "alumno@usc.test",
+                    "carpeta": "entrada",
+                    "pagina": pagina,
+                }))
+                .expect("la página del mismo origen se pide");
+            let pedidos = apuntado
+                .pedidos
+                .lock()
+                .expect("el cerrojo no está envenenado");
+            let pedido = pedidos.first().expect("salió una petición");
+            assert_eq!(pedido.url, esperada);
+            assert_eq!(
+                pedido.cabecera("authorization"),
+                Some("Bearer TOKEN-QUE-NO-DEBE-SALIR")
+            );
+        }
+    }
+
+    #[test]
+    fn la_autoridad_no_se_lee_a_tropezones() {
+        let leer = Grafo::<crate::sintetico::ConexionNula>::autoridad;
+        assert_eq!(
+            leer("https://graph.test:443/v1.0/x"),
+            Some("https://graph.test:443")
+        );
+        assert_eq!(leer("https://graph.test?x=1"), Some("https://graph.test"));
+        assert_eq!(leer("https:///x"), None, "sin host no hay autoridad");
+        assert_eq!(leer("/me/messages"), None, "una ruta no tiene autoridad");
+        assert_eq!(leer("me/messages"), None);
     }
 }

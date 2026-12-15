@@ -6,9 +6,13 @@
 //! donde hay una. Con una dependencia de criptografía sería una línea; sin ella son ochenta, y
 //! estas ochenta están probadas con los vectores de la RFC 3174.
 //!
-//! **No se usa para seguridad.** SHA-1 está roto para firmar; aquí solo etiqueta un grupo de
-//! mensajes, y lo peor que puede pasar si alguien construye una colisión es que dos hilos se
-//! junten en la vista. Nada se autentica con esto.
+//! **No se usa como primitiva de seguridad.** SHA-1 está roto para firmar y aquí no firma nada.
+//! Etiqueta un grupo de mensajes —y lo peor que puede pasar con una colisión es que dos hilos se
+//! junten en la vista— y, en `campus-transporte`, identifica el contenido exacto de un envío para
+//! que una aprobación humana no valga para otro mensaje. Eso segundo es una comprobación de
+//! coherencia contra el descuido y contra el cambio de contenido entre lo que se enseñó y lo que se
+//! manda; **no** es una firma: quien pueda cambiar el plan puede recalcular la huella. La garantía
+//! real de ese flujo es que no hay transporte que envíe.
 
 /// El hash SHA-1 de esos bytes, en hexadecimal minúscula.
 #[must_use]

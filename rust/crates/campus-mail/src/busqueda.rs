@@ -470,9 +470,20 @@ pub fn fecha_imap(fecha: &str) -> Option<String> {
 }
 
 /// Escapa una cadena como `astring` de IMAP y la entrecomilla.
+///
+/// Los caracteres de control se descartan antes de escapar, y no es una precaución de estilo: una
+/// cadena con CRLF cierra la orden y convierte un nombre de carpeta o un criterio de búsqueda en una
+/// orden más, que el servidor ejecutaría sin que nadie la haya pedido. IMAP no tiene forma de
+/// escapar un CR dentro de una cadena entrecomillada, así que la única salida segura es no dejar que
+/// llegue. Se pierde el carácter, no la consulta: quien buscaba un texto con un salto de línea dentro
+/// buscaba algo que un asunto o una carpeta no pueden contener.
 #[must_use]
 pub fn comillas(valor: &str) -> String {
-    let escapado = valor.replace('\\', "\\\\").replace('"', "\\\"");
+    let limpio: String = valor
+        .chars()
+        .filter(|caracter| !caracter.is_control())
+        .collect();
+    let escapado = limpio.replace('\\', "\\\\").replace('"', "\\\"");
     format!("\"{escapado}\"")
 }
 
@@ -535,6 +546,29 @@ mod pruebas {
     fn las_comillas_se_escapan_para_no_romper_la_orden() {
         assert_eq!(comillas("di \"hola\""), r#""di \"hola\"""#);
         assert_eq!(comillas(r"a\b"), r#""a\\b""#);
+    }
+
+    #[test]
+    fn un_salto_de_linea_no_puede_cerrar_la_orden() {
+        // Regresión: un nombre de carpeta o un criterio con CRLF añadía una orden que el servidor
+        // ejecutaba. `comillas` es el único camino por el que texto libre entra en una orden IMAP.
+        let hostil = "Entrada\r\nB1 LOGOUT";
+        let entrecomillado = comillas(hostil);
+        assert!(!entrecomillado.contains('\r'));
+        assert!(!entrecomillado.contains('\n'));
+        assert_eq!(entrecomillado, "\"EntradaB1 LOGOUT\"");
+        assert_eq!(entrecomillado.matches('"').count(), 2);
+
+        // Y en el plan, que es de donde sale la orden que se manda: el texto hostil se queda dentro
+        // de las comillas del criterio, así que la orden sigue siendo una sola.
+        let consulta = interpretar("asunto:\"acta\r\nA1 DELETE Entrada\"");
+        let plan = plan_imap(&consulta);
+        let linea = plan.linea();
+        assert!(!linea.contains('\r') && !linea.contains('\n'), "{linea}");
+        assert_eq!(linea, r#"SUBJECT "actaA1 DELETE Entrada""#);
+
+        // Un tabulador tampoco: cualquier control sale, y el texto que queda sigue siendo el texto.
+        assert_eq!(comillas("acta\tde\tla\treunión"), "\"actadelareunión\"");
     }
 
     #[test]
