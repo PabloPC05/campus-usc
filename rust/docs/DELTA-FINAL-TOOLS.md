@@ -97,6 +97,12 @@ base ya tenía.
   `rust/tools/inventario/make_inventory_doc.py` desde el JSON, y las cifras de casos dorados se
   leen de `fixtures/golden/`.
 
+Queda un hueco declarado: **un `Content-Length` menor que el cuerpo real no está probado.** El lector
+no se fía de la longitud para acumular —corta por trozos contra el techo de la llamada y solo usa el
+`Content-Length` para rechazar de antemano lo que ya se pasa—, pero el guion de bucle local siempre
+declara la longitud de su cuerpo, así que el caso de una longitud mentida a la baja necesita que el
+soporte de pruebas aprenda a declarar otra cosa.
+
 Lo que **no** se cambia, a propósito: `read_course_resource` sigue devolviendo `source_url` porque
 el oráculo lo devuelve y el dorado lo compara byte a byte; lo que se redacta es el `Debug`. La URL
 viene del propio JSON de Moodle y pasa por la política de destinos antes de pedirse.
