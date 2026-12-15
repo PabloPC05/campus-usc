@@ -403,7 +403,13 @@ fn pedir_ningun_llavero_apaga_el_del_sistema_y_deja_el_archivo() {
             "«{valor}» deja el archivo privado, que es lo único que queda"
         );
     }
-    for valor in [None, Some("required"), Some("optional"), Some("?"), Some("")] {
+    for valor in [
+        None,
+        Some("required"),
+        Some("optional"),
+        Some("?"),
+        Some(""),
+    ] {
         assert!(
             !pide_sin_llavero(valor),
             "solo las formas explícitas apagan el llavero del sistema: {valor:?}"

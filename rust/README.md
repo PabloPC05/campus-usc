@@ -69,10 +69,11 @@ campus-writes      modelo de confirmación, aprobación humana, idempotencia y e
 backend por plataforma (Keychain, Administrador de credenciales, Secret Service con keyutils), con
 `crypto-rust` para que OpenSSL no aparezca en el lock.
 
-Lo que la CI comprueba del árbol, medido y no prometido: doce dependencias directas externas
+Lo que la CI comprueba del árbol, medido y no prometido: trece dependencias directas externas
 distintas (`rmcp`, `tokio`, `serde_json`, `rust_decimal`, `unicode-normalization`, `caseless`,
-`thiserror`, `sha2`, `getrandom`, `reqwest`, `keyring` y `eframe`), todas con versión exacta, y un
-`Cargo.lock` que resuelve 530 paquetes: 520 externos y los 10 del workspace.
+`thiserror`, `sha2`, `getrandom`, `reqwest`, `keyring`, `eframe` y `egui_kittest`, esta última
+opcional y solo para generar capturas), todas con versión exacta, y un `Cargo.lock` que pasa de 509 a
+560 entradas con el llavero y sus backends: los 10 paquetes del workspace y el resto externos.
 ## Los dorados
 
 `fixtures/golden/` lo escribe el oráculo Python con

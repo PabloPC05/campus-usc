@@ -852,9 +852,9 @@ pub fn politica_desde(valor: Option<&str>) -> Politica {
     match pedida.as_deref() {
         // `ninguno` y `none` son el opt-in de [`VALOR_SIN_LLAVERO`]: sin llavero del sistema, la
         // credencial va al archivo privado, que es lo único que queda.
-        Some(
-            "optional" | "opcional" | "file" | "archivo" | "false" | "0" | "ninguno" | "none",
-        ) => Politica::Consistente,
+        Some("optional" | "opcional" | "file" | "archivo" | "false" | "0" | "ninguno" | "none") => {
+            Politica::Consistente
+        }
         _ => Politica::SoloLlavero,
     }
 }

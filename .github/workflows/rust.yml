@@ -273,12 +273,44 @@ jobs:
       - name: Pruebas de la ventana, sin abrir ventana
         run: cargo test --locked -p campus-ui-state -p campus-ui-desktop
 
-      - name: El binario de escritorio contesta sin ventana
+      # La ventana no sabe entrar en el Campus: pide órdenes por líneas JSON a `campus-motor`, que
+      # se distribuye a su lado. Para probar esa costura hace falta el motor construido.
+      - name: El motor de sesión al lado de la ventana
+        run: cargo build --locked --release -p campus-cli
+
+      - name: La ventana pide el estado al motor de verdad
         run: |
-          salida=$(cargo run --locked --release -p campus-ui-desktop -- --resumen)
+          salida=$(cargo run --locked --release -p campus-ui-desktop -- --resumen --motor-arg --pruebas)
           printf '%s\n' "$salida"
           printf '%s\n' "$salida" | grep -q "Campus Virtual: Sin conexión"
           printf '%s\n' "$salida" | grep -q "Correo de la USC: No configurado"
+          # `--pruebas` en el motor: llavero en memoria y estado temporal. Lo que se comprueba es
+          # que el documento que pinta la ventana es el que contesta el motor de verdad.
+          if printf '%s\n' "$salida" | grep -q "Demostración:"; then
+            echo "la ventana dice estar en demostración cuando habla con el motor" >&2
+            exit 1
+          fi
+
+      # Y el otro lado del contrato: sin motor al lado, la ventana no inventa un estado. Es el fallo
+      # más caro que podría tener este programa: enseñar un Campus de mentira a quien no lo pidió.
+      - name: Sin motor al lado, la ventana falla cerrada
+        run: |
+          aside=$(mktemp -d)
+          sufijo=""
+          if [ "$RUNNER_OS" = "Windows" ]; then sufijo=".exe"; fi
+          cp "target/release/campus-usc-ui$sufijo" "$aside/"
+          if salida=$("$aside/campus-usc-ui$sufijo" --resumen 2>&1); then
+            echo "la ventana abrió sin motor: $salida" >&2
+            exit 1
+          fi
+          printf '%s\n' "$salida"
+          printf '%s\n' "$salida" | grep -q "No está el motor de sesión"
+          rm -rf "$aside"
+
+      - name: La demostración sigue siendo explícita
+        run: |
+          salida=$(cargo run --locked --release -p campus-ui-desktop -- --resumen --demostracion)
+          printf '%s\n' "$salida" | grep -q "Demostración: los datos son inventados"
 
   # Un solo trabajo extra que confirma que el workspace se puede compilar con el mínimo declarado,
   # que el ledger sigue teniendo las 100 herramientas del oráculo y que ninguna dependencia se ha

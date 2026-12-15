@@ -36,10 +36,11 @@ La dependencia nueva de `campus-auth` es `keyring = "=3.6.3"`, declarada en el w
 cifra tráfico. Lo que entra detrás de ella está en [`SECURITY.md`](SECURITY.md), y el detalle de por
 qué cada feature es la que es, en [`AUTH-SESION.md`](AUTH-SESION.md).
 
-Sobre el recuento: son **doce** dependencias directas externas distintas en todo el workspace
+Sobre el recuento: son **trece** dependencias directas externas distintas en todo el workspace
 (`rmcp`, `tokio`, `serde_json`, `rust_decimal`, `unicode-normalization`, `caseless`, `thiserror`,
-`sha2`, `getrandom`, `reqwest`, `keyring` y `eframe`), todas con versión exacta. El número por crate
-y por declaración lo cuenta la CI sobre `cargo metadata`; aquí no se copia.
+`sha2`, `getrandom`, `reqwest`, `keyring`, `eframe` y `egui_kittest`, la última opcional y solo para
+generar capturas), todas con versión exacta. El número por crate y por declaración lo cuenta la CI
+sobre `cargo metadata`; aquí no se copia.
 ## Lo que cada frontera compra
 
 - **`campus-core` sin `rmcp`** es lo que permite probar el dominio contra el oráculo sin arrancar

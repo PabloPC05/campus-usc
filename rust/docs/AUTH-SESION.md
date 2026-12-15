@@ -178,6 +178,7 @@ La única forma de volver al archivo privado es pedirlo por nombre, con `USC_CRE
 | Valor de `USC_CREDENTIALS_KEYRING` | Política resultante |
 | --- | --- |
 | `optional`, `opcional`, `file`, `archivo`, `false`, `0` | `Consistente`: se permite el archivo privado |
+| `ninguno`, `none` | `Consistente` **y** el llavero del sistema se apaga: el archivo privado y nada más |
 | `required`, `obligatorio` | `SoloLlavero` |
 | ausente | `SoloLlavero` |
 | cualquier otro valor, incluida una errata | `SoloLlavero` |
@@ -185,6 +186,15 @@ La única forma de volver al archivo privado es pedirlo por nombre, con `USC_CRE
 Sin distinguir mayúsculas ni espacios de alrededor. Un valor desconocido **falla cerrado**: una
 errata no puede degradar la política en silencio. Lo hace `politica_desde(Option<&str>)`, que
 recibe el valor ya leído para poder probarse sin tocar el entorno del proceso.
+
+`ninguno` (`almacen::VALOR_SIN_LLAVERO`) existe por dos casos y por ninguno más. El primero es una
+máquina que no tiene llavero: un servidor, una VM por SSH. El segundo son **las pruebas de este
+repositorio**, y el motivo importa lo suficiente como para escribirlo: el llavero del sistema es uno
+solo para todo el equipo, así que una prueba que lo usa no solo escribe en un almacén que no es
+suyo —`campus-mcp-rs acceso` guardó una sesión sintética en el Keychain real durante la
+consolidación, y el token de una prueba apareció en otra—, sino que deja de haber aislamiento entre
+pruebas. Con `ninguno`, el almacén es un archivo `0600` dentro de una carpeta temporal que la prueba
+se lleva por delante. El defecto del producto no cambia: sin variable, el llavero o nada.
 
 ### Qué pasa cuando no hay llavero
 
@@ -613,6 +623,18 @@ siempre en `false` (este módulo no lee cookies del navegador de nadie, ni con o
 `profile_remembers` / `silent_retry_pending` van en `false` porque el perfil aislado y su marca de
 reintento son del flujo de acceso.
 
+### Quién conduce la ventana
+
+La ventana nativa (`campus-usc-ui`) no habla con este crate: le pide órdenes por líneas JSON a
+`campus-motor` y pinta el documento que le contesta. **Ese es el defecto**: sin `--motor`, el
+programa es `campus-motor`, al lado del binario de la ventana, y si no está, la ventana no se abre
+(sale con código 1 y dice qué falta). No hay ninguna caída al Campus inventado: los datos de mentira
+se piden con `--demostracion` y la ventana lo anuncia. La costura se prueba de punta a punta en
+[`crates/campus-cli/tests/contrato_motor.rs`](../crates/campus-cli/tests/contrato_motor.rs), con el
+`Proceso` de la interfaz hablando con el binario compilado y `--pruebas` para no tocar ningún
+llavero. El único camino que no existe es el que sería más cómodo: que la ventana entre en el Campus
+por su cuenta.
+
 ### El correo son siempre dos filas
 
 `connections` devuelve **siempre dos** filas, y la del correo nunca se deriva de la del Campus ni al
@@ -729,31 +751,59 @@ lo que se ha probado.
 7. **H-6, de severidad baja y sin arreglar**: el aviso de `rustdoc` de `campus-core/src/html.rs`,
    preexistente y de otro crate. No impide compilar ni documentar.
 
-## Delta de integración
+## Delta de integración, ya consolidado
 
-Ficheros compartidos que esta rama toca, para el integrador:
+Base: `integration/rust-base` @ `876c615` (#54). Lo que entra: esta línea (#64, `3268591`) y el acceso
+local (#58, `ea4f350`), que es la otra mitad del mismo eslabón. Todo lo que sigue está medido contra
+esa base, no contra la rama de la que salió cada pieza.
+
+### Qué cambia en ficheros compartidos
 
 | Fichero | Qué cambia |
 | --- | --- |
-| `rust/Cargo.toml` | una dependencia nueva en `[workspace.dependencies]`: `keyring` |
-| `rust/Cargo.lock` | **de 112 a 217 paquetes** (112 en el último commit de la rama, 217 con los cambios sin commitear) |
+| `rust/Cargo.toml` | una dependencia nueva en `[workspace.dependencies]`: `keyring = "=3.6.3"`, con un backend por plataforma y `crypto-rust` |
+| `rust/Cargo.lock` | **de 509 a 560 entradas**: el llavero y su cadena. OpenSSL no entra |
 | `rust/crates/campus-auth/Cargo.toml` | `keyring.workspace = true` |
-| `rust/crates/campus-auth/src/almacen.rs` | política de serie, `LlaveroSistema` en lugar de `LlaveroBloqueado`, `politica_desde` |
-| `rust/crates/campus-auth/src/archivo.rs` | los permisos se delegan a `permisos` |
-| `rust/crates/campus-auth/src/sesion.rs` | `CLAVE_SESKEY`, `contexto` en `SesionObtenida`, `con_contexto`, `con_contexto_secreto`, `con_secreto`, `MOTIVO_ESTADO_OCUPADO`, y el cerrojo del estado compartido por `abrir` y `cerrar` |
+| `rust/crates/campus-auth/src/almacen.rs` | `Politica::SoloLlavero` de serie, `LlaveroSistema`, `VALOR_SIN_LLAVERO`, `pide_sin_llavero` |
+| `rust/crates/campus-auth/src/sesion.rs` | `CLAVE_SESKEY`, `contexto` en `SesionObtenida`, `con_contexto`, `cuenta()` devuelve `Option<&Cuenta>`, `MOTIVO_ESTADO_OCUPADO` y el cerrojo del estado compartido por `abrir` y `cerrar` |
 | `rust/crates/campus-auth/src/cerrojo.rs` | `confirmar_apartado`: un cerrojo abandonado se aparta y **se confirma**, y si el `rename` se llevó uno ajeno y vivo se devuelve sin borrarlo |
 | `rust/crates/campus-auth/src/contrato.rs` | `ProveedorCorreo`, `conexiones_con` |
-| `rust/crates/campus-auth/src/lib.rs` | módulos `flujo`, `fuente`, `llavero`, `motor`, `permisos` y la cabecera |
-| `.github/workflows/rust.yml` | `libdbus-1-dev` + `pkg-config`, comprobación de llavero en el árbol, trabajo del motor, licencias, dos binarios por artefacto |
+| `rust/crates/campus-auth/src/lib.rs` | módulos `acceso`, `flujo`, `fuente`, `llavero`, `motor`, `permisos` y la cabecera |
+| `rust/crates/campus-ui-desktop/src/main.rs` | el motor de verdad es el defecto; `--demostracion` hay que pedirlo y el motor que falta es un fallo cerrado |
+| `.github/workflows/rust.yml` | `libdbus-1-dev` + `pkg-config`, llavero y su backend en el árbol, política TLS del sistema, trabajo del motor, licencias, dos binarios por artefacto, ventana contra el motor y ventana sin motor |
 | `rust/tools/licencias.py` | **nuevo**: lista blanca de licencias de todo el grafo |
 | `rust/crates/campus-cli/src/bin/campus-motor.rs` | **nuevo**: el binario que habla el protocolo |
+| `rust/crates/campus-cli/tests/contrato_motor.rs` | **nuevo**: la ventana y el motor, probados juntos |
 
-Ficheros nuevos del crate: `src/{flujo,fuente,llavero,motor,permisos}.rs` y
-`tests/{flujo,fuente,idp_sintetico,llavero,motor}.rs` más `tests/soporte_idp/mod.rs`. Documentos:
-este, `LOGIN-OFICIAL.md` (nuevo), y las correcciones en `SECURITY.md`, `CRATE-BOUNDARIES.md`,
-`MIGRATION-PRIORITIES.md`, `REFERENCES.md`, `PILOT.md` y `rust/README.md`. El informe de ejecución es
-[`AUDIT-AUTH.md`](AUDIT-AUTH.md), del agente de validación: **no lo edita esta rama** y es la fuente
-de todas las cifras de ejecución que aparecen aquí.
+Altas: 18 ficheros. Modificados: 26. Borrados: ninguno.
+
+### Las tres decisiones que la consolidación tuvo que tomar
+
+1. **La pila TLS.** La base prohíbe en CI `reqwest`, `hyper`, `rustls` y `schannel`; #47 los mete a
+   propósito. El paso queda en dos mitades explícitas: se prohíbe la pila **del sistema**
+   (`openssl`, `openssl-sys`, `native-tls`, `hyper-tls`, `schannel` y `security-framework` fuera de
+   macOS) y se exige `reqwest` con `rustls` y las raíces dentro del binario; además se exige que
+   `keyring` y su backend de cada sistema estén en el árbol, porque sin ellos la política estricta se
+   quedaría sin llavero y nadie se enteraría.
+2. **Los dos `Secreto`.** Se quedan los dos, y no por indecisión: `secreto::Secreto` guarda el valor
+   de una credencial (sin `Display`, sin serialización, con `exponer` público), y
+   `redaccion::Secreto` es el del transporte HTTP, con `huella()` y `exponer` reservado al crate.
+   Están en capas distintas y ninguno imprime el valor. Unificarlos exigiría decidir qué API pierde
+   cada capa; mientras tanto, el invariante que importa —nada de secretos en un log, en un error o
+   en un `Debug`— se cumple en los dos y está probado en los dos.
+3. **La cuenta de una sesión pegada.** `SesionObtenida::cuenta` devuelve `Option<&Cuenta>`, porque un
+   token REST no lleva la cuenta dentro. `flujo` compara contra `Some(esperada)` en la renovación; sin
+   ese `Some`, la comprobación de cuenta no compilaba. La sesión del acceso local se guarda con
+   `account: null` en vez de inventarse una cuenta.
+
+### Y un defecto que salió al juntarlas
+
+Con la política de serie y el backend de macOS disponible, las pruebas del binario escribían en el
+**llavero real** de la máquina: `campus-mcp-rs acceso` guardó una sesión sintética en el Keychain del
+usuario, y el token de una prueba apareció en otra porque el llavero es uno solo para todo el equipo.
+Se arregla con `USC_CREDENTIALS_KEYRING=ninguno`, que apaga el llavero del sistema y deja el archivo
+privado `0600` en la carpeta temporal de la prueba. El defecto del producto sigue siendo el llavero o
+nada, y eso lo comprueba `por_defecto_la_politica_es_el_llavero_o_nada`.
 
 ### API pública nueva en `campus-auth`
 
@@ -762,6 +812,7 @@ Lo que un integrador puede llamar y antes no existía o no hacía esto:
 | Elemento | Módulo | Qué aporta |
 | --- | --- | --- |
 | [`LlaveroSistema`](../crates/campus-auth/src/llavero.rs) | `llavero` | el llavero del sistema por `keyring`, con `backend_compilado()` |
+| `VALOR_SIN_LLAVERO` / `pide_sin_llavero` | `almacen` | el opt-in que apaga el llavero del sistema, sin cambiar el defecto |
 | [`confirmar_apartado`](../crates/campus-auth/src/cerrojo.rs) | `cerrojo` | cierra el apartado de un cerrojo abandonado sin borrar el de un tercero |
 | `MOTIVO_ESTADO_OCUPADO` | `sesion` | el detalle del fallo cerrado cuando el estado está reservado |
 | `SesionObtenida::con_contexto` / `contexto` / `con_contexto_secreto` | `sesion` | el `sesskey` de la sesión, dentro de un cierre y nunca impreso |
@@ -769,27 +820,8 @@ Lo que un integrador puede llamar y antes no existía o no hacía esto:
 | [`AccesoInteractivo`](../crates/campus-auth/src/flujo.rs) y sus cuatro costuras | `flujo` | abrir, recoger, validar y esperar, todo inyectado |
 | `ProveedorBloqueado` | `flujo` | el «no» con inventario de mecanismos, para quien compone el binario |
 | `CredencialDeSesion` / `FuenteDeCredencialDeSesion` / `FuenteFija` | `fuente` | la credencial que pide el transporte HTTP |
+| `FlujoTokenPegado` / `FuenteDeSesion` | `acceso` | el token REST pegado como vía explícita, y la fuente que consulta el almacén en cada petición |
 | `MotorDeSesion` / `atender_lineas` / `PROTOCOLO` | `motor` | el protocolo de líneas JSON de #51 |
-
-### Dos conflictos que hay que resolver al juntar #47
-
-**Uno, el paso del árbol de dependencias.** El paso de CI prohíbe `reqwest`, `hyper`, `openssl`,
-`openssl-sys`, `native-tls`, `rustls` y `schannel`, y permite `security-framework` **solo en macOS y
-solo como backend de `keyring`**. #47 entra con `reqwest = "=0.12.28"` y
-`rustls-tls-webpki-roots`, que mete `rustls` y su cadena en el árbol: en cuanto se junten las dos
-ramas, ese paso **fallará a propósito** hasta que alguien decida y justifique qué se permite. No es
-un fallo que haya que «arreglar» aflojando el paso sin más: es la decisión pendiente de qué pila TLS
-se admite y con qué argumento. El comentario del paso pide, además, que `security-framework` no
-aparezca fuera de macOS; el árbol de #47 no lo mete, así que por ese lado no hay conflicto.
-
-**Dos, el tipo `Secreto`.** #47 define el suyo en `redaccion.rs` y esta rama tiene el suyo en
-`secreto.rs`. Las dos definiciones son `pub struct Secreto(String)` con `Clone, PartialEq, Eq`, y las
-dos redactan en `Debug`, así que al unirlos **una de las dos sobra**. No son idénticas: en
-`redaccion.rs` `exponer` es `pub(crate)`, hay `huella()` y hay además `impl Display`, que imprime
-`[REDACTED]` igual que `Debug`; en `secreto.rs` `exponer` es `pub`, no hay `huella()` y no hay
-`Display`. Nada de eso filtra el valor —el `Display` de #47 también lo redacta—, pero son dos tipos
-distintos y elegir es una decisión de diseño, no una fusión obvia: conviene tomarla antes de que el
-crate tenga dos secretos que no se hablan.
 
 [`Llavero`]: ../crates/campus-auth/src/almacen.rs
 [`FlujoOficial`]: ../crates/campus-auth/src/sesion.rs

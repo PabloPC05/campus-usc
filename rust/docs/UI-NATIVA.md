@@ -12,9 +12,10 @@ todavía: la que se distribuye sigue siendo la de Qt de #40, y cambiar eso exige
 
 ```sh
 cd rust
-cargo run --release -p campus-ui-desktop -- --demostracion   # datos inventados, ninguna red
-cargo run --release -p campus-ui-desktop -- --resumen        # la pantalla como texto, sin ventana
-cargo test -p campus-ui-state -p campus-ui-desktop           # 75 pruebas, sin abrir ventana
+cargo run --release -p campus-ui-desktop                       # la ventana, con el motor de sesión
+cargo run --release -p campus-ui-desktop -- --demostracion     # datos inventados, ninguna red
+cargo run --release -p campus-ui-desktop -- --resumen          # la pantalla como texto, sin ventana
+cargo test -p campus-ui-state -p campus-ui-desktop             # sin abrir ventana
 ```
 
 ## 1. Qué hay, en dos crates
@@ -201,6 +202,19 @@ Es el contrato de #40, sin cambios (su `docs/ONBOARDING-ESCRITORIO.md`): una ord
 La ventana se engancha con `--motor /ruta/al/programa` y **un proceso por orden**: escribe la línea,
 lee hasta la respuesta y cierra el proceso. Ni daemon, ni hilo de fondo, ni temporizador; si el
 programa no contesta, se dice y no queda nada vivo.
+
+**Sin `--motor`, el programa es `campus-motor` y está al lado del binario de la ventana.** Se resuelve
+por la ruta del ejecutable y no por el `PATH`, porque las dos piezas se distribuyen juntas. Si el
+motor no está, la ventana **no se abre**: dice qué falta y sale con código 1. Caer al Campus de
+mentira sería el peor desenlace posible, así que ese camino no existe: los datos inventados hay que
+pedirlos con `--demostracion`, y la ventana lo anuncia en un aviso fijo. Con `--estado FICHERO` se
+enseña un documento escrito a mano, que es lo que usan las capturas.
+
+`--motor-arg` pasa argumentos al programa; con `--motor-arg --pruebas` el motor usa un llavero en
+memoria y una carpeta temporal, y eso es lo que hace la CI: la ventana se prueba contra el motor de
+verdad sin que nadie lea el llavero de la máquina que compila. La costura está probada de punta a
+punta en `crates/campus-cli/tests/contrato_motor.rs`, que engancha el `Proceso` de la interfaz al
+binario `campus-motor` compilado.
 
 El documento `state` que se pinta es el de #40:
 

@@ -77,9 +77,9 @@ proveedor simulado, su modo por defecto es solo lectura y sin aprobador humano n
 
 - Fijadas por versión exacta en el workspace y con `Cargo.lock` commiteado; la CI compila con
   `--locked`.
-- Doce dependencias directas externas en total (`rmcp`, `tokio`, `serde_json`, `rust_decimal`,
-  `unicode-normalization`, `caseless`, `thiserror`, `sha2`, `getrandom`, `reqwest`, `keyring` y
-  `eframe`). `serde` llega como dependencia de `serde_json`. `sha2` y `getrandom` son de
+- Trece dependencias directas externas en total (`rmcp`, `tokio`, `serde_json`, `rust_decimal`,
+  `unicode-normalization`, `caseless`, `thiserror`, `sha2`, `getrandom`, `reqwest`, `keyring`,
+  `eframe` y `egui_kittest`, la última opcional para generar capturas). `serde` llega como dependencia de `serde_json`. `sha2` y `getrandom` son de
   `campus-writes` y ya estaban en el grafo; `reqwest` es el transporte HTTP de la fase 2, con
   `rustls` y sin `openssl` ni `native-tls`; `keyring` es el llavero del sistema, con un backend por
   plataforma y `crypto-rust` para dejar OpenSSL fuera del árbol.

@@ -620,6 +620,8 @@ dependencies = [
  "campus-core",
  "campus-protocol",
  "campus-ui",
+ "campus-ui-desktop",
+ "campus-ui-state",
  "rmcp",
  "serde_json",
  "tokio",

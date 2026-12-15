@@ -117,7 +117,8 @@ El piloto merece la pena si, y solo si:
 3. **Coste medido**: arranque, latencia, memoria y tamaño, comparados con el Python.
    Ver `docs/BENCHMARKS.md`: 2,29 ms frente a 257 ms de arranque, 4 MiB frente a 91 MiB de memoria.
 4. **Riesgo acotado**: `#![forbid(unsafe_code)]` en los diez crates, dependencias fijadas y
-   contadas (doce directas externas distintas, todas con versión exacta, `Cargo.lock` commiteado),
+   contadas (trece directas externas distintas, una opcional, todas con versión exacta y
+   `Cargo.lock` commiteado),
    sin credenciales reales en el binario y sin que ningún crate abra un socket salvo el transporte
    HTTP, que va con `rustls` y su política de destinos. Ver `docs/CRATE-BOUNDARIES.md` y
    `docs/SECURITY.md`.

@@ -9,6 +9,13 @@ de `rust/docs/HTTP-TRANSPORT.md`.
 Ni una petición a la USC en este trabajo. Todo se prueba con dobles: un Moodle ficticio en
 `127.0.0.1`, un llavero de memoria y una carpeta temporal. El token de las pruebas es inventado.
 
+Una precisión que este documento debe, porque es fácil de leer al revés: **pegar un token no es la
+vía principal de esta distribución**. La vía principal es el acceso oficial interactivo, que la
+ventana nativa pide a `campus-motor` (`docs/LOGIN-OFICIAL.md`); esta es la alternativa explícita para
+quien ya tiene un token REST de mínimo privilegio emitido a su nombre, y hay que pedirla con una
+orden propia (`campus-mcp-rs acceso`). La credencial va al mismo almacén y con la misma política
+estricta: el llavero del sistema o nada.
+
 ## 1. Los tres modos del binario
 
 | `CAMPUS_USC_RS_FIXTURES` | credencial en el almacén | Modo | `server.source` | Qué contesta |
