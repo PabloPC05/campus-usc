@@ -50,11 +50,17 @@ def test_la_ruta_relativa_se_resuelve(tmp_path: Path, monkeypatch: pytest.Monkey
     assert descubierto.ruta is not None and descubierto.ruta.is_absolute()
 
 
-def test_el_comando_no_lleva_banderas() -> None:
-    """El piloto arranca el servidor sin argumentos; inventar banderas fue el fallo original."""
+def test_el_comando_no_lleva_banderas(tmp_path: Path) -> None:
+    """El piloto arranca el servidor sin argumentos; inventar banderas fue el fallo original.
 
-    binario = adaptador.Binario(Path("/bin/true"))
-    assert binario.comando() == ["/bin/true"]
+    La ruta se construye con `tmp_path` y no con `/bin/true`: en Windows, `Path("/bin/true")`
+    es `\bin\true`, y una prueba que fija una ruta POSIX falla allí por el separador.
+    """
+
+    ruta = tmp_path / "campus-mcp-rs"
+    ruta.write_bytes(b"\x7fELF" + b"\x00" * 16)
+    binario = adaptador.Binario(ruta)
+    assert binario.comando() == [str(ruta)]
 
 
 def test_sin_binario_no_hay_medida(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

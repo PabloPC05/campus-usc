@@ -106,21 +106,18 @@ jobs:
 
       # El núcleo de la auditoría. Con el binario presente, esto no puede salir «no medido»:
       # si sale, el adaptador dejó de encontrar el ejecutable y hay que mirarlo.
+      # `diferencial` sale con 1 cuando encuentra diferencias graves: eso es el resultado de
+      # la medición, no un fallo del trabajo. Lo que sí es un fallo es que no mida nada, y
+      # por eso el paso comprueba el documento, no el código de salida.
       - name: Differential (oracle vs pilot, same synthetic campus)
         run: |
           mkdir -p informes
           cd benchmarks/rust_parity
-          "$PY" -m auditoria.cli diferencial --json > "../../informes/diferencial-${{ matrix.etiqueta }}.json" || \
-            cp resultados/auditoria/diferencial.json "../../informes/diferencial-${{ matrix.etiqueta }}.json"
-          "$PY" -c "
-          import json, sys
-          documento = json.load(open('../../informes/diferencial-${{ matrix.etiqueta }}.json'))
-          print('veredicto:', documento.get('veredicto'))
-          print('casos:', (documento.get('resumen') or {}).get('casos'))
-          if documento.get('veredicto') == 'no_medido':
-              sys.exit('el piloto no se encontró: la auditoría no midió nada')
-          "
+          "$PY" -m auditoria.cli diferencial --json > "../../informes/diferencial-${{ matrix.etiqueta }}.json" || true
+          "$PY" -c "import json,sys; d=json.load(open('../../informes/diferencial-${{ matrix.etiqueta }}.json')); r=d.get('resumen') or {}; print('veredicto:', d.get('veredicto'), '| casos:', r.get('casos'), '| graves:', r.get('diferencias_graves'), '| avisos:', r.get('avisos')); sys.exit('el piloto no se encontró: la auditoría no midió nada' if d.get('veredicto')=='no_medido' else 0)"
 
+      # Superficie y fixtures salen con 1 cuando encuentran algo: sus hallazgos son el
+      # objetivo del paso, y el informe se guarda igual.
       - name: Surface, fixtures and measurements
         run: |
           cd benchmarks/rust_parity
