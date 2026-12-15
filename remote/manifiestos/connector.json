@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "synthetic": true,
+  "name": "Campus USC (gateway remoto, ejemplo sintético)",
+  "description": "Descriptor de EJEMPLO del gateway MCP remoto: un recurso, un emisor, datos ficticios. No hay despliegue, ni dominio, ni cuenta real. Sirve para verificar el alta de un cliente, el flujo OAuth y el catálogo antes de decidir nada.",
+  "transport": "streamable-http",
+  "mcp_path": "/mcp",
+  "mcp_url": "https://gateway.example.invalid/mcp",
+  "local_url": "http://127.0.0.1:9080/mcp",
+  "public_url": null,
+  "auth": {
+    "type": "oauth_dcr",
+    "issuer": "https://gateway.example.invalid",
+    "protected_resource_metadata": "https://gateway.example.invalid/.well-known/oauth-protected-resource/mcp",
+    "authorization_server_metadata": "https://gateway.example.invalid/.well-known/oauth-authorization-server",
+    "registration_endpoint": "https://gateway.example.invalid/register",
+    "authorization_endpoint": "https://gateway.example.invalid/authorize",
+    "token_endpoint": "https://gateway.example.invalid/token",
+    "revocation_endpoint": "https://gateway.example.invalid/revoke",
+    "pkce": "S256",
+    "client_type": "public",
+    "resource_parameter_required": true,
+    "scopes": ["campus.lectura", "campus.escritura"],
+    "refresh_tokens": "rotación en cada uso; familia revocada si se reutiliza",
+    "claude_callback": "https://claude.ai/api/mcp/auth_callback",
+    "claude_code_callback": "loopback http://localhost y http://127.0.0.1, cualquier puerto"
+  },
+  "tools": [
+    {
+      "name": "whoami",
+      "title": "Identidad del token",
+      "readOnlyHint": true,
+      "returns": "proveedor, principal y audiencia a la que responde este token"
+    },
+    {
+      "name": "cursos",
+      "title": "Asignaturas ficticias",
+      "readOnlyHint": true,
+      "returns": "las asignaturas inventadas del principal, sin datos personales"
+    },
+    {
+      "name": "contenido",
+      "title": "Contenido de un curso ficticio",
+      "readOnlyHint": true,
+      "returns": "secciones y módulos inventados de un curso del principal"
+    },
+    {
+      "name": "novedades",
+      "title": "Eventos ficticios",
+      "readOnlyHint": true,
+      "returns": "eventos inventados, ordenados por fecha"
+    },
+    {
+      "name": "preview_escritura",
+      "title": "Describir una escritura",
+      "readOnlyHint": true,
+      "returns": "confirmación y resumen; no escribe y no aprueba"
+    },
+    {
+      "name": "escribir",
+      "title": "Aplicar una escritura aprobada",
+      "readOnlyHint": false,
+      "returns": "aplica solo si una persona lo aprobó en la superficie humana del servidor"
+    },
+    {
+      "name": "cancelar_escritura",
+      "title": "Cancelar una confirmación propia",
+      "readOnlyHint": false,
+      "returns": "revoca un ticket que todavía no se ha usado"
+    }
+  ],
+  "not_tools": [
+    "aprobar",
+    "deny",
+    "grant",
+    "login",
+    "pegar_sesion"
+  ],
+  "writes": {
+    "requires_human_approval": true,
+    "approval_surface": "/humano/aprobar (frase por principal + cookie + CSRF; el token del conector recibe 400 en /humano/*)",
+    "idempotency_covers_attachments": true,
+    "attachments": "solo sintéticos, declarados con nombre, tamaño y sha256"
+  },
+  "limits": {
+    "state": "un nodo: memoria o SQLite; sin coordinación entre máquinas",
+    "real_access": "no: el host debe estar libre de credenciales del Campus",
+    "engine_mode": "no existe y su interruptor se rechaza al arrancar",
+    "https_port": 443,
+    "notes": "Un cliente en la nube conecta desde fuera: el servidor debe ser alcanzable por HTTPS en el 443. Nada de esto está desplegado."
+  },
+  "budget_eur_per_month": 5,
+  "costs": [
+    "El ejemplo local no cuesta nada: no hay host, ni dominio, ni cuenta de terceros.",
+    "Un despliegue real cabe en el tramo gratuito de un host que sirva ASGI; no se contrata nada desde este repositorio."
+  ],
+  "links": {
+    "readme": "README.md",
+    "connectores": "CONECTORES.md",
+    "roadmap": "../REMOTO.md"
+  }
+}
