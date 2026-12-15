@@ -1,0 +1,49 @@
+{
+  "events": [
+    {
+      "id": 11,
+      "name": "Examen <b>Parcial</b>",
+      "description": "<p>Trae calculadora</p>",
+      "eventtype": "course",
+      "modulename": "quiz",
+      "courseid": 9,
+      "course": {
+        "id": 9,
+        "fullname": "Cálculo <i>I</i>"
+      },
+      "timestart": 1768471200,
+      "timesort": 1768471200,
+      "timeduration": 3600,
+      "url": "https://campus.example/mod/quiz/view.php?id=33",
+      "action": {
+        "name": "Ver <b>cuestionario</b>",
+        "url": "https://campus.example/mod/quiz/view.php?id=33",
+        "actionable": true
+      },
+      "formattedtime": "Hoy",
+      "wstoken": "no-debe-salir"
+    },
+    {
+      "id": 12,
+      "name": "Evento <b>de sitio</b>",
+      "description": "",
+      "eventtype": "site",
+      "courseid": 0,
+      "timestart": 0,
+      "timesort": 1768471200,
+      "timeduration": 0,
+      "formattedtime": ""
+    },
+    {
+      "id": 13,
+      "name": "Recordatorio <i>personal</i>",
+      "description": "<p>Sin curso</p>",
+      "eventtype": "user",
+      "timestart": 0,
+      "timesort": 1768474800,
+      "timeduration": 0,
+      "formattedtime": "Mañana"
+    }
+  ],
+  "warnings": []
+}

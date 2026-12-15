@@ -131,7 +131,13 @@ pub fn listar_eventos(
         .ok_or_else(|| {
             ServicioError::Argumento("El intervalo de eventos no es válido".to_owned())
         })?;
-    let buscados: Option<BTreeSet<i64>> = ids_de_curso.map(|ids| ids.iter().copied().collect());
+    // El oráculo escribe `set(course_ids or [])`: una lista **vacía** es falsy, así que significa
+    // «sin filtro» y no «ningún curso». Si se convirtiera en un conjunto vacío, el `retain` de
+    // abajo se llevaría todos los eventos y la lectura devolvería una lista vacía que el oráculo
+    // no devuelve.
+    let buscados: Option<BTreeSet<i64>> = ids_de_curso
+        .map(|ids| ids.iter().copied().collect::<BTreeSet<i64>>())
+        .filter(|cursos: &BTreeSet<i64>| !cursos.is_empty());
     let tamano = if buscados.is_some() {
         MAX_ELEMENTOS
     } else {
