@@ -1,0 +1,52 @@
+[workspace]
+resolver = "3"
+members = [
+  "crates/campus-core",
+  "crates/campus-auth",
+  "crates/campus-protocol",
+  "crates/campus-ui",
+  "crates/campus-cli",
+]
+# The parity harness lives on its own branch and its own workspace. Excluding it here
+# keeps this file from claiming its members: see docs/PARITY-CONTRACT.md.
+exclude = ["parity-harness"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT"
+authors = ["PabloPC05"]
+repository = "https://github.com/PabloPC05/campus-usc"
+publish = false
+
+[workspace.dependencies]
+# Everything is pinned: the pilot measures a fixed set, and Cargo.lock carries the transitive graph.
+serde_json = { version = "=1.0.157", features = ["preserve_order"] }
+thiserror = "=2.0.21"
+rust_decimal = { version = "=1.43.0", default-features = false, features = ["serde", "std"] }
+unicode-normalization = { version = "=0.1.26", default-features = false }
+caseless = "=0.2.2"
+tokio = { version = "=1.54.2", features = ["rt", "macros", "io-std", "io-util", "sync", "time"] }
+rmcp = { version = "=3.14.0", default-features = false, features = ["server", "transport-io"] }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_debug_implementations = "warn"
+unreachable_pub = "warn"
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+module_name_repetitions = "allow"
+doc_markdown = "allow"
+must_use_candidate = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = "symbols"

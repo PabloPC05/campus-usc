@@ -1,0 +1,63 @@
+{
+  "name": "list_pending_work",
+  "description": "Lista tareas, cuestionarios y acciones pendientes del Timeline de Moodle.",
+  "inputSchema": {
+    "properties": {
+      "days": {
+        "default": 60,
+        "title": "Days",
+        "type": "integer"
+      },
+      "include_overdue": {
+        "default": true,
+        "title": "Include Overdue",
+        "type": "boolean"
+      },
+      "course_ids": {
+        "anyOf": [
+          {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Course Ids"
+      },
+      "limit": {
+        "default": 50,
+        "title": "Limit",
+        "type": "integer"
+      }
+    },
+    "title": "list_pending_workArguments",
+    "type": "object"
+  },
+  "outputSchema": {
+    "properties": {
+      "result": {
+        "items": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "title": "Result",
+        "type": "array"
+      }
+    },
+    "required": [
+      "result"
+    ],
+    "title": "list_pending_workOutput",
+    "type": "object"
+  },
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": true
+  }
+}
