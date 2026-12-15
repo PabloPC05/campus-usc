@@ -1,14 +1,17 @@
 # La ventana nativa del Campus: decisión, contrato y lo que falta
 
-Esta línea del piloto (fase 2, rama `rust/native-ui`) entrega **la primera interfaz gráfica real en
-Rust**: un binario aparte, `campus-usc-ui`, que se abre a demanda —lo lanza una persona y nunca lo
-abre el servidor MCP—, enseña el estado de las dos conexiones (Campus Virtual y correo de la USC),
-pide las órdenes al motor y **pide aprobación humana antes de cualquier escritura**.
+Esta línea del piloto (fase 2, nacida en `rust/native-ui` y recuperada en `rust/distribution-completion`)
+entrega **la primera interfaz gráfica real en Rust**: un binario aparte, `campus-usc-ui`, que se abre a
+demanda —lo lanza una persona y nunca lo abre el servidor MCP—, enseña el estado de las dos conexiones
+(Campus Virtual y correo de la USC), pide las órdenes al motor y **pide aprobación humana antes de
+cualquier escritura**. Su alcance es acceso y configuración: no es un cliente académico.
 
 No es una maqueta: es la ventana que se pinta, con sus estados, su teclado, sus temas, su árbol
-accesible y sus capturas generadas desde el mismo código. Tampoco es la ventana que se empaqueta
-todavía: la que se distribuye sigue siendo la de Qt de #40, y cambiar eso exige lo que está en
-«Lo que falta» al final.
+accesible y sus capturas generadas desde el mismo código. Y desde esta fase **sí viaja en el artefacto
+nativo**: `campus-dist` la empaqueta como componente `ui` en los seis destinos, con su sha256, su
+`--version` y su `--resumen`, y CI la ejecuta sin pantalla. Lo que no hace todavía es sustituir a la
+ventana de Qt del producto Python (#40): el paquete que se distribuye hoy por Python sigue siendo ese,
+y este binario no se ha instalado ni abierto desde el artefacto en una máquina de nadie.
 
 ```sh
 cd rust
@@ -168,8 +171,9 @@ un color y baja del umbral, falla una prueba.
 - **Ni Wayland ni GNOME/KDE reales.** egui usa winit; Wayland está compilado y no ejecutado.
 - **El contraste es una fórmula, no una pantalla.** No dice nada de reflejos, brillo bajo ni
   daltonismo más allá de la razón de contraste.
-- **La ventana del producto no es la que se empaqueta todavía** (sigue siendo Qt, #40) y no hay
-  firma, notarización ni instalador.
+- **La ventana ya se empaqueta, pero no se ha abierto desde el paquete.** Viaja en el artefacto
+  nativo con su instalador y su verificación sin pantalla, y no hay firma ni notarización. El
+  producto Python sigue distribuyendo la ventana de Qt (#40).
 
 ## 6. Convenciones por plataforma: lo que se sigue y lo que no
 
@@ -303,6 +307,8 @@ CI a propósito):
 3. **El motor de `local-auth`** de verdad, hablando el contrato de §7.1: hoy el único motor que hay
    es el sintético.
 4. **Ver la ventana en Windows y Linux**, y con Wayland.
-5. **Firma, notarización y empaquetado**, que es un problema de distribución y no de código.
-6. **Decidir si merece la pena**: en memoria no se gana frente a Qt; se gana en arranque, tamaño,
-   accesibilidad medible y no arrastrar Python.
+5. **Firma y notarización**, que siguen sin existir; el empaquetado ya está en
+   [`DISTRIBUTION.md`](DISTRIBUTION.md).
+6. **Abrirla desde el artefacto en una máquina que no sea esta**, y decidir si sustituye a la de Qt
+   en el producto. En memoria no se gana frente a Qt; se gana en arranque, tamaño, accesibilidad
+   medible y no arrastrar Python.
