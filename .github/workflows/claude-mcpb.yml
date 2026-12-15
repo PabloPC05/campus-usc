@@ -177,9 +177,12 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: mcpb-${{ matrix.target }}
+          # El motor sale como .tar.gz en macOS/Linux y como .zip en Windows: si falta una de
+          # las dos, la instalación limpia de ese sistema se queda sin nada que extraer.
           path: |
             dist/*.mcpb
             dist/*.tar.gz
+            dist/*.zip
             dist/*.json
           retention-days: 7
 
@@ -227,6 +230,12 @@ jobs:
         shell: bash
         run: |
           mkdir -p limpio
+          echo "--- lo descargado ---"
+          ls -la artefactos
+          if ! ls artefactos/*.zip >/dev/null 2>&1 && ! ls artefactos/*.tar.gz >/dev/null 2>&1; then
+            echo "no hay ningún artefacto del motor (.zip ni .tar.gz) en artefactos/" >&2
+            exit 1
+          fi
           if ls artefactos/*.zip >/dev/null 2>&1; then
             # Windows: el artefacto es un ZIP. Se extrae con zipfile para no depender de unzip.
             echo "extrayendo ZIP"
@@ -274,6 +283,23 @@ jobs:
           text = launcher.read_text(encoding="utf-8", errors="replace")
           assert "PYTHONHOME" in text, f"{launcher.name} no fija PYTHONHOME"
           print(f"lanzador: {launcher.name} (fija PYTHONHOME)")
+
+          # Se resuelve el intérprete que nombra el propio lanzador y se comprueba que existe.
+          # Esto es lo que cazó un `server\\server\\python\\python.exe` sin necesidad de
+          # ejecutarlo: si la ruta está mal, el paquete no arranca en esa máquina y nadie se
+          # entera hasta que un alumno lo prueba.
+          import re
+
+          pattern = r'"%DIR%([^"]+\.exe)"' if launcher.suffix == ".cmd" else r'exec "\$DIR/([^"]+)"'
+          match = re.search(pattern, text)
+          assert match, f"{launcher.name} no nombra un intérprete: {text!r}"
+          # El .cmd usa separador de Windows; se normaliza para que la comprobación valga en
+          # cualquier máquina, incluida la que solo extrae el artefacto de otro sistema.
+          interpreter = server / match.group(1).replace("\\", "/")
+          assert interpreter.is_file(), (
+              f"{launcher.name} apunta a algo que no existe: {interpreter}"
+          )
+          print(f"intérprete: {interpreter.relative_to(root)}")
 
           manifest = {"server": {"mcp_config": {"command": command, "args": args, "env": {}}}}
           probe = protocol.run_probe(
