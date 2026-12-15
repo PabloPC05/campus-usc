@@ -1,0 +1,55 @@
+# Entorno local del gateway remoto: un solo proceso, un solo servicio, datos ficticios.
+#
+# El proveedor de datos del gateway es **en proceso y sintético**
+# (`campus_usc_remote.simulated`): no hay cliente HTTP de Moodle en este diseño, así que aquí
+# hay un solo servicio. El PR #27 traía un segundo proceso que imitaba el Campus con
+# `httpx.MockTransport` y un servidor local; se ha eliminado porque contradecía el diseño de #35.
+#
+# ESTADO: configuración local reproducible, **no validada**. En este equipo no hay Docker
+# (ni `docker compose`), así que no se ha levantado. Ver INFRA_REMOTO.md §10.
+#
+# Secretos: este archivo no lleva ninguno y no los pide, porque el escenario es de solo lectura.
+# Si algún día se activan escrituras (`REMOTE_WRITES_ENABLED=true`) harán falta un secreto de
+# tickets y frases humanas: **cómo servirlos está pendiente** (no se documenta aquí "pon el
+# secreto en una variable de entorno" como si fuera la práctica resuelta).
+#
+#   docker compose -f infra/compose.yaml up --build
+#   curl -s http://127.0.0.1:8000/healthz
+#
+# Solo loopback: el puerto publicado está atado a 127.0.0.1 del host y el contenedor no comparte
+# la pila de red del host.
+
+services:
+  gateway:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+    image: campus-usc-remoto-local
+    environment:
+      # El propio gateway: emisor y audiencia comparten origen (la regla es HTTPS salvo loopback).
+      REMOTE_ISSUER_URL: http://127.0.0.1:8000
+      REMOTE_RESOURCE_URL: http://127.0.0.1:8000/mcp
+      # Identidades ficticias, y solo por eso: es un prototipo local sin red hacia el Campus.
+      REMOTE_ALLOW_SIMULATED_IDENTITIES: "true"
+      # Solo lectura: las confirmaciones de un solo uso no sobreviven a un reinicio.
+      REMOTE_WRITES_ENABLED: "false"
+      # Un nodo con fichero, para que se note que el estado es de un nodo (no hay coordinación).
+      # Cuatro barras: `sqlite:////ruta` es absoluta.
+      REMOTE_STATE_URL: sqlite:////tmp/estado.sqlite3
+      # Interfaz privada del contenedor; el único puerto publicado abajo es 127.0.0.1 del host.
+      HOST: 0.0.0.0
+      PORT: "8000"
+    ports:
+      - "127.0.0.1:8000:8000"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=4).read()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3

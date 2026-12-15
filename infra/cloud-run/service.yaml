@@ -1,0 +1,80 @@
+# Cloud Run: ejemplo del servicio «contenedor ASGI» del gateway remoto, **no desplegado**.
+#
+#   gcloud run services replace infra/cloud-run/service.yaml --region europe-west1
+#
+# ESTADO: configuración local reproducible, **no validada** y que **no arranca tal cual**. En
+# este equipo no hay Docker ni cuenta de Google Cloud, así que no se ha construido la imagen ni
+# se ha desplegado nada. Además, tal y como está, el proceso se negaría a arrancar: el gateway
+# exige una aserción de identidad real (`REMOTE_ALLOW_SIMULATED_IDENTITIES=false`) y en el PR
+# #35 esa aserción todavía no existe. Es el bloqueador, no un descuido (INFRA_REMOTO.md §10).
+#
+# Sin secretos en el manifiesto, ni siquiera referenciados. Si se activan escrituras harán falta
+# un secreto de tickets y frases humanas, y **cómo se sirven está pendiente**: no se documenta
+# "ponlo en una variable de entorno" como si fuera la práctica resuelta. Por eso aquí no se
+# referencia ninguna entrada de un gestor de secretos.
+#
+# Host: los dos valores de URL son marcadores con el TLD reservado `.invalid` (RFC 2606). No hay
+# host real, ni dominio, ni certificado: publicar esto necesita una decisión que no se toma aquí.
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: campus-usc-remoto
+  labels:
+    proyecto: campus-usc
+    no-oficial: "true"
+  annotations:
+    # Ingress restringido: no hay exposición pública de este servicio. El acceso real al Campus
+    # está bloqueado y esta configuración no lo abre.
+    run.googleapis.com/ingress: internal
+spec:
+  template:
+    metadata:
+      annotations:
+        autoscaling.knative.dev/minScale: "0"
+        # Una sola instancia. El estado es de un nodo (memoria o SQLite) y no hay coordinación
+        # distribuida: dos réplicas tendrían dos verdades sobre grants y aprobaciones.
+        autoscaling.knative.dev/maxScale: "1"
+        run.googleapis.com/cpu-throttling: "true"
+        run.googleapis.com/execution-environment: gen2
+    spec:
+      containerConcurrency: 8
+      timeoutSeconds: 60
+      serviceAccountName: campus-usc-remoto
+      containers:
+        - name: gateway
+          # Placeholder: la imagen se construye desde infra/Dockerfile.
+          image: europe-west1-docker.pkg.dev/PROYECTO/campus-usc/remoto:0.11.0
+          ports:
+            - name: http1
+              containerPort: 8000
+          resources:
+            limits:
+              cpu: "1"
+              memory: 512Mi
+          env:
+            - name: REMOTE_ISSUER_URL
+              value: https://gateway.invalid
+            - name: REMOTE_RESOURCE_URL
+              value: https://gateway.invalid/mcp
+            # Un nodo en memoria. `sqlite:////tmp/...` en Cloud Run sería un fichero efímero por
+            # instancia: persistencia aparente, pérdida real en el siguiente arranque.
+            - name: REMOTE_STATE_URL
+              value: memory://
+            # Solo lectura: ninguna confirmación de escritura sobrevive a otra instancia.
+            - name: REMOTE_WRITES_ENABLED
+              value: "false"
+            # Sin identidades ficticias fuera de un entorno local: el servicio tiene que negarse
+            # a servir hasta que exista la aserción de identidad real.
+            - name: REMOTE_ALLOW_SIMULATED_IDENTITIES
+              value: "false"
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: 8000
+            periodSeconds: 3
+            failureThreshold: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8000
+            periodSeconds: 30
