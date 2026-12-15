@@ -15,7 +15,6 @@ from collections.abc import Iterable
 from datetime import date, datetime
 from typing import Any
 
-from campus_usc_core.calendar_ics import moment
 from campus_usc_core.campus_text import (  # noqa: F401 - reexportado para las pantallas
     CAMPUS_URL,
     course_title,
@@ -181,6 +180,11 @@ def initials(fullname: str | None) -> str:
 
 
 def parse_moment(value: Any) -> datetime | None:
+    # `calendar_ics` se importa aquí y no arriba: arrastra `domain` y con él BeautifulSoup, y una
+    # pantalla la importa el Tab. La conversión de la hora es la misma que la del calendario, así
+    # que se pide prestada en vez de tener una segunda copia.
+    from campus_usc_core.calendar_ics import moment
+
     return moment(value)
 
 

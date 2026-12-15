@@ -23,8 +23,6 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from campus_usc_core import calendar_ics as ics
-
 from .. import modulos, plano, sources
 from ..style import (
     AMBER,
@@ -544,6 +542,11 @@ def _save(path: Path, calendar_text: str, *, force: bool) -> int:
 
 def export(args: argparse.Namespace) -> int:
     """``--ics``: the events as a text/calendar stream, and nothing else on stdout."""
+
+    # El motor entra aquí y no en la cabecera del módulo: `calendar_ics` arrastra `domain` y con
+    # él BeautifulSoup, y esta pantalla la importa el Tab. La política de enlaces y el formato del
+    # calendario siguen siendo los mismos: los pone el motor, no una copia local.
+    from campus_usc_core import calendar_ics as ics
 
     if args.mes:
         return fail("Con --ics no se usa un mes: acota con --desde y --hasta (AAAA-MM-DD).")

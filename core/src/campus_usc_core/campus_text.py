@@ -15,8 +15,6 @@ import re
 import unicodedata
 from typing import Any
 
-from .security import html_to_text
-
 CAMPUS_URL = "https://cv.usc.es"
 # Los demás nombres con los que el Campus se sirve a sí mismo: el mismo sitio, sin TLS.
 _OTHER_CAMPUS = ("http://cv.usc.es/",)
@@ -58,6 +56,10 @@ def course_title(name: str | None) -> str:
 
 def one_line(value: Any, limit: int = MAX_LINE_CHARS) -> str:
     """Un nombre o una descripción en una sola línea: sin HTML, sin controles, con espacios."""
+
+    # `security` se importa aquí y no arriba: arrastra BeautifulSoup, y este módulo lo importan
+    # las pantallas al arrancar (el Tab importa todas). Lo que se usa sin HTML no paga ese precio.
+    from .security import html_to_text
 
     source = str(value if value is not None else "")
     text = html_to_text(_CONTROL.sub("", source), limit=limit)
