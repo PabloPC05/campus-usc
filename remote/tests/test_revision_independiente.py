@@ -45,6 +45,7 @@ from campus_usc_remote.config import READ_SCOPE, WRITE_SCOPE
 from campus_usc_remote.contract import Principal
 from campus_usc_remote.inventory import Conflict
 from campus_usc_remote.isolation import PrincipalRegistry
+from campus_usc_remote.logs import install as install_log_filter
 from campus_usc_remote.provider import SimulatedWrites
 from campus_usc_remote.simulated import SimulatedReadProvider
 from campus_usc_remote.state import InMemoryStateStore, SqliteStateStore
@@ -591,6 +592,40 @@ async def test_a_spent_confirmation_cannot_write_again(writes_client) -> None:
 # ---------------------------------------------------------------------------------------------
 # Logs, trail and stored state
 # ---------------------------------------------------------------------------------------------
+
+
+async def test_a_full_write_flow_leaves_nothing_credential_shaped_in_the_logs(
+    writes_client, caplog
+) -> None:
+    install_log_filter()
+    token = await _write_token(writes_client, ALFA)
+    with caplog.at_level("DEBUG"):
+        viewed = await preview(writes_client, token, "foro.responder", POST)
+        csrf = await human_login(writes_client, ALFA)
+        await approve(
+            writes_client,
+            ticket_id=viewed["preview_id"],
+            summary_digest=viewed["summary_digest"],
+            csrf=csrf,
+        )
+        await execute(
+            writes_client,
+            token,
+            action="foro.responder",
+            payload=POST,
+            confirmation_token=viewed["confirmation_token"],
+            idempotency_key="clave-logs-0001",
+        )
+
+    text = "\n".join(record.getMessage() for record in caplog.records)
+    for secret in (
+        token,
+        viewed["confirmation_token"],
+        csrf,
+        passphrase_for(ALFA),
+        SESSION_COOKIE_NAME + "=",
+    ):
+        assert secret not in text, f"un secreto llegó al registro: {secret[:12]}…"
 
 
 def test_the_trail_holds_codes_and_digests_not_the_payload(state) -> None:

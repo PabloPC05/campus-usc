@@ -24,6 +24,11 @@ _BEARER = re.compile(r"(?i)\b(bearer)\s+[^\s,;\"'}]+")
 # The prefixes this prototype mints: recognising them catches a token interpolated as a value
 # without a key, which is exactly how a log line leaks in practice.
 _TOKEN_PREFIX = re.compile(r"\b(?:ars_|rt_|cd_|fam_)[A-Za-z0-9_-]{8,}")
+# A ticket is a signed envelope with **no prefix of its own**: `base64url(claims + hmac)`, which
+# always begins with `eyJ` because the claims are a JSON object. Recognising the shape is what
+# catches a ticket interpolated as a bare value, the same reason the minted-token prefixes above
+# exist. Nothing in a log line that starts with `eyJ` and runs long is a diagnostic.
+_ENVELOPE = re.compile(r"\beyJ[A-Za-z0-9_=-]{16,}")
 _NAMES = (
     "access_token",
     "refresh_token",
@@ -38,6 +43,13 @@ _NAMES = (
     "state",
     "x-usc-moodle-session",
     "x-usc-moodle-token",
+    # The confirmation ticket is a capability this package mints: whoever holds it, plus an
+    # approval, executes a write. It is not a bearer token and carries no recognisable prefix,
+    # which is exactly why the bare-name rule has to list it — the SDK's own debug line prints
+    # the whole `tools/call` arguments, so an unnamed ticket stayed in the log.
+    "confirmation_token",
+    "preview_id",
+    "ticket",
 )
 # `code_challenge` cannot match: an underscore is a word character, so `\bcode\b` does not end
 # before it, and public material stays readable in a log.
@@ -56,7 +68,8 @@ def redact(text: str) -> str:
         text,
     )
     redacted = _BEARER.sub(lambda match: f"{match.group(1)} [redactado]", redacted)
-    return _TOKEN_PREFIX.sub("[redactado]", redacted)
+    redacted = _TOKEN_PREFIX.sub("[redactado]", redacted)
+    return _ENVELOPE.sub("[redactado]", redacted)
 
 
 def _apply(record: logging.LogRecord) -> None:
