@@ -1,0 +1,124 @@
+name: Rust parity harness
+
+# El arnés diferencial vive en benchmarks/rust_parity y no forma parte del producto: habla
+# con el servidor MCP de Python como un cliente más y compara lo que publica. Este workflow
+# es suyo y no publica nada: ni release, ni despliegue, ni artefacto.
+#
+# El piloto Rust (rust/pilot-core) no existe todavía en esta rama. Cuando exista, su binario
+# se pasa con `--piloto`; mientras tanto, el arnés se comprueba a sí mismo contra el oráculo:
+# el contrato congelado sigue siendo el que publica #34, y ningún caso mide vacío.
+
+on:
+  pull_request:
+    paths:
+      - "benchmarks/rust_parity/**"
+      - "docs/RUST-PILOTO-*.md"
+      - "core/**"
+      - "mcp/**"
+      - ".github/workflows/rust-parity.yml"
+  push:
+    branches: [main]
+    paths:
+      - "benchmarks/rust_parity/**"
+      - "docs/RUST-PILOTO-*.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: parity-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pruebas:
+    name: Arnés / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Install uv and Python
+        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          python-version: "3.14"
+
+      # El oráculo (#34) se instala como en el CI principal: editable y con los pines de
+      # constraints.txt, para que el arnés hable con el mismo servidor que se publica.
+      - name: Install the four packages (editable, local)
+        run: |
+          uv venv
+          uv pip install -c constraints.txt -e "./core[dev]"
+          uv pip install -c constraints.txt "mcp>=1.29,<2"
+          uv pip install -c constraints.txt --no-deps -e ./mcp -e . -e ./modulos/horarios
+          if [ -f .venv/bin/python ]; then PY="$(pwd)/.venv/bin/python"; else PY="$(pwd)/.venv/Scripts/python"; fi
+          echo "PY=$PY" >> "$GITHUB_ENV"
+
+      - name: Lint the harness
+        run: |
+          "$PY" -m ruff check benchmarks/rust_parity
+          "$PY" -m ruff format --check benchmarks/rust_parity
+
+      # Las pruebas del arnés no dependen de red: comprueban que detecta diferencias, que no
+      # las inventa, que el Moodle sintético responde y que el entorno de los procesos no
+      # hereda credenciales ni llaveros.
+      - name: Tests of the harness itself
+        run: '"$PY" -m pytest benchmarks/rust_parity/tests -q'
+
+  contrato:
+    name: Contrato del oráculo y corpus
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Install uv and Python
+        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          python-version: "3.14"
+
+      - name: Install the four packages (editable, local)
+        run: |
+          uv venv
+          uv pip install -c constraints.txt -e "./core[dev]"
+          uv pip install -c constraints.txt "mcp>=1.29,<2"
+          uv pip install -c constraints.txt --no-deps -e ./mcp -e . -e ./modulos/horarios
+          echo "PY=$(pwd)/.venv/bin/python" >> "$GITHUB_ENV"
+
+      # Si esto falla, o el oráculo cambió el contrato sin actualizar datos/, o la captura
+      # dejó de ser determinista. Las dos cosas se miran antes de seguir.
+      - name: The frozen contract still matches the oracle
+        run: "cd benchmarks/rust_parity && $PY -m arnes.cli contrato"
+
+      # Sin piloto, todos los casos salen «no medido»: lo que comprueba este paso es que el
+      # corpus se ejecuta, que el oráculo cumple lo que cada caso declara y que ningún caso
+      # devuelve vacío. Sale 1 si algo de eso deja de ser cierto.
+      - name: The corpus runs and measures something
+        run: |
+          cd benchmarks/rust_parity
+          "$PY" -m arnes.cli verificar --sin-guardar
+
+      - name: The measurements work end to end
+        run: |
+          cd benchmarks/rust_parity
+          "$PY" -m arnes.cli medir --repeticiones 2 --sin-guardar
