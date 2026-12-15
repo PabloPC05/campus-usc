@@ -135,6 +135,16 @@ def _capacidades(raiz: Path) -> dict[str, Any]:
     return documento
 
 
+def _publicar(documento: dict[str, Any], nombre: str, *, como_json: bool, legible: str) -> None:
+    """Una sola salida por stdout: el JSON entero o el resumen, nunca los dos mezclados."""
+
+    if como_json:
+        print(json.dumps(documento, ensure_ascii=False))
+        return
+    print(legible)
+    print(f"datos: {_guardar(documento, nombre)}")
+
+
 def _guardar(documento: dict[str, Any], nombre: str) -> Path:
     RAIZ_SALIDA.mkdir(parents=True, exist_ok=True)
     destino = RAIZ_SALIDA / f"{nombre}.json"
@@ -310,10 +320,14 @@ def _parser() -> argparse.ArgumentParser:
     )
     sub = parser.add_subparsers(dest="orden", required=True)
     sub.add_parser("capacidades", help="qué acepta de verdad el binario del piloto")
-    sub.add_parser("superficie", help="herramientas, recursos, prompts y deriva de contrato")
-    sub.add_parser("fixtures", help="¿se parecen los fixtures a un Moodle?")
-    sub.add_parser("integracion", help="conflictos de workspace y registro entre las ramas")
-    sub.add_parser("diferencial", help="los dos servidores contra el mismo Campus")
+    for nombre, ayuda in (
+        ("superficie", "herramientas, recursos, prompts y deriva de contrato"),
+        ("fixtures", "¿se parecen los fixtures a un Moodle?"),
+        ("integracion", "conflictos de workspace y registro entre las ramas"),
+        ("diferencial", "los dos servidores contra el mismo Campus"),
+    ):
+        orden = sub.add_parser(nombre, help=ayuda)
+        orden.add_argument("--json", action="store_true", help="el documento entero por stdout")
     medidas = sub.add_parser("medir", help="arranque, memoria y latencia con el mismo perfil")
     medidas.add_argument("--repeticiones", type=int, default=5)
     todo = sub.add_parser("todo", help="las cuatro cosas y el informe en markdown")
@@ -324,35 +338,63 @@ def _parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     argumentos = _parser().parse_args(argv)
     raiz = RAIZ_REPO
+    como_json = bool(getattr(argumentos, "json", False))
+
     if argumentos.orden == "capacidades":
         documento = _capacidades(raiz)
         print(json.dumps(documento, ensure_ascii=False, indent=2))
         return 0
+
     if argumentos.orden == "superficie":
         documento = superficie.ejecutar_superficie(raiz)
-        print(superficie.resumen_legible(documento))
-        print(f"datos: {_guardar(documento, 'superficie')}")
+        _publicar(
+            documento,
+            "superficie",
+            como_json=como_json,
+            legible=superficie.resumen_legible(documento),
+        )
         return 1 if documento.get("veredicto") == "diferencias" else 0
+
     if argumentos.orden == "integracion":
         documento = integracion.detectar(raiz)
-        print(integracion.resumen_legible(documento))
-        print(f"datos: {_guardar(documento, 'integracion')}")
+        _publicar(
+            documento,
+            "integracion",
+            como_json=como_json,
+            legible=integracion.resumen_legible(documento),
+        )
         return 1 if documento.get("bloqueantes") else 0
+
     if argumentos.orden == "fixtures":
         documento = fixtures.revisar(raiz)
-        print(fixtures.resumen_legible(documento))
-        print(f"datos: {_guardar(documento, 'fixtures')}")
+        _publicar(
+            documento,
+            "fixtures",
+            como_json=como_json,
+            legible=fixtures.resumen_legible(documento),
+        )
         return 1 if documento.get("graves") else 0
+
     if argumentos.orden == "diferencial":
         documento = diferencial.ejecutar_diferencial(raiz, AQUI)
-        print(diferencial.resumen_legible(documento))
-        print(f"datos: {_guardar(documento, 'diferencial')}")
+        _publicar(
+            documento,
+            "diferencial",
+            como_json=como_json,
+            legible=diferencial.resumen_legible(documento),
+        )
         return 1 if (documento.get("resumen") or {}).get("diferencias_graves") else 0
+
     if argumentos.orden == "medir":
         documento = medir.ejecutar_mediciones(raiz, repeticiones=argumentos.repeticiones)
-        print(medir.resumen_legible(documento))
-        print(f"datos: {_guardar(documento, 'mediciones')}")
+        _publicar(
+            documento,
+            "mediciones",
+            como_json=como_json,
+            legible=medir.resumen_legible(documento),
+        )
         return 0
+
     return _todo(raiz, argumentos.repeticiones)
 
 

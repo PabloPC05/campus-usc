@@ -175,7 +175,8 @@ Dos avisos sobre estos números, porque una tabla sin ellos se lee mal:
 - **107 dependencias externas, todas con licencia permisiva** (MIT, Apache-2.0, BSD, Zlib,
   Unlicense; las dos `r-efi` son `MIT OR Apache-2.0 OR LGPL-2.1-or-later`, disyuntiva con
   permisiva). Ninguna GPL-only, compatible con el MIT del repositorio.
-- **`cargo audit`**: ver §9, con lo que se pudo y no se pudo ejecutar.
+- **`cargo audit` 0.23.0, base de RustSec con 1 651 avisos, 112 dependencias del lock:
+  ninguna vulnerabilidad conocida.** Sale con código 0 y sin tabla de hallazgos.
 
 ## 8. Go / no-go
 
@@ -207,9 +208,8 @@ La decisión la calcula `auditoria.cli criterios()`, no la prosa. Hoy sale **no-
   sin verificar por diseño, no por falta de tiempo.
 - **Las escrituras**: son 42 herramientas que el piloto no implementa; no hay nada que auditar
   todavía, y el modelo de confirmación no se ha portado.
-- **`cargo audit` con la base de avisos**: la instalación de `cargo-audit` no terminó en el
-  tiempo de la sesión, así que no hay salida que citar. Queda como pendiente explícito, y el
-  comando exacto está en `INTEGRACION.md`.
+- **La base de avisos de RustSec cambia a diario**: «sin vulnerabilidades conocidas» es el
+  estado de hoy con 1 651 avisos cargados, no una garantía.
 - **El resto de ramas**: se leen sus `Cargo.toml`, su registro y sus ficheros tocados
   (`auditoria.cli integracion`), pero no se ejecutan sus pruebas ni se revisa su código Python.
 

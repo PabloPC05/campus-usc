@@ -87,14 +87,17 @@ def test_el_pico_de_memoria_se_mide_en_posix() -> None:
     assert valor is None or (isinstance(valor, float) and valor > 0)
 
 
-def test_en_windows_sin_powershell_devuelve_none_y_no_revienta(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """La regresión que rompió el trabajo de Windows: `import resource` no existe allí."""
+def test_en_windows_nunca_revienta_y_mide_o_calla(monkeypatch: pytest.MonkeyPatch) -> None:
+    """La regresión que rompió el trabajo de Windows: `import resource` no existe allí.
+
+    En un macOS sin `powershell` devuelve `None`; en un Windows de verdad devuelve el
+    `PeakWorkingSetSize`. Lo que no puede pasar en ninguno de los dos es lanzar.
+    """
 
     modulo = _banco()
     monkeypatch.setattr(sys, "platform", "win32")
-    assert modulo.pico_rss_mb() is None  # type: ignore[attr-defined]
+    valor = modulo.pico_rss_mb()  # type: ignore[attr-defined]
+    assert valor is None or (isinstance(valor, float) and valor > 0)
 
 
 def test_el_paso_de_importaciones_no_toca_resource_en_windows() -> None:

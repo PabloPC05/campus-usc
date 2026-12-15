@@ -71,8 +71,8 @@ def pico_rss_mb() -> float | None:
 
     if sys.platform == "win32":  # pragma: no cover - no hay Windows en este equipo
         guion = (
-            "Get-CimInstance Win32_Process -Filter \"ProcessId="
-            f"{os.getpid()}\" | Select-Object -ExpandProperty PeakWorkingSetSize"
+            'Get-CimInstance Win32_Process -Filter "ProcessId='
+            f'{os.getpid()}" | Select-Object -ExpandProperty PeakWorkingSetSize'
         )
         try:
             salida = subprocess.run(
@@ -91,6 +91,8 @@ def pico_rss_mb() -> float | None:
 
     pico = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     return round(pico / 1048576 if sys.platform == "darwin" else pico / 1024, 1)
+
+
 SERVIDOR_SINTETICO = ROOT / "mcp" / "tests" / "seguridad"
 
 # Versión de protocolo que anuncia el cliente. El servidor responde con la suya y esa
