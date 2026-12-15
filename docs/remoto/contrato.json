@@ -65,25 +65,100 @@
     }
   ],
   "operaciones": [
-    {"id": "listar_entregas", "alcance": "campus.leer", "titulo": "Ver entregas", "confirmacion": "ninguna", "irreversible": false, "limite_por_hora": 120},
-    {"id": "ver_notas", "alcance": "campus.leer", "titulo": "Ver notas", "confirmacion": "ninguna", "irreversible": false, "limite_por_hora": 60},
-    {"id": "listar_materiais", "alcance": "campus.leer", "titulo": "Ver materiales", "confirmacion": "ninguna", "irreversible": false, "limite_por_hora": 60},
-    {"id": "entregar_arquivo", "alcance": "campus.entregar", "titulo": "Subir un archivo a una tarea", "confirmacion": "previa", "irreversible": false, "limite_por_hora": 10},
-    {"id": "enviar_para_cualificar", "alcance": "campus.entregar", "titulo": "Enviar la entrega para cualificar", "confirmacion": "previa", "irreversible": true, "limite_por_hora": 10},
-    {"id": "retirar_entrega", "alcance": "campus.retirar", "titulo": "Retirar una entrega", "confirmacion": "previa", "irreversible": true, "limite_por_hora": 10},
-    {"id": "escribir_mensaxe", "alcance": "campus.mensaxes", "titulo": "Enviar un mensaje privado", "confirmacion": "previa", "irreversible": true, "limite_por_hora": 20},
-    {"id": "responder_foro", "alcance": "campus.mensaxes", "titulo": "Responder en un foro", "confirmacion": "previa", "irreversible": true, "limite_por_hora": 20},
-    {"id": "marcar_notificacion", "alcance": "campus.marcar", "titulo": "Marcar una notificación como leída", "confirmacion": "previa", "irreversible": false, "limite_por_hora": 60}
+    {
+      "id": "listar_entregas",
+      "alcance": "campus.leer",
+      "titulo": "Ver entregas",
+      "confirmacion": "ninguna",
+      "irreversible": false,
+      "limite_por_hora": 120
+    },
+    {
+      "id": "ver_notas",
+      "alcance": "campus.leer",
+      "titulo": "Ver notas",
+      "confirmacion": "ninguna",
+      "irreversible": false,
+      "limite_por_hora": 60
+    },
+    {
+      "id": "listar_materiais",
+      "alcance": "campus.leer",
+      "titulo": "Ver materiales",
+      "confirmacion": "ninguna",
+      "irreversible": false,
+      "limite_por_hora": 60
+    },
+    {
+      "id": "entregar_arquivo",
+      "alcance": "campus.entregar",
+      "titulo": "Subir un archivo a una tarea",
+      "confirmacion": "previa",
+      "irreversible": false,
+      "limite_por_hora": 10
+    },
+    {
+      "id": "enviar_para_cualificar",
+      "alcance": "campus.entregar",
+      "titulo": "Enviar la entrega para cualificar",
+      "confirmacion": "previa",
+      "irreversible": true,
+      "limite_por_hora": 10
+    },
+    {
+      "id": "retirar_entrega",
+      "alcance": "campus.retirar",
+      "titulo": "Retirar una entrega",
+      "confirmacion": "previa",
+      "irreversible": true,
+      "limite_por_hora": 10
+    },
+    {
+      "id": "escribir_mensaxe",
+      "alcance": "campus.mensaxes",
+      "titulo": "Enviar un mensaje privado",
+      "confirmacion": "previa",
+      "irreversible": true,
+      "limite_por_hora": 20
+    },
+    {
+      "id": "responder_foro",
+      "alcance": "campus.mensaxes",
+      "titulo": "Responder en un foro",
+      "confirmacion": "previa",
+      "irreversible": true,
+      "limite_por_hora": 20
+    },
+    {
+      "id": "marcar_notificacion",
+      "alcance": "campus.marcar",
+      "titulo": "Marcar una notificación como leída",
+      "confirmacion": "previa",
+      "irreversible": false,
+      "limite_por_hora": 60
+    }
   ],
   "confirmacion": {
     "mecanismo": "vista previa y testigo de un solo uso",
-    "campos_de_la_vista_previa": ["operación", "asignatura", "tarea o destinatario", "archivo o texto", "efecto", "si tiene vuelta atrás"],
+    "campos_de_la_vista_previa": [
+      "operación",
+      "asignatura",
+      "tarea o destinatario",
+      "archivo o texto",
+      "efecto",
+      "si tiene vuelta atrás"
+    ],
     "testigo": {
       "un_solo_uso": true,
       "validez_segundos": 300,
       "ligado_a": "resumen criptográfico del contenido exacto que se va a ejecutar",
       "maximo_activo_por_operacion": 1,
-      "se_invalida_": ["al usarse", "al caducar", "al cambiar los permisos", "al revocar el acceso"]
+      "se_invalida_": [
+        "al usarse",
+        "al caducar",
+        "al cambiar los permisos",
+        "al revocar el acceso"
+      ]
     },
     "reglas": [
       "Toda operación de escritura exige confirmación humana explícita; sin testigo no se ejecuta.",
@@ -93,8 +168,15 @@
     ]
   },
   "revocacion": {
-    "desde": ["los ajustes del conector", "el propio asistente", "el registro de la cuenta"],
-    "granularidad": ["todos los permisos", "un permiso concreto"],
+    "desde": [
+      "los ajustes del conector",
+      "el propio asistente",
+      "el registro de la cuenta"
+    ],
+    "granularidad": [
+      "todos los permisos",
+      "un permiso concreto"
+    ],
     "efecto": [
       "deja de haber acceso desde el asistente en el acto",
       "se borran los testigos de confirmación pendientes",
@@ -105,7 +187,13 @@
   },
   "auditoria": {
     "donde": "en el dispositivo del estudiante",
-    "que": ["operación", "alcance", "fecha", "confirmación usada", "resultado"],
+    "que": [
+      "operación",
+      "alcance",
+      "fecha",
+      "confirmación usada",
+      "resultado"
+    ],
     "conservacion_dias": 90,
     "exportable": true,
     "se_envia_al_mantenedor": false
@@ -115,7 +203,9 @@
     "sesiones_del_campus": "nunca se copian ni se guardan en un servidor",
     "login_de_la_usc": "no está resuelto ni se promete",
     "oauth_del_conector": "identifica al estudiante ante el conector; no da permisos en la USC",
-    "bloqueador": "No existe un mecanismo autorizado para que un tercero lea el Campus en nombre del estudiante. Moodle tiene desactivado el servicio web para aplicaciones y la USC no ofrece OAuth."
+    "bloqueador": "No existe un mecanismo autorizado para que un tercero lea el Campus en nombre del estudiante. Moodle tiene desactivado el servicio web para aplicaciones y la USC no ofrece OAuth.",
+    "tokens_en_la_url": "nunca",
+    "tokens_de_terceros_para_moodle": "nunca se aceptan"
   },
   "limites": {
     "por_operacion_y_hora": "ver cada operación",

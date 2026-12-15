@@ -31,7 +31,10 @@ disponible.
 2. **Nunca una sesión copiada a un servidor.** La sesión del Campus se queda en el
    dispositivo que la consiguió.
 3. **OAuth del conector no es autorización de la USC.** Que el asistente sepa
-   quién eres no le da ningún permiso en tu Campus. Se dice con esas palabras.
+   quién eres no le da ningún permiso en tu Campus. Se dice con esas palabras. Y,
+   como fija el diseño de `MCP_REMOTO.md` (PR #16, spec MCP 2026-07-28): los
+   tokens del conector no viajan en la URL y no se aceptan tokens de terceros
+   para Moodle.
 4. **Permisos por separado.** Leer es lo único que viene activado; escribir
    (entregar, retirar, mensajes, marcar) se activa de uno en uno y se puede
    revocar de uno en uno.
