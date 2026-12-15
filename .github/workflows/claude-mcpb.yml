@@ -1,0 +1,218 @@
+name: Empaquetado Claude Desktop (.mcpb)
+
+# Este flujo es del empaquetado, no del proyecto entero: no toca los otros workflows y solo
+# se dispara cuando cambia algo de `packaging/`. Construye en CI limpia, sin Python instalado
+# por el usuario: el intérprete viaja dentro del paquete.
+#
+# Los SHAs de las acciones son los mismos que ya usa ci.yml; no se inventan.
+
+on:
+  push:
+    paths:
+      - "packaging/**"
+      - ".github/workflows/claude-mcpb.yml"
+  pull_request:
+    paths:
+      - "packaging/**"
+      - ".github/workflows/claude-mcpb.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mcpb-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  MCPB_CLI: "@anthropic-ai/mcpb@2.1.2"
+
+jobs:
+  # 1. El contrato, sin red y en segundos. Si esto falla, lo demás no importa.
+  contrato:
+    name: Contrato del manifiesto y del verificador
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          python-version: "3.14"
+      - name: Preparar el entorno mínimo
+        run: |
+          uv venv
+          uv pip install -c constraints.txt pytest
+      - name: Lint del empaquetado
+        run: |
+          uv run --no-project python -m ruff check packaging
+          uv run --no-project python -m ruff format --check packaging
+      - name: Pruebas del contrato
+        run: uv run --no-project python -m pytest packaging/tests -q
+
+  # 2. El paquete tiene que aceptar un binario nativo sin Python dentro. Se prueba con un
+  #    stub que habla MCP: si esto pasa, el día que exista el binario de verdad el
+  #    empaquetado no hay que tocarlo.
+  binario-sin-python:
+    name: El manifiesto acepta un binario sin Python
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          python-version: "3.14"
+      - name: Fabricar un ejecutable de prueba que hable MCP
+        run: |
+          mkdir -p /tmp/stub
+          cat > /tmp/stub/campus-usc-mcp <<'SH'
+          #!/bin/sh
+          while IFS= read -r line; do
+            case "$line" in
+              *'"initialize"'*) printf '%s\n' '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{}},"serverInfo":{"name":"stub","version":"0"}}}' ;;
+              *'"tools/list"'*) printf '%s\n' '{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"auth_status"}]}}' ;;
+              *'"resources/list"'*) printf '%s\n' '{"jsonrpc":"2.0","id":3,"result":{"resources":[]}}' ;;
+              *'"prompts/list"'*) printf '%s\n' '{"jsonrpc":"2.0","id":4,"result":{"prompts":[]}}' ;;
+            esac
+          done
+          SH
+          chmod +x /tmp/stub/campus-usc-mcp
+      - name: Construir el .mcpb de tipo binary y validarlo
+        run: |
+          uv venv && uv pip install -c constraints.txt pytest
+          uv run --no-project python packaging/claude/build.py build \
+            --target linux-x64 --runtime native --executable /tmp/stub/campus-usc-mcp \
+            --out dist-native --mcpb-cli "$MCPB_CLI"
+      - name: Comprobar que no queda ni rastro de Python en el contrato
+        run: |
+          uv run --no-project python - <<'PY'
+          import glob, json, zipfile
+          bundle = glob.glob("dist-native/*.mcpb")[0]
+          with zipfile.ZipFile(bundle) as archive:
+              document = json.loads(archive.read("manifest.json"))
+          server = document["server"]
+          assert server["type"] == "binary", server
+          assert server["mcp_config"]["env"] == {}, server["mcp_config"]
+          blob = json.dumps(document).upper()
+          assert "PYTHON" not in blob, "el manifiesto de un binario no debe hablar de Python"
+          print("binario sin Python: contrato correcto")
+          PY
+      - name: Hablar MCP con el paquete extraído
+        run: uv run --no-project python packaging/claude/verify.py --bundle "$(ls dist-native/*.mcpb)" --run
+
+  # 3. Los paquetes de verdad, para cada destino, desde una sola máquina: uv resuelve las
+  #    dependencias del sistema que se le pide, así que no hace falta un runner por SO.
+  paquetes:
+    name: Motor y .mcpb · ${{ matrix.target }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: [contrato]
+    strategy:
+      fail-fast: false
+      matrix:
+        # Linux x86_64 y ARM64 son objetivo de distribución del motor, no un extra.
+        target: [darwin-arm64, darwin-x64, win32-x64, linux-x64, linux-arm64]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          python-version: "3.14"
+      - name: Caché del intérprete fijado
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/campus-usc-motor
+          key: motor-${{ hashFiles('packaging/motor/runtime.lock.json') }}-${{ matrix.target }}
+      - name: Construir el motor portable
+        run: |
+          uv venv && uv pip install -c constraints.txt pytest
+          uv run --no-project python packaging/motor/build.py build \
+            --target ${{ matrix.target }} --out dist --cache ~/.cache/campus-usc-motor
+      - name: Construir y validar el .mcpb
+        run: |
+          uv run --no-project python packaging/claude/build.py build \
+            --target ${{ matrix.target }} --out dist --cache ~/.cache/campus-usc-motor \
+            --mcpb-cli "$MCPB_CLI"
+      - name: Comprobar hashes, permisos y limpieza
+        run: |
+          for bundle in dist/*.mcpb; do
+            uv run --no-project python packaging/claude/verify.py --bundle "$bundle"
+          done
+      - name: Publicar medidas y artefactos de este destino
+        run: |
+          ls -l dist
+          cat dist/*.json 2>/dev/null | head -100 || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mcpb-${{ matrix.target }}
+          path: |
+            dist/*.mcpb
+            dist/*.tar.gz
+            dist/*.json
+          retention-days: 7
+
+  # 4. Instalación limpia de verdad: se descomprime el artefacto de cada sistema en su runner
+  #    nativo y se le habla MCP con un entorno hostil (PYTHONHOME basura y PATH sin el
+  #    intérprete del sistema). Si el paquete no fuera autocontenido, esto no arrancaría.
+  instalacion-limpia:
+    name: Instalación limpia · ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    needs: [paquetes]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            target: darwin-arm64
+          - os: windows-latest
+            target: win32-x64
+          - os: ubuntu-latest
+            target: linux-x64
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          python-version: "3.14"
+      - uses: actions/download-artifact@v4
+        with:
+          name: mcpb-${{ matrix.target }}
+          path: artefactos
+      - name: Extraer en una carpeta vacía
+        shell: bash
+        run: |
+          mkdir -p limpio
+          for archive in artefactos/*.tar.gz; do tar -xzf "$archive" -C limpio; done
+          ls -la limpio
+      - name: Arrancar el lanzador con un entorno hostil y hablar MCP
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          set -eu
+          if [ -f limpio/server/run.sh ]; then RUNNER="sh limpio/server/run.sh"; else RUNNER="sh limpio/server/run.cmd"; fi
+          echo "lanzador: $RUNNER"
+          {
+            printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}'
+            printf '%s\n' '{"jsonrpc":"2.0","method":"notifications/initialized"}'
+            printf '%s\n' '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}'
+          } | env -i PATH="$PATH" HOME="$HOME" PYTHONHOME=/basura PYTHONPATH=/basura $RUNNER > respuestas.txt 2> errores.txt || true
+          echo "--- respuestas ---"; cat respuestas.txt
+          echo "--- errores ---"; tail -20 errores.txt
+          grep -q '"protocolVersion"' respuestas.txt || { echo "no hubo initialize"; exit 1; }
+          grep -q '"tools"' respuestas.txt || { echo "no hubo tools/list"; exit 1; }
+          # Todo stdout tiene que ser JSON-RPC: una línea suelta rompe el protocolo.
+          uv run --no-project python - <<'PY'
+          import json
+          lines = [line for line in open("respuestas.txt", encoding="utf-8") if line.strip()]
+          assert lines, "sin salida"
+          for line in lines:
+              message = json.loads(line)
+              assert message.get("jsonrpc") == "2.0", line
+          print(f"stdout limpio: {len(lines)} mensajes JSON-RPC")
+          PY
