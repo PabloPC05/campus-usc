@@ -1,7 +1,7 @@
 #!/bin/sh
-# Instalador local del servidor MCP nativo del Campus USC — destino {{DESTINO}}.
+# Instalador local del paquete nativo del Campus USC — destino {{DESTINO}}.
 #
-# Qué hace: comprueba el sha256 del binario que viaja en este artefacto, lo copia a una carpeta
+# Qué hace: comprueba el sha256 de cada binario que viaja en este artefacto, los copia a una carpeta
 # privada de tu cuenta y escribe un recibo para poder desinstalarlo entero después.
 #
 # Qué no hace, a propósito: no toca la configuración de ningún cliente, no añade nada al PATH, no
@@ -12,24 +12,25 @@
 #   ./instalar.sh --desinstalar       quita lo que instaló
 set -eu
 
-NOMBRE="{{NOMBRE}}"
+PAQUETE="{{PAQUETE}}"
 VERSION="{{VERSION}}"
 DESTINO="{{DESTINO}}"
-BINARIO="{{BINARIO}}"
-SHA256_ESPERADO="{{SHA256}}"
+# Los binarios del paquete, en el orden en que viajan: una línea por binario, «nombre sha256».
+BINARIOS="{{BINARIOS_SH}}"
 
 AQUI=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-RAIZ=${XDG_DATA_HOME:-$HOME/.local/share}/campus-usc-mcp
+RAIZ=${XDG_DATA_HOME:-$HOME/.local/share}/campus-usc
 DESINSTALAR=0
 
 ayuda() {
     cat <<FIN
-Instalador del servidor MCP nativo del Campus USC ($NOMBRE $VERSION, destino $DESTINO).
+Instalador del paquete nativo del Campus USC ($PAQUETE $VERSION, destino $DESTINO).
 
-  --raiz DIR        instala en DIR (por defecto: \${XDG_DATA_HOME:-~/.local/share}/campus-usc-mcp)
+  --raiz DIR        instala en DIR (por defecto: \${XDG_DATA_HOME:-~/.local/share}/campus-usc)
   --desinstalar     quita exactamente lo que instaló el recibo
   -h, --ayuda       esto
 
+Instala {{CUANTAS_BINARIOS}} binarios: los que el paquete {{PAQUETE}} declara y verifica con su sha256.
 No escribe configuración de ningún cliente y no modifica nada fuera de la carpeta que elijas.
 FIN
 }
@@ -110,36 +111,82 @@ suma_de() {
     fi
 }
 
-REAL=$(suma_de "$AQUI/$BINARIO") || {
-    echo "no hay shasum ni sha256sum en este sistema: no se puede comprobar el binario" >&2
+# El sha256 que declara el SHA256SUMS del paquete para ese binario, o nada si no está.
+declarada_en_sumas() {
+    while IFS= read -r linea; do
+        case "$linea" in
+            "") continue ;;
+        esac
+        case "$linea" in
+            *"  $1") printf '%s\n' "${linea%%  *}" ;;
+        esac
+    done <"$AQUI/SHA256SUMS"
+}
+
+[ -f "$AQUI/SHA256SUMS" ] || {
+    echo "falta $AQUI/SHA256SUMS: este paquete no está completo" >&2
     exit 1
 }
-if [ "$REAL" != "$SHA256_ESPERADO" ]; then
-    echo "el sha256 de $BINARIO no coincide con el que declara el artefacto: no se instala nada" >&2
-    echo "  esperado: $SHA256_ESPERADO" >&2
-    echo "  real:     $REAL" >&2
-    exit 1
-fi
+
+# Primero se comprueba todo y después se copia algo: un paquete a medias no deja nada instalado.
+while IFS=' ' read -r nombre esperado; do
+    [ -n "$nombre" ] || continue
+    origen="$AQUI/$nombre"
+    if [ ! -f "$origen" ]; then
+        echo "falta $nombre en el paquete: no se instala nada" >&2
+        exit 1
+    fi
+    declarada=$(declarada_en_sumas "$nombre")
+    if [ -z "$declarada" ]; then
+        echo "SHA256SUMS no menciona $nombre: no se instala nada" >&2
+        exit 1
+    fi
+    if [ "$declarada" != "$esperado" ]; then
+        echo "$nombre: el artefacto dice $esperado y SHA256SUMS $declarada: no se instala nada" >&2
+        exit 1
+    fi
+    real=$(suma_de "$origen") || {
+        echo "no hay shasum ni sha256sum en este sistema: no se puede comprobar el binario" >&2
+        exit 1
+    }
+    if [ "$real" != "$esperado" ]; then
+        echo "el sha256 de $nombre no coincide con el que declara el artefacto: no se instala nada" >&2
+        echo "  esperado: $esperado" >&2
+        echo "  real:     $real" >&2
+        exit 1
+    fi
+done <<FIN
+$BINARIOS
+FIN
 
 mkdir -p "$CARPETA"
-cp -p "$AQUI/$BINARIO" "$CARPETA/$BINARIO"
-chmod 755 "$CARPETA/$BINARIO"
+: >"$RECIBO"
+while IFS=' ' read -r nombre esperado; do
+    [ -n "$nombre" ] || continue
+    cp -p "$AQUI/$nombre" "$CARPETA/$nombre"
+    chmod 755 "$CARPETA/$nombre"
+    printf '%s\n' "$CARPETA/$nombre" >>"$RECIBO"
+done <<FIN
+$BINARIOS
+FIN
+
 cp -p "$AQUI/artefacto.json" "$CARPETA/artefacto.json"
 cp -p "$AQUI/LEEME.md" "$CARPETA/LEEME.md"
 {
-    printf '%s\n' "$CARPETA/$BINARIO"
     printf '%s\n' "$CARPETA/artefacto.json"
     printf '%s\n' "$CARPETA/LEEME.md"
-} >"$RECIBO"
+} >>"$RECIBO"
 
 cat <<FIN
-Instalado: $CARPETA/$BINARIO
-sha256 comprobado: $SHA256_ESPERADO
+Instalado en $CARPETA:
+$(sed 's/^/  /' "$RECIBO")
+sha256 comprobado de cada binario: sí
 
 Para desinstalarlo entero: $AQUI/instalar.sh --desinstalar
 (no se ha tocado la configuración de ningún cliente)
 
-Ese binario habla MCP por stdio y anuncia {{CUANTAS}} herramientas de solo lectura sobre un Campus
-sintético: sin sesión, sin credenciales y sin red. Para conectarlo a un cliente hay que declararlo
-en la configuración de ese cliente; el LEEME de $CARPETA explica qué está comprobado y qué no.
+El servidor habla MCP por stdio y anuncia {{CUANTAS}} herramientas de solo lectura sobre un Campus
+sintético: sin sesión, sin credenciales y sin red. La CLI de fuentes lee páginas guardadas y tampoco
+sale a la red. Para conectarlos a un cliente hay que declararlos en la configuración de ese cliente;
+el LEEME de $CARPETA explica qué está comprobado y qué no.
 FIN

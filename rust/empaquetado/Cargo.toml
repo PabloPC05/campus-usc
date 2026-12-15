@@ -1,6 +1,6 @@
 [package]
 name = "campus-dist"
-description = "Empaquetado reproducible y verificación del binario MCP del Campus USC: artefactos nativos por destino, hashes y validación del contrato stdio"
+description = "Empaquetado reproducible y verificación de los binarios nativos del Campus USC: artefactos por destino, hashes y validación del contrato stdio"
 version = "0.1.0"
 edition = "2024"
 rust-version = "1.88"
@@ -11,9 +11,10 @@ publish = false
 name = "campus-dist"
 path = "src/main.rs"
 
-# Workspace propio, como `rust/parity-harness`: el del piloto no declara este crate y lo excluye
-# en una línea (`exclude = ["empaquetado"]`). Así el Cargo.lock del piloto no cambia y este crate
-# fija sus propias dependencias sin arrastrar a nadie. Ver docs/DISTRIBUTION.md.
+# Workspace propio: el del piloto no declara este crate y lo excluye en una línea
+# (`exclude = ["empaquetado"]`). Así el Cargo.lock del piloto no cambia y este crate fija sus propias
+# dependencias sin arrastrar a nadie. El arnés de paridad ya no vive en `rust/`: está en
+# `benchmarks/rust_parity`, también fuera del workspace. Ver docs/DISTRIBUTION.md.
 [workspace]
 
 # Una sola dependencia directa, la misma versión exacta que fija el workspace del piloto.

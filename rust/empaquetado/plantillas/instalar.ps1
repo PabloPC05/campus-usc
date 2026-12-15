@@ -1,7 +1,7 @@
-﻿<#
-    Instalador local del servidor MCP nativo del Campus USC — destino {{DESTINO}}.
+<#
+    Instalador local del paquete nativo del Campus USC — destino {{DESTINO}}.
 
-    Qué hace: comprueba el sha256 del binario que viaja en este artefacto, lo copia a una carpeta
+    Qué hace: comprueba el sha256 de cada binario que viaja en este artefacto, los copia a una carpeta
     privada de tu cuenta y escribe un recibo para poder desinstalarlo entero después.
 
     Qué no hace, a propósito: no toca la configuración de ningún cliente, no añade nada al PATH, no
@@ -13,17 +13,17 @@
 #>
 [CmdletBinding()]
 param(
-    [string]$Raiz = (Join-Path $env:LOCALAPPDATA 'campus-usc-mcp'),
+    [string]$Raiz = (Join-Path $env:LOCALAPPDATA 'campus-usc'),
     [switch]$Desinstalar
 )
 
 $ErrorActionPreference = 'Stop'
 
-$Nombre = '{{NOMBRE}}'
+$Paquete = '{{PAQUETE}}'
 $Version = '{{VERSION}}'
 $Destino = '{{DESTINO}}'
-$Binario = '{{BINARIO}}'
-$Sha256Esperado = '{{SHA256}}'
+# Los binarios del paquete, en el orden en que viajan, con el sha256 que declara el artefacto.
+$Binarios = {{BINARIOS_PS}}
 
 # La raíz, siempre absoluta: con una ruta relativa el recibo guardaría rutas relativas y la
 # desinstalación desde otra carpeta no encontraría nada.
@@ -67,40 +67,66 @@ if (-not (Test-Path -LiteralPath $sumas)) {
     Write-Error "falta ${sumas}: este paquete no está completo"
     exit 1
 }
-$declarado = $null
+$declaradas = @{}
 foreach ($linea in (Get-Content -LiteralPath $sumas)) {
     $partes = $linea -split '\s+', 2
-    if ($partes.Count -eq 2 -and $partes[1].Trim() -eq $Binario) {
-        $declarado = $partes[0].Trim().ToLowerInvariant()
+    if ($partes.Count -eq 2) {
+        $declaradas[$partes[1].Trim()] = $partes[0].Trim().ToLowerInvariant()
     }
 }
-if (-not $declarado) {
-    Write-Error "SHA256SUMS no menciona $Binario"
-    exit 1
-}
-$real = (Get-FileHash -LiteralPath (Join-Path $Aqui $Binario) -Algorithm SHA256).Hash.ToLowerInvariant()
-if ($real -ne $declarado -or $real -ne $Sha256Esperado.ToLowerInvariant()) {
-    Write-Error "el sha256 de $Binario no coincide con el que declara el artefacto: no se instala nada. Esperado $Sha256Esperado, real $real"
-    exit 1
+
+# Primero se comprueba todo y después se copia algo: un paquete a medias no deja nada instalado.
+foreach ($binario in $Binarios) {
+    $nombre = $binario.Nombre
+    $esperado = $binario.Sha256.ToLowerInvariant()
+    $origen = Join-Path $Aqui $nombre
+    if (-not (Test-Path -LiteralPath $origen)) {
+        Write-Error "falta ${nombre} en el paquete: no se instala nada"
+        exit 1
+    }
+    if (-not $declaradas.ContainsKey($nombre)) {
+        Write-Error "SHA256SUMS no menciona ${nombre}: no se instala nada"
+        exit 1
+    }
+    if ($declaradas[$nombre] -ne $esperado) {
+        Write-Error "$nombre`: el artefacto dice $esperado y SHA256SUMS $($declaradas[$nombre]): no se instala nada"
+        exit 1
+    }
+    $real = (Get-FileHash -LiteralPath $origen -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($real -ne $esperado) {
+        Write-Error "el sha256 de ${nombre} no coincide con el que declara el artefacto: no se instala nada. Esperado $esperado, real $real"
+        exit 1
+    }
 }
 
 New-Item -ItemType Directory -Force -Path $Carpeta | Out-Null
-$destinoBinario = Join-Path $Carpeta $Binario
-Copy-Item -LiteralPath (Join-Path $Aqui $Binario) -Destination $destinoBinario -Force
+$destinos = @()
+foreach ($binario in $Binarios) {
+    $origen = Join-Path $Aqui $binario.Nombre
+    $destinoBinario = Join-Path $Carpeta $binario.Nombre
+    Copy-Item -LiteralPath $origen -Destination $destinoBinario -Force
+    $destinos += $destinoBinario
+}
 Copy-Item -LiteralPath (Join-Path $Aqui 'artefacto.json') -Destination (Join-Path $Carpeta 'artefacto.json') -Force
 Copy-Item -LiteralPath (Join-Path $Aqui 'LEEME.md') -Destination (Join-Path $Carpeta 'LEEME.md') -Force
 @(
-    $destinoBinario
+    $destinos
     (Join-Path $Carpeta 'artefacto.json')
     (Join-Path $Carpeta 'LEEME.md')
 ) | Set-Content -LiteralPath $Recibo -Encoding utf8
 
-Write-Host "Instalado: $destinoBinario"
-Write-Host "sha256 comprobado: $Sha256Esperado"
+Write-Host "Instalado en $Carpeta`:"
+foreach ($destinoBinario in $destinos) {
+    Write-Host "  $destinoBinario"
+}
+Write-Host "  $(Join-Path $Carpeta 'artefacto.json')"
+Write-Host "  $(Join-Path $Carpeta 'LEEME.md')"
+Write-Host "sha256 comprobado de cada binario: sí"
 Write-Host ""
 Write-Host "Para desinstalarlo entero: powershell -ExecutionPolicy Bypass -File .\instalar.ps1 -Desinstalar"
 Write-Host "(no se ha tocado la configuración de ningún cliente)"
 Write-Host ""
-Write-Host "Ese binario habla MCP por stdio y anuncia {{CUANTAS}} herramientas de solo lectura sobre un Campus"
-Write-Host "sintético: sin sesión, sin credenciales y sin red. Para conectarlo a un cliente hay que declararlo"
-Write-Host "en la configuración de ese cliente; el LEEME de la carpeta explica qué está comprobado y qué no."
+Write-Host "El servidor habla MCP por stdio y anuncia {{CUANTAS}} herramientas de solo lectura sobre un Campus"
+Write-Host "sintético: sin sesión, sin credenciales y sin red. La CLI de fuentes lee páginas guardadas y tampoco"
+Write-Host "sale a la red. Para conectarlos a un cliente hay que declararlos en la configuración de ese cliente;"
+Write-Host "el LEEME de la carpeta explica qué está comprobado y qué no."

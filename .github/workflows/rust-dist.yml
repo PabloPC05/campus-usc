@@ -1,5 +1,9 @@
 # Distribución nativa del piloto Rust: seis destinos, artefactos reproducibles y nada publicado.
 #
+# El paquete lleva dos binarios del workspace consolidado, con su nombre real de Cargo:
+# `campus-mcp-rs` (el servidor MCP por stdio) y `campus-fuentes` (la CLI de fuentes públicas).
+# `campus-usc-ui`, la ventana, no viaja todavía y `campus-dist verificar` comprueba que no esté.
+#
 # Qué hace este flujo de trabajo, y por qué cada cosa:
 #
 #   matriz      — un trabajo por destino y **un runner por sistema y arquitectura**: sin compilación
@@ -84,7 +88,10 @@ jobs:
       - name: Pruebas del empaquetado
         working-directory: rust/empaquetado
         env:
+          # El paquete lleva dos binarios: la prueba de extremo a extremo los recibe por separado y,
+          # con `CAMPUS_DIST_EXIGIR_BINARIO=1`, la ausencia de cualquiera de los dos es un fallo.
           CAMPUS_DIST_BINARIO: ${{ github.workspace }}/rust/target/release/campus-mcp-rs
+          CAMPUS_DIST_FUENTES: ${{ github.workspace }}/rust/target/release/campus-fuentes
           CAMPUS_DIST_EXIGIR_BINARIO: "1"
         run: cargo test --locked
 
@@ -164,13 +171,15 @@ jobs:
             echo "el runner no es el del destino: $HOST != $ESPERADO" >&2
             exit 1
           }
-          # Los dos ejecutables con su nombre real: en Windows llevan `.exe` y bash no lo adivina.
+          # Los ejecutables con su nombre real: en Windows llevan `.exe` y bash no lo adivina.
           if [ "$RUNNER_OS" = "Windows" ]; then
             echo "DIST=$(pwd)/rust/empaquetado/target/release/campus-dist.exe" >> "$GITHUB_ENV"
             echo "BINARIO=$(pwd)/rust/target/release/campus-mcp-rs.exe" >> "$GITHUB_ENV"
+            echo "FUENTES=$(pwd)/rust/target/release/campus-fuentes.exe" >> "$GITHUB_ENV"
           else
             echo "DIST=$(pwd)/rust/empaquetado/target/release/campus-dist" >> "$GITHUB_ENV"
             echo "BINARIO=$(pwd)/rust/target/release/campus-mcp-rs" >> "$GITHUB_ENV"
+            echo "FUENTES=$(pwd)/rust/target/release/campus-fuentes" >> "$GITHUB_ENV"
           fi
 
       - name: Compilar el piloto
@@ -200,6 +209,7 @@ jobs:
         run: |
           "$DIST" empaquetar \
             --binario "$BINARIO" \
+            --binario "$FUENTES" \
             --destino "${{ matrix.destino }}" \
             --salida rust/target/artefactos \
             --epoch "$SOURCE_DATE_EPOCH" \
@@ -221,6 +231,20 @@ jobs:
           echo "campus-dist: $esperado"
           echo "sistema:     $real"
           [ "$esperado" = "$real" ]
+
+      # La lista de binarios, comprobada sobre el manifiesto y sobre lo que hay en la carpeta: los dos
+      # del paquete, con su sha256, y la ventana fuera.
+      - name: El paquete lleva los dos binarios y ni uno más
+        run: |
+          cd rust/target/artefactos
+          jq -e '.binarios | length == 2' ./*.json >/dev/null
+          jq -e '[.binarios[].nombre] == ["campus-mcp-rs", "campus-fuentes"] or [.binarios[].nombre] == ["campus-mcp-rs.exe", "campus-fuentes.exe"]' ./*.json >/dev/null
+          jq -r '.binarios[] | "\(.nombre)\t\(.bytes)\t\(.sha256)"' ./*.json
+          carpeta=$(ls -d campus-usc-*/ | head -1)
+          ls -l "$carpeta"
+          test ! -e "$carpeta/campus-usc-ui" && test ! -e "$carpeta/campus-usc-ui.exe"
+          jq -e '.fuera_del_paquete[0].nombre == "campus-usc-ui"' ./*.json >/dev/null
+          echo "dos binarios, su sha256 y la ventana fuera"
 
       - name: El artefacto no presume de firma
         run: |
@@ -257,8 +281,11 @@ jobs:
           raiz=rust/target/instalado
           sh "$carpeta/instalar.sh" --raiz "$raiz"
           version=$(jq -r .version "$carpeta/artefacto.json")
-          binario="$raiz/$version/${{ matrix.destino }}/campus-usc-mcp"
-          "$binario" --version
+          servidor="$raiz/$version/${{ matrix.destino }}/campus-mcp-rs"
+          fuentes="$raiz/$version/${{ matrix.destino }}/campus-fuentes"
+          "$servidor" --version
+          "$fuentes" --version
+          "$fuentes" fuentes >/dev/null
           sh "$carpeta/instalar.sh" --raiz "$raiz" --desinstalar
           if [ -e "$raiz" ]; then
             echo "la desinstalación dejó rastro en $raiz" >&2
@@ -275,7 +302,9 @@ jobs:
           $raiz = "rust/target/instalado"
           powershell -ExecutionPolicy Bypass -File "$($carpeta.FullName)/instalar.ps1" -Raiz $raiz
           $version = (Get-Content "$($carpeta.FullName)/artefacto.json" | ConvertFrom-Json).version
-          & "$raiz/$version/${{ matrix.destino }}/campus-usc-mcp.exe" --version
+          & "$raiz/$version/${{ matrix.destino }}/campus-mcp-rs.exe" --version
+          & "$raiz/$version/${{ matrix.destino }}/campus-fuentes.exe" --version
+          & "$raiz/$version/${{ matrix.destino }}/campus-fuentes.exe" fuentes | Out-Null
           powershell -ExecutionPolicy Bypass -File "$($carpeta.FullName)/instalar.ps1" -Raiz $raiz -Desinstalar
           if (Test-Path $raiz) { throw "la desinstalación dejó rastro en $raiz" }
           Write-Host "instalado, ejecutado y desinstalado sin dejar rastro"
@@ -292,28 +321,36 @@ jobs:
               shasum -a 256 "$1" | cut -d' ' -f1
             fi
           }
-          antes=$(hash_de "$BINARIO")
-          ( cd rust && cargo clean --release -p campus-cli )
+          antes_servidor=$(hash_de "$BINARIO")
+          antes_fuentes=$(hash_de "$FUENTES")
+          ( cd rust && cargo clean --release -p campus-cli -p campus-public )
           cargo build --release --locked --manifest-path rust/Cargo.toml
-          despues=$(hash_de "$BINARIO")
-          declarado=$(jq -r .sha256 rust/target/artefactos/*.json)
-          echo "primera compilación:        $antes"
-          echo "segunda compilación:        $despues"
-          echo "declarado en el manifiesto: $declarado"
-          echo "banderas de enlace:        ${RUSTFLAGS:-(ninguna)}"
-          [ "$antes" = "$despues" ] || { echo "recompilar cambió el binario" >&2; exit 1; }
-          [ "$antes" = "$declarado" ] || { echo "el manifiesto no corresponde al binario recompilado" >&2; exit 1; }
+          despues_servidor=$(hash_de "$BINARIO")
+          despues_fuentes=$(hash_de "$FUENTES")
+          declarado_servidor=$(jq -r '.binarios[] | select(.papel == "servidor-mcp") | .sha256' rust/target/artefactos/*.json)
+          declarado_fuentes=$(jq -r '.binarios[] | select(.papel == "cli-fuentes") | .sha256' rust/target/artefactos/*.json)
+          echo "servidor  primera compilación: $antes_servidor"
+          echo "servidor  segunda compilación: $despues_servidor"
+          echo "servidor  declarado:           $declarado_servidor"
+          echo "fuentes   primera compilación: $antes_fuentes"
+          echo "fuentes   segunda compilación: $despues_fuentes"
+          echo "fuentes   declarado:           $declarado_fuentes"
+          echo "banderas de enlace:            ${RUSTFLAGS:-(ninguna)}"
+          [ "$antes_servidor" = "$despues_servidor" ] || { echo "recompilar cambió campus-mcp-rs" >&2; exit 1; }
+          [ "$antes_servidor" = "$declarado_servidor" ] || { echo "el manifiesto no corresponde a campus-mcp-rs" >&2; exit 1; }
+          [ "$antes_fuentes" = "$despues_fuentes" ] || { echo "recompilar cambió campus-fuentes" >&2; exit 1; }
+          [ "$antes_fuentes" = "$declarado_fuentes" ] || { echo "el manifiesto no corresponde a campus-fuentes" >&2; exit 1; }
 
       - name: Tamaño y resumen
         run: |
           cd rust/target/artefactos
           ls -l
-          jq -r '"\(.destino): \(.bytes) bytes, sha256 \(.sha256), arquitectura \(.triple)"' ./*.json
+          jq -r '"", (.destino + ": " + .triple + " (" + .formato + ")"), (.binarios[] | "  " + .nombre + ": " + (.bytes|tostring) + " bytes, sha256 " + .sha256 + ", " + .arquitectura)' ./*.json
 
       - name: Publicar el artefacto de la ejecución (sin publicar nada fuera)
         uses: actions/upload-artifact@v4
         with:
-          name: campus-usc-mcp-${{ matrix.destino }}
+          name: campus-usc-${{ matrix.destino }}
           path: |
             rust/target/artefactos/*.tar
             rust/target/artefactos/*.zip
@@ -370,7 +407,13 @@ jobs:
             fi
             ( cd artefactos && shasum -a 256 -c "$archivo.sha256" )
             cat "artefactos/$archivo.sha256" >> SHA256SUMS-todos.txt
-            jq -r '"\(.destino)\t\(.triple)\t\(.bytes)\t\(.sha256)\t\(.firma)\t\(.notarizacion)"' "$manifiesto"
+            # Un artefacto sin los dos binarios declarados no entra en el resumen.
+            jq -e '.binarios | length == 2' "$manifiesto" >/dev/null || {
+              echo "$destino no declara los dos binarios" >&2
+              faltan=1
+              continue
+            }
+            jq -r '"\(.destino)\t\(.triple)\t\([.binarios[] | .nombre + "=" + (.bytes|tostring)] | join(","))\t\([.binarios[].sha256] | join(","))\t\(.firma)\t\(.notarizacion)"' "$manifiesto"
           done
           [ "$faltan" = "0" ] || { echo "faltan destinos" >&2; exit 1; }
           sort -o SHA256SUMS-todos.txt SHA256SUMS-todos.txt
@@ -380,7 +423,7 @@ jobs:
       - name: Publicar el resumen de hashes
         uses: actions/upload-artifact@v4
         with:
-          name: campus-usc-mcp-SHA256SUMS-todos
+          name: campus-usc-SHA256SUMS-todos
           path: SHA256SUMS-todos.txt
           retention-days: 7
           if-no-files-found: error

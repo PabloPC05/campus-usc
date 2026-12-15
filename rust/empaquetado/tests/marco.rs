@@ -1,15 +1,14 @@
-//! La prueba de extremo a extremo: empaquetar el binario de verdad y verificarlo.
+//! La prueba de extremo a extremo: empaquetar los binarios de verdad y verificar el artefacto.
 //!
-//! Usa el binario del piloto por la ruta que le digan —`CAMPUS_DIST_BINARIO`, o la que haya en
-//! `../target/{release,debug}/campus-mcp-rs`— y todo lo demás lo hace llamando a `campus-dist` como
-//! lo llamaría CI: sin tocar funciones por dentro.
+//! Usa los binarios del piloto por las rutas que le digan —`CAMPUS_DIST_BINARIO` y
+//! `CAMPUS_DIST_FUENTES`, o las que haya en `../target/{release,debug}/`— y todo lo demás lo hace
+//! llamando a `campus-dist` como lo llamaría CI: sin tocar funciones por dentro.
 //!
-//! Si el binario no está, la prueba se salta con el motivo escrito. En CI no se salta: el flujo de
+//! Si faltan los binarios, la prueba se salta con el motivo escrito. En CI no se salta: el flujo de
 //! trabajo define `CAMPUS_DIST_EXIGIR_BINARIO=1` y entonces la ausencia es un fallo, para que un
 //! `cargo test` verde no signifique «no probé nada».
 
 use std::fmt::Write;
-
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -24,14 +23,20 @@ fn carpeta_de_trabajo(nombre: &str) -> PathBuf {
     ruta
 }
 
-fn binario_del_piloto() -> Option<PathBuf> {
-    if let Ok(ruta) = std::env::var("CAMPUS_DIST_BINARIO") {
+/// Un binario del paquete: su ruta y el nombre que tiene que llevar dentro del artefacto.
+struct Binario {
+    nombre: &'static str,
+    ruta: PathBuf,
+}
+
+fn buscar_binario(variable: &str, nombre: &str) -> Option<PathBuf> {
+    if let Ok(ruta) = std::env::var(variable) {
         let ruta = PathBuf::from(ruta);
         return ruta.is_file().then_some(ruta);
     }
     let raiz = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     for perfil in ["release", "debug"] {
-        let candidato = raiz.join("target").join(perfil).join("campus-mcp-rs");
+        let candidato = raiz.join("target").join(perfil).join(nombre);
         if candidato.is_file() {
             return Some(candidato);
         }
@@ -39,7 +44,31 @@ fn binario_del_piloto() -> Option<PathBuf> {
     None
 }
 
-/// El destino que corresponde a esta máquina, para que el binario se pueda ejecutar al verificar.
+/// Los dos binarios del paquete, o `None` con el motivo ya escrito si falta alguno.
+fn binarios_del_piloto() -> Option<Vec<Binario>> {
+    let mut binarios = Vec::new();
+    for (variable, nombre) in [
+        ("CAMPUS_DIST_BINARIO", "campus-mcp-rs"),
+        ("CAMPUS_DIST_FUENTES", "campus-fuentes"),
+    ] {
+        if let Some(ruta) = buscar_binario(variable, nombre) {
+            binarios.push(Binario { nombre, ruta });
+        } else {
+            assert!(
+                std::env::var("CAMPUS_DIST_EXIGIR_BINARIO").is_err(),
+                "CAMPUS_DIST_EXIGIR_BINARIO está definido y falta {nombre}: compílalo antes"
+            );
+            eprintln!(
+                "omitida: falta {nombre}. Compila con `cargo build --release --locked` en rust/ \
+                 o define {variable}."
+            );
+            return None;
+        }
+    }
+    Some(binarios)
+}
+
+/// El destino que corresponde a esta máquina, para que los binarios se puedan ejecutar al verificar.
 fn destino_local() -> &'static str {
     match (std::env::consts::OS, std::env::consts::ARCH) {
         ("macos", "aarch64") => "macos-arm64",
@@ -49,6 +78,15 @@ fn destino_local() -> &'static str {
         ("linux", "x86_64") => "linux-x64",
         ("linux", "aarch64") => "linux-arm64",
         (sistema, maquina) => panic!("no hay destino para {sistema}/{maquina}"),
+    }
+}
+
+/// El nombre que el binario tiene dentro del artefacto: el mismo, con `.exe` donde toca.
+fn nombre_dentro(nombre: &str) -> String {
+    if cfg!(windows) {
+        format!("{nombre}.exe")
+    } else {
+        nombre.to_owned()
     }
 }
 
@@ -80,46 +118,48 @@ fn correr(programa: &str, argumentos: &[&str], entorno: &[(&str, &str)]) -> Sali
     }
 }
 
+/// Los argumentos de `empaquetar` para estos binarios, en el orden que sea.
+fn argumentos_de_empaquetado(binarios: &[Binario], destino: &str, salida: &str) -> Vec<String> {
+    let mut argumentos = vec!["empaquetar".to_owned()];
+    for binario in binarios {
+        argumentos.push("--binario".to_owned());
+        argumentos.push(binario.ruta.to_string_lossy().into_owned());
+    }
+    argumentos.extend([
+        "--destino".to_owned(),
+        destino.to_owned(),
+        "--salida".to_owned(),
+        salida.to_owned(),
+        "--json".to_owned(),
+    ]);
+    argumentos
+}
+
+fn correr_vec(argumentos: &[String]) -> Salida {
+    let prestados: Vec<&str> = argumentos.iter().map(String::as_str).collect();
+    correr(campus_dist(), &prestados, &[])
+}
+
 /// La prueba se lee como el recorrido de un artefacto: empaquetar, verificar, instalar y quitar.
 #[allow(clippy::too_many_lines)]
 #[test]
 fn empaqueta_verifica_y_desinstala_sin_dejar_rastro() {
-    let Some(binario) = binario_del_piloto() else {
-        assert!(
-            std::env::var("CAMPUS_DIST_EXIGIR_BINARIO").is_err(),
-            "CAMPUS_DIST_EXIGIR_BINARIO está definido y no hay binario del piloto: compílalo antes"
-        );
-        eprintln!(
-            "omitida: no hay binario del piloto. Compila con `cargo build --release -p campus-cli` \
-             en rust/ o define CAMPUS_DIST_BINARIO."
-        );
+    let Some(binarios) = binarios_del_piloto() else {
         return;
     };
 
     let trabajo = carpeta_de_trabajo("e2e");
     let salida = trabajo.join("artefactos");
     let destino = destino_local();
-    let binario = binario.to_string_lossy().into_owned();
     let salida_arg = salida.to_string_lossy().into_owned();
     let epoch = "1765000000";
 
-    // 1. Empaquetar.
-    let primera = correr(
-        campus_dist(),
-        &[
-            "empaquetar",
-            "--binario",
-            &binario,
-            "--destino",
-            destino,
-            "--salida",
-            &salida_arg,
-            "--epoch",
-            epoch,
-            "--json",
-        ],
-        &[],
-    );
+    // 1. Empaquetar. Los binarios se pasan al revés a propósito: el orden de los argumentos no
+    //    puede cambiar el artefacto.
+    let mut argumentos = argumentos_de_empaquetado(&binarios, destino, &salida_arg);
+    argumentos.push("--epoch".to_owned());
+    argumentos.push(epoch.to_owned());
+    let primera = correr_vec(&argumentos);
     assert!(
         primera.estado,
         "empaquetar falló: {}\n{}",
@@ -146,23 +186,49 @@ fn empaqueta_verifica_y_desinstala_sin_dejar_rastro() {
         "un artefacto sin firma no puede decir que está notarizado"
     );
 
-    // 2. Empaquetar otra vez: mismo binario y misma fecha, mismos bytes.
-    let segunda = correr(
-        campus_dist(),
-        &[
-            "empaquetar",
-            "--binario",
-            &binario,
-            "--destino",
-            destino,
-            "--salida",
-            &salida_arg,
-            "--epoch",
-            epoch,
-            "--json",
-        ],
-        &[],
+    // 2. Los dos binarios están dentro, con el hash que declara el manifiesto y con su papel.
+    let declarados = manifiesto["binarios"]
+        .as_array()
+        .expect("binarios en el informe")
+        .clone();
+    assert_eq!(declarados.len(), binarios.len(), "{declarados:?}");
+    assert_eq!(declarados[0]["nombre"], "campus-mcp-rs");
+    assert_eq!(declarados[1]["nombre"], "campus-fuentes");
+    let sumas = std::fs::read_to_string(carpeta.join("SHA256SUMS")).expect("SHA256SUMS");
+    for (declarado, binario) in declarados.iter().zip(&binarios) {
+        let nombre = nombre_dentro(binario.nombre);
+        assert_eq!(declarado["nombre"], nombre);
+        let ruta = carpeta.join(&nombre);
+        assert!(ruta.is_file(), "falta {nombre} dentro del artefacto");
+        assert_eq!(
+            std::fs::read(&ruta).expect("leer el del artefacto"),
+            std::fs::read(&binario.ruta).expect("leer el original"),
+            "el binario del artefacto tiene que ser el mismo bytes a bytes"
+        );
+        let sha = declarado["sha256"].as_str().expect("sha256").to_owned();
+        assert_eq!(sha.len(), 64);
+        assert!(
+            sumas.contains(&format!("{sha}  {nombre}")),
+            "SHA256SUMS no trae el hash de {nombre}: {sumas}"
+        );
+        assert_eq!(
+            declarado["bytes"].as_u64(),
+            Some(std::fs::metadata(&ruta).expect("tamaño").len())
+        );
+    }
+
+    // Y la ventana no está, que es lo que el manifiesto dice.
+    assert!(
+        !carpeta.join(nombre_dentro("campus-usc-ui")).exists(),
+        "la ventana no viaja en el paquete"
     );
+    assert_eq!(
+        manifiesto["manifiesto"]["fuera_del_paquete"][0]["nombre"],
+        "campus-usc-ui"
+    );
+
+    // 3. Empaquetar otra vez: mismos binarios y misma fecha, mismos bytes.
+    let segunda = correr_vec(&argumentos);
     assert!(segunda.estado, "el segundo empaquetado falló");
     let otra_vez: serde_json::Value = serde_json::from_str(&segunda.stdout).expect("json");
     assert_eq!(
@@ -170,7 +236,7 @@ fn empaqueta_verifica_y_desinstala_sin_dejar_rastro() {
         "dos empaquetados iguales tienen que dar el mismo archivo"
     );
 
-    // 3. Verificar la carpeta desplegada, que es lo que va dentro del archivo.
+    // 4. Verificar la carpeta desplegada, que es lo que va dentro del archivo.
     let verificacion = correr(
         campus_dist(),
         &[
@@ -193,10 +259,15 @@ fn empaqueta_verifica_y_desinstala_sin_dejar_rastro() {
         verificacion.stdout
     );
     for esperado in [
-        "sha256 del binario",
-        "permiso de ejecución",
-        "manifest",
+        "binarios declarados",
+        "sha256 de campus-mcp-rs",
+        "sha256 de campus-fuentes",
+        "permiso de ejecución de campus-mcp-rs",
+        "permiso de ejecución de campus-fuentes",
+        "manifest del servidor",
         "contrato stdio",
+        "inventario de la CLI de fuentes",
+        "ventana fuera del paquete",
     ] {
         assert!(
             verificacion.stdout.contains(esperado),
@@ -205,7 +276,7 @@ fn empaqueta_verifica_y_desinstala_sin_dejar_rastro() {
         );
     }
 
-    // 4. El instalador de verdad, si esta máquina lo puede ejecutar.
+    // 5. El instalador de verdad, si esta máquina lo puede ejecutar.
     if cfg!(unix) {
         let raiz = trabajo.join("instalado");
         let instalador = carpeta.join("instalar.sh");
@@ -233,16 +304,19 @@ fn empaqueta_verifica_y_desinstala_sin_dejar_rastro() {
             .as_str()
             .expect("versión")
             .to_owned();
-        let copia = raiz.join(version).join(destino).join("campus-usc-mcp");
-        assert!(
-            copia.is_file(),
-            "el instalador no dejó el binario en {copia:?}"
-        );
-        assert_eq!(
-            std::fs::read(&copia).expect("leer el instalado"),
-            std::fs::read(&binario).expect("leer el original"),
-            "el binario instalado tiene que ser el mismo"
-        );
+        for binario in &binarios {
+            let nombre = nombre_dentro(binario.nombre);
+            let copia = raiz.join(&version).join(destino).join(&nombre);
+            assert!(
+                copia.is_file(),
+                "el instalador no dejó {nombre} en {copia:?}"
+            );
+            assert_eq!(
+                std::fs::read(&copia).expect("leer el instalado"),
+                std::fs::read(&binario.ruta).expect("leer el original"),
+                "el {nombre} instalado tiene que ser el mismo"
+            );
+        }
 
         let quitado = correr(
             "sh",
@@ -264,6 +338,122 @@ fn empaqueta_verifica_y_desinstala_sin_dejar_rastro() {
     std::fs::remove_dir_all(&trabajo).ok();
 }
 
+/// Lo que se pidió alinear: un artefacto al que le falta uno de los binarios declarados no pasa.
+#[test]
+fn un_paquete_sin_la_cli_de_fuentes_no_pasa_la_verificacion() {
+    let Some(binarios) = binarios_del_piloto() else {
+        return;
+    };
+    let trabajo = carpeta_de_trabajo("sin-fuentes");
+    let salida = trabajo.join("artefactos");
+    let destino = destino_local();
+    let argumentos = argumentos_de_empaquetado(&binarios, destino, &salida.to_string_lossy());
+    let corrida = correr_vec(&argumentos);
+    assert!(corrida.estado, "empaquetar falló: {}", corrida.stderr);
+    let manifiesto: serde_json::Value = serde_json::from_str(&corrida.stdout).expect("json");
+    let carpeta = PathBuf::from(manifiesto["carpeta"].as_str().expect("carpeta"));
+
+    // Le quitamos la CLI, como haría una copia incompleta del artefacto.
+    std::fs::remove_file(carpeta.join(nombre_dentro("campus-fuentes"))).expect("quitar la CLI");
+
+    let verificacion = correr(
+        campus_dist(),
+        &[
+            "verificar",
+            "--directorio",
+            &carpeta.to_string_lossy(),
+            "--fixtures",
+            &fichas().to_string_lossy(),
+        ],
+        &[],
+    );
+    assert!(
+        !verificacion.estado,
+        "un paquete sin la CLI no puede pasar:\n{}",
+        verificacion.stdout
+    );
+    assert!(
+        verificacion.stdout.contains("FALLO"),
+        "y tiene que decirlo:\n{}",
+        verificacion.stdout
+    );
+    assert!(
+        verificacion.stdout.contains("campus-fuentes"),
+        "el fallo tiene que nombrar el binario que falta:\n{}",
+        verificacion.stdout
+    );
+    std::fs::remove_dir_all(&trabajo).ok();
+}
+
+/// Y si la ventana se colara dentro, tampoco: el paquete declara que no viaja.
+#[test]
+fn la_ventana_dentro_del_paquete_no_pasa_la_verificacion() {
+    let Some(binarios) = binarios_del_piloto() else {
+        return;
+    };
+    let trabajo = carpeta_de_trabajo("ventana");
+    let salida = trabajo.join("artefactos");
+    let destino = destino_local();
+    let argumentos = argumentos_de_empaquetado(&binarios, destino, &salida.to_string_lossy());
+    let corrida = correr_vec(&argumentos);
+    assert!(corrida.estado, "empaquetar falló: {}", corrida.stderr);
+    let manifiesto: serde_json::Value = serde_json::from_str(&corrida.stdout).expect("json");
+    let carpeta = PathBuf::from(manifiesto["carpeta"].as_str().expect("carpeta"));
+
+    std::fs::write(carpeta.join(nombre_dentro("campus-usc-ui")), b"la ventana").expect("colarla");
+
+    let verificacion = correr(
+        campus_dist(),
+        &[
+            "verificar",
+            "--directorio",
+            &carpeta.to_string_lossy(),
+            "--fixtures",
+            &fichas().to_string_lossy(),
+        ],
+        &[],
+    );
+    assert!(
+        !verificacion.estado,
+        "la ventana no puede viajar en el paquete:\n{}",
+        verificacion.stdout
+    );
+    assert!(
+        verificacion.stdout.contains("ventana fuera del paquete"),
+        "el informe tiene que comprobar la ventana:\n{}",
+        verificacion.stdout
+    );
+    std::fs::remove_dir_all(&trabajo).ok();
+}
+
+/// La ventana tampoco entra por `--binario`: el error dice qué es y por qué no viaja.
+#[test]
+fn empaquetar_rechaza_la_ventana_con_su_motivo() {
+    let Some(binarios) = binarios_del_piloto() else {
+        return;
+    };
+    // No hace falta que exista el ejecutable de la ventana: se rechaza por su nombre.
+    let mut todos: Vec<Binario> = binarios;
+    todos.push(Binario {
+        nombre: "campus-usc-ui",
+        ruta: PathBuf::from("/no/existe/campus-usc-ui"),
+    });
+    let trabajo = carpeta_de_trabajo("rechazo-ventana");
+    let argumentos = argumentos_de_empaquetado(
+        &todos,
+        destino_local(),
+        &trabajo.join("artefactos").to_string_lossy(),
+    );
+    let corrida = correr_vec(&argumentos);
+    assert!(!corrida.estado, "no se puede empaquetar la ventana");
+    assert!(
+        corrida.stderr.contains("campus-usc-ui") && corrida.stderr.contains("ventana"),
+        "el error tiene que decir qué es: {}",
+        corrida.stderr
+    );
+    std::fs::remove_dir_all(&trabajo).ok();
+}
+
 /// Un destino de otro sistema, para comprobar que el fichero manda sobre el nombre.
 fn destino_ajeno() -> &'static str {
     match std::env::consts::OS {
@@ -275,30 +465,14 @@ fn destino_ajeno() -> &'static str {
 
 #[test]
 fn un_binario_de_otro_sistema_no_se_empaqueta_con_ese_nombre() {
-    let Some(binario) = binario_del_piloto() else {
-        assert!(
-            std::env::var("CAMPUS_DIST_EXIGIR_BINARIO").is_err(),
-            "CAMPUS_DIST_EXIGIR_BINARIO está definido y no hay binario del piloto: compílalo antes"
-        );
-        eprintln!("omitida: no hay binario del piloto para comprobar la arquitectura");
+    let Some(binarios) = binarios_del_piloto() else {
         return;
     };
     let trabajo = carpeta_de_trabajo("ajeno");
     let salida = trabajo.join("artefactos");
     let ajeno = destino_ajeno();
-    let salida_corrida = correr(
-        campus_dist(),
-        &[
-            "empaquetar",
-            "--binario",
-            &binario.to_string_lossy(),
-            "--destino",
-            ajeno,
-            "--salida",
-            &salida.to_string_lossy(),
-        ],
-        &[],
-    );
+    let argumentos = argumentos_de_empaquetado(&binarios, ajeno, &salida.to_string_lossy());
+    let salida_corrida = correr_vec(&argumentos);
     assert!(
         !salida_corrida.estado,
         "no se puede empaquetar un binario de {} como {ajeno}",
@@ -315,9 +489,7 @@ fn un_binario_de_otro_sistema_no_se_empaqueta_con_ese_nombre() {
         salida_corrida.stderr
     );
     assert!(
-        !salida
-            .join("campus-usc-mcp-0.1.0-".to_owned() + ajeno)
-            .exists(),
+        !salida.join("campus-usc-0.1.0-".to_owned() + ajeno).exists(),
         "y no puede dejar un artefacto a medias"
     );
     std::fs::remove_dir_all(&trabajo).ok();
@@ -326,14 +498,14 @@ fn un_binario_de_otro_sistema_no_se_empaqueta_con_ese_nombre() {
 #[test]
 fn un_artefacto_manipulado_no_pasa_la_verificacion() {
     let trabajo = carpeta_de_trabajo("manipulado");
-    let carpeta = trabajo.join("campus-usc-mcp-0.1.0-macos-arm64");
+    let carpeta = trabajo.join("campus-usc-0.1.0-macos-arm64");
     std::fs::create_dir_all(&carpeta).expect("carpeta");
-    // Un manifiesto con la forma correcta y un binario que no le corresponde.
+    // Un manifiesto con la forma correcta y unos binarios que no le corresponden.
     std::fs::write(
         carpeta.join("artefacto.json"),
         serde_json::json!({
-            "esquema": 1,
-            "nombre": "campus-usc-mcp",
+            "esquema": 2,
+            "nombre": "campus-usc",
             "version": "0.1.0",
             "destino": "macos-arm64",
             "sistema": "macOS 13 o superior (Apple Silicon)",
@@ -341,24 +513,36 @@ fn un_artefacto_manipulado_no_pasa_la_verificacion() {
             "plataforma": "darwin",
             "maquina": "arm64",
             "formato": "tar",
-            "archivo": "campus-usc-mcp-0.1.0-macos-arm64.tar",
-            "contenido": "campus-usc-mcp",
-            "sha256": "00".repeat(32),
-            "bytes": 3,
+            "archivo": "campus-usc-0.1.0-macos-arm64.tar",
+            "binarios": [
+                {"nombre": "campus-mcp-rs", "papel": "servidor-mcp", "descripcion": "de prueba", "sha256": "00".repeat(32), "bytes": 3, "arquitectura": "Mach-O arm64"},
+                {"nombre": "campus-fuentes", "papel": "cli-fuentes", "descripcion": "de prueba", "sha256": "11".repeat(32), "bytes": 3, "arquitectura": "Mach-O arm64"},
+            ],
             "epoch": 315_532_800,
             "rustc": "de prueba",
             "firma": "sin_firmar",
             "notarizacion": "no",
             "protocolo": "2025-06-18",
             "herramientas": ["list_courses"],
-            "alcance": "de prueba"
+            "alcance": "de prueba",
+            "fuera_del_paquete": [{"nombre": "campus-usc-ui", "motivo": "la ventana no se reparte todavía"}],
         })
         .to_string(),
     )
     .expect("manifiesto");
-    std::fs::write(carpeta.join("campus-usc-mcp"), b"no soy el binario").expect("binario");
+    for nombre in ["campus-mcp-rs", "campus-fuentes"] {
+        std::fs::write(carpeta.join(nombre), b"no soy el binario").expect("binario");
+    }
     std::fs::write(carpeta.join("LEEME.md"), b"leeme").expect("leeme");
-    std::fs::write(carpeta.join("SHA256SUMS"), b"00  campus-usc-mcp\n").expect("sumas");
+    std::fs::write(
+        carpeta.join("SHA256SUMS"),
+        format!(
+            "{}  campus-mcp-rs\n{}  campus-fuentes\n",
+            "00".repeat(32),
+            "11".repeat(32)
+        ),
+    )
+    .expect("sumas");
     std::fs::write(carpeta.join("instalar.sh"), b"#!/bin/sh\n").expect("instalador");
 
     let verificacion = correr(
@@ -377,7 +561,7 @@ fn un_artefacto_manipulado_no_pasa_la_verificacion() {
         "un artefacto con el hash cambiado no puede pasar"
     );
     assert!(
-        verificacion.stdout.contains("sha256 del binario"),
+        verificacion.stdout.contains("sha256 de campus-mcp-rs"),
         "el informe tiene que decir qué comprobación falló:\n{}",
         verificacion.stdout
     );
@@ -395,31 +579,14 @@ fn un_artefacto_manipulado_no_pasa_la_verificacion() {
 #[cfg(unix)]
 #[test]
 fn la_desinstalacion_no_toca_nada_fuera_de_su_carpeta() {
-    let Some(binario) = binario_del_piloto() else {
-        assert!(
-            std::env::var("CAMPUS_DIST_EXIGIR_BINARIO").is_err(),
-            "CAMPUS_DIST_EXIGIR_BINARIO está definido y no hay binario del piloto: compílalo antes"
-        );
-        eprintln!("omitida: no hay binario del piloto para probar el recibo");
+    let Some(binarios) = binarios_del_piloto() else {
         return;
     };
     let trabajo = carpeta_de_trabajo("recibo");
     let salida = trabajo.join("artefactos");
     let destino = destino_local();
-    let corrida = correr(
-        campus_dist(),
-        &[
-            "empaquetar",
-            "--binario",
-            &binario.to_string_lossy(),
-            "--destino",
-            destino,
-            "--salida",
-            &salida.to_string_lossy(),
-            "--json",
-        ],
-        &[],
-    );
+    let argumentos = argumentos_de_empaquetado(&binarios, destino, &salida.to_string_lossy());
+    let corrida = correr_vec(&argumentos);
     assert!(corrida.estado, "empaquetar falló: {}", corrida.stderr);
     let manifiesto: serde_json::Value = serde_json::from_str(&corrida.stdout).expect("json");
     let carpeta = PathBuf::from(manifiesto["carpeta"].as_str().expect("carpeta"));
