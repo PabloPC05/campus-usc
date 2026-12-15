@@ -38,6 +38,7 @@ from typing import Any
 import httpx
 import pytest
 
+from campus_usc_remote.app import create_app
 from campus_usc_remote.approvals import ApprovalRegistry, PreviewRegistry
 from campus_usc_remote.audit import AuditTrail
 from campus_usc_remote.config import READ_SCOPE, WRITE_SCOPE
@@ -348,6 +349,48 @@ async def test_revoking_an_access_token_stops_the_very_next_call(client) -> None
 
     dead = await call_tool(client, bundle["access_token"], "whoami")
     assert dead.status_code == 401
+
+
+async def test_signing_out_everywhere_also_cancels_an_unexchanged_code() -> None:
+    """DEFECTO D2 (reproducido en 73e459e): «salir de todas partes» deja códigos que acuñan.
+
+    `AuthStore.revoke_principal` borra las filas de tokens y marca sus familias. Un código de
+    autorización emitido antes y todavía sin canjear no es una fila de token: sobrevive, y al
+    canjearlo acuña una familia *nueva* para el mismo principal. Comprobado en 73e459e: el token
+    vivo pasa a 401 y el canje del código responde 200. La revocación total tiene que incluir lo
+    que todavía puede acuñar.
+    """
+
+    clock = _Clock()
+    state = InMemoryStateStore(clock=clock)
+    store = AuthStore(clock=clock, state=state)
+    app = create_app(
+        config=_read_config(), store=store, state=state, clock=clock, check_environment=False
+    )
+    transport = httpx.ASGITransport(app=app)
+
+    async with httpx.AsyncClient(transport=transport, base_url=ISSUER, follow_redirects=False) as c:
+        registered = await _register(c)
+        verifier, challenge = _verifier_and_challenge()
+
+        first_code = await _code_for(c, registered["client_id"], challenge)
+        first = await _exchange(c, registered["client_id"], first_code, verifier)
+        assert first.status_code == 200, first.text
+        live = first.json()
+
+        # A second code, issued to the same principal and never exchanged.
+        outstanding = await _code_for(c, registered["client_id"], challenge)
+
+        removed = store.revoke_principal(subject_of(ALFA))
+        assert removed >= 1
+
+        after = await call_tool_like(c, live["access_token"])
+        assert after.status_code == 401, "el token vivo tiene que morir con la revocación"
+
+        late = await _exchange(c, registered["client_id"], outstanding, verifier)
+        assert late.status_code == 400, (
+            "tras «salir de todas partes» un código sin canjear no puede acuñar una familia nueva"
+        )
 
 
 # ---------------------------------------------------------------------------------------------
