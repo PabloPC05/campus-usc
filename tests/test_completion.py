@@ -418,9 +418,12 @@ def test_git_bash_is_looked_for_before_what_path_calls_bash(tmp_path, monkeypatc
 
 
 def test_no_shell_anywhere_is_none_and_not_a_guess(tmp_path, monkeypatch) -> None:
+    """A candidate that is not there is not a shell: no guessing, no invented path."""
+
     monkeypatch.setattr(shutil, "which", lambda name: None)
+    monkeypatch.setenv("PROGRAMFILES", str(tmp_path))  # no Git here either, wherever this runs
+    assert _real_shell("bash", "nt") is None
     assert _real_shell("bash", "posix") is None
-    assert _real_shell("bash", "nt") is None  # Git not installed either: nothing to check with
 
 
 def test_the_bash_script_keeps_words_with_spaces_together() -> None:
