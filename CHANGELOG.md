@@ -4,6 +4,14 @@
 
 Primera versión, separada de mcp-usc en su propio repositorio.
 
+- **Simular la nota de una asignatura.** `campus notas <curso> --simular` calcula una media
+  ponderada simple con los pesos y las notas hipotéticas que escribes tú (`--peso Nombre=PESO`,
+  `--nota`, `--minimo`) y dice la nota que necesitas para un objetivo (`--objetivo`, 5 por
+  defecto), con `--escala` y `--decimales`. No adivina pesos, escalas, mínimos ni reglas de
+  agregación de Moodle: si los pesos no suman 100 se para y lo explica, y los casos imposibles se
+  dicen como tales. Nunca presenta el resultado como nota oficial ni promete aprobar. Sale en
+  texto, `--plano` y `--json`, no pide nada al Campus ni lo modifica, y `campus notas` sigue
+  igual. La cuenta vive en `simulacion.py` (solo `Decimal`, sin dependencias nuevas).
 - **Salida compacta para agentes de IA.** Nuevo `--plano` (o `CAMPUS_PLANO=1`; `--no-plano` lo
   quita): una línea por dato con tabuladores, sin colores, rayas ni cabeceras, con los números
   que usan `entregar`, `notificaciones` y `avisos`. Está en `entregas`, `pendientes`, `inicio`,
