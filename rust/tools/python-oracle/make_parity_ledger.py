@@ -280,6 +280,13 @@ def main() -> int:
             "Ninguna afecta a un caso de uso real del Campus, y todas están probadas en",
             "`crates/campus-core/tests/micro_paridad.rs` o en la suite de protocolo.",
             "",
+            "El **empaquetado del texto** no está en esta tabla porque ya no diverge: cuando una",
+            "herramienta devuelve una lista, el oráculo manda un bloque de `content` por elemento y",
+            "el piloto hace lo mismo desde que se midió el cable de verdad",
+            "(`rust/tools/python-oracle/capturar_cable.py`, guardado en",
+            "`rust/fixtures/golden/cable_listas.json`). Antes el piloto mandaba el array en un solo",
+            "bloque, que es lo que `json.dumps` del valor daría, pero no lo que FastMCP escribe.",
+            "",
             "| Qué | Motivo | Qué hace Rust |",
             "| --- | --- | --- |",
             "| Horas de Madrid anteriores a 1996 | España cambió de regla ese año y portar la base "
