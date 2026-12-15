@@ -176,8 +176,16 @@ class Proxy:
         return True
 
     def _degradar(self, motivo: str) -> None:
-        self._degradado = motivo
-        self.motor.marcar_fallo(motivo)
+        """El **primer** motivo es el diagnóstico; los siguientes son síntomas.
+
+        En Windows el hijo puede tardar en salir: `poll()` todavía lo ve vivo cuando su tubería ya
+        no acepta escrituras, y esa escritura fallida llegaba después y sustituía «no llegó a
+        responder» por «cerró la entrada». Se conserva el primero.
+        """
+
+        if self._degradado is None:
+            self._degradado = motivo
+        self.motor.marcar_fallo(self._degradado)
         _traza(motivo)
 
     def _enviar_al_motor(self, mensaje: object) -> bool:
@@ -187,7 +195,7 @@ class Proxy:
             self._proceso.stdin.write(json.dumps(mensaje, ensure_ascii=False) + "\n")
             self._proceso.stdin.flush()
         except (BrokenPipeError, ValueError, OSError) as exc:
-            self._degradar(f"{SIN_RESPUESTA}: el motor cerró la entrada ({exc})")
+            self._degradar(self._motivo_de_escritura(exc))
             return False
         return True
 
@@ -216,6 +224,13 @@ class Proxy:
                 return mensaje
             self._escribir(mensaje)
 
+    def _motivo_de_escritura(self, exc: BaseException) -> str:
+        """Sin ninguna respuesta buena, el motor no estaba; con alguna, se cayó a mitad."""
+
+        if self._respuestas_ok == 0:
+            return f"{SIN_MOTOR}: el motor no llegó a responder ({exc})"
+        return f"{SIN_RESPUESTA}: el motor cerró la entrada ({exc})"
+
     def _motivo_de_cierre(self) -> str:
         """Sin ninguna respuesta buena, el motor no estaba; con alguna, se cayó a mitad."""
 
@@ -238,8 +253,19 @@ class Proxy:
 
     # ---- Herramientas propias --------------------------------------------
 
+    def esta_arrancado(self) -> bool:
+        """Motor en marcha de verdad: alguna respuesta buena y el proceso vivo.
+
+        `poll()` a secas no vale: en Windows un hijo que ya no puede escribir sigue apareciendo
+        vivo un instante, y decir «arrancado» ahí es mentir al que pregunta.
+        """
+
+        return (
+            self._respuestas_ok > 0 and self._proceso is not None and self._proceso.poll() is None
+        )
+
     def _estado_del_paquete(self, ident: object) -> dict:
-        arrancado = self._proceso is not None and self._proceso.poll() is None
+        arrancado = self.esta_arrancado()
         if arrancado:
             # Preguntar la versión arranca un intérprete: se hace solo aquí, cuando se pregunta.
             self.motor.version_real()
@@ -337,9 +363,7 @@ class Proxy:
             {
                 "motivo": self._degradado or SIN_MOTOR,
                 "herramienta": nombre,
-                "datos_del_motor": self.motor.estado(
-                    arrancado=self._proceso is not None and self._proceso.poll() is None
-                ),
+                "datos_del_motor": self.motor.estado(arrancado=self.esta_arrancado()),
             },
         )
 

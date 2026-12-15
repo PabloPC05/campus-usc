@@ -14,6 +14,7 @@ sistema; aquí se prueba lo que se puede probar sin depender de la plataforma.
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import subprocess
@@ -24,6 +25,8 @@ import unittest
 from pathlib import Path
 
 import ayuda
+import motor as motor_mod
+import proxy as proxy_mod
 
 # Un proceso lanzado con `-c` es un sondeo; el motor se lanza con `-m mcp_usc serve`.
 SONDEO = "-c"
@@ -119,6 +122,62 @@ class MotorRoto(unittest.TestCase):
         self.assertFalse(datos["motor"]["disponible"])
         self.assertFalse(datos["motor"]["arrancado"])
         self.assertIn("pudo arrancar", datos["siguiente_paso"])
+
+
+class _ProcesoSordo:
+    """Imita al hijo de Windows: `poll()` lo ve vivo, pero su tubería ya no acepta nada.
+
+    No es una hipótesis: la CI de la PR #38 lo enseñó con `OSError(22, Invalid argument)` en
+    `windows-x64` y `windows-arm64`, después de que el hijo hubiera muerto al importar.
+    """
+
+    def __init__(self) -> None:
+        self.stdin = self
+        self.stdout = None
+
+    def write(self, datos: str) -> int:
+        raise OSError(22, "Invalid argument")
+
+    def flush(self) -> None:
+        pass
+
+    def poll(self) -> None:
+        return None
+
+    def close(self) -> None:
+        pass
+
+
+class TuberiaRota(unittest.TestCase):
+    """Lo que Windows enseñó, fijado en todas las plataformas."""
+
+    def _proxy(self) -> proxy_mod.Proxy:
+        motor = motor_mod.Motor((sys.executable, "-m", "mcp_usc", "serve"), "prueba")
+        proxy = proxy_mod.Proxy(motor, io.StringIO(), io.StringIO(), version="0.11.0")
+        proxy._proceso = _ProcesoSordo()
+        return proxy
+
+    def test_una_tuberia_rota_sigue_siendo_motor_no_disponible(self) -> None:
+        proxy = self._proxy()
+        proxy._degradar(f"{proxy_mod.SIN_MOTOR}: el motor no llegó a responder")
+        self.assertFalse(proxy._enviar_al_motor({"jsonrpc": "2.0", "id": 1, "method": "ping"}))
+        self.assertTrue(
+            proxy.motor.motivo.startswith(proxy_mod.SIN_MOTOR),
+            proxy.motor.motivo,
+        )
+        self.assertIn("no llegó a responder", proxy.motor.motivo)
+
+    def test_el_primer_motivo_es_el_que_se_conserva(self) -> None:
+        proxy = self._proxy()
+        proxy._degradar(f"{proxy_mod.SIN_MOTOR}: cerró nada más arrancar")
+        proxy._degradar(f"{proxy_mod.SIN_RESPUESTA}: síntoma posterior")
+        self.assertIn("cerró nada más arrancar", proxy.motor.motivo)
+
+    def test_proceso_vivo_sin_respuestas_no_es_motor_arrancado(self) -> None:
+        proxy = self._proxy()
+        self.assertFalse(proxy.esta_arrancado(), "sin una respuesta buena no está arrancado")
+        proxy._respuestas_ok = 1
+        self.assertTrue(proxy.esta_arrancado(), "con respuesta buena y proceso vivo, sí")
 
 
 if __name__ == "__main__":

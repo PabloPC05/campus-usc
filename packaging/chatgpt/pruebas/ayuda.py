@@ -21,8 +21,9 @@ FIXTURES = PRUEBAS / "fixtures" / "motor"
 
 # Para poder importar `validar` y `empaquetar` desde cualquier directorio de trabajo: las
 # pruebas se lanzan igual desde la raíz del repositorio que desde `packaging/chatgpt`.
-if str(RAIZ) not in sys.path:
-    sys.path.insert(0, str(RAIZ))
+for _ruta in (RAIZ, RAIZ / "runtime"):
+    if str(_ruta) not in sys.path:
+        sys.path.insert(0, str(_ruta))
 
 
 def _base() -> dict[str, str]:
