@@ -32,6 +32,13 @@ pub struct Respuesta {
     pub valor: Value,
     /// El texto exacto que hay que poner en `content[0].text`.
     pub texto: String,
+    /// Lo que va en `structuredContent`, si la herramienta declara `outputSchema`.
+    ///
+    /// El oráculo envuelve el resultado en `{"result": …}` porque su esquema de salida lo exige, y
+    /// el texto de `content[0].text` sigue siendo el valor **sin** envolver, que es lo que guardan
+    /// los dorados. Las dos cosas a la vez es lo que pide el protocolo: el `structuredContent`
+    /// valida contra el esquema y el texto queda para clientes que no lo lean.
+    pub estructurado: Option<Value>,
 }
 
 /// Por qué no se pudo contestar.

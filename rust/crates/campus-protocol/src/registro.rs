@@ -212,7 +212,19 @@ impl Registro {
                 nombre: pedido.nombre.to_owned(),
                 mensaje: error.to_string(),
             })?;
-        Ok(Respuesta { valor, texto })
+        // Una herramienta que declara `outputSchema` tiene que contestar `structuredContent`
+        // validando contra él; el oráculo lo hace envolviendo el resultado en `result`. Las que no
+        // lo declaran —`simulate_grade`— contestan solo texto, como el oráculo.
+        let estructurado = herramienta
+            .entrada()
+            .get("outputSchema")
+            .is_some()
+            .then(|| serde_json::json!({ "result": valor.clone() }));
+        Ok(Respuesta {
+            valor,
+            texto,
+            estructurado,
+        })
     }
 
     fn con_las_del_piloto(&mut self) {
