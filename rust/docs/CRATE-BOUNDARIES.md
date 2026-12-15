@@ -20,6 +20,7 @@ campus-cli ────────────────┴─► campus-ui  
 | `campus-protocol` | `campus-core`, `campus-auth`, `serde_json`, `rust_decimal`, `thiserror` | `rmcp`, `tokio` | las cuatro entradas de `tools/list`, el despacho y los mensajes de error del cable |
 | `campus-ui` | `serde_json` | todo lo demás | bloques y filas para pintar una respuesta; es la costura de la futura ventana |
 | `campus-cli` | los cuatro anteriores, `rmcp`, `tokio`, `serde_json` | — | el binario: adaptador `rmcp`, órdenes (`serve`, `manifest`, `call`, `doctor`) y el reloj inyectable |
+| `campus-writes` | `campus-core`, `campus-auth`, `serde_json`, `thiserror`, `sha2`, `getrandom` | `rmcp`, `tokio`, `campus-protocol` | modelo de confirmación, aprobación humana, idempotencia y las ocho herramientas del lote 1 de P2; **no** está conectado al servidor |
 
 ## Lo que cada frontera compra
 
@@ -34,7 +35,7 @@ campus-cli ────────────────┴─► campus-ui  
 
 ## `#![forbid(unsafe_code)]`
 
-Los cinco crates lo llevan en su raíz. No hay ninguna excepción, ningún `#[allow]` y ninguna
+Los seis crates lo llevan en su raíz. No hay ninguna excepción, ningún `#[allow]` y ninguna
 dependencia con código `unsafe` propio (`rmcp`, `tokio` y `serde` lo tienen internamente; eso es
 otra discusión y va en `SECURITY.md`).
 
@@ -57,7 +58,11 @@ La columna «oráculo» es el fichero de `core/src/campus_usc_core/` que se est�
 | `mcp_usc/server.py` (esquemas y despacho) | `campus-protocol` | `herramientas`, `despacho` | portado para cuatro herramientas |
 | `mcp_usc/server.py` (resto de herramientas) | `campus-protocol` | — | ver `PARITY-LEDGER.md` |
 | `mcp_usc/cli.py`, `diagnostics.py` | `campus-cli` | `ordenes` | parcial: `serve`, `manifest`, `call`, `doctor` |
-| `confirmations.py`, `contextual_actions.py`, `activity_actions.py` | `campus-writes` (nuevo) | — | **fase 3**: modelo de confirmación |
+| `confirmations.py` | `campus-writes` | `confirmacion`, `digesto` | portado, con digestos del oráculo |
+| `activity_actions.py` | `campus-writes` | `acciones::finalizacion` | portado: dos pares `preview_*`/escritura |
+| `contextual_actions.py` (eventos personales) | `campus-writes` | `acciones::calendario` | portado: dos pares `preview_*`/escritura |
+| `contextual_actions.py` (foros, Choice), `service.py` (mensajería) | `campus-writes` | — | pendiente: lote 2 |
+| `quizzes.py` y las `*_quiz` del oráculo | `campus-writes` | `acciones::cuestionarios` | **bloqueadas** por diseño, sin seguridad probada |
 | `calendar_ics.py` | `campus-core::calendar_ics` (nuevo) | — | fase 2: es generación de texto puro |
 | `class_timetables.py`, `study_plans.py`, módulo `horarios` | `campus-schedules` (nuevo) | — | fase 4: depende de la web pública |
 | `official_exams.py`, `exam_catalog.py`, `exam_calendar.py` | `campus-exams` (nuevo) | — | fase 4 |
