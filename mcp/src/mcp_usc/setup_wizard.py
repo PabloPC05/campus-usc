@@ -190,9 +190,10 @@ def save_profile(path: Path, *, degree_url: str, course_number: int | None = Non
     profile: dict[str, object] = {"degree_url": degree_url}
     if course_number is not None:
         profile["course_number"] = course_number
-    path.parent.mkdir(parents=True, exist_ok=True)
+    from campus_usc_core.private_file import write_private
+
     previous = path.read_text(encoding="utf-8") if path.exists() else None
-    path.write_text(json.dumps(profile, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    write_private(path, json.dumps(profile, indent=2, ensure_ascii=False) + "\n")
     try:
         load_academic_profile({"USC_ACADEMIC_PROFILE_FILE": str(path)})
     except AcademicProfileError:
