@@ -11,10 +11,16 @@ from __future__ import annotations
 import re
 import sys
 import time
-import unicodedata
 from collections.abc import Iterable
 from datetime import date, datetime
 from typing import Any
+
+from campus_usc_core.campus_text import (  # noqa: F401 - reexportado para las pantallas
+    CAMPUS_URL,
+    course_title,
+    fold,
+    is_campus_url,
+)
 
 from .style import (
     AMBER,
@@ -35,19 +41,6 @@ from .style import (
     truncate,
     width,
 )
-
-CAMPUS_URL = "https://cv.usc.es"
-
-
-def is_campus_url(value: str) -> bool:
-    """A Campus link, and only a Campus link: the one policy for anything read from the cache.
-
-    Screens print these links and a calendar exports them, so a cached URL must never smuggle
-    another host or scheme into what the user opens next.
-    """
-
-    return value.startswith((CAMPUS_URL + "/", "http://cv.usc.es/"))
-
 
 # Galician, as the Campus prints dates («martes, 17 de novembro»).
 WEEKDAYS = ("luns", "martes", "mércores", "xoves", "venres", "sábado", "domingo")
@@ -110,7 +103,6 @@ ACTIVITY = {
     "user": ("●", "administration"),
 }
 
-_COURSE_SUFFIX = re.compile(r"\s*\[(?:G\d{4}[0-9A-Z]{3}[A-Z]?|\d{4}/\d{4})\]", re.IGNORECASE)
 _CODE = re.compile(r"\[(G\d{4}[0-9A-Z]{3}[A-Z]?)\]", re.IGNORECASE)
 _STOPWORDS = frozenset(
     {
@@ -138,17 +130,6 @@ _ROMAN = frozenset({"i", "ii", "iii", "iv", "v", "vi"})
 
 
 # --- text helpers -------------------------------------------------------------------
-
-
-def fold(value: str) -> str:
-    decomposed = unicodedata.normalize("NFKD", value.casefold())
-    return "".join(char for char in decomposed if not unicodedata.combining(char))
-
-
-def course_title(name: str | None) -> str:
-    """«Redes [G4012224] [2026/2027]» → «Redes»."""
-
-    return _COURSE_SUFFIX.sub("", name or "").strip()
 
 
 def course_code(name: str | None) -> str | None:
@@ -199,15 +180,12 @@ def initials(fullname: str | None) -> str:
 
 
 def parse_moment(value: Any) -> datetime | None:
-    if not value:
-        return None
-    try:
-        moment = datetime.fromisoformat(str(value))
-    except ValueError:
-        return None
-    if moment.tzinfo is not None:
-        moment = moment.astimezone().replace(tzinfo=None)
-    return moment
+    # `calendar_ics` se importa aquí y no arriba: arrastra `domain` y con él BeautifulSoup, y una
+    # pantalla la importa el Tab. La conversión de la hora es la misma que la del calendario, así
+    # que se pide prestada en vez de tener una segunda copia.
+    from campus_usc_core.calendar_ics import moment
+
+    return moment(value)
 
 
 def long_day(day: date) -> str:

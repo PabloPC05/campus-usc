@@ -36,6 +36,16 @@ def _no_personal_profile(tmp_path_factory: pytest.TempPathFactory, monkeypatch) 
 
 
 @pytest.fixture(autouse=True)
+def _isolate_session_state(tmp_path_factory: pytest.TempPathFactory, monkeypatch) -> None:
+    """The session generation and the login wait are machine state: never the real ones."""
+
+    monkeypatch.setenv(
+        "USC_SESSION_STATE_FILE",
+        str(tmp_path_factory.mktemp("session") / "session-state.json"),
+    )
+
+
+@pytest.fixture(autouse=True)
 def _never_ask_a_real_safari(monkeypatch) -> None:
     """A developer's safari-use exporter must never see a test's request (it shows an alert)."""
 

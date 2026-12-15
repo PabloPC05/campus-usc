@@ -310,14 +310,21 @@ CalDAV ni se suscribe: es un fichero que importas tú.
 Un solo comando. En Mac o Linux, abre la app Terminal y pega:
 
 ```sh
-curl -LsSf https://raw.githubusercontent.com/PabloPC05/campus-usc/main/instalar.sh | sh
+curl -LsSf https://github.com/PabloPC05/campus-usc/releases/download/v0.11.0/instalar.sh | sh
 ```
 
 En Windows, abre PowerShell y pega:
 
 ```powershell
-powershell -ExecutionPolicy ByPass -c "irm https://raw.githubusercontent.com/PabloPC05/campus-usc/main/instalar.ps1 | iex"
+powershell -ExecutionPolicy ByPass -c "irm https://github.com/PabloPC05/campus-usc/releases/download/v0.11.0/instalar.ps1 | iex"
 ```
+
+Ese enlace es un **asset de la release de la versión**, no de `main`: el `.sh`/`.ps1` que se
+descarga viene fijado en el propio fichero a la etiqueta de la que lee su instalador y al sha256
+que ese instalador tiene que dar. Sustituye `0.11.0` por la versión que quieras instalar (o
+volver a instalar). Un enlace de `main` también existe, pero instala lo que la rama diga en ese
+momento y hay que pedirlo **a sabiendas**: `… | sh -s -- --desarrollo`. Qué se comprueba y qué no
+está en [DISTRIBUCION.md](DISTRIBUCION.md).
 
 El instalador mira tu ordenador (sistema, navegador, si hay pantalla) y te explica, antes de
 instalar nada, las tres partes y lo que cambia cada una:
@@ -336,8 +343,10 @@ programas de Python.
 A mano, sin menú, se instala una **versión publicada** con sus hashes: descarga los wheels de esa
 release (el CLI, el motor y, si quieres, el módulo) y pásalos con `--constraint` y `--find-links`;
 `campus modulos` imprime la línea exacta de la versión que tengas. Para volver a una versión
-anterior: `… | sh -s -- --version 0.10.0`. Cómo se empaqueta y qué garantiza cada hash está en
-[DISTRIBUCION.md](DISTRIBUCION.md).
+anterior, usa el instalador **de esa versión** (es el que viene fijado a sus hashes):
+`…/releases/download/v0.10.0/instalar.sh | sh`. Cómo se empaqueta, qué garantiza cada hash y qué
+no, está en [DISTRIBUCION.md](DISTRIBUCION.md).
+
 
 ### Poner al día el programa
 
@@ -409,9 +418,13 @@ Si usas Safari, ya tienes una sesión de Microsoft guardada («Mantener la sesi�
 Quien tenga instalado el exportador de cookies safari-use (un programa aparte, que no viene en
 este repositorio: tiene su permiso de Acceso total al disco y una lista de dominios que solo
 puede ampliar un administrador) puede dejar que `campus` la use en lugar de abrir una ventana.
-Es opcional y solo actúa si el exportador está en marcha (su socket es
-`~/Library/Application Support/safari-use/exporter.sock`). Cuando la sesión del Campus ha caducado
-y la ventana recordada no basta, `campus` hace esto, en este orden:
+
+**Hay que pedirlo.** `campus` no lee las cookies de tu navegador personal por su cuenta: se lo
+dices tú con `campus entrar --safari` (una vez) o con `CAMPUS_SESION_SAFARI=1` (siempre), y hace
+falta además que el exportador esté en marcha (su socket es
+`~/Library/Application Support/safari-use/exporter.sock`). Sin una de esas dos cosas no se pide
+nada, ni siquiera se comprueba si el exportador existe. Cuando la sesión del Campus ha caducado,
+la ventana recordada no basta y lo has pedido, `campus` hace esto, en este orden:
 
 1. dice «Pidiendo tu sesión de Microsoft a Safari: pulsa Permitir en el aviso…». El exportador
    te enseña su propio aviso, **«Permitir / Denegar»**, cada vez, con el programa que pide y
@@ -425,14 +438,54 @@ y la ventana recordada no basta, `campus` hace esto, en este orden:
 Si el exportador no está, dices «Denegar», Safari no tiene sesión, Microsoft aún pide algo (otra
 verificación del móvil) o falta el WebKit de Playwright, `campus` te lo dice en una línea y sigue
 con la ventana de siempre. No se intenta nunca en segundo plano (el aviso sería una sorpresa), y
-`CAMPUS_SIN_SAFARI=1` lo apaga del todo. Necesita el navegador incluido (`campus-usc[navegador]`,
-y `python -m playwright install webkit` si falta su WebKit).
+`CAMPUS_SIN_SAFARI=1` lo apaga del todo, incluso si lo habías pedido con `CAMPUS_SESION_SAFARI=1`.
+Necesita el navegador incluido (`campus-usc[navegador]`, y `python -m playwright install webkit`
+si falta su WebKit). Lo mismo sirve en el servidor MCP: `mcp-usc login --safari`.
 
 ¿Por qué una ventana y no un enlace, como en otras apps? En Moodle eso es el inicio de sesión de
 la app móvil, y la USC lo tiene desactivado (`enablemobilewebservice = 0`). Además, la cookie del
 Campus es `HttpOnly`: ninguna página puede pasársela a la terminal. Si prefieres tu propio
 navegador, `campus entrar pegar` te abre el Campus, te dice dónde copiar la cookie
 `MoodleSession` y te la pide sin que se vea; la comprueba antes de guardarla.
+
+### Una sola forma de entrar (para quien construya encima)
+
+El orden de los intentos no está en el CLI ni en el servidor MCP: está una vez, en
+`campus_usc_core.auth_flow`. `campus entrar`, `mcp-usc login`, el asistente `mcp-usc setup` y
+cualquier interfaz gráfica futura llaman a la misma función, así que no hay dos listas de pasos
+que se puedan desincronizar:
+
+- `capabilities()` responde qué puede hacer este ordenador **sin abrir nada y sin una sola
+  petición**: si hay navegador para la ventana (`window`), si hay pantalla (`screen`), si el
+  exportador de Safari está en marcha y si está permitido, si el perfil recuerda la cuenta
+  (`profile_remembers`), dónde está la sesión guardada (`session.credential`: `keyring`,
+  `private_file`, `environment` o `none`) y en qué generación va. Con eso una interfaz decide qué
+  botón enseñar y qué explicar, en vez de adivinar.
+- `log_in(options)` recorre los pasos y devuelve un `LoginResult` sin secretos y listo para JSON:
+  `method` (`browser_window`, `silent_renewal`, `safari_session`, `moodle_http_session`),
+  `user_id`/`user_name`/`site_name` con `identity_known` (la identidad se pide una vez y su fallo
+  no tumba el login), `generation` y `credential`.
+- `LoginOptions` es lo que la interfaz permite: `interactive` (¿hay alguien delante?),
+  `minutes` (vida de la ventana), `headless` (sin ventana, solo si se pide: así no hay MFA),
+  `safari` (opt-in explícito), `cancel` (un `Event.is_set`: el botón «Cancelar») y `on_event`
+  (los tres momentos que merece la pena contar: `renewing`, `safari`, `safari_failed`, `window`).
+- Los fallos son dos excepciones con `code` estable y sin secretos: `LoginUnavailable`
+  (`no_browser`, `no_screen`, `needs_person`, `timed_out`, `window_failed`, `safari_*`) y
+  `LoginCancelled`. Ni una contraseña, ni una cookie, ni un `sesskey` salen de ahí.
+- `renew()` es solo el paso silencioso (lo único que puede hacer el refresco en segundo plano),
+  `import_cookie()` valida y guarda una sesión pegada con la misma forma de resultado, y `log_out()`
+  cierra aquí y en el Campus y olvida el perfil aislado.
+
+El contrato está en el docstring de `core/src/campus_usc_core/auth_flow.py`, que es la fuente de
+verdad para el instalador gráfico (fase 4).
+
+### Lo que no se hace, ni aquí ni desde arriba
+
+No se piden credenciales a la aplicación: la contraseña y el MFA se escriben en la página oficial
+de Microsoft, dentro de una ventana con perfil propio (`USC_BROWSER_PROFILE`), y ni el CLI ni el
+motor los ven. No se extraen cookies de un navegador personal salvo el opt-in de Safari descrito
+arriba, que además pregunta cada vez. No se envían cookies ni sesiones a ningún servidor:
+`campus salir` borra la copia local y, si se pide, cierra la sesión en el Campus.
 
 ## Velocidad
 

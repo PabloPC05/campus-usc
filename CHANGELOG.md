@@ -6,6 +6,59 @@ Primera versión, separada de mcp-usc en su propio repositorio. Las cuatro pieza
 (`campus-usc-core`), el servidor MCP (`mcp-usc`) y el módulo de horarios— comparten esta versión:
 se publican juntas y se piden entre sí con `==0.11.0`.
 
+### Autenticación única: una escalera y un contrato (fase 2 de la hoja de ruta)
+
+- **El orden de los intentos está una vez.** Vivía en `src/campus_usc/auth.py`, así que el
+  servidor MCP tenía su propia versión (abría la ventana sin intentar antes la renovación
+  silenciosa) y el asistente otra. Ahora está en `campus_usc_core.auth_flow` y lo usan
+  `campus entrar`, `mcp-usc login`, `mcp-usc setup` y cualquier interfaz futura: no hay dos
+  listas de pasos que se puedan desincronizar.
+- **Contrato explícito para una interfaz gráfica.** `capabilities()` dice qué puede hacer este
+  ordenador sin abrir nada y sin una petición (ventana, pantalla, exportador de Safari, perfil
+  recordado, dónde está la sesión y su generación); `log_in(options)` devuelve un `LoginResult`
+  sin secretos y listo para JSON; los fallos son `LoginUnavailable` y `LoginCancelled`, con un
+  `code` estable (`no_browser`, `no_screen`, `needs_person`, `timed_out`, `window_failed`,
+  `safari_*`, `cancelled`). Está documentado en el README y en el docstring del módulo.
+- **Cancelar de verdad.** `LoginOptions.cancel` (un `Event.is_set`) se mira entre pasos y dentro
+  de los bucles de la ventana y del navegador propio, así que un botón «Cancelar» deja de esperar
+  sin agotar el tiempo máximo. Cancelar no es un error y no guarda nada.
+- **Sin ventana solo si se pide.** `headless` es una opción explícita del llamante, nunca una
+  decisión silenciosa: sin ventana no hay forma de escribir la contraseña ni aceptar el MFA.
+- **Identidad y generación en el resultado.** Tras entrar se pregunta una vez quién eres
+  (`identity_known` dice si se sabe); que esa petición falle no convierte un login bueno en uno
+  fallido. La generación de sesión viaja en el resultado, y el «espera diez minutos antes de
+  reintentar en silencio» pasa a vivir junto a ella (estado de la máquina, sin secretos), no en la
+  caché del CLI.
+- **Las cookies de tu navegador personal, solo si lo pides.** Antes se consultaba el exportador de
+  Safari siempre que estuviera en marcha; ahora hace falta `campus entrar --safari`,
+  `mcp-usc login --safari` o `CAMPUS_SESION_SAFARI=1`, y `CAMPUS_SIN_SAFARI=1` sigue apagándolo
+  todo. Sin opt-in no se comprueba siquiera si el exportador existe.
+- **`mcp-usc logout`.** Cierra la sesión en el Campus (no solo la copia local, que es lo que hacía
+  `forget-session`), olvida el perfil aislado de la ventana y dice en qué almacén estaba
+  (`keyring`, `private_file`, `environment`). `status` añade ese dato y la generación.
+- **Arreglado en el camino.** El navegador propio (`system_browser`) consultaba
+  `websockets.exceptions` sin importarlo: en websockets 15 cualquier fallo del navegador se
+  convertía en `AttributeError` en vez de en su mensaje. Y `CAMPUS_NO_LOGIN=1` ahora también
+  impide que `campus entrar` abra nada, no solo el refresco automático de datos.
+### Revisión de seguridad del MCP remoto (arnés sintético)
+
+- **Un arnés que ejecuta el servidor real con dos alumnos inventados.** `mcp/tests/seguridad/`
+  monta un proveedor Moodle sintético (REST y `pluginfile.php`, dos cuentas, revocación,
+  registro de peticiones) sobre un `MockTransport` que rechaza cualquier host que no sea el
+  Campus configurado, y llama a las herramientas por JSON-RPC contra `mcp_usc.http_app`, sin
+  reimplementar el motor. 74 pruebas cubren multiusuario, autorización, cachés, inyección de
+  instrucciones en material académico, confirmaciones, revocación, replay, adjuntos, límites y
+  protección de datos.
+- **Modelo de amenazas y criterios de bloqueo escritos.** `docs/SEGURIDAD-MCP-REMOTO.md` fija
+  qué se protege, las fronteras de confianza, 19 amenazas con su control y su prueba, las
+  concesiones aceptadas y doce criterios que bloquean la publicación de un endpoint remoto.
+- **Informe por PR de #13 y #16–#21.** `docs/REVISION-PR-13-16-21.md` recoge gravedad y
+  reproducción: el prototipo remoto publica toda la superficie de lectura con una sesión por
+  cuenta en el servidor (alto, de diseño), ni el endpoint ni el prototipo limitan peticiones
+  sin token (medio), y la web publica una instalación `curl … | sh` desde `main` (medio).
+- **Nada de certificar sin pruebas integradas.** El arnés no sustituye a una revisión externa:
+  no hay Campus real, ni MFA, ni Vercel/Workers en estas pruebas, y el documento lo dice.
+
 ### Corregido tras la auditoría (seguridad, compatibilidad y velocidad)
 
 - **La caché es de una cuenta, no del ordenador.** Cada respuesta se guarda bajo el
@@ -97,6 +150,18 @@ se publican juntas y se piden entre sí con `==0.11.0`.
   etiqueta no existe o si, habiendo ya una `v*` publicada, alguna sigue apuntando a una rama).
   `.github/workflows/publicar.yml` construye y publica solo al empujar una etiqueta; no se ha
   publicado ninguna todavía, y `main` no se ha tocado.
+- **El instalador va fijado, y el canal de desarrollo se pide.** `instalar.sh` e `instalar.ps1` se
+  descargaban de `main` y de ahí bajaban `instalar.py`: los wheels se verificaban, pero la pieza
+  que los verifica era la única que nadie miraba. Ahora la release **publica su instalador**
+  (`instalar.py` y las dos plantillas) y la plantilla viene rellena con la etiqueta de la que lee y
+  el sha256 que el `instalar.py` tiene que dar, comprobado antes de ejecutar una sola línea suya.
+  Se elimina el fallback implícito: que no haya versión publicada, o que la API no conteste, ya no
+  significa «instala `main`», sino un error que dice cómo pedirlo con `--desarrollo` (la misma
+  regla que ya aplicaba `campus upgrade`). `ci/dependencias_internas.py` vigila los tres ficheros
+  y `ci/distribucion.py verificar` no da por buena una release con el instalador sin fijar. Los
+  límites de confianza —qué prueba un hash, qué probaría un atestado y qué una firma— están en
+  `DISTRIBUCION.md`.
+
 
 ### Integración de la fase 1 de la hoja de ruta (#13)
 
@@ -142,6 +207,44 @@ se publican juntas y se piden entre sí con `==0.11.0`.
   diseño que hay hoy. Los prototipos remotos no entran hasta la auditoría independiente, y los
   borradores de paridad MCP y autenticación única siguen fuera: les falta rebase, CI verde y
   revisión.
+
+### Paridad del servidor MCP: búsqueda, cambios, simular y calendario
+
+Lo que el CLI ya sabía hacer, desde el asistente, sin una línea de scraping nuevo ni envolver la
+CLI: la lógica compartida se movió al motor y ahora la usan las dos superficies.
+
+- **El motor gana cuatro piezas y las dos caras las comparten.** `campus_usc_core.text_search`
+  (el corpus de la búsqueda: secciones, actividades, descripciones y archivos, con su puntuación y
+  sus enlaces solo del Campus), `campus_usc_core.campus_changes` (qué se guarda en una instantánea
+  y cómo se compara: ids de Moodle, las fuentes que respondieron y las que fallaron, y nada
+  inventado), y los antiguos
+  `ics.py` y `simulacion.py` del CLI, que se mudan a `calendar_ics` y `grade_simulation`. El CLI
+  los importa de ahí (`campus buscar`, `campus cambios`, `campus calendario --ics` y
+  `campus notas --simular` responden igual, con las mismas pruebas) y el servidor MCP deja de
+  necesitar su propia copia.
+- **Seis herramientas nuevas en `mcp-usc`**, de 94 a 100: `search_campus_content`,
+  `list_campus_changes`, `preview_save_campus_snapshot` + `save_campus_snapshot`,
+  `simulate_grade` y `export_calendar_ics`. Cuatro son de solo lectura; la de guardar la
+  instantánea es la única escritura nueva, es local, no toca el Campus y exige token de un solo
+  uso. Su anotación es `destructiveHint: false` (no destruye nada: escribe en tu ordenador), y el
+  inventario la cuenta aparte (`local_writes`).
+- **La búsqueda del asistente respeta los mismos límites y dice lo que falta.** 1–50 resultados
+  con `offset`, 40 asignaturas y 500 módulos por asignatura; devuelve el fragmento, el tipo, el
+  `module_id` y el enlace del Campus de cada coincidencia, y `truncado`, `parcial` y `problemas`
+  cuando no pudo leerlo todo. No abre páginas (lee `core_course_get_contents`, que no deja
+  rastro) y no lee el texto de los PDF: eso sigue siendo descargar.
+- **El historial de cambios es de una cuenta, también en el servidor.** Un archivo por cuenta
+  (`u123.json`, 0600, carpeta 0700) en la caché del motor, con la cuenta repetida dentro del
+  propio archivo: si no coincide, se lee como vacío. Sin identidad comprobada no se lee ni se
+  escribe nada, y la instantánea no se guarda si la cuenta cambió entre la vista previa y la
+  confirmación. Es independiente del historial del CLI a propósito: dos procesos con dos ciclos de
+  vida no deben compartir un archivo que uno puede vaciar.
+- **El calendario sale en texto, no en un fichero.** `export_calendar_ics` devuelve el `.ics` en
+  la respuesta y ninguna ruta local; incluye entregas y cuestionarios, y dice que no lleva clases
+  ni exámenes oficiales (eso necesita el módulo de horarios y la web de la USC).
+- **La media ponderada del asistente no lee el Campus.** `simulate_grade` recibe las partes con sus
+  pesos, notas y mínimos, y devuelve el mismo `to_dict()` que el CLI con sus `supuestos`,
+  `fuentes` y `limites`. Si los pesos no suman 100 se para y lo explica; nunca dice «aprobado».
 
 ### Novedades
 

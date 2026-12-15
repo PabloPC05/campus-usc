@@ -26,8 +26,12 @@ ROOT = Path(__file__).resolve().parent.parent
 def _construir(carpeta: Path) -> dict[str, str]:
     """The whole release as it would be published: files, manifest, notes and checksums."""
 
+    version = distribucion.version_unica(ROOT)
     distribucion.construir(ROOT, carpeta, distribucion.EPOCH_POR_DEFECTO)
-    manifiesto = distribucion.manifiesto(ROOT, carpeta, ref="v0.0.0", commit="0" * 40)
+    # El instalador fijado también cuenta: si dos builds del mismo commit dieran un `instalar.sh`
+    # distinto, el sha256 que se publica no diría qué se ejecuta al instalar.
+    distribucion.escribir_bootstrap(ROOT, carpeta, f"v{version}")
+    manifiesto = distribucion.manifiesto(ROOT, carpeta, ref=f"v{version}", commit="0" * 40)
     distribucion.escribir_manifiesto(manifiesto, carpeta)
     distribucion.escribir_notas(manifiesto, carpeta)
     distribucion.escribir_checksums(carpeta)

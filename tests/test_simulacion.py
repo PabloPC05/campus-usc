@@ -9,9 +9,8 @@ import json
 from decimal import Decimal
 
 import pytest
-
-from campus_usc import simulacion
-from campus_usc.simulacion import Parte, SimulacionError
+from campus_usc_core import grade_simulation as simulacion
+from campus_usc_core.grade_simulation import Parte, SimulacionError
 
 D = Decimal
 

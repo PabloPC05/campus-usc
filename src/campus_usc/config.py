@@ -40,11 +40,18 @@ def get(name: str, default: Any = None) -> Any:
 
 
 def set_value(name: str, value: Any) -> None:
+    """Remember one preference, readable only by its owner and never half-written.
+
+    ``json.dumps`` of the whole file would leave a truncated ``campus.json`` if the process died
+    mid-write, and the default umask would leave it readable by anyone on the machine: both are
+    fixed by :func:`campus_usc_core.private_file.write_private`.
+    """
+
+    from campus_usc_core.private_file import write_private
+
     data = load()
     if value is None:
         data.pop(name, None)
     else:
         data[name] = value
-    path = config_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    write_private(config_path(), json.dumps(data, ensure_ascii=False, indent=2) + "\n")

@@ -178,7 +178,7 @@ def _login_window(args: argparse.Namespace) -> int:
 
     if not auth.available():
         return fail(auth.no_browser())
-    return 0 if auth.ensure(interactive=True, minutes=args.minutos) else 1
+    return 0 if auth.ensure(interactive=True, minutes=args.minutos, safari=args.safari) else 1
 
 
 def _login_paste(args: argparse.Namespace) -> int:
@@ -274,8 +274,6 @@ def _salir(args: argparse.Namespace) -> int:
     """Close the session: on the Campus itself, and everything remembered on this computer."""
 
     import asyncio
-    import shutil
-    from pathlib import Path
 
     from . import store
     from .style import AMBER, GREEN, bold, muted, paint
@@ -288,21 +286,20 @@ def _salir(args: argparse.Namespace) -> int:
     out([navbar(["Saír"]), ""])
     settings = _new_settings()
     lines: list[str] = []
-    if args.solo_aqui:
-        from campus_usc_core.session_auth import forget_session_cookie
+    # The same closing the MCP server and the graphical installer do: here, and (unless
+    # --solo-aqui) on the Campus itself, which stops that session working anywhere else.
+    from campus_usc_core.auth_flow import log_out
 
-        try:
-            forget_session_cookie()
-        except Exception as exc:  # noqa: BLE001 - shown to the person
-            return fail(f"No pude borrar la sesión de este ordenador: {exc}")
+    try:
+        result = asyncio.run(
+            log_out(settings, remote=not args.solo_aqui, forget_browser_profile=True)
+        )
+    except Exception as exc:  # noqa: BLE001 - shown to the person
+        advise = "olvidar la sesión" if args.solo_aqui else "cerrar la sesión"
+        return fail(f"No pude {advise}: {exc}")
+    if args.solo_aqui:
         lines.append(done("Sesión olvidada en este ordenador (en el Campus sigue abierta)."))
     else:
-        from campus_usc_core.session_auth import end_campus_session
-
-        try:
-            result = asyncio.run(end_campus_session(settings))
-        except Exception as exc:  # noqa: BLE001
-            return fail(f"No pude cerrar la sesión: {exc}")
         remote = result.get("remote_logout")
         if remote is True:
             lines.append(
@@ -323,9 +320,7 @@ def _salir(args: argparse.Namespace) -> int:
                 + paint("!", AMBER, bold=True)
                 + " Sigue definida USC_MOODLE_SESSION en tu entorno: bórrala tú."
             )
-    profile = Path(settings.browser_profile_dir)
-    if profile.exists():
-        shutil.rmtree(profile, ignore_errors=True)
+    if result.get("browser_profile_forgotten"):
         lines.append(done("La ventana de entrar ya no recuerda tu cuenta de Microsoft."))
     # The cache belongs to the account that just left: forget it as well, so the next
     # person to log in on this computer starts with nothing of the previous one.
@@ -361,6 +356,12 @@ def _configure_login(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--pegar", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument(
         "--minutos", type=int, default=15, help="Tiempo para completar el login (15)"
+    )
+    parser.add_argument(
+        "--safari",
+        action="store_true",
+        help="Permite usar la sesión de Microsoft de tu Safari (solo en un Mac, y porque "
+        "lo pides tú: nunca se hace por defecto)",
     )
 
 
@@ -445,8 +446,16 @@ def _modulos(args: argparse.Namespace) -> int:
         lines.append(muted(f"    {verb}:") + f" {modulos.install_command(wanted)}")
         lines.append("")
     lines.append(muted("  O vuelve a ejecutar el instalador, que te explica cada parte:"))
-    installer = "https://raw.githubusercontent.com/PabloPC05/campus-usc/main/instalar.sh"
+    from . import __version__
+
+    # El instalador de la versión que tienes, no el de `main`: el de la release viene fijado a su
+    # etiqueta y al sha256 del `instalar.py` que ejecuta. Una rama se mueve; un asset de una
+    # release, no.
+    installer = (
+        f"https://github.com/PabloPC05/campus-usc/releases/download/v{__version__}/instalar.sh"
+    )
     lines.append(f"    curl -LsSf {installer} | sh")
+
     out(lines)
     return 0
 

@@ -557,8 +557,16 @@ def test_a_tab_never_imports_the_engine_or_the_browser() -> None:
     code = (
         "import sys; from campus_usc import completion;"
         "completion.candidates('campus entregas --');"
-        "heavy = [name for name in ('httpx', 'playwright', 'campus_usc_core.campus',"
-        " 'campus_usc_core.service', 'campus_usc_core.session_auth') if name in sys.modules];"
+        # `asyncio` is listed on purpose: on Windows it imports `_overlapped`, which needs
+        # the system provider and dies in a stripped environment. It took a Windows-only CI
+        # failure to notice; with it here, the mistake fails on every OS.
+        # `bs4` y `soupsieve` también, y por el mismo motivo medido en macOS: el motor los
+        # arrastra en cuanto una pantalla importa `calendar_ics` o `campus_text` arriba del
+        # módulo, y el Tab costaba 10-15 ms más (40 → 55) sin que ninguna suite se quejara.
+        "heavy = [name for name in ('asyncio', '_overlapped', 'httpx', 'playwright', 'bs4',"
+        " 'soupsieve', 'campus_usc_core.campus', 'campus_usc_core.service',"
+        " 'campus_usc_core.session_auth', 'campus_usc_core.calendar_ics',"
+        " 'campus_usc_core.domain') if name in sys.modules];"
         "print(heavy)"
     )
     checked = subprocess.run(  # noqa: S603 - our own interpreter, our own code

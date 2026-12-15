@@ -159,15 +159,23 @@ def account_dir() -> Path | None:
 
 
 def operation() -> Operation | None:
-    """Freeze whose answers may be stored from now on, or None when nobody is known."""
+    """Freeze whose answers may be stored from now on, or None when nobody is known.
 
-    scope = current_scope()
+    **One** read of the identity record, and one only: the folder, the credential digest and
+    the counter have to describe the same moment. Taking the scope from :func:`current_scope`
+    and the rest from a second read leaves an operation half in one account and half in
+    another, and a check-then-write built on it can be satisfied by the wrong account.
+    """
+
     record = identity()
-    if scope is None or record is None:
+    if record is None:
         return None
+    credentials = str(record.get("credentials", ""))
+    if credentials != _credential_fingerprint():
+        return None  # the credential was swapped behind us: the folder is not ours
     return Operation(
-        scope=scope,
-        credentials=str(record.get("credentials", "")),
+        scope=str(record["scope"]),
+        credentials=credentials,
         epoch=int(record.get("epoch") or 0),
         session=session_state.generation(),
     )
@@ -242,23 +250,6 @@ def _write_state(values: dict[str, Any]) -> bool:
     return True
 
 
-def read_state(name: str, default: Any = None) -> Any:
-    """Machine state (not private Campus data): the last failed login, counters…"""
-
-    return _read_state().get(name, default)
-
-
-def write_state(name: str, value: Any) -> bool:
-    """Store machine state; False when it could not be written."""
-
-    values = _read_state()
-    if value is None:
-        values.pop(name, None)
-    else:
-        values[name] = value
-    return _write_state(values)
-
-
 def _bump_identity_epoch() -> int:
     """A monotone counter, kept outside the account folder so logging out keeps counting."""
 
@@ -331,6 +322,24 @@ def read(key: str) -> tuple[Any, float] | None:
     folder = account_dir()
     if folder is None:
         return None
+    return _read_in(folder, key)
+
+
+def read_for(operation: Operation | None, key: str) -> tuple[Any, float] | None:
+    """``read``, for the account an operation was frozen for; None without an operation.
+
+    Whoever freezes the operation *before* reading and writing has to read with the same
+    decision it will later write with. Reading with :func:`read` —the account in use *now*—
+    and writing for the account frozen a moment earlier is how one student's history ends up
+    appended to the next one's.
+    """
+
+    if operation is None:
+        return None
+    return _read_in(cache_dir() / operation.scope, key)
+
+
+def _read_in(folder: Path, key: str) -> tuple[Any, float] | None:
     try:
         raw = _path_in(folder, key).read_bytes()
         entry = json.loads(raw)
