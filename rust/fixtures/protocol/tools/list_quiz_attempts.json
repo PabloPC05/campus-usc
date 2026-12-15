@@ -1,0 +1,52 @@
+{
+  "name": "list_quiz_attempts",
+  "description": "Lista los intentos propios de un cuestionario sin modificar su estado.",
+  "inputSchema": {
+    "properties": {
+      "quiz_id": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Quiz Id"
+      },
+      "status": {
+        "default": "all",
+        "title": "Status",
+        "type": "string"
+      },
+      "include_previews": {
+        "default": false,
+        "title": "Include Previews",
+        "type": "boolean"
+      },
+      "course_module_id": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Course Module Id"
+      }
+    },
+    "required": [
+      "quiz_id"
+    ],
+    "title": "list_quiz_attemptsArguments",
+    "type": "object"
+  },
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": true
+  }
+}

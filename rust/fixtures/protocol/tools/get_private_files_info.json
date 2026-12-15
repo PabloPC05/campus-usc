@@ -1,0 +1,15 @@
+{
+  "name": "get_private_files_info",
+  "description": "Consulta cuotas y recuentos de archivos privados; no crea borradores ni descarga nada.",
+  "inputSchema": {
+    "properties": {},
+    "title": "get_private_files_infoArguments",
+    "type": "object"
+  },
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": true
+  }
+}

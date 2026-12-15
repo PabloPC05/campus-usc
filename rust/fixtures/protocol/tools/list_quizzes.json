@@ -1,0 +1,31 @@
+{
+  "name": "list_quizzes",
+  "description": "Lista cuestionarios visibles, fechas, límites y configuración; no inicia intentos.",
+  "inputSchema": {
+    "properties": {
+      "course_ids": {
+        "anyOf": [
+          {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Course Ids"
+      }
+    },
+    "title": "list_quizzesArguments",
+    "type": "object"
+  },
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": true
+  }
+}

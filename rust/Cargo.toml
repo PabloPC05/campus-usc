@@ -28,7 +28,17 @@ rust_decimal = { version = "=1.43.0", default-features = false, features = ["ser
 unicode-normalization = { version = "=0.1.26", default-features = false }
 caseless = "=0.2.2"
 tokio = { version = "=1.54.2", features = ["rt", "macros", "io-std", "io-util", "sync", "time"] }
+# Fase 2: el único cliente HTTP del workspace. `default-features = false` quita native-tls, que
+# arrastra OpenSSL del sistema; `rustls-tls-webpki-roots` trae las raíces de confianza dentro del
+# binario, así que macOS, Windows y Linux validan los mismos certificados sin depender del
+# almacén del sistema. Sin `json` (se parsea con `serde_json`) y sin `gzip`/`brotli` (nada
+# comprime las respuestas del Campus y cada capa es un decodificador más que auditar).
 rmcp = { version = "=3.14.0", default-features = false, features = ["server", "transport-io"] }
+# `rustls-tls-webpki-roots` es lo único que se pide: TLS con las raíces dentro del binario y sin
+# OpenSSL del sistema. El motor de Moodle manda los argumentos como formulario con notación de
+# corchetes (`options[0][name]`), y `.form()` viene sin feature en esta versión. Sin `json`: la
+# respuesta se parsea con `serde_json`, que ya está; sin `gzip` ni `http2`: el Campus no los usa.
+reqwest = { version = "=0.12.28", default-features = false, features = ["rustls-tls-webpki-roots"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

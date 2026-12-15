@@ -1,0 +1,53 @@
+{
+  "name": "list_calendar_events",
+  "description": "Lee todos los eventos visibles de un intervalo, no solo acciones del Timeline.",
+  "inputSchema": {
+    "properties": {
+      "start": {
+        "title": "Start",
+        "type": "integer"
+      },
+      "end": {
+        "title": "End",
+        "type": "integer"
+      },
+      "course_ids": {
+        "anyOf": [
+          {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Course Ids"
+      },
+      "include_user_events": {
+        "default": true,
+        "title": "Include User Events",
+        "type": "boolean"
+      },
+      "include_site_events": {
+        "default": true,
+        "title": "Include Site Events",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "start",
+      "end"
+    ],
+    "title": "list_calendar_eventsArguments",
+    "type": "object"
+  },
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": true
+  }
+}

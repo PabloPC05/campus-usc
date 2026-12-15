@@ -35,6 +35,9 @@ pub enum ServicioError {
     /// El payload llegó, pero no se pudo normalizar.
     #[error("{0}")]
     Dominio(String),
+    /// La cuenta o el motor no permiten esa operación; el texto es el del oráculo.
+    #[error("{0}")]
+    NoDisponible(String),
 }
 
 impl ServicioError {

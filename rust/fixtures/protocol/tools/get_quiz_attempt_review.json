@@ -1,0 +1,28 @@
+{
+  "name": "get_quiz_attempt_review",
+  "description": "Lee la revisión permitida de un intento finalizado sin registrar una visita.",
+  "inputSchema": {
+    "properties": {
+      "attempt_id": {
+        "title": "Attempt Id",
+        "type": "integer"
+      },
+      "page": {
+        "default": -1,
+        "title": "Page",
+        "type": "integer"
+      }
+    },
+    "required": [
+      "attempt_id"
+    ],
+    "title": "get_quiz_attempt_reviewArguments",
+    "type": "object"
+  },
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": true
+  }
+}

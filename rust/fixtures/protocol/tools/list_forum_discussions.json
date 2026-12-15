@@ -1,0 +1,33 @@
+{
+  "name": "list_forum_discussions",
+  "description": "Lista discusiones de cualquier foro visible, no solo los anuncios.",
+  "inputSchema": {
+    "properties": {
+      "forum_id": {
+        "title": "Forum Id",
+        "type": "integer"
+      },
+      "page": {
+        "default": 0,
+        "title": "Page",
+        "type": "integer"
+      },
+      "per_page": {
+        "default": 20,
+        "title": "Per Page",
+        "type": "integer"
+      }
+    },
+    "required": [
+      "forum_id"
+    ],
+    "title": "list_forum_discussionsArguments",
+    "type": "object"
+  },
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": true
+  }
+}

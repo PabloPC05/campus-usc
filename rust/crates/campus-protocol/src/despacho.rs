@@ -71,6 +71,11 @@ impl ErrorInvocacion {
 /// `ahora` es la marca de tiempo UTC en segundos: entra como argumento para que el
 /// comportamiento sea reproducible y no dependa del reloj de la máquina al probarlo.
 ///
+/// El despacho sale del registro ([`crate::registro::Registro`]), no de un `match` aquí: así las
+/// herramientas de escritura, la interfaz y los módulos externos pueden añadir las suyas sin
+/// tocar este fichero. Las cuatro del piloto siguen implementadas más abajo, con su lógica y sus
+/// pruebas intactas.
+///
 /// # Errors
 ///
 /// [`ErrorInvocacion::Desconocida`] si el nombre no está implementado,
@@ -80,26 +85,29 @@ pub fn invocar(
     transporte: &dyn TransporteCampus,
     ahora: i64,
 ) -> Result<Respuesta, ErrorInvocacion> {
-    let valor = match pedido.nombre {
-        "simulate_grade" => simulate_grade(pedido.argumentos),
-        "list_courses" => list_courses(pedido.argumentos, transporte),
-        "list_pending_work" => list_pending_work(pedido.argumentos, transporte, ahora),
-        "get_my_grades" => get_my_grades(pedido.argumentos, transporte),
-        otro => {
-            return Err(ErrorInvocacion::Desconocida {
-                nombre: otro.to_owned(),
-            });
-        }
+    static REGISTRO: std::sync::LazyLock<crate::registro::Registro> =
+        std::sync::LazyLock::new(crate::registro::Registro::del_piloto);
+    let contexto = crate::registro::Contexto { transporte, ahora };
+    REGISTRO.invocar(pedido, &contexto)
+}
+
+/// La lógica de una de las cuatro herramientas del piloto, para el registro.
+///
+/// Se queda aquí, y no en el registro, porque es dominio de estas cuatro: el registro solo
+/// envuelve. Si una herramienta deja de ser del piloto, se mueve con sus pruebas.
+pub(crate) fn ejecutar_del_piloto(
+    nombre: &str,
+    argumentos: &Value,
+    transporte: &dyn TransporteCampus,
+    ahora: i64,
+) -> Result<Value, String> {
+    match nombre {
+        "simulate_grade" => simulate_grade(argumentos),
+        "list_courses" => list_courses(argumentos, transporte),
+        "list_pending_work" => list_pending_work(argumentos, transporte, ahora),
+        "get_my_grades" => get_my_grades(argumentos, transporte),
+        otro => Err(format!("Unknown tool: {otro}")),
     }
-    .map_err(|mensaje| ErrorInvocacion::Fallo {
-        nombre: pedido.nombre.to_owned(),
-        mensaje,
-    })?;
-    let texto = serde_json::to_string_pretty(&valor).map_err(|error| ErrorInvocacion::Fallo {
-        nombre: pedido.nombre.to_owned(),
-        mensaje: error.to_string(),
-    })?;
-    Ok(Respuesta { valor, texto })
 }
 
 fn simulate_grade(argumentos: &Value) -> Result<Value, String> {
