@@ -6,10 +6,25 @@ from pathlib import PurePosixPath
 from typing import Any
 from xml.etree import ElementTree
 
-from pypdf import PdfReader
-from pypdf.errors import PdfReadError
-
 from .security import html_to_text
+
+# pypdf entra en el proceso sólo cuando hay un PDF que leer, no al arrancar: arrastra
+# `cryptography` (su backend Rust) y eso son ~13 MB de RSS y medio segundo de import para
+# una herramienta que casi nunca se llama al principio. `_PDF_ERRORS` queda vacío hasta
+# entonces, y el `except` de abajo lo despliega con `*` cuando ya está cargado.
+_PDF_ERRORS: tuple[type[Exception], ...] = ()
+
+
+def _pdf_reader() -> Any:
+    """La clase `PdfReader`, importando pypdf la primera vez que se pide."""
+
+    global _PDF_ERRORS
+    from pypdf import PdfReader
+    from pypdf.errors import PdfReadError
+
+    _PDF_ERRORS = (PdfReadError,)
+    return PdfReader
+
 
 _OOXML_EXTENSIONS = {".docx", ".pptx", ".xlsx"}
 _TEXT_EXTENSIONS = {
@@ -39,7 +54,7 @@ def _decode_text(content: bytes) -> str:
 
 
 def _pdf_text(content: bytes, max_pages: int) -> tuple[str, int]:
-    reader = PdfReader(io.BytesIO(content))
+    reader = _pdf_reader()(io.BytesIO(content))
     pages = min(len(reader.pages), max_pages)
     text = "\n".join((reader.pages[index].extract_text() or "") for index in range(pages))
     return text, pages
@@ -105,7 +120,7 @@ def extract_resource_text(
                 "reason": "Formato binario no compatible con extracción de texto",
                 "content_is_untrusted": True,
             }
-    except (OSError, ValueError, zipfile.BadZipFile, PdfReadError) as exc:
+    except (OSError, ValueError, zipfile.BadZipFile, *_PDF_ERRORS) as exc:
         return {
             "readable": False,
             "reason": f"No se pudo extraer texto: {type(exc).__name__}",

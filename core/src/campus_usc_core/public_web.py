@@ -12,7 +12,6 @@ from urllib.parse import urljoin, urlparse
 
 import httpx
 from bs4 import BeautifulSoup
-from pypdf import PdfReader
 
 from . import USER_AGENT
 from .domain import MADRID
@@ -122,6 +121,10 @@ def _html_lines(content: bytes) -> tuple[list[str], list[str]]:
 
 
 def _pdf_pages(content: bytes) -> Iterable[tuple[int, list[str]]]:
+    # pypdf se importa aquí y no arriba: arrastra `cryptography`, y este módulo lo carga
+    # el servidor al arrancar aunque nadie vaya a leer un PDF en toda la sesión.
+    from pypdf import PdfReader
+
     reader = PdfReader(io.BytesIO(content))
     for page_number, page in enumerate(reader.pages, start=1):
         text = page.extract_text() or ""
