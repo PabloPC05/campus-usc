@@ -57,6 +57,12 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use serde_json::{Value, json};
 
+use crate::TransporteError;
+use crate::credencial::{ContextoSesion, Credencial, FuenteDeCredencial};
+// El cliente HTTP habla `redaccion::Secreto`; la sesión de este crate, `secreto::Secreto`. Son dos
+// tipos distintos a propósito (uno sale hacia el formulario, el otro es el valor de una credencial),
+// y el puente los convierte con el valor delante y en ningún sitio más.
+use crate::redaccion::Secreto as SecretoDeRedaccion;
 use crate::secreto::Secreto;
 use crate::sesion::{ErrorSesion, Gestor};
 
@@ -405,5 +411,45 @@ impl FuenteDeCredencialDeSesion for FuenteFija {
             }),
             ContenidoFijo::SinSesion => Err(ErrorCredencial::SinSesion),
         }
+    }
+}
+
+/// El puente al cliente HTTP: la sesión del gestor vista como la credencial que pide
+/// [`crate::http::ClienteHttp`].
+///
+/// Son dos costuras y no una porque el cliente HTTP se escribió contra [`Credencial`] —token o
+/// cookie con contexto— y la sesión de este crate habla [`CredencialDeSesion`], que además distingue
+/// los tres motivos de rechazo. Sin este puente, una sesión guardada por el gestor no podía llegar
+/// al transporte de verdad, y el corte vertical no existía: había piezas y ninguna unida.
+///
+/// Lo que el puente **no** hace: no cachea nada (cada llamada vuelve a preguntar al gestor, con su
+/// comprobación de generación), no escribe y no inventa una sesión cuando no la hay —el error de la
+/// fuente se traduce y se propaga—.
+impl FuenteDeCredencial for FuenteDelGestor {
+    fn credencial(&self) -> Result<Credencial, TransporteError> {
+        let credencial =
+            FuenteDeCredencialDeSesion::credencial(self).map_err(|error| match error {
+                ErrorCredencial::SinSesion => TransporteError::SinSesion,
+                ErrorCredencial::Caducada | ErrorCredencial::Revocada => {
+                    TransporteError::SesionCaducada
+                }
+                ErrorCredencial::GeneracionCambiada => TransporteError::GeneracionCambiada,
+            })?;
+        Ok(match credencial {
+            CredencialDeSesion::Token(secreto) => {
+                Credencial::TokenRest(SecretoDeRedaccion::nuevo(secreto.exponer()))
+            }
+            CredencialDeSesion::Sesion {
+                cookie,
+                sesskey,
+                user_id,
+            } => Credencial::Sesion {
+                cookie: SecretoDeRedaccion::nuevo(cookie.exponer()),
+                contexto: ContextoSesion::nuevo(
+                    SecretoDeRedaccion::nuevo(sesskey.exponer()),
+                    user_id,
+                ),
+            },
+        })
     }
 }

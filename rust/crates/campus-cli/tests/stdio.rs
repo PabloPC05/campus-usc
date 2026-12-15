@@ -25,6 +25,11 @@ const CORREO: &str = "CAMPUS_USC_RS_CORREO";
 /// El interruptor del Campus sintético. Sin él, el binario **no tiene datos** y falla cerrado.
 const FIXTURES: &str = "CAMPUS_USC_RS_FIXTURES";
 
+/// La lista de cursos autorizados. Ninguna de estas pruebas prueba el corte vertical, así que se
+/// quita: si alguien la tiene puesta en su sesión, el catálogo por defecto no cambiaría pero sí lo
+/// que contesta cada lectura, y una prueba no puede depender de la configuración de una persona.
+const ALCANCE: &str = "CAMPUS_USC_RS_ALCANCE";
+
 /// La variable que dice qué credencial sintética hay: ausente, válida o rechazada.
 const TOKEN: &str = "USC_MOODLE_TOKEN";
 
@@ -54,6 +59,7 @@ impl Cliente {
         orden
             .env("CAMPUS_USC_RS_AHORA", AHORA)
             .env_remove(CORREO)
+            .env_remove(ALCANCE)
             .env_remove(TOKEN);
         // El entorno se fija en los dos sentidos: una prueba no puede depender de si quien la
         // lanza tiene la variable puesta en su propia sesión.
@@ -74,7 +80,8 @@ impl Cliente {
         orden
             .env("CAMPUS_USC_RS_AHORA", AHORA)
             .env(FIXTURES, "1")
-            .env_remove(CORREO);
+            .env_remove(CORREO)
+            .env_remove(ALCANCE);
         match token {
             Some(valor) => orden.env(TOKEN, valor),
             None => orden.env_remove(TOKEN),
@@ -393,7 +400,8 @@ fn manifiesto_con(fixtures: Option<&str>) -> Value {
     orden
         .arg("manifest")
         .env("CAMPUS_USC_RS_AHORA", AHORA)
-        .env_remove(CORREO);
+        .env_remove(CORREO)
+        .env_remove(ALCANCE);
     match fixtures {
         Some(valor) => orden.env(FIXTURES, valor),
         None => orden.env_remove(FIXTURES),
@@ -835,6 +843,7 @@ fn la_pantalla_de_acceso_sale_del_binario_y_no_de_una_prueba() {
         .args(["call", "correo_motor_estado", "--humano", "--acceso"])
         .env("CAMPUS_USC_RS_AHORA", AHORA)
         .env(CORREO, "1")
+        .env_remove(ALCANCE)
         .output()
         .expect("no se pudo ejecutar la orden");
     assert!(salida.status.success());

@@ -6,7 +6,7 @@
 
 use std::process::ExitCode;
 
-use campus_protocol::despacho::{Pedido, invocar};
+use campus_protocol::despacho::{Pedido, invocar_con_alcance};
 use serde_json::{Value, json};
 
 use crate::acceso;
@@ -35,10 +35,20 @@ Variables de entorno:
   CAMPUS_USC_RS_FIXTURES=1        sirve el Campus sintético de las fixtures (por defecto: cerrado)
   CAMPUS_USC_RS_AHORA=<segundos>  congela el reloj (pruebas y arnés de paridad)
   CAMPUS_USC_RS_CORREO=1          enciende la herramienta de estado del correo
+  CAMPUS_USC_RS_ALCANCE=<fichero> lista de cursos autorizados (2025/2026). Con ella puesta, toda
+                                  lectura de curso que no esté declarada, o sin curso, se rechaza
+                                  antes de salir a la red
+  CAMPUS_USC_RS_VERTICAL=pruebas  corte vertical completo contra un Moodle de 127.0.0.1, con
+                                  llavero y sesión inyectados (necesita ALCANCE y BASE; no lee el
+                                  llavero de nadie ni sale de bucle local)
+  CAMPUS_USC_RS_VERTICAL=1        pide el modo real y lo deja cerrado: este binario no tiene
+                                  proveedor de sesión oficial
+  CAMPUS_USC_RS_BASE=<url>        destino del modo de pruebas; solo se acepta http://127.0.0.1
 
 Por defecto **no hay sesión y no hay datos**: toda llamada falla cerrada con el mensaje del
-oráculo. El Campus inventado solo se sirve en modo fixtures, y hay que pedirlo. No hace red, no
-abre ventanas y no lee credenciales.";
+oráculo. El Campus inventado solo se sirve en modo fixtures, y hay que pedirlo. El modo real está
+cerrado por falta de proveedor de sesión oficial, y se dice en cada llamada en vez de caer a un
+Campus de mentira. No abre ventanas y no lee credenciales.";
 
 /// Ejecuta la orden que toque y devuelve el código de salida.
 pub(crate) fn ejecutar(argumentos: &[String]) -> ExitCode {
@@ -107,7 +117,7 @@ fn manifiesto() -> ExitCode {
             "name": crate::servidor::NOMBRE,
             "version": crate::servidor::VERSION,
             "transport": "stdio",
-            "source": if acceso::modo_fixtures() { "synthetic" } else { "closed" },
+            "source": acceso::acceso().modo.nombre(),
         },
         // El manifiesto dice lo que el binario anuncia, no lo que el oráculo tiene: cuatro
         // herramientas, dos de sus cuatro recursos y sus cuatro prompts. Las 100 herramientas del
@@ -156,12 +166,19 @@ fn llamar(resto: &[String]) -> ExitCode {
             }
         },
     };
-    let transporte = acceso::transporte();
+    let elegido = acceso::acceso();
     let pedido = Pedido {
         nombre,
         argumentos: &argumentos,
     };
-    match invocar(&pedido, transporte.as_ref(), reloj::ahora()) {
+    // Con lista de cursos autorizados, la guarda de alcance va en la misma llamada: no hay una
+    // versión de esta orden que se salte la comprobación.
+    match invocar_con_alcance(
+        &pedido,
+        elegido.transporte.as_ref(),
+        reloj::ahora(),
+        elegido.alcance.as_deref(),
+    ) {
         Ok(respuesta) => {
             if humano {
                 for bloque in bloques(nombre, &respuesta.valor) {
@@ -220,15 +237,20 @@ fn doctor(resto: &[String]) -> ExitCode {
     }
     // El transporte es el que el binario sirve de verdad, no uno sintético de conveniencia: si no
     // hay credencial, `doctor` dice «cerrado» porque es lo que contesta a cualquier llamada.
-    let transporte = acceso::transporte();
-    let identidad = transporte.identidad();
-    let descripcion = if acceso::modo_fixtures() {
-        "transporte: sintético (fixtures, sin red, sin credenciales)"
-    } else {
-        "transporte: cerrado (sin sesión, toda llamada falla cerrada)"
-    };
+    let acceso = acceso::acceso();
+    let identidad = acceso.transporte.identidad();
     let mut lineas = vec![
-        descripcion.to_owned(),
+        format!("transporte: {}", acceso.modo.descripcion()),
+        match &acceso.alcance {
+            Some(alcance) => format!(
+                "alcance: {} curso(s) declarado(s), máximo {}",
+                alcance.declaraciones().count(),
+                alcance
+                    .maximo_autorizado()
+                    .map_or_else(|| "(ninguno)".to_owned(), |maximo| maximo.to_string())
+            ),
+            None => "alcance: sin lista de cursos (no hay guarda de alcance puesta)".to_owned(),
+        },
         format!("reloj: {}", reloj::ahora()),
         format!(
             "herramientas: {} de las 100 del oráculo",
@@ -268,7 +290,7 @@ fn resumir_alcance(ruta: &str) -> ExitCode {
             return ExitCode::from(78);
         }
     };
-    println!("transporte: sintético (esta orden no lee nada ni habla con nadie)");
+    println!("transporte: (esta orden no lee nada ni habla con nadie)");
     match alcance.maximo_autorizado() {
         Some(maximo) => println!("curso académico máximo autorizado: {maximo}"),
         None => println!("curso académico máximo autorizado: (ninguno)"),

@@ -40,6 +40,8 @@
 //!   automatizar MFA; donde no hay vía legítima, el flujo lo dice y no inventa una.
 //! * [`motor`] — el motor por líneas JSON que conduce la ventana nativa, y [`fuente`], la fuente de
 //!   credencial que pide el transporte HTTP.
+//! * [`vigia`] — la generación comprobada **antes y después** de la red: si la sesión cambió
+//!   mientras la petición volaba, la respuesta se descarta en vez de servirse con otra identidad.
 //!
 //! Lo que este crate **no** hace, a propósito: no habla con la USC por su cuenta (el cliente HTTP
 //! vive en [`http`] y sólo se construye cuando hay credencial), no abre ninguna ventana de
@@ -78,6 +80,7 @@ pub mod servicio;
 pub mod sesion;
 pub mod sin_credencial;
 pub mod sintetico;
+pub mod vigia;
 
 use serde_json::Value;
 
@@ -142,6 +145,16 @@ pub enum TransporteError {
     /// El transporte está mal configurado; no es culpa del Campus.
     #[error("Error de configuración del transporte: {0}")]
     Configuracion(String),
+    /// La sesión cambió mientras la petición estaba en el aire.
+    ///
+    /// No es «no hay sesión» ni «el Campus la rechazó»: es que la respuesta que llegó es de una
+    /// sesión que ya no existe, y servirla mezclaría dos identidades. La pone
+    /// [`vigia::TransporteVigilado`], que es quien compara la generación antes y después de la red.
+    #[error(
+        "La sesión cambió mientras se leía: la respuesta es de una sesión que ya no existe y se \
+         descarta."
+    )]
+    GeneracionCambiada,
 }
 
 /// Con qué motor se está hablando, para las dos cosas que cambian según el camino.
