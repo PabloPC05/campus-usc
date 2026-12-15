@@ -39,8 +39,9 @@ campus-ui          modelos de vista (sin toolkit) para la terminal
 campus-ui-state    estados, textos, permisos, aprobación, teclado y contraste (sin toolkit)
 campus-ui-desktop  la ventana nativa (egui/eframe): se abre a demanda y no deja procesos
 campus-cli         el binario MCP: adaptador rmcp, órdenes y reloj inyectable
-campus-writes      modelo de confirmación, aprobación humana, idempotencia y el lote 1 de P2; no
-                   está conectado al servidor y solo corre contra el proveedor simulado
+campus-writes      modelo de confirmación, aprobación humana, idempotencia, los dos lotes de P2 y la
+                   allowlist 2025/2026 de la validación real; no está conectado al servidor y solo
+                   corre contra el proveedor simulado
 ```
 
 `#![forbid(unsafe_code)]` en los nueve. Las dependencias directas van fijadas por versión exacta,
@@ -66,7 +67,7 @@ los dorados, y eso está documentado en cada script.
 ## Lo que este directorio no es
 
 La fase 2 está empezando en este mismo workspace: `campus-auth::http` es el transporte HTTP real
-(REST y AJAX, con techo de bytes y política de destinos) y el registro despacha 17 lecturas P1 más
+(REST y AJAX, con techo de bytes y política de destinos) y el registro despacha 33 lecturas P1 más
 las cuatro del piloto. El **binario sigue anunciando cuatro**, porque su transporte es sintético.
 El contrato, el delta de dependencias y lo que falta están en
 [`docs/HTTP-TRANSPORT.md`](docs/HTTP-TRANSPORT.md).

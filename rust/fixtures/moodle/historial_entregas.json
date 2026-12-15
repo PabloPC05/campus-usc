@@ -1,0 +1,43 @@
+[
+  {
+    "event_id": 901,
+    "name": "Hoja  1  de <b>Cálculo</b>",
+    "course_name": "Cálculo I",
+    "sort_at": "2026-12-12T01:59:00+01:00",
+    "actionable": true
+  },
+  {
+    "event_id": 902,
+    "name": "Práctica 2\n de Redes",
+    "course_name": "Redes",
+    "starts_at": "2026-12-15 09:30:00",
+    "actionable": false
+  },
+  {
+    "event_id": "12",
+    "name": "Cuestionario de Álxebra",
+    "course_name": "Álxebra",
+    "sort_at": 0,
+    "starts_at": "2026-12-18T23:59:00Z",
+    "actionable": 1
+  },
+  {
+    "event_id": 13,
+    "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "course_name": "Cálculo I",
+    "sort_at": "2026-02-30T10:00:00",
+    "actionable": true
+  },
+  {
+    "event_id": 0,
+    "name": "Sin id: no se compara",
+    "course_name": "Redes",
+    "actionable": true
+  },
+  {
+    "name": "Sin event_id",
+    "course_name": "Redes",
+    "actionable": true
+  },
+  "no soy un objeto"
+]

@@ -52,6 +52,23 @@ pub const TTL_IDENTIDAD: Duration = Duration::from_secs(300);
 /// Las entradas máximas de la caché de identidad (`_IDENTITY_CACHE_MAX_ENTRIES`).
 pub const MAX_IDENTIDADES: usize = 32;
 
+/// Los saltos de redirección que se siguen en una descarga antes de rendirse.
+///
+/// `pluginfile.php` redirige a veces al almacenamiento real del fichero; tres saltos cubren ese
+/// caso y cualquier otro razonable. Más que eso es un bucle, y un bucle se corta.
+pub const MAX_REDIRECCIONES: usize = 3;
+
+/// Los bytes de un fichero descargado, con lo que dijo el servidor.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BytesDescargados {
+    /// El cuerpo, ya completo y dentro del techo pedido.
+    pub contenido: Vec<u8>,
+    /// El `Content-Type` final, si lo hubo.
+    pub media_type: Option<String>,
+    /// La URL de la última respuesta. Puede llevar un token: no se enseña en errores.
+    pub url_final: String,
+}
+
 /// Cuánto se espera y cuánto se acepta de una respuesta.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Configuracion {
@@ -628,6 +645,133 @@ impl ClienteHttp {
             cuerpo.extend_from_slice(&trozo);
         }
         Ok(cuerpo)
+    }
+
+    /// Lee el cuerpo de una descarga por trozos, con el techo que pidió la llamada.
+    ///
+    /// Se corta en cuanto se pasa: no se acumulan bytes por encima del tope para luego
+    /// descartarlos, y no se reserva de golpe lo que diga el `Content-Length`.
+    async fn leer_hasta(
+        &self,
+        mut respuesta: reqwest::Response,
+        max_bytes: usize,
+    ) -> Result<Vec<u8>, TransporteError> {
+        if respuesta
+            .content_length()
+            .is_some_and(|declarado| declarado > max_bytes as u64)
+        {
+            return Err(TransporteError::FicheroDemasiadoGrande);
+        }
+        let mut cuerpo: Vec<u8> = Vec::new();
+        while let Some(trozo) = respuesta.chunk().await.map_err(|_| TransporteError::Red)? {
+            if cuerpo.len().saturating_add(trozo.len()) > max_bytes {
+                return Err(TransporteError::FicheroDemasiadoGrande);
+            }
+            cuerpo.extend_from_slice(&trozo);
+        }
+        Ok(cuerpo)
+    }
+
+    /// Descarga los bytes de una URL del Campus: por trozos, con techo y con redirecciones
+    /// validadas salto a salto.
+    ///
+    /// El resto del cliente no sigue redirecciones a propósito (un `302` al login es una sesión
+    /// caducada, no una URL nueva). Aquí sí, porque `pluginfile.php` manda el fichero a otra ruta:
+    /// cada salto pasa por la misma política de destinos antes de pedirse, así que una redirección
+    /// a otro host, a `http`, con credenciales en la URL o con un parámetro secreto se corta antes
+    /// de salir de la máquina. Una redirección al login es [`TransporteError::SesionCaducada`].
+    ///
+    /// # Errors
+    ///
+    /// [`TransporteError::DestinoNoPermitido`] si la URL o algún salto no pasan la política,
+    /// [`TransporteError::FicheroDemasiadoGrande`] si el cuerpo pasa de `max_bytes`,
+    /// [`TransporteError::Configuracion`] si no hay sesión con la que descargar (un token REST no
+    /// sirve para `pluginfile.php`, porque el token viajaría en la URL), y las de red.
+    pub async fn descargar(
+        &self,
+        url: &str,
+        max_bytes: usize,
+    ) -> Result<BytesDescargados, TransporteError> {
+        if max_bytes == 0 {
+            return Err(TransporteError::Configuracion(
+                "El límite de bytes de una descarga tiene que ser positivo.".to_owned(),
+            ));
+        }
+        let credencial = self.fuente.credencial()?;
+        let Credencial::Sesion { cookie, .. } = credencial else {
+            return Err(TransporteError::Configuracion(
+                "La descarga de ficheros necesita la sesión del Campus, no un token REST."
+                    .to_owned(),
+            ));
+        };
+        let galleta = cookie.exponer().to_owned();
+        let mut actual = Url::parse(url).map_err(|_| TransporteError::DestinoNoPermitido)?;
+        self.politica.validar(&actual)?;
+        let mut saltos = 0_usize;
+        loop {
+            let respuesta = self
+                .cliente
+                .get(actual.clone())
+                .header("Accept", "*/*")
+                .header("Cookie", &galleta)
+                .send()
+                .await
+                .map_err(|_| TransporteError::Red)?;
+            let estado = respuesta.status();
+            if estado.is_redirection() {
+                if redirige_al_login(&respuesta) {
+                    return Err(TransporteError::SesionCaducada);
+                }
+                if saltos >= MAX_REDIRECCIONES {
+                    return Err(TransporteError::Protocolo(
+                        "La descarga encadena más redirecciones de las permitidas.".to_owned(),
+                    ));
+                }
+                let destino = respuesta
+                    .headers()
+                    .get("location")
+                    .and_then(|valor| valor.to_str().ok())
+                    .ok_or_else(|| {
+                        TransporteError::Protocolo(
+                            "La redirección de la descarga no trae destino.".to_owned(),
+                        )
+                    })?;
+                let siguiente = actual
+                    .join(destino)
+                    .map_err(|_| TransporteError::DestinoNoPermitido)?;
+                self.politica.validar(&siguiente)?;
+                actual = siguiente;
+                saltos += 1;
+                continue;
+            }
+            if estado.as_u16() == 401 || estado.as_u16() == 403 {
+                return Err(TransporteError::CredencialRechazada);
+            }
+            if estado.as_u16() >= 400 {
+                return Err(TransporteError::Http {
+                    estado: estado.as_u16(),
+                });
+            }
+            let media_type = respuesta
+                .headers()
+                .get("content-type")
+                .and_then(|valor| valor.to_str().ok())
+                .map(|valor| {
+                    valor
+                        .split(';')
+                        .next()
+                        .unwrap_or_default()
+                        .trim()
+                        .to_owned()
+                })
+                .filter(|valor| !valor.is_empty());
+            let contenido = self.leer_hasta(respuesta, max_bytes).await?;
+            return Ok(BytesDescargados {
+                contenido,
+                media_type,
+                url_final: actual.to_string(),
+            });
+        }
     }
 }
 

@@ -46,12 +46,19 @@
 pub mod almacen;
 mod archivo;
 mod azar;
+pub mod busqueda;
+pub mod calendario;
+pub mod capacidades;
 pub mod cerrojo;
+pub mod contenidos;
 pub mod contrato;
 pub mod credencial;
+pub mod ficheros;
 pub mod generacion;
+pub mod historial;
 pub mod http;
 pub mod lecturas;
+pub mod mensajeria;
 pub mod redaccion;
 pub mod reloj;
 pub mod secreto;
@@ -115,6 +122,12 @@ pub enum TransporteError {
     /// El cuerpo pasaba del techo configurado.
     #[error("La respuesta supera el límite de bytes configurado.")]
     RespuestaDemasiadoGrande,
+    /// El fichero pedido pasaba del tope de la propia llamada.
+    #[error("El fichero supera el límite de bytes pedido.")]
+    FicheroDemasiadoGrande,
+    /// El transporte no sabe descargar ficheros: el sintético, por ejemplo.
+    #[error("Este transporte no puede descargar ficheros del Campus.")]
+    DescargaNoDisponible,
     /// El transporte está mal configurado; no es culpa del Campus.
     #[error("Error de configuración del transporte: {0}")]
     Configuracion(String),
@@ -154,6 +167,25 @@ pub trait TransporteCampus: Send + Sync {
     /// [`TransporteError::FuncionNoDisponible`] si esa función no está expuesta,
     /// [`TransporteError::SinSesion`] si no hay sesión, y las del motor HTTP cuando lo hay.
     fn invocar(&self, funcion: &str, argumentos: &Value) -> Result<Value, TransporteError>;
+
+    /// Los bytes de un fichero del Campus, con un techo por llamada.
+    ///
+    /// Por defecto, [`TransporteError::DescargaNoDisponible`]: el transporte sintético del piloto
+    /// no tiene ficheros que servir, y decirlo es mejor que inventar bytes. Es un método con
+    /// implementación por defecto para que los transportes que ya existen sigan compilando.
+    ///
+    /// # Errors
+    ///
+    /// [`TransporteError::DescargaNoDisponible`] si este transporte no descarga, y las del motor
+    /// HTTP cuando sí: destino no permitido, fichero demasiado grande, sesión caducada o red.
+    fn descargar(
+        &self,
+        url: &str,
+        max_bytes: usize,
+    ) -> Result<crate::http::BytesDescargados, TransporteError> {
+        let _ = (url, max_bytes);
+        Err(TransporteError::DescargaNoDisponible)
+    }
 
     /// El motor que hay debajo. Por defecto, el webservice REST.
     ///
@@ -208,6 +240,14 @@ impl<T: TransporteCampus + ?Sized> TransporteCampus for std::sync::Arc<T> {
 
     fn invocar(&self, funcion: &str, argumentos: &Value) -> Result<Value, TransporteError> {
         (**self).invocar(funcion, argumentos)
+    }
+
+    fn descargar(
+        &self,
+        url: &str,
+        max_bytes: usize,
+    ) -> Result<crate::http::BytesDescargados, TransporteError> {
+        (**self).descargar(url, max_bytes)
     }
 
     fn metodo(&self) -> MetodoAcceso {

@@ -1,0 +1,36 @@
+{
+  "discussions": [
+    {
+      "discussion": 301,
+      "forum": 11,
+      "course": 9,
+      "name": "¿Cómo se hace el <b>ejercicio</b> 3?",
+      "message": "<p>No me sale</p>",
+      "userfullname": "Otra Persona",
+      "userid": 7,
+      "created": 1765000000,
+      "timemodified": 1765003600,
+      "numreplies": 4,
+      "numunread": 1,
+      "pinned": false,
+      "locked": false,
+      "discussionurl": "https://cv.usc.es/mod/forum/discuss.php?d=301"
+    },
+    {
+      "id": 302,
+      "forum": 11,
+      "course": 9,
+      "subject": "Sin userfullname",
+      "message": "Texto plano",
+      "user": {
+        "fullname": "Tercera <i>Persona</i>"
+      },
+      "userid": "7",
+      "created": "0",
+      "numreplies": "2",
+      "pinned": 1,
+      "discussionurl": "/mod/forum/discuss.php?d=302"
+    }
+  ],
+  "warnings": []
+}

@@ -10,13 +10,17 @@
 //! 3. [`sincrono::TransporteHttp`] — la cara síncrona de [`crate::TransporteCampus`], con su
 //!    runtime en un hilo aparte, para que el dominio no sepa que hay `async` debajo.
 //!
-//! Lo que no hay aquí: cookies persistidas, llaveros, `login`, cabeceras impresas o redirecciones
-//! seguidas. Un `302` a `/login/` significa «la sesión caducó» y se trata como tal.
+//! Lo que no hay aquí: cookies persistidas, llaveros, `login` ni cabeceras impresas. Un `302` a
+//! `/login/` significa «la sesión caducó» y se trata como tal. La única operación que sigue
+//! redirecciones es [`ClienteHttp::descargar`], y las valida una a una con la misma política.
 
 pub mod cliente;
 pub mod politica;
 pub mod sincrono;
 
-pub use cliente::{AvisoDeRotacion, ClienteHttp, Configuracion, MAX_BYTES_RESPUESTA};
+pub use cliente::{
+    AvisoDeRotacion, BytesDescargados, ClienteHttp, Configuracion, MAX_BYTES_RESPUESTA,
+    MAX_REDIRECCIONES,
+};
 pub use politica::{PoliticaDestinos, Puertos};
 pub use sincrono::TransporteHttp;

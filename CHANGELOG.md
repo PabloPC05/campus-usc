@@ -1,5 +1,55 @@
 # Cambios
 
+## Línea final de herramientas Rust (sin publicar)
+
+Rama `rust/final-tools`, PR draft contra `integration/rust-base` (`#54`, base
+`876c615`). Reutiliza dos entregas en vez de reimplementarlas: las 37 lecturas de
+`#59` (`29a64b0`) y las 16 de escritura de `#55` (`79ed65f`). 670 pruebas verdes,
+`cargo fmt --check` y `clippy --all-targets` sin avisos en macOS arm64.
+
+### Unido
+
+- **Las 37 lecturas P1 de `#59`**, en tres vías sobre la base: `campus-auth`
+  (`busqueda`, `calendario`, `capacidades`, `contenidos`, `ficheros`, `historial`),
+  `campus-core` (`alcance`, `cambios`, `experiencia`, `proyecto`) y
+  `campus-protocol` (registro, P1, recursos y la guarda de alcance). Cuatro conflictos
+  resueltos a mano: la lista de módulos se suma, el despacho conserva
+  `Registro::por_entorno` y añade `alcance`, el `doctor` del CLI gana `--alcance` sin
+  perder los tres modos de acceso, y el reloj de Madrid se queda como estaba porque la
+  base ya lo había corregido.
+- **Las 16 de escritura de `#55`**, con la allowlist 2025/2026 y el lote 2. Siguen
+  **fuera** del servidor MCP: una prueba comprueba que ninguna está en el registro del
+  servidor.
+
+### Añadido
+
+- **Inventario de las 100 herramientas del oráculo**, calculado y no escrito a mano:
+  `rust/fixtures/inventario/inventario_100.json` y `rust/docs/INVENTARIO-100.md`, con
+  la prueba `campus-protocol/tests/inventario.rs` que falla si el árbol y el inventario
+  se separan. Hoy: 54 implementadas, 54 registradas, 4 anunciadas, 46 ausentes.
+- **Descarga de ficheros por bytes** (`TransporteCampus::descargar`): lectura por
+  trozos con el techo de la propia llamada, redirecciones de `pluginfile.php` seguidas
+  con la política de destinos validada **salto a salto** (máximo tres), redirección al
+  login tratada como sesión caducada y descarga solo con sesión —con token REST el
+  token viajaría en la URL—. Once pruebas contra un servidor de bucle local, incluida
+  la que comprueba que un destino ajeno no llega a pedirse.
+- **`read_course_resource` registrada**: valida los tres topes **antes** de pedir el
+  fichero, resuelve la referencia firmada y extrae el texto. Los nueve casos del dorado
+  del oráculo se reproducen por el registro, byte a byte.
+- **PDF y Office, declarados ilegibles** en vez de fingir: no hay extractor en esta
+  fase y el resultado lo dice (`readable: false` con su motivo).
+
+### Pendiente, y por qué
+
+- **46 herramientas ausentes**, listadas y agrupadas en `rust/docs/INVENTARIO-100.md`.
+  Las de escritura y previsualización necesitan el `sesskey` de formularios; las doce
+  de fuentes públicas necesitan la red de `campus-public`, que hoy solo tiene el
+  parser y el cliente de bucle local; los cuestionarios no se abren hasta que se
+  demuestre que una práctica no consume intento evaluable.
+- **La descarga al disco** (`download_course_files`) no entra: el plan de descargas del
+  oráculo (carpetas por sección, `only_new`, `updates`, `dry_run`) y su confirmación
+  son un lote propio. Lo que sí está es la descarga de bytes que necesita.
+
 ## Piloto Rust — consolidación, fase 1 (sin publicar)
 
 Base integrada de las ocho entregas del piloto Rust sobre `#43`, en

@@ -1,0 +1,34 @@
+{
+  "messages": [
+    {
+      "id": 201,
+      "conversationid": 55,
+      "useridfrom": 4242,
+      "useridto": 7,
+      "text": "<p>Mensaje uno</p>",
+      "timecreated": 1765000000
+    },
+    {
+      "id": 202,
+      "conversationid": 55,
+      "useridfrom": 7,
+      "useridto": 4242,
+      "fullmessage": "Mensaje dos",
+      "timecreated": 0,
+      "isread": 1
+    }
+  ],
+  "members": [
+    {
+      "id": 7,
+      "fullname": "Otra <b>Persona</b>",
+      "profileimageurl": "https://cv.usc.es/theme/image.php/academi/core/1/u/f1"
+    },
+    {
+      "id": 4242,
+      "fullname": "Alumno Sintético",
+      "profileurl": "http://cv.usc.es/user/profile.php?id=4242"
+    }
+  ],
+  "warnings": []
+}

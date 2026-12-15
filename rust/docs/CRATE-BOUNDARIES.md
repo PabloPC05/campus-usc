@@ -26,7 +26,7 @@ campus-ui-desktop ────────────┴   (la ventana: egui/ef
 | `campus-protocol` | `campus-core`, `campus-auth`, `campus-mail`, `serde_json`, `rust_decimal`, `thiserror` | `rmcp`, `tokio` | el registro de herramientas, las cuatro entradas de `tools/list` del piloto (más la del correo, opt-in), las 17 lecturas P1, el despacho y los mensajes de error del cable |
 | `campus-ui` | `serde_json` | todo lo demás | bloques y filas para pintar una respuesta; es la costura de la futura ventana |
 | `campus-cli` | los cuatro anteriores, `rmcp`, `tokio`, `serde_json` | — | el binario: adaptador `rmcp`, órdenes (`serve`, `manifest`, `call`, `doctor`) y el reloj inyectable |
-| `campus-writes` | `campus-core`, `campus-auth`, `serde_json`, `thiserror`, `sha2`, `getrandom` | `rmcp`, `tokio`, `campus-protocol` | modelo de confirmación, aprobación humana, idempotencia y las ocho herramientas del lote 1 de P2; **no** está conectado al servidor |
+| `campus-writes` | `campus-core`, `campus-auth`, `serde_json`, `thiserror`, `sha2`, `getrandom` | `rmcp`, `tokio`, `campus-protocol` | modelo de confirmación, aprobación humana, idempotencia, las dieciséis herramientas de los dos lotes de P2 y la allowlist 2025/2026 de la validación real; **no** está conectado al servidor |
 | `campus-ui-state` | `serde_json` | todo lo demás, incluido `egui` | estados, textos del contrato, permisos, aprobación de escrituras, teclado y contraste |
 | `campus-ui-desktop` | `campus-ui-state`, `serde_json`, `eframe` | `campus-core`, `campus-auth`, `campus-protocol`, `rmcp`, `tokio`, red | el binario `campus-usc-ui`: pinta la vista y habla con el motor por el contrato JSON |
 
@@ -73,17 +73,26 @@ La columna «oráculo» es el fichero de `core/src/campus_usc_core/` que se est�
 | `campus.py` (`list_courses`, `action_events`) | `campus-auth` | `servicio` | portado sobre el transporte sintético |
 | `service.py` (`list_events`, `get_my_grades`) | `campus-auth` | `servicio` | portado |
 | `campus.py` (cliente REST y AJAX real) | `campus-auth` | `http` | portado: política de destinos, REST con token, AJAX con sesión, techo de bytes y redacción |
-| `service.py` (lecturas P1) | `campus-auth` | `lecturas` | 17 de las 34; el resto en `docs/HTTP-TRANSPORT.md` |
+| `service.py` (lecturas P1) | `campus-auth` | `lecturas` | 17 de las 34 (las de la tanda 1) |
+| `service.py`, `collaboration.py`, `text_search.py` (tanda 2) | `campus-auth` | `calendario`, `mensajeria`, `contenidos`, `busqueda` | las 17 restantes, con `read_course_resource` sobre la descarga por bytes |
+| `resource_references.py`, `resource_text.py`, `fetch_file` | `campus-auth` | `ficheros`, `http::cliente::descargar` | referencias firmadas, descarga por trozos con techo y redirecciones validadas, y extracción de texto |
+| `student_capabilities.py` | `campus-auth` | `capacidades` | catálogo filtrado por categoría, acceso y disponibilidad |
+| `project_info.py`, `experience.py` | `campus-core` | `proyecto`, `experiencia` | textos de recursos y prompts, sin red |
+| `campus_changes.py` | `campus-core` | `cambios` | el diff de dos instantáneas, por identidad y sin disco |
+| `change_history.py` (parte pura) | `campus-auth` | `historial` | identidad, ruta y contenido; la escritura no está |
 | `session_state.py`, `credentials.py` (contrato) | `campus-auth` | `credencial` | **solo el contrato**: la fuente de credencial la implementa la fase 2 de autenticación |
 | `session_auth.py`, `auth_flow.py`, `credentials.py`, `safari_*`, `system_browser.py` | `campus-auth` | — | **fase 2**: navegador, llavero y cookies |
 | `session_state.py`, `disk_cache.py`, `private_file.py`, `settings.py` | `campus-auth` | — | **fase 2**: estado en disco |
-| `mcp_usc/server.py` (esquemas y despacho) | `campus-protocol` | `herramientas`, `despacho`, `registro`, `p1` | despacho por registro; 21 herramientas registradas, 4 anunciadas por el binario sintético |
+| `mcp_usc/server.py` (esquemas, despacho, recursos y prompts) | `campus-protocol` | `herramientas`, `despacho`, `registro`, `p1`, `recursos` | despacho por registro; 37 herramientas registradas, 4 anunciadas por el binario sintético; recursos y prompts como datos |
 | `mcp_usc/server.py` (resto de herramientas) | `campus-protocol` | — | ver `PARITY-LEDGER.md` |
 | `mcp_usc/cli.py`, `diagnostics.py` | `campus-cli` | `ordenes` | parcial: `serve`, `manifest`, `call`, `doctor` |
 | `confirmations.py` | `campus-writes` | `confirmacion`, `digesto` | portado, con digestos del oráculo |
 | `activity_actions.py` | `campus-writes` | `acciones::finalizacion` | portado: dos pares `preview_*`/escritura |
 | `contextual_actions.py` (eventos personales) | `campus-writes` | `acciones::calendario` | portado: dos pares `preview_*`/escritura |
-| `contextual_actions.py` (foros, Choice), `service.py` (mensajería) | `campus-writes` | — | pendiente: lote 2 |
+| `contextual_actions.py` (`preview_create_forum_discussion`) | `campus-writes` | `acciones::foro` | portado: un par `preview_*`/escritura |
+| `service.py` (`preview_message` / `send_message`) | `campus-writes` | `acciones::mensajes` | portado, con directorio de contactos propio |
+| `assignments.py` + `local_files.py` (archivos y envío a calificación) | `campus-writes` | `acciones::entrega`, `adjuntos` | portado por digesto: dos pares `preview_*`/escritura |
+| `contextual_actions.py` (`reply_forum_post`) y Choice | `campus-writes` | — | fuera de alcance: formulario con `sesskey` (foros) y sin encargo (Choice) |
 | `quizzes.py` y las `*_quiz` del oráculo | `campus-writes` | `acciones::cuestionarios` | **bloqueadas** por diseño, sin seguridad probada |
 | `calendar_ics.py` | `campus-core::calendar_ics` (nuevo) | — | fase 2: es generación de texto puro |
 | `class_timetables.py`, `study_plans.py`, módulo `horarios` | `campus-schedules` (nuevo) | — | fase 4: depende de la web pública |

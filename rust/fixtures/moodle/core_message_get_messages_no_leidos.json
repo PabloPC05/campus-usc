@@ -1,0 +1,12 @@
+{
+  "messages": [
+    {
+      "id": 101,
+      "useridfrom": 7,
+      "useridto": 4242,
+      "text": "Hola",
+      "timecreated": 1765000000
+    }
+  ],
+  "warnings": []
+}
