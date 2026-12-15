@@ -27,6 +27,7 @@ VIEW_MODULES = (  # the order of `campus ayuda`: what a student uses most comes 
     "notificaciones",
     "cursos",
     "curso",
+    "buscar",
     "calendario",
 )
 _GLOBAL_FLAGS = {
