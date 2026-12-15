@@ -31,8 +31,9 @@ campus-auth      transporte inyectable, transporte sintético y la capa que sabe
 campus-protocol  contrato MCP: esquemas copiados del oráculo y despacho
 campus-ui        modelos de vista (sin toolkit) para la futura ventana
 campus-cli       el binario: adaptador rmcp, órdenes y reloj inyectable
-campus-writes    modelo de confirmación, aprobación humana, idempotencia y el lote 1 de P2; no
-                 está conectado al servidor y solo corre contra el proveedor simulado
+campus-writes    modelo de confirmación, aprobación humana, idempotencia, los dos lotes de P2 y la
+                 allowlist 2025/2026 de la validación real; no está conectado al servidor y solo
+                 corre contra el proveedor simulado
 ```
 
 `#![forbid(unsafe_code)]` en los seis. Nueve dependencias directas, todas fijadas, con

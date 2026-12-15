@@ -2,7 +2,7 @@
   "origen": {
     "que_es": "Guion del Campus simulado de campus-writes: payloads escritos a mano con la forma de Moodle, no copiados de ninguna cuenta.",
     "cuentas": "Ada (4242) y Bruno (5353) no existen en la USC. Los nombres llevan HTML a propósito para probar el saneado.",
-    "nota": "Un token de campus-writes no sale nunca de este proceso: aquí no hay red, ni cookies, ni sesskey real."
+    "nota": "Un token de campus-writes no sale nunca de este proceso: aquí no hay red, ni cookies, ni sesskey real. El curso 101 se declara 2025/2026 y el 202 se declara 2026/2027 a propósito: el segundo sirve para probar que la validación aborta."
   },
   "cuenta_inicial": "ada",
   "cuentas": {
@@ -15,8 +15,14 @@
           "fullname": "Ada Núñez <b>Sintética</b>",
           "sesskey": "sesskey-de-mentira",
           "functions": [
-            {"name": "core_completion_update_activity_completion_status_manually", "version": "2024100700"},
-            {"name": "core_calendar_create_calendar_events", "version": "2024100700"}
+            {
+              "name": "core_completion_update_activity_completion_status_manually",
+              "version": "2024100700"
+            },
+            {
+              "name": "core_calendar_create_calendar_events",
+              "version": "2024100700"
+            }
           ]
         },
         "core_course_get_course_module": {
@@ -26,13 +32,21 @@
             "name": "Tarea <b>ficticia</b>",
             "modname": "assign",
             "completion": 1,
-            "completionexpected": 0
+            "completionexpected": 0,
+            "instance": 501
           },
           "warnings": []
         },
         "core_completion_get_activities_completion_status": {
           "statuses": [
-            {"cmid": 9001, "modulename": "assign", "instance": 501, "state": 0, "timecompleted": 0, "tracking": 1}
+            {
+              "cmid": 9001,
+              "modulename": "assign",
+              "instance": 501,
+              "state": 0,
+              "timecompleted": 0,
+              "tracking": 1
+            }
           ],
           "warnings": []
         },
@@ -40,8 +54,18 @@
           "completionstatus": {
             "completed": false,
             "completions": [
-              {"type": 1, "title": "Auto-finalizar el curso", "complete": false, "timecompleted": 0},
-              {"type": 4, "title": "Entrega la tarea ficticia", "complete": false, "timecompleted": 0}
+              {
+                "type": 1,
+                "title": "Auto-finalizar el curso",
+                "complete": false,
+                "timecompleted": 0
+              },
+              {
+                "type": 4,
+                "title": "Entrega la tarea ficticia",
+                "complete": false,
+                "timecompleted": 0
+              }
             ]
           },
           "warnings": []
@@ -52,7 +76,11 @@
           "warnings": []
         },
         "core_calendar_get_allowed_event_types": {
-          "allowedeventtypes": ["user", "course", "site"],
+          "allowedeventtypes": [
+            "user",
+            "course",
+            "site"
+          ],
           "warnings": []
         },
         "core_calendar_get_calendar_event_by_id": {
@@ -68,6 +96,82 @@
             "timeduration": 3600
           },
           "warnings": []
+        },
+        "core_course_get_courses_by_field": {
+          "courses": [
+            {
+              "id": 101,
+              "fullname": "Materia <b>Ficticia</b> 2025/2026",
+              "shortname": "FICT-2025-26",
+              "idnumber": "FICT-2025-26",
+              "categoryid": 1,
+              "startdate": 1757894400,
+              "enddate": 1782000000
+            }
+          ],
+          "warnings": []
+        },
+        "mod_forum_get_forums_by_courses": {
+          "forums": [
+            {
+              "id": 301,
+              "course": 101,
+              "cmid": 9002,
+              "type": "general",
+              "name": "Foro <i>ficticio</i>"
+            }
+          ],
+          "warnings": []
+        },
+        "mod_forum_get_forum_access_information": {
+          "canstartdiscussion": true,
+          "cancreatediscussions": true,
+          "warnings": []
+        },
+        "core_group_get_activity_groupmode": {
+          "cmid": 9002,
+          "groupmode": 0,
+          "warnings": []
+        },
+        "core_group_get_activity_allowed_groups": {
+          "groups": [],
+          "canaccessallgroups": false,
+          "warnings": []
+        },
+        "mod_forum_can_add_discussion": {
+          "status": true,
+          "canpindiscussions": false,
+          "warnings": []
+        },
+        "mod_assign_get_submission_status": {
+          "lastattempt": {
+            "submission": {
+              "status": "new",
+              "attemptnumber": 0,
+              "plugins": [
+                {
+                  "type": "file",
+                  "name": "Archivos enviados"
+                }
+              ]
+            },
+            "canedit": true,
+            "cansubmit": true,
+            "submissionsenabled": true,
+            "locked": false,
+            "graded": false
+          },
+          "warnings": []
+        },
+        "core_message_search_contacts": {
+          "contacts": [
+            {
+              "id": 4242,
+              "fullname": "Ada Núñez <b>Sintética</b>",
+              "iscontact": true
+            }
+          ],
+          "noncontacts": []
         }
       },
       "escrituras": {
@@ -81,11 +185,36 @@
         },
         "core_calendar_create_calendar_events": {
           "events": [
-            {"id": 8001, "userid": 4242, "name": "Repaso ficticio", "timestart": 1760000000}
+            {
+              "id": 8001,
+              "userid": 4242,
+              "name": "Repaso ficticio",
+              "timestart": 1760000000
+            }
           ],
           "warnings": []
         },
-        "core_calendar_delete_calendar_events": {}
+        "core_calendar_delete_calendar_events": {},
+        "mod_forum_add_discussion": {
+          "discussionid": 90001,
+          "warnings": []
+        },
+        "core_message_send_instant_messages": [
+          {
+            "msgid": 771,
+            "timecreated": 1760000000
+          }
+        ],
+        "mod_assign_save_submission": {
+          "submissionid": 3301,
+          "status": "draft",
+          "warnings": []
+        },
+        "mod_assign_submit_for_grading": {
+          "submissionid": 3301,
+          "status": "submitted",
+          "warnings": []
+        }
       }
     },
     "bruno": {
@@ -110,7 +239,14 @@
         },
         "core_completion_get_activities_completion_status": {
           "statuses": [
-            {"cmid": 9101, "modulename": "quiz", "instance": 601, "state": 1, "timecompleted": 1760000100, "tracking": 1}
+            {
+              "cmid": 9101,
+              "modulename": "quiz",
+              "instance": 601,
+              "state": 1,
+              "timecompleted": 1760000100,
+              "tracking": 1
+            }
           ],
           "warnings": []
         },
@@ -118,7 +254,12 @@
           "completionstatus": {
             "completed": false,
             "completions": [
-              {"type": 1, "title": "Auto-finalizar el curso", "complete": false, "timecompleted": 0}
+              {
+                "type": 1,
+                "title": "Auto-finalizar el curso",
+                "complete": false,
+                "timecompleted": 0
+              }
             ]
           },
           "warnings": []
@@ -129,7 +270,12 @@
           "warnings": []
         },
         "core_calendar_get_allowed_event_types": {
-          "allowedeventtypes": ["user", "course", "site", "group"],
+          "allowedeventtypes": [
+            "user",
+            "course",
+            "site",
+            "group"
+          ],
           "warnings": []
         },
         "core_calendar_get_calendar_event_by_id": {
@@ -145,6 +291,42 @@
             "timeduration": 0
           },
           "warnings": []
+        },
+        "core_course_get_courses_by_field": {
+          "courses": [
+            {
+              "id": 202,
+              "fullname": "Curso <b>Ficticio</b> 2026/2027",
+              "shortname": "FICT-2026-27",
+              "idnumber": "FICT-2026-27",
+              "categoryid": 2
+            }
+          ],
+          "warnings": []
+        },
+        "mod_assign_get_submission_status": {
+          "lastattempt": {
+            "submission": {
+              "status": "submitted",
+              "attemptnumber": 1,
+              "plugins": [
+                {
+                  "type": "file",
+                  "name": "Archivos enviados"
+                }
+              ]
+            },
+            "canedit": false,
+            "cansubmit": false,
+            "submissionsenabled": true,
+            "locked": true,
+            "graded": false
+          },
+          "warnings": []
+        },
+        "core_message_search_contacts": {
+          "contacts": [],
+          "noncontacts": []
         }
       },
       "escrituras": {
@@ -158,11 +340,32 @@
         },
         "core_calendar_create_calendar_events": {
           "events": [
-            {"id": 8002, "userid": 5353, "name": "Evento de Bruno", "timestart": 1760000200}
+            {
+              "id": 8002,
+              "userid": 5353,
+              "name": "Evento de Bruno",
+              "timestart": 1760000200
+            }
           ],
           "warnings": []
         },
-        "core_calendar_delete_calendar_events": {}
+        "core_calendar_delete_calendar_events": {},
+        "mod_forum_add_discussion": {
+          "discussionid": 0,
+          "warnings": []
+        },
+        "core_message_send_instant_messages": [
+          {
+            "msgid": 0,
+            "errormessage": "No permitido"
+          }
+        ],
+        "mod_assign_save_submission": {
+          "warnings": []
+        },
+        "mod_assign_submit_for_grading": {
+          "warnings": []
+        }
       }
     }
   }
