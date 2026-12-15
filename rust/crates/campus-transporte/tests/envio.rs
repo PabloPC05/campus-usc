@@ -29,7 +29,12 @@ fn mensaje() -> MensajeDePrueba {
         "alumno@usc.test",
         "alumno@usc.test",
         "[TEST] prueba de envío",
-        "esto es un cuerpo de prueba",
+        // Numerado a propósito: el registro de despachos es del proceso, así que dos pruebas con el
+        // mismo contenido compartirían huella y la segunda se rechazaría con `Repetido`.
+        format!(
+            "esto es un cuerpo de prueba {:?}",
+            std::thread::current().id()
+        ),
     )
 }
 
@@ -101,7 +106,7 @@ fn plan_valido_con_direccion_propia_verificada() {
     assert_eq!(plan.mensaje().de(), "alumno@usc.test");
     assert_eq!(plan.mensaje().para(), "alumno@usc.test");
     assert_eq!(plan.mensaje().asunto(), "[TEST] prueba de envío");
-    assert_eq!(plan.mensaje().cuerpo(), "esto es un cuerpo de prueba");
+    assert_eq!(plan.mensaje().cuerpo(), mensaje().cuerpo());
     // Cuarenta hexadecimales en minúscula: es SHA-1, el mismo que usa el motor para los hilos.
     assert_eq!(plan.huella().len(), 40);
     assert!(
@@ -606,13 +611,16 @@ fn el_ejecutor_de_graph_no_manda_dos_veces_el_mismo_plan() {
 }
 
 #[test]
-fn el_modo_del_plan_es_el_que_mira_el_camino_de_envio() {
-    // El control de producción comparaba con `plan.como_json()["modo"]`, un valor que el propio plan
-    // fabricaba con una constante: no podía fallar. Ahora el modo está en el plan y se compara con
-    // él, así que el JSON y el plan no pueden discrepar sin que se note.
+fn el_modo_vive_en_el_plan_y_no_en_su_json() {
+    // Antes el camino de envío comparaba con `plan.como_json()["modo"]`, que el propio plan fabricaba
+    // con una constante: no podía fallar. El modo es ahora un campo del plan.
+    //
+    // Lo que esta prueba **no** puede demostrar es que el rechazo de producción salte desde aquí,
+    // porque `planificar` no deja construir un plan de producción: la propiedad la garantiza el
+    // planificador, y el control del ejecutor es el cinturón para el día que exista otro camino.
     let plan = plan();
     assert_eq!(plan.modo(), ModoEnvio::Prueba);
-    assert_eq!(plan.como_json()["modo"], json!(plan.modo().como_texto()));
+    assert_eq!(plan.como_json()["modo"], json!("prueba"));
     assert!(pedido_de_envio(&plan, &TokenAcceso::nuevo("token-de-prueba")).is_ok());
 }
 
@@ -768,4 +776,22 @@ fn los_textos_de_estado_y_de_error_son_estables() {
         // Todo rechazo se puede enseñar, y ninguno dice «unwrap» ni se queda vacío.
         assert!(!fallo.to_string().trim().is_empty(), "{codigo}");
     }
+}
+
+#[test]
+fn dos_ejecutores_no_mandan_el_mismo_plan_dos_veces() {
+    // El registro de despachos es del proceso, no del ejecutor: construir otro ejecutor no devuelve
+    // la memoria. Es el caso que la revisión encontró abierto cuando la memoria era por instancia.
+    let plan = plan();
+    let primero = EjecutorSintetico::nuevo();
+    let segundo = EjecutorSintetico::nuevo();
+    let salida = despachar(plan.clone(), aprobado(&plan), &primero).expect("el primero sale");
+    assert_eq!(salida.estado(), &EstadoEnvio::Simulado);
+    let fallo = despachar(plan.clone(), aprobado(&plan), &segundo)
+        .expect_err("un segundo ejecutor no puede mandar el mismo plan");
+    assert_eq!(fallo, ErrorEnvio::Repetido);
+    assert!(
+        segundo.enviados().is_empty(),
+        "el segundo ejecutor no llegó a apuntar nada"
+    );
 }

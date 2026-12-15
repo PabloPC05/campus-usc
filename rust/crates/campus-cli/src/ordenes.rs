@@ -24,7 +24,8 @@ Uso:
   campus-mcp-rs call <tool> [json] [--humano] [--acceso]
                                 ejecuta una herramienta y escribe su respuesta
                                 (`--humano` la pinta como texto de terminal; `--acceso` añade la
-                                pantalla de acceso y configuración del correo)
+                                pantalla de acceso y configuración, solo con la herramienta del
+                                correo)
   campus-mcp-rs doctor          dice con qué transporte y qué reloj arranca
   campus-mcp-rs --help          esta ayuda
 
@@ -150,7 +151,9 @@ fn llamar(resto: &[String]) -> ExitCode {
                     println!("{}", bloque.texto());
                     println!();
                 }
-                if acceso {
+                // `--acceso` es la pantalla del correo: con otra herramienta no se pinta, porque
+                // pintaría siete filas de «no configurado» que no significan nada.
+                if acceso && nombre == "correo_motor_estado" {
                     for bloque in campus_ui::correo::acceso(&respuesta.valor) {
                         println!("{}", bloque.texto());
                         println!();

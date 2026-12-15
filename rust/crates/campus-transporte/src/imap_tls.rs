@@ -190,16 +190,26 @@ impl CanalImapTls {
         cuenta: Cuenta,
     ) -> Result<Self, ErrorCanalImap> {
         if destino.puerto() != PUERTO_IMAP {
+            // Nada se ha abierto todavía en lo que a IMAP se refiere, pero el canal TLS ya está en la
+            // mano: se cierra, porque una sesión sin dueño es un descriptor filtrado.
+            let _ = sesion.cerrar();
             return Err(ErrorCanalImap::PuertoNoEsImap {
                 puerto: destino.puerto(),
             });
         }
-        let concedido = proveedor.token(&cuenta)?;
+        let concedido = match proveedor.token(&cuenta) {
+            Ok(concedido) => concedido,
+            Err(fallo) => {
+                let _ = sesion.cerrar();
+                return Err(ErrorCanalImap::Token(fallo));
+            }
+        };
         // La puerta mira la vía de este canal y pide todas sus cadenas, no «el alcance de lectura de
         // cualquier vía»: un token solo de Graph no autentica este buzón. Se dice antes de saludar,
         // porque mandarlo para que lo rechace el servidor convierte un rechazo previsto en un intento
         // de autenticación fallido, que es lo que queda en la auditoría del tenant.
         if let Some(alcance) = alcance_que_falta(&concedido) {
+            let _ = sesion.cerrar();
             return Err(ErrorCanalImap::Token(ErrorToken::SinAlcance { alcance }));
         }
         let negociacion = match sesion.saludar(&destino, &politica) {

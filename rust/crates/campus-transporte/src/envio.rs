@@ -511,7 +511,12 @@ impl AprobacionDeEnvio {
     }
 }
 
-/// Qué pasó con el envío. `Enviado` no lo devuelve nadie hoy.
+/// Qué pasó con el envío.
+///
+/// `Enviado` solo lo puede contestar un ejecutor que hable con un proveedor. En este árbol el único
+/// que lo intenta habla por un canal de pruebas, así que un `Enviado` de aquí **no prueba que un
+/// correo saliera**: prueba que el ejecutor aceptó un 202. La frase importa porque el estado viaja
+/// al JSON que lee una persona.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum EstadoEnvio {
     /// Se hizo todo el camino contra un ejecutor sintético: no salió nada.
@@ -521,7 +526,8 @@ pub enum EstadoEnvio {
         /// El motivo, tal como lo da el ejecutor.
         motivo: String,
     },
-    /// El ejecutor dice que salió. Ningún ejecutor de este crate lo devuelve.
+    /// El ejecutor dice que salió (un 202 de Graph, en el único ejecutor que lo mira). Con un canal
+    /// de pruebas, eso no es una prueba de entrega.
     Enviado,
 }
 
@@ -564,8 +570,9 @@ impl ResultadoEnvio {
         &self.destinatario
     }
 
-    /// El resultado como dato. `real` solo es `true` con [`EstadoEnvio::Enviado`], que hoy nadie
-    /// devuelve; el `motivo` aparece solo cuando está bloqueado.
+    /// El resultado como dato. `real` significa «el ejecutor contestó [`EstadoEnvio::Enviado`]», no
+    /// «un buzón recibió esto»: el único canal que existe es de pruebas. El `motivo` aparece solo
+    /// cuando está bloqueado.
     #[must_use]
     pub fn como_json(&self) -> Value {
         let mut valor = json!({
@@ -622,6 +629,47 @@ pub trait EjecutorEnvio: Send + Sync {
     fn enviar(&self, plan: &PlanEnvio, visto: &VistoDeDespacho) -> Result<EstadoEnvio, ErrorEnvio>;
 }
 
+/// Cuántas huellas recuerda el registro de despachos del proceso.
+///
+/// Es una ventana, no un archivo: lo que hay que garantizar es que un plan no se mande dos veces
+/// mientras el proceso vive, y una sesión de trabajo no llega a tantos envíos. Se acota porque un
+/// registro que crece sin límite es una fuga lenta en un proceso que dura días.
+const MAXIMO_HUELLAS_RECORDADAS: usize = 128;
+
+/// Las huellas que este proceso ya despachó.
+struct RegistroDeDespachos {
+    huellas: std::collections::VecDeque<String>,
+}
+
+static DESPACHADOS: std::sync::OnceLock<std::sync::Mutex<RegistroDeDespachos>> =
+    std::sync::OnceLock::new();
+
+/// Reserva la huella en el registro del proceso; [`ErrorEnvio::Repetido`] si ya estaba.
+///
+/// El registro es del **proceso**, no del ejecutor, y es a propósito: la garantía que se promete es
+/// que un plan no se manda dos veces mientras el proceso vive, y un ejecutor construido por envío
+/// perdería esa memoria en cada llamada. Se apunta **al admitir**, antes de cualquier efecto: si el
+/// pedido sale y la respuesta se pierde, el resultado es ambiguo y repetirlo es cómo se manda un
+/// correo dos veces. No sobrevive a un reinicio, y eso también se dice.
+pub(crate) fn reservar_huella(huella: &str) -> Result<(), ErrorEnvio> {
+    let registro = DESPACHADOS.get_or_init(|| {
+        std::sync::Mutex::new(RegistroDeDespachos {
+            huellas: std::collections::VecDeque::new(),
+        })
+    });
+    let mut registro = registro
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if registro.huellas.iter().any(|vista| vista == huella) {
+        return Err(ErrorEnvio::Repetido);
+    }
+    if registro.huellas.len() == MAXIMO_HUELLAS_RECORDADAS {
+        registro.huellas.pop_front();
+    }
+    registro.huellas.push_back(huella.to_owned());
+    Ok(())
+}
+
 /// Un ejecutor que apunta la huella y no habla con nadie. Devuelve [`EstadoEnvio::Simulado`].
 ///
 /// Apuntar la huella es lo que permite comprobar que un despacho llegó al ejecutor sin que se haya
@@ -660,16 +708,17 @@ impl EjecutorEnvio for EjecutorSintetico {
         plan: &PlanEnvio,
         _visto: &VistoDeDespacho,
     ) -> Result<EstadoEnvio, ErrorEnvio> {
+        // La guarda es el registro del proceso: dos aprobaciones nuevas y frescas del mismo plan, o
+        // dos ejecutores distintos, no mandan el mismo correo dos veces. El permiso reutilizado lo
+        // corta antes `AprobacionHumana::consumir`.
+        reservar_huella(plan.huella())?;
         let mut apunte = self
             .enviados
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner);
-        // La huella se apunta al admitir el plan y no al terminar: si ya estaba, este plan ya se
-        // despachó en este proceso y volver a simularlo sería contarlo dos veces. El caso que cubre
-        // no es el del permiso reutilizado —eso lo corta `AprobacionHumana::consumir`—, es el de dos
-        // aprobaciones nuevas y frescas para el mismo plan.
-        if apunte.iter().any(|vista| vista.as_str() == plan.huella()) {
-            return Err(ErrorEnvio::Repetido);
+        // La lista es para poder mirar qué llegó, no para decidir: se acota igual que el registro.
+        if apunte.len() == MAXIMO_HUELLAS_RECORDADAS {
+            apunte.remove(0);
         }
         apunte.push(plan.huella().to_owned());
         Ok(EstadoEnvio::Simulado)

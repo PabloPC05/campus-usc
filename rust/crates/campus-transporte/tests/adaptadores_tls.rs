@@ -1740,6 +1740,12 @@ fn el_http_de_graph_se_compone_y_se_lee_sobre_un_socket() {
 // ---------------------------------------------------------------------------------------------
 
 fn plan_de_prueba() -> PlanEnvio {
+    plan_de_prueba_con("")
+}
+
+/// Un plan de prueba con una marca más en el cuerpo, para que dos envíos del mismo caso no compartan
+/// huella: el registro de despachos es del proceso y rechaza el segundo.
+fn plan_de_prueba_con(marca: &str) -> PlanEnvio {
     let agenda = AgendaPropia::nueva([
         DireccionPropia::nueva(CUENTA, true, "alta manual").expect("dirección válida")
     ]);
@@ -1750,7 +1756,13 @@ fn plan_de_prueba() -> PlanEnvio {
             CUENTA,
             CUENTA,
             "[TEST] prueba de envío",
-            "esto es un cuerpo de prueba",
+            // El cuerpo lleva un número porque el registro de despachos es del proceso: dos pruebas
+            // con el mismo contenido despacharían el mismo plan y la segunda se rechazaría con
+            // `Repetido`, que es justo lo que el registro tiene que hacer. Numerarlo las independiza.
+            format!(
+                "esto es un cuerpo de prueba {:?}{marca}",
+                std::thread::current().id()
+            ),
         ),
     )
     .expect("el mensaje de prueba es válido")
@@ -1772,7 +1784,8 @@ fn el_pedido_de_envio_no_lleva_copias_ni_inventa_nada() {
     assert_eq!(json["message"]["body"]["contentType"], json!("text"));
     assert_eq!(
         json["message"]["body"]["content"],
-        json!("esto es un cuerpo de prueba")
+        json!(plan.mensaje().cuerpo()),
+        "el cuerpo que viaja es el del plan, no otro"
     );
     let destinatarios = json["message"]["toRecipients"]
         .as_array()
@@ -1835,7 +1848,9 @@ fn el_ejecutor_solo_dice_enviado_con_un_202() {
         let fabrica = FabricaDeGuion::nueva(&[respuesta_http(estado, &[], "")]);
         let conexion = ConexionGraph::nueva(fabrica).expect("la conexión se construye");
         let ejecutor = EjecutorEnvioGraph::nuevo(conexion, TokenAcceso::nuevo(MARCA), CUENTA);
-        let plan = plan_de_prueba();
+        // Un plan por estado: el registro de despachos es del proceso y el mismo plan no se manda dos
+        // veces, ni siquiera para comprobar dos respuestas distintas.
+        let plan = plan_de_prueba_con(&format!(" estado {estado}"));
         let aprobacion = AprobacionDeEnvio::emitir(&plan, AprobacionHumana::emitir(ACCION_ENVIAR))
             .expect("la aprobación es de esta acción");
         // Se despacha y no se llama al ejecutor: `enviar` pide el testigo que solo construye

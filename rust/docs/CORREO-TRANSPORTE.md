@@ -116,7 +116,7 @@ prueba que falla sin el arreglo:
 
 | Defecto | Arreglo |
 | --- | --- |
-| El mismo plan se despachaba dos veces: bastaba fabricar otra aprobación, porque `emitir` es público | cada ejecutor apunta la huella que admite y contesta `Repetido`; queda escrito que la garantía es del proceso y no sobrevive a un reinicio |
+| El mismo plan se despachaba dos veces: bastaba fabricar otra aprobación, porque `emitir` es público | un registro del proceso, acotado a 128 huellas, reserva el plan antes de cualquier efecto y contesta `Repetido`; otro ejecutor no devuelve la memoria, y está escrito que no sobrevive a un reinicio |
 | El remitente aprobado no viajaba: `sendMail` sale del buzón del token | el JSON lleva `from` con la dirección del plan, y el ejecutor rechaza un plan cuyo remitente no sea el buzón del token |
 | La aprobación se saltaba llamando al ejecutor directamente | `EjecutorEnvio::enviar` pide un testigo que solo puede construir `despachar`; sin pasar por él, el código no compila |
 | El análisis del terminador era cuadrático en Graph y en IMAP: un servidor podía tener decenas de segundos de CPU | los dos rastreos recuerdan desde dónde buscaron; la prueba cuenta bytes explorados, no milisegundos |
@@ -125,23 +125,23 @@ prueba que falla sin el arreglo:
 | El `Debug` del canal sintético enseñaba la carga XOAUTH2 | `Debug` manual que resume por longitud |
 | El control de «solo modo prueba» comparaba contra un JSON que el plan fabricaba: no podía fallar | el modo vive en el plan y se lee de ahí |
 | La vía del proveedor era opcional y se asumía IMAP | es obligatoria; sin ella no hay proveedor y el error dice qué variable falta |
-| La sesión quedaba abierta si fallaba la apertura | un solo punto de cierre cubre saludo, escritura, lectura y rechazo |
-| Un identificador `..` sobrevivía en la ruta de Graph | un segmento `.` o `..` se codifica entero |
+| La sesión quedaba abierta si fallaba la apertura | se cierra en las seis salidas: puerto, token, alcance, saludo, escritura/lectura y rechazo de autenticación |
+| Un identificador con puntos sobrevivía en la ruta de Graph (`..%2F..`) | el punto se codifica siempre en un segmento (`%2E`), que el servidor decodifica al mismo valor |
 
 Lo que quedó **sin corregir**, y por qué: el saneado conserva `table` pero no `td`/`th`, así que el
 texto de una tabla sale pegado; es cosmético y su arreglo toca el saneado de `#39`, que no es de esta
 fase.
 
-## Pruebas: 108, y qué cubre cada grupo
+## Pruebas: 109, y qué cubre cada grupo
 
 | Fichero | Cuántas | Qué cubre |
 | --- | --- | --- |
 | `src/**` (unitarias) | 35 | política TLS, destinos, proveedor (GUID, clientes ajenos, secreto, autoridad, alcances), token (caducidad, alcance, `Debug`), envío (forma canónica, direcciones) |
 | `tests/tls_politica.rs` | 11 | nombre que no coincide, versión por debajo del mínimo, ALPN no acordado, leer sin saludar, tope por trozo, guion troceado, destino inválido, canal bloqueado |
-| `tests/envio.rs` | 32 | agenda y verificación, copia estructural, `[TEST]`, tope exacto, producción rechazada, huella, aprobación de otra acción y de otro plan, un solo despacho, ejecutores |
+| `tests/envio.rs` | 33 | agenda y verificación, copia estructural, `[TEST]`, tope exacto, producción rechazada, huella, aprobación de otra acción y de otro plan, un solo despacho, ejecutores |
 | `tests/adaptadores_tls.rs` | 30 | XOAUTH2 con la carga SASL en base64 y sin el token en claro ni en ningún `Debug`, literales troceados y anidados, continuación, topes, auth fallida sin reintento; Graph con paginación, `$filter`, 401, 429, 3xx rechazado, `chunked`, URL de otro host, JSON de envío sin cc ni bcc; motor completo por socket de bucle local |
 
-En el workspace son **250 pruebas, 0 fallos**, con el módulo apagado y con `CAMPUS_USC_RS_CORREO=1`.
+En el workspace son **251 pruebas, 0 fallos**, con el módulo apagado y con `CAMPUS_USC_RS_CORREO=1`.
 
 ## El interruptor y la interfaz
 

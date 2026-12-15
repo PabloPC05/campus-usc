@@ -35,7 +35,6 @@
 //!   petición y se lee una respuesta.
 
 use std::fmt;
-use std::sync::Mutex;
 
 use campus_mail::http::{ConexionHttp, HttpError, Metodo, PedidoHttp, RespuestaHttp, TokenAcceso};
 use serde_json::json;
@@ -581,14 +580,13 @@ pub fn pedido_de_envio(plan: &PlanEnvio, token: &TokenAcceso) -> Result<PedidoHt
 /// `/me/sendMail`, y un `from` distinto del buzón autenticado se contesta con un `403`. Comprobarlo
 /// aquí no es redundante con el servidor, es no gastar un pedido para averiguarlo.
 ///
-/// Y guarda las huellas que ya despachó. Es lo único que impide que dos aprobaciones nuevas y frescas
-/// del mismo plan manden el mismo correo dos veces; la memoria es del proceso y **no sobrevive a un
-/// reinicio**.
+/// Y no guarda nada por su cuenta: la memoria de lo despachado es del proceso, en `envio::reservar_huella`,
+/// así que dos ejecutores distintos tampoco mandan dos veces el mismo plan. Esa memoria **no sobrevive
+/// a un reinicio**.
 pub struct EjecutorEnvioGraph<C: ConexionHttp> {
     conexion: C,
     token: TokenAcceso,
     buzon: String,
-    despachados: Mutex<Vec<String>>,
 }
 
 impl<C: ConexionHttp> EjecutorEnvioGraph<C> {
@@ -603,25 +601,7 @@ impl<C: ConexionHttp> EjecutorEnvioGraph<C> {
             conexion,
             token,
             buzon: buzon.into(),
-            despachados: Mutex::new(Vec::new()),
         }
-    }
-
-    /// Apunta la huella al admitir el plan; si ya estaba, no se despacha otra vez.
-    ///
-    /// Se apunta **antes** de tocar la red a propósito: si el pedido sale y la respuesta se pierde,
-    /// el efecto es ambiguo y repetirlo es cómo se manda un correo dos veces. Un intento fallido
-    /// también queda apuntado, y eso es lo que se quiere.
-    fn apuntar(&self, huella: &str) -> Result<(), ErrorEnvio> {
-        let mut despachados = self
-            .despachados
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
-        if despachados.iter().any(|vista| vista.as_str() == huella) {
-            return Err(ErrorEnvio::Repetido);
-        }
-        despachados.push(huella.to_owned());
-        Ok(())
     }
 }
 
@@ -637,7 +617,9 @@ impl<C: ConexionHttp> EjecutorEnvio for EjecutorEnvioGraph<C> {
             return Err(ErrorEnvio::RemitenteDeOtroBuzon);
         }
         let pedido = pedido_de_envio(plan, &self.token)?;
-        self.apuntar(plan.huella())?;
+        // La huella se reserva en el registro del proceso antes de tocar la red: si el pedido sale y
+        // la respuesta se pierde, el efecto es ambiguo y repetirlo es cómo se manda un correo dos veces.
+        crate::envio::reservar_huella(plan.huella())?;
         let respuesta = self
             .conexion
             .enviar(&pedido)
