@@ -1,6 +1,6 @@
 //! Las piezas comunes de los dos formatos de archivo que se empaquetan.
 //!
-//! Un artefacto es una carpeta con un binario y cuatro ficheros de texto. Se empaqueta en `.tar`
+//! Un artefacto es una carpeta con los binarios del paquete y cuatro ficheros de texto. Se empaqueta en `.tar`
 //! (macOS y Linux) o en `.zip` (Windows, porque es lo que el sistema sabe descomprimir sin
 //! instalar nada). Los dos escritores comparten esta estructura de entrada para que un artefacto
 //! no pueda salir distinto según el formato.
@@ -117,7 +117,7 @@ mod tests {
             };
             assert!(!entrada.nombre_seguro(), "«{nombre}» debería rechazarse");
         }
-        for nombre in ["LEEME.md", "campus-usc-mcp", "bin/campus-usc-mcp"] {
+        for nombre in ["LEEME.md", "campus-mcp-rs", "bin/campus-mcp-rs"] {
             let entrada = Entrada {
                 nombre,
                 modo: 0o755,

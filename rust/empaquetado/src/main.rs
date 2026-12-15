@@ -1,5 +1,5 @@
-//! `campus-dist`: empaquetado reproducible del binario MCP del Campus USC y verificación del
-//! contrato que ya cumplen las pruebas del piloto.
+//! `campus-dist`: empaquetado reproducible de los binarios nativos del Campus USC —el servidor MCP y
+//! la CLI de fuentes públicas— y verificación del contrato que ya cumplen las pruebas del piloto.
 //!
 //! Órdenes:
 //!
@@ -39,24 +39,29 @@ use serde_json::{Value, json};
 use crate::destinos::{DESTINOS, Destino};
 
 const AYUDA: &str = "\
-campus-dist — empaquetado reproducible y verificación del binario MCP del Campus USC
+campus-dist — empaquetado reproducible y verificación del paquete nativo del Campus USC
 
 Uso:
   campus-dist destinos [--json]                 los seis destinos, su triple y su runner
-  campus-dist empaquetar --binario RUTA --destino ID [opciones]
+  campus-dist empaquetar --binario RUTA --binario RUTA --destino ID [opciones]
                                                 escribe el archivo, su sha256 y su manifiesto
+      --binario RUTA        uno de los binarios del paquete; se repite una vez por binario
       --salida DIR          dónde dejarlos (por defecto ./dist)
-      --version V           versión; si falta, se le pregunta al binario
+      --version V           versión; si falta, se le pregunta a los binarios
       --epoch SEGUNDOS      fecha de las cabeceras (por defecto SOURCE_DATE_EPOCH, o 1980-01-01)
       --firma ESTADO        sin_firmar | ad_hoc | desarrollador_id | notarizado
       --notarizacion EST    no | si
-      --rustc TEXTO         la versión de rustc que compiló el binario
+      --rustc TEXTO         la versión de rustc que compiló los binarios
   campus-dist verificar [--directorio DIR] [--fixtures RUTA] [--limite SEGUNDOS] [--json]
                                                 comprueba un artefacto desplegado: manifiesto,
-                                                hash, permisos y contrato stdio
+                                                hashes, permisos y contrato stdio
   campus-dist enchufe --destino ID [--binario RUTA]
-                                                cómo se enchufa este binario en los paquetes de
+                                                cómo se enchufa el servidor en los paquetes de
                                                 escritorio (#38 ChatGPT, #41 Claude)
+
+El paquete lleva dos binarios del workspace y con su nombre real: campus-mcp-rs (el servidor MCP por
+stdio) y campus-fuentes (la CLI de fuentes públicas). campus-usc-ui, la ventana, no viaja todavía y
+`empaquetar` lo dice con su motivo si se le pasa.
 
 Nada de esto hace red, firma, publica ni escribe configuración de ningún cliente.";
 
@@ -137,14 +142,24 @@ fn orden_destinos(argumentos: &[String]) {
 
 fn orden_empaquetar(argumentos: &[String]) -> Result<(), (u8, String)> {
     let destino = destino_pedido(argumentos)?;
-    let binario = opcion(argumentos, "--binario")
+    let binarios: Vec<PathBuf> = opciones(argumentos, "--binario")
+        .into_iter()
         .map(PathBuf::from)
-        .ok_or_else(|| {
-            (
-                64,
-                "falta --binario RUTA: el binario compilado que se empaqueta".to_owned(),
-            )
-        })?;
+        .collect();
+    if binarios.is_empty() {
+        let esperados: Vec<&str> = destinos::BINARIOS
+            .iter()
+            .map(|binario| binario.nombre)
+            .collect();
+        return Err((
+            64,
+            format!(
+                "falta --binario RUTA: el paquete lleva {} y se pasa una vez por binario ({})",
+                destinos::BINARIOS.len(),
+                esperados.join(", ")
+            ),
+        ));
+    }
     let salida =
         opcion(argumentos, "--salida").map_or_else(|| PathBuf::from("dist"), PathBuf::from);
     let epoch = match opcion(argumentos, "--epoch") {
@@ -154,7 +169,7 @@ fn orden_empaquetar(argumentos: &[String]) -> Result<(), (u8, String)> {
         None => epoch_por_defecto(),
     };
     let peticion = empaquetar::Peticion {
-        binario,
+        binarios,
         destino,
         salida,
         version: opcion(argumentos, "--version"),
@@ -203,30 +218,40 @@ fn orden_verificar(argumentos: &[String]) -> Result<(), (u8, String)> {
 
 fn orden_enchufe(argumentos: &[String]) -> Result<(), (u8, String)> {
     let destino = destino_pedido(argumentos)?;
+    let servidor = *destinos::BINARIOS
+        .iter()
+        .find(|binario| binario.papel == destinos::Papel::Servidor)
+        .ok_or_else(|| (1, "la tabla del paquete no tiene servidor MCP".to_owned()))?;
+    let ejecutable = destino.ejecutable(servidor);
     let binario = opcion(argumentos, "--binario")
-        .unwrap_or_else(|| format!("${{PLUGIN_ROOT}}/bin/{}", destino.ejecutable()));
+        .unwrap_or_else(|| format!("${{PLUGIN_ROOT}}/bin/{ejecutable}"));
     let documento = json!({
         "destino": destino.id,
         "triple": destino.triple,
-        "binario": destino.ejecutable(),
+        "binario": ejecutable,
+        "donde_estan_los_paquetes": "los empaquetadores de escritorio (#38 ChatGPT, #41 Claude) no están en este repositorio: esto describe la costura para cuando lleguen, no una orden que se pueda ejecutar desde aquí",
         "claude_desktop": {
-            "paquete": "#41 (packaging/claude/build.py)",
+            "paquete": "#41 (packaging/claude/build.py, fuera de este repositorio)",
             "costura": format!(
-                "python3 packaging/claude/build.py build --target {} --runtime native --executable {}",
-                destino.id, binario
+                "python3 packaging/claude/build.py build --target {} --runtime native --executable {binario}",
+                destino.id
             ),
-            "manifiesto": {"server": {"type": "binary", "entry_point": format!("server/bin/{}", destino.ejecutable())}},
+            "manifiesto": {"server": {"type": "binary", "entry_point": format!("server/bin/{ejecutable}")}},
             "documentado_por_el_fabricante": destino.cliente_documentado,
             "comprobado_aqui": "el binario habla MCP por stdio, negocia 2025-06-18 y sale con 0 al cerrarle la entrada; que Claude Desktop cargue el paquete no se ha probado en esta máquina",
         },
         "chatgpt_desktop": {
-            "paquete": "#38 (packaging/chatgpt)",
+            "paquete": "#38 (packaging/chatgpt, fuera de este repositorio)",
             "costura": "la entrada de mcp.json cambia de `python3 runtime/arranque.py` al binario nativo de al lado",
             "mcp": {"servers": {"campus-usc": {"command": binario.clone(), "args": []}}},
             "instalacion": "el catálogo personal (marketplace.json) sigue haciendo falta: no hay instalación de una carpeta suelta ni de un ZIP",
             "documentado_por_el_fabricante": destino.cliente_documentado,
             "comprobado_aqui": "el mismo stdio; ninguna suposición sobre Python",
         },
+        "la_cli_no_se_enchufa": format!(
+            "{} no habla MCP y no se declara en ningún cliente: se ejecuta a mano",
+            destino.ejecutable(destinos::BINARIOS[1])
+        ),
         "no_comprobado": [
             "que un cliente real instale y cargue el paquete",
             "la firma y la notarización (no hay certificado)",
@@ -265,6 +290,26 @@ fn opcion(argumentos: &[String], nombre: &str) -> Option<String> {
         }
     }
     None
+}
+
+/// Todos los valores de `--clave valor` o `--clave=valor`, en el orden en que aparecen.
+///
+/// `--binario` se repite una vez por binario del paquete, así que hay que leerlos todos y no el
+/// primero: quedarse con el primero empaquetaría un paquete incompleto sin decirlo.
+fn opciones(argumentos: &[String], nombre: &str) -> Vec<String> {
+    let prefijo = format!("{nombre}=");
+    let mut valores = Vec::new();
+    let mut iter = argumentos.iter();
+    while let Some(actual) = iter.next() {
+        if actual == nombre {
+            if let Some(valor) = iter.next() {
+                valores.push(valor.clone());
+            }
+        } else if let Some(valor) = actual.strip_prefix(&prefijo) {
+            valores.push(valor.to_owned());
+        }
+    }
+    valores
 }
 
 /// Si `--clave` está presente.
@@ -328,6 +373,29 @@ mod tests {
         );
     }
 
+    /// El paquete lleva dos binarios: leer solo el primero empaquetaría la mitad y no lo diría.
+    #[test]
+    fn los_binarios_se_leen_todos() {
+        let argumentos: Vec<String> = [
+            "--binario",
+            "/x/campus-mcp-rs",
+            "--destino",
+            "macos-arm64",
+            "--binario=/x/campus-fuentes",
+        ]
+        .iter()
+        .map(|texto| (*texto).to_owned())
+        .collect();
+        assert_eq!(
+            opciones(&argumentos, "--binario"),
+            [
+                "/x/campus-mcp-rs".to_owned(),
+                "/x/campus-fuentes".to_owned()
+            ]
+        );
+        assert_eq!(opciones(&argumentos, "--firma"), Vec::<String>::new());
+    }
+
     #[test]
     fn un_destino_desconocido_se_rechaza_con_la_lista() {
         let argumentos: Vec<String> = ["--destino", "macos-universal"]
@@ -349,5 +417,13 @@ mod tests {
         for orden in ["destinos", "empaquetar", "verificar", "enchufe"] {
             assert!(AYUDA.contains(orden), "la ayuda no menciona {orden}");
         }
+        // La lista de binarios, con los nombres reales y con lo que se queda fuera.
+        for nombre in ["campus-mcp-rs", "campus-fuentes", "campus-usc-ui"] {
+            assert!(AYUDA.contains(nombre), "la ayuda no menciona {nombre}");
+        }
+        assert!(
+            AYUDA.contains("no viaja"),
+            "la ayuda tiene que decir que la ventana no viaja"
+        );
     }
 }
