@@ -13,7 +13,6 @@ service (and httpx, bs4…) load inside ``descargar`` alone.
 from __future__ import annotations
 
 import argparse
-import json
 import re
 import sys
 from collections import Counter
@@ -56,7 +55,7 @@ from ..ui import (
     out,
     parse_moment,
 )
-from . import Command, fail, show
+from . import Command, emit_json, fail, show
 from .cronograma import item_lines
 from .cursos import alias_command, card
 
@@ -691,7 +690,7 @@ async def _download(course: dict[str, Any], args: argparse.Namespace) -> int:
     if live:
         sys.stdout.write("\x1b[K")
     if json_mode:
-        print(json.dumps(result, ensure_ascii=False, indent=2, default=str))
+        emit_json(args, result, ok=True)
         return 1 if result.get("failed") else 0
     failed = result.get("failed") or []
     say("")
@@ -788,7 +787,7 @@ def run_abrir(args: argparse.Namespace) -> int:
 
     opened = webbrowser.open(url)
     if args.json:
-        print(json.dumps({"url": url, "abierto": bool(opened)}, ensure_ascii=False))
+        emit_json(args, {"url": url, "abierto": bool(opened)}, ok=bool(opened))
         return 0 if opened else 1
     if not opened:
         return fail(f"No pude abrir el navegador. Abre esto a mano: {url}")

@@ -1,0 +1,108 @@
+name: Publicar una versión
+
+# Una versión se publica sólo cuando alguien empuja una etiqueta `v*` (o lo pide a mano con
+# `workflow_dispatch`). Nada de esto se ejecuta al fusionar en `main`: la etiqueta es la
+# autorización, y el commit etiquetado es exactamente lo que se construye.
+#
+# Qué hace, en orden:
+#   1. comprueba que el ref es una etiqueta `v*`;
+#   2. fija las cuatro referencias internas (`main` → `v<versión>`) en ese árbol;
+#   3. comprueba que las cuatro apuntan a la misma etiqueta y que la etiqueta existe;
+#   4. pasa las tres baterías de pruebas con las dependencias fijadas;
+#   5. construye los cuatro paquetes con `SOURCE_DATE_EPOCH` (bytes reproducibles);
+#   6. publica la release con los artefactos y sus hashes.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Etiqueta ya creada (v0.11.0). Debe existir: este flujo no la crea."
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publicar-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    name: Construir y publicar la versión
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Check out the tagged commit
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          fetch-depth: 0 # las etiquetas y el commit completo: la versión se construye de aquí
+          persist-credentials: false
+
+      - name: Install uv and Python
+        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          python-version: "3.14"
+
+      - name: Resolve the version being published
+        run: |
+          REF="${{ inputs.ref || github.ref_name }}"
+          case "$REF" in
+            v[0-9]*) ;;
+            *) echo "::error::«$REF» no es una versión: hace falta una etiqueta vX.Y.Z"; exit 1 ;;
+          esac
+          git rev-parse --verify "refs/tags/$REF" >/dev/null || {
+            echo "::error::la etiqueta $REF no existe en este commit"; exit 1; }
+          echo "REF=$REF" >> "$GITHUB_ENV"
+          echo "Publicando $REF en $(git rev-parse --short HEAD)"
+
+      - name: Install the four packages (editable, local)
+        run: |
+          uv venv
+          uv pip install -c constraints.txt -e "./core[dev]"
+          uv pip install -c constraints.txt "mcp>=1.29,<2"
+          uv pip install -c constraints.txt --no-deps -e ./mcp -e . -e ./modulos/horarios
+          uv pip install -c constraints.txt hatchling
+          echo "PY=$(pwd)/.venv/bin/python" >> "$GITHUB_ENV"
+
+      - name: Pin the internal references to this tag
+        run: |
+          "$PY" ci/fijar_dependencias_internas.py --ref "$REF"          # plan
+          "$PY" ci/fijar_dependencias_internas.py --ref "$REF" --apply  # escrito
+          "$PY" ci/comprobar_dependencias_internas.py --ref "$REF"
+
+      - name: Tests with the pinned references
+        run: |
+          "$PY" -m ruff check core/src mcp/src mcp/tests src tests modulos instalar.py ci benchmarks
+          ( cd mcp && "$PY" -m pytest )
+          "$PY" -m pytest tests
+          "$PY" -m pytest modulos/horarios/tests
+
+      - name: Build the four packages, twice, with the same bytes
+        run: |
+          export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+          "$PY" ci/comprobar_reproducibilidad.py
+          mkdir -p dist
+          for package in core mcp . modulos/horarios; do
+            ( cd "$package" && "$PY" -m hatchling build -t wheel -t sdist )
+            mv "$package"/dist/* dist/ 2>/dev/null || true
+          done
+          ( cd dist && sha256sum * > SHA256SUMS )
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES="Construido desde la etiqueta \`$REF\` (\`$(git rev-parse --short HEAD)\`) con las dependencias de \`constraints.txt\`. Los hashes están en \`SHA256SUMS\`."
+          gh release create "$REF" dist/* \
+            --title "$REF" \
+            --generate-notes \
+            --verify-tag \
+            --notes "$NOTES"

@@ -13,6 +13,7 @@ import sys
 import time
 from typing import Any
 
+from . import output, plano, views
 from .views import Command
 
 VIEW_MODULES = (  # the order of `campus ayuda`: what a student uses most comes first
@@ -38,6 +39,9 @@ _GLOBAL_FLAGS = {
     "--no-plano": "no_plano",
     "--completo": "completo",  # --json with every field and description, indented
     "--descripciones": "completo",
+    # --json with the uniform `meta` header (age, staleness, errors). --fresco implies it.
+    "--meta": "meta",
+    "--metadatos": "meta",
 }
 
 
@@ -66,6 +70,7 @@ def _split_globals(argv: list[str]) -> tuple[dict[str, bool], list[str]]:
         "plano": False,
         "no_plano": False,
         "completo": False,
+        "meta": False,
     }
     rest = []
     for value in argv:
@@ -132,7 +137,7 @@ def _limpiar(args: argparse.Namespace) -> int:
     from . import store
     from .ui import out
 
-    removed = store.clear()
+    removed = store.clear() + store.sweep_temporaries()
     # The engine's own disk caches (subject locations, timetable discovery) live beside it.
     from campus_usc_core.disk_cache import disk_cache_root
 
@@ -319,9 +324,14 @@ def _salir(args: argparse.Namespace) -> int:
     if profile.exists():
         shutil.rmtree(profile, ignore_errors=True)
         lines.append(done("La ventana de entrar ya no recuerda tu cuenta de Microsoft."))
+    # The cache belongs to the account that just left: forget it as well, so the next
+    # person to log in on this computer starts with nothing of the previous one.
+    forgot = store.forget_identity()
     removed = store.clear()
     if removed:
         lines.append(done(f"Borrados {removed} datos guardados (notas, mensajes, tareas…)."))
+    if forgot:
+        lines.append(done("La caché ya no está asociada a tu cuenta: nadie leerá tus datos."))
     out(lines + ["", muted("  Para volver a entrar: ") + bold("campus entrar")])
     return 0
 
@@ -374,10 +384,22 @@ def _estado(args: argparse.Namespace) -> int:
     except Exception as exc:  # noqa: BLE001 - shown to the person, never raised
         session = paint(" ✗ ", WHITE, RED, bold=True) + f" {exc}  →  {bold('campus entrar')}"
         code = 1
-    lines = [navbar(["Estado"]), "", " " + session, block("Caché local", str(store.cache_dir()))]
-    entries = sorted(store.cache_dir().glob("*.json")) if store.cache_dir().is_dir() else []
-    for path in entries:
-        key = path.stem
+    folder = store.account_dir()
+    lines = [
+        navbar(["Estado"]),
+        "",
+        " " + session,
+        block("Caché local", str(folder or store.cache_dir())),
+    ]
+    entries = store.entries()  # only the account in use: never another student's
+    if folder is None:
+        lines.append(
+            muted(
+                "  Sin cuenta asociada todavía: hasta saber quién eres no se guarda ni se lee "
+                "nada privado."
+            )
+        )
+    for key, _path in entries:
         name = key.split("_", 1)[0]
         cached = store.read(key)
         if name not in sources.SOURCES or cached is None:
@@ -526,6 +548,8 @@ def _utf8_output() -> None:
 def main(argv: list[str] | None = None) -> None:
     argv = list(sys.argv[1:] if argv is None else argv)
     _utf8_output()
+    output.reset()
+    views.reset_error()
     if argv[:1] == ["--refrescar"]:
         from .sources import refresh_main  # it loads the installed modules itself
 
@@ -560,8 +584,13 @@ def main(argv: list[str] | None = None) -> None:
     args = parser.parse_args(argv)
     args.json, args.fresco = flags["json"], flags["fresco"]
     args.plano, args.no_plano, args.completo = flags["plano"], flags["no_plano"], flags["completo"]
+    args.meta = flags["meta"]
     try:
         code = handlers[args.command](args)
     except KeyboardInterrupt:
         raise SystemExit(130) from None
+    if code and args.json and plano.wants_meta(args) and not output.written():
+        # A program that asked for JSON gets an answer even when the command only managed
+        # to explain itself on stderr: same envelope, `ok` false, and the reason inside.
+        views.emit_error(args, views.LAST_ERROR or "El comando no pudo completarse.")
     raise SystemExit(code)
