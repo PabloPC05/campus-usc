@@ -303,7 +303,38 @@ def install_site(
     for cache in sorted(site.rglob("__pycache__")):
         shutil.rmtree(cache)
     _assert_no_browser(site)
+    write_sitecustomize(site)
     return site, installed_versions(site)
+
+
+_SITECUSTOMIZE = (
+    "# Lo genera packaging/motor/payload.py; no editar a mano.\n"
+    "#\n"
+    "# `site/` viaja en PYTHONPATH y Python no procesa los .pth de un directorio que solo\n"
+    "# esta en PYTHONPATH. `pywin32` necesita su .pth para encontrar win32job, asi que se\n"
+    "# procesa aqui. Ver el docstring de write_sitecustomize.\n"
+    "import os\n"
+    "import site\n"
+    "\n"
+    "site.addsitedir(os.path.dirname(os.path.abspath(__file__)))\n"
+)
+
+
+def write_sitecustomize(site: Path) -> None:
+    """Hace que `site/` se comporte como un directorio de sitio y no como una carpeta suelta.
+
+    Python **no** procesa los ficheros ``.pth`` de un directorio que solo está en
+    ``PYTHONPATH``: solo lo hace con directorios de sitio. Y `pywin32` depende de su
+    ``pywin32.pth`` para añadir ``win32`` y ``win32\\lib`` al camino y ejecutar
+    ``pywin32_bootstrap``. Sin eso, en Windows ``import win32job`` falla, `mcp` no se puede
+    importar y el servidor no arranca — que es exactamente lo que pasó.
+
+    ``site.addsitedir`` es la función de la biblioteca estándar que hace justo eso, incluida la
+    línea ``import`` de los ``.pth``. El módulo ``site`` importa ``sitecustomize`` al arrancar,
+    así que basta con dejar el fichero dentro de ``site/``.
+    """
+
+    (site / "sitecustomize.py").write_text(_SITECUSTOMIZE, encoding="utf-8")
 
 
 def installed_versions(site: Path) -> dict[str, str]:

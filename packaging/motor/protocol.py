@@ -224,7 +224,9 @@ def run_probe(
                 # mensaje puede llevar lo que el servidor escribió al fallar.
                 raise ProbeError(
                     f"sin respuesta a {method} en {timeout:.0f}s; "
-                    f"ruido en stdout: {noise[:3]!r}; stderr: {_kill_and_stderr(process)[:800]}"
+                    f"ruido en stdout: {noise[:3]!r}; "
+                    f"stderr (final, que es donde va la excepción): "
+                    f"{_kill_and_stderr(process)[-3000:]}"
                 )
         message = responses[identifier]
         if "error" in message:

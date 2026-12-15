@@ -85,6 +85,18 @@ También se quita **todo** `__pycache__` y cualquier rastro de navegador: el bui
 aparece Playwright, Chromium, Selenium o similar. El paquete no lleva navegador porque quien lo
 usa ya tiene Chrome, Edge, Brave o Safari, y meter otro multiplicaría el tamaño.
 
+### `sitecustomize.py`: por qué hay un fichero más
+
+`site/` viaja en `PYTHONPATH`, y Python **no** procesa los ficheros `.pth` de un directorio que
+solo está en `PYTHONPATH`: solo lo hace con directorios de sitio. `pywin32`, que `mcp` necesita
+en Windows para terminar árboles de procesos, depende de su `pywin32.pth` para poner `win32` en
+el camino y encontrar `win32job`.
+
+Sin ese procesado, en Windows salía `ModuleNotFoundError: No module named 'win32job'` y el
+servidor no arrancaba. El `sitecustomize.py` que el build deja dentro de `site/` llama a
+`site.addsitedir`, que es la función estándar que hace justo eso. En macOS y Linux no hay ningún
+`.pth`, así que es inofensivo.
+
 ## Números medidos
 
 macOS arm64, versión `0.11.0`:
@@ -151,6 +163,7 @@ campus-usc-mcp-<versión>-<destino>.tar.gz|zip
     ├── run.sh / run.cmd      lanzador sin estado: hace exec y termina
     ├── python/               intérprete relativo, sin Tk ni IDLE ni pip
     └── site/                 mcp_usc, campus_usc_core y dependencias del lock
+        └── sitecustomize.py  hace que site/ procese sus .pth (lo necesita pywin32)
 ```
 
 ## Pruebas
