@@ -148,7 +148,7 @@ def main() -> None:
     escribir("courses_hidden.json", {"courses": [oculto, archivado]})
 
     breve = evento(
-        identificador=5002,
+        identificador=5001,
         nombre="Entrega: <b>informe</b> de prácticas",
         descripcion=DESCRIPCION_LARGA,
         tipo="assign",
@@ -157,16 +157,16 @@ def main() -> None:
         courseid=None,
         inicio=marca(2025, 12, 12, 23, 59),
         orden=marca(2025, 12, 12, 23, 59),
-        url="https://campusvirtual.usc.es/mod/assign/view.php?id=5002",
+        url="https://campusvirtual.usc.es/mod/assign/view.php?id=5001",
         accion={
             "name": "Añadir entrega",
-            "url": "https://campusvirtual.usc.es/mod/assign/view.php?id=5002&action=editsubmission",
+            "url": "https://campusvirtual.usc.es/mod/assign/view.php?id=5001&action=editsubmission",
             "actionable": True,
         },
         tiempo_restante="Faltan 3 días",
     )
     heredado_del_curso = evento(
-        identificador=5003,
+        identificador=5002,
         nombre="Cuestionario de repaso",
         descripcion="Sin descripción larga.",
         tipo="quiz",
@@ -179,7 +179,7 @@ def main() -> None:
         tiempo_restante="Faltan 6 días",
     )
     sin_curso = evento(
-        identificador=5004,
+        identificador=5003,
         nombre="Aviso general del campus",
         descripcion="",
         tipo="other",
@@ -191,7 +191,10 @@ def main() -> None:
         tiempo_restante="Faltan 11 días",
     )
     del_anio_pasado = evento(
-        identificador=5001,
+        # 5000 y no 5004: el timeline se ordena por `timesort` y pagina con `aftereventid`,
+        # así que el identificador tiene que crecer con el tiempo. Este evento es el más
+        # antiguo de los cuatro, y con el 5004 era el mayor: la segunda página salía vacía.
+        identificador=5000,
         nombre="Entrega antigua sin cerrar",
         descripcion="<p>De septiembre.</p>",
         tipo="assign",
@@ -203,12 +206,18 @@ def main() -> None:
         accion={"name": "Añadir entrega", "actionable": False},
         tiempo_restante="Retrasada",
     )
-    # En orden de `timesort` y con los ids creciendo con el tiempo: la paginación del
-    # timeline va por `aftereventid`, así que un id que no siga al reloj hace que una página
-    # se salte eventos o los repita. Moodle devuelve el timeline ordenado; el fixture también.
+    # Ordenados por `timesort`, que es el orden en que los devuelve Moodle: la auditoría
+    # (`benchmarks/rust_parity/auditoria/fixtures.py`) lo comprueba, y sin él la paginación por
+    # `aftereventid` no significa nada. Y como el timeline también pagina por id, el id crece con
+    # el tiempo: 5000 (septiembre) < 5001 (diciembre) < 5002 < 5003.
     escribir(
         "events.json",
-        {"events": [del_anio_pasado, breve, heredado_del_curso, sin_curso]},
+        {
+            "events": sorted(
+                [heredado_del_curso, del_anio_pasado, breve, sin_curso],
+                key=lambda evento: evento["timesort"],
+            )
+        },
     )
 
     escribir(

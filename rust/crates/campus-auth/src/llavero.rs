@@ -67,6 +67,15 @@ pub enum Backend {
 }
 
 impl Backend {
+    /// Si este backend es nativo de verdad: toca el almacén del sistema operativo.
+    ///
+    /// El de mentira de `keyring` no guarda nada y `Desconocido` es «no se pudo ni mirar»; ninguno
+    /// de los dos toca el llavero de la persona que ejecuta las pruebas.
+    #[must_use]
+    pub fn es_nativo(self) -> bool {
+        !matches!(self, Self::AlmacenDeMentira | Self::Desconocido)
+    }
+
     /// La clave estable del backend (`keychain`, `credential_manager`, …), para el contrato JSON.
     ///
     /// No es texto para una persona: para eso está [`Backend::nombre`].
@@ -138,6 +147,21 @@ impl LlaveroSistema {
     #[must_use]
     pub fn backend(&self) -> Backend {
         self.backend
+    }
+
+    /// El llavero del sistema **sólo si** `keyring` está en su almacén de mentira.
+    ///
+    /// Es el único constructor que puede usar una prueba. Devuelve `None` cuando detrás hay un
+    /// backend nativo de verdad (Keychain, Credential Manager, Secret Service, keyutils) para que
+    /// la prueba falle en vez de escribir en el llavero de la persona que ejecuta `cargo test`:
+    /// pasó una vez, con una credencial sintética que acabó en el Keychain real y hubo que borrar a
+    /// mano. Ver `docs/AUDIT-AUTH.md` § «Incidencia: pruebas contra el llavero real».
+    #[must_use]
+    pub fn nuevo_de_prueba() -> Option<Self> {
+        // La sonda de `backend_compilado` mira el constructor que `keyring` tiene instalado de
+        // verdad, no el `cfg` de la plataforma: es la única forma de saber si el almacén de mentira
+        // está puesto.
+        (Self::backend_compilado() == Backend::AlmacenDeMentira).then(Self::nuevo)
     }
 
     /// Qué backend ha usado `keyring` de verdad, sin tocar el almacén.

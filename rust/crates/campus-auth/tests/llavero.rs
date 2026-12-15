@@ -161,7 +161,8 @@ impl CredentialApi for CredencialDeMentira {
 #[test]
 fn escribir_leer_y_borrar_dan_la_vuelta_completa() {
     let _turno = almacen_de_mentira();
-    let llavero = LlaveroSistema::nuevo();
+    let llavero =
+        LlaveroSistema::nuevo_de_prueba().expect("el backend de mentira tiene que estar puesto");
 
     llavero.escribir(SERVICIO, CLAVE_SESION, SINTETICA).unwrap();
     assert_eq!(
@@ -186,7 +187,10 @@ fn escribir_leer_y_borrar_dan_la_vuelta_completa() {
 fn leer_lo_que_no_esta_no_es_un_fallo() {
     let _turno = almacen_de_mentira();
 
-    let leido = LlaveroSistema::nuevo().leer(SERVICIO, "no-existe").unwrap();
+    let leido = LlaveroSistema::nuevo_de_prueba()
+        .expect("el backend de mentira tiene que estar puesto")
+        .leer(SERVICIO, "no-existe")
+        .unwrap();
 
     assert_eq!(leido, None, "no tener credencial es no haber entrado nunca");
 }
@@ -194,7 +198,8 @@ fn leer_lo_que_no_esta_no_es_un_fallo() {
 #[test]
 fn borrar_lo_que_no_esta_no_es_un_fallo() {
     let _turno = almacen_de_mentira();
-    let llavero = LlaveroSistema::nuevo();
+    let llavero =
+        LlaveroSistema::nuevo_de_prueba().expect("el backend de mentira tiene que estar puesto");
 
     llavero.borrar(SERVICIO, "no-existe").unwrap();
     llavero.borrar(SERVICIO, "no-existe").unwrap();
@@ -203,7 +208,8 @@ fn borrar_lo_que_no_esta_no_es_un_fallo() {
 #[test]
 fn sin_acceso_al_almacen_se_dice_no_disponible_y_no_fallo() {
     let _turno = almacen_de_mentira();
-    let llavero = LlaveroSistema::nuevo();
+    let llavero =
+        LlaveroSistema::nuevo_de_prueba().expect("el backend de mentira tiene que estar puesto");
 
     sonda().set_error(cerrado_con_llave());
     let error = llavero.leer(SERVICIO, CLAVE_SESION).unwrap_err();
@@ -232,7 +238,8 @@ fn sin_acceso_al_almacen_se_dice_no_disponible_y_no_fallo() {
 #[test]
 fn cualquier_otro_error_del_llavero_es_un_fallo_sin_detalles() {
     let _turno = almacen_de_mentira();
-    let llavero = LlaveroSistema::nuevo();
+    let llavero =
+        LlaveroSistema::nuevo_de_prueba().expect("el backend de mentira tiene que estar puesto");
 
     sonda().set_error(keyring::Error::PlatformFailure(Box::new(
         std::io::Error::other("el disco dijo que no"),
@@ -250,7 +257,8 @@ fn cualquier_otro_error_del_llavero_es_un_fallo_sin_detalles() {
 #[test]
 fn tras_un_error_el_llavero_vuelve_a_funcionar() {
     let _turno = almacen_de_mentira();
-    let llavero = LlaveroSistema::nuevo();
+    let llavero =
+        LlaveroSistema::nuevo_de_prueba().expect("el backend de mentira tiene que estar puesto");
 
     sonda().set_error(cerrado_con_llave());
     assert!(llavero.leer(SERVICIO, CLAVE_SESION).is_err());
@@ -266,7 +274,8 @@ fn tras_un_error_el_llavero_vuelve_a_funcionar() {
 #[test]
 fn la_plataforma_es_la_del_backend_de_este_sistema() {
     let _turno = almacen_de_mentira();
-    let llavero = LlaveroSistema::nuevo();
+    let llavero =
+        LlaveroSistema::nuevo_de_prueba().expect("el backend de mentira tiene que estar puesto");
 
     assert_eq!(llavero.backend(), Backend::de_sistema());
     assert_eq!(llavero.plataforma(), Backend::de_sistema().nombre());
@@ -314,7 +323,8 @@ fn la_sonda_ve_el_almacen_de_mentira_que_se_inyectó() {
 #[test]
 fn cuando_el_almacen_es_el_de_mentira_el_mensaje_lo_dice() {
     let _turno = almacen_de_mentira();
-    let llavero = LlaveroSistema::nuevo();
+    let llavero =
+        LlaveroSistema::nuevo_de_prueba().expect("el backend de mentira tiene que estar puesto");
 
     sonda().set_error(cerrado_con_llave());
     let error = llavero.leer(SERVICIO, CLAVE_SESION).unwrap_err();
@@ -406,7 +416,10 @@ fn con_la_politica_de_serie_se_guarda_en_el_llavero_y_no_en_el_archivo() {
     let casa = carpeta("llavero-del-sistema");
     let archivo = casa.join("credenciales.json");
     let almacen = Almacen::nuevo(
-        Arc::new(LlaveroSistema::nuevo()),
+        Arc::new(
+            LlaveroSistema::nuevo_de_prueba()
+                .expect("el backend de mentira tiene que estar puesto"),
+        ),
         Politica::SoloLlavero,
         Some(archivo.clone()),
         reloj_generico(),

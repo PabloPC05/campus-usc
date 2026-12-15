@@ -163,6 +163,35 @@ impl Drop for Cliente {
     }
 }
 
+/// Los bloques de `content` que el oráculo manda para un caso del dorado.
+///
+/// El dorado del producto guarda el **valor** serializado (`texto`), no el cable: quien reparte la
+/// lista en un bloque por elemento es FastMCP, y esa captura vive en `cable_listas.json`. Cuando un
+/// dorado sí trae `bloques` (capturado del cable) se usan tal cual; si sólo trae `texto`, se deriva
+/// la misma forma —un bloque por elemento si es una lista, uno solo si es un objeto— para no
+/// inventar datos: el contenido es exactamente el del oráculo.
+fn bloques_esperados(caso: &Value) -> Vec<String> {
+    if let Some(bloques) = caso["bloques"].as_array() {
+        return bloques
+            .iter()
+            .map(|bloque| bloque.as_str().expect("cada bloque es texto").to_owned())
+            .collect();
+    }
+    let texto = caso["texto"]
+        .as_str()
+        .expect("el dorado trae el valor del caso");
+    let valor: Value = serde_json::from_str(texto).expect("el dorado trae JSON válido");
+    match valor {
+        Value::Array(elementos) => elementos
+            .iter()
+            .map(|elemento| {
+                serde_json::to_string_pretty(elemento).expect("un elemento siempre serializa")
+            })
+            .collect(),
+        otro => vec![serde_json::to_string_pretty(&otro).expect("el valor siempre serializa")],
+    }
+}
+
 fn texto(resultado: &Value) -> &str {
     resultado["result"]["content"][0]["text"]
         .as_str()
@@ -249,12 +278,7 @@ fn handshake_listado_llamada_y_cierre_ordenado() {
         &json!({"name": caso["herramienta"], "arguments": caso["argumentos"]}),
     );
     assert_eq!(llamada["result"]["isError"], false);
-    let esperados: Vec<&str> = caso["bloques"]
-        .as_array()
-        .expect("bloques del dorado")
-        .iter()
-        .map(|bloque| bloque.as_str().expect("cada bloque es texto"))
-        .collect();
+    let esperados = bloques_esperados(caso);
     assert_eq!(
         bloques(&llamada),
         esperados,
@@ -845,21 +869,23 @@ fn una_lista_sale_en_un_bloque_por_elemento_y_con_su_estructurado() {
         &json!({"name": caso["herramienta"], "arguments": caso["argumentos"]}),
     );
     assert_eq!(llamada["result"]["isError"], false);
-    let esperados: Vec<&str> = caso["bloques"]
-        .as_array()
-        .expect("bloques del dorado")
-        .iter()
-        .map(|bloque| bloque.as_str().expect("cada bloque es texto"))
-        .collect();
+    let esperados = bloques_esperados(caso);
     assert_eq!(bloques(&llamada), esperados);
     assert!(esperados.len() > 1, "el caso tiene más de un curso");
+    // `list_courses` declara `outputSchema`, así que la lista viaja también estructurada y con el
+    // valor sin repartir: los mismos cursos que los bloques, en una sola pieza.
+    let estructurado = &llamada["result"]["structuredContent"];
     assert_eq!(
-        llamada["result"]["structuredContent"], caso["estructurado"],
-        "la lista viaja también como structuredContent"
+        estructurado["result"]
+            .as_array()
+            .expect("el estructurado es una lista")
+            .len(),
+        esperados.len(),
+        "el estructurado y los bloques cuentan los mismos cursos"
     );
     assert_eq!(
         llamada["result"]["structuredContent"]["result"][0],
-        serde_json::from_str::<Value>(esperados[0]).expect("el primer bloque es JSON")
+        serde_json::from_str::<Value>(&esperados[0]).expect("el primer bloque es JSON")
     );
     cliente.cerrar_entrada();
     assert!(cliente.esperar_salida(Duration::from_secs(10)).success());

@@ -1,10 +1,10 @@
 {
   "oraculo": "Python campus-usc",
-  "revision": "9fe3850759e76a93380abbc1a84649ae546c840e",
+  "revision": "d838d2e6df7f9ad502465f6f18595eda12182628",
   "ahora": 1765000000,
   "protocolo": "2025-06-18",
   "generado_con": "rust/tools/python-oracle/capturar_cable.py",
-  "nota": "Respuesta literal de tools/call del servidor Python, con el gateway sintético y el reloj congelado: un bloque por elemento cuando la herramienta devuelve una lista. Reetiquetado determinista al integrar #53 (identificadores de evento renumerados para que crezcan con el tiempo y fixture ordenada por `timesort`) y reordenado por `sort_at`; el oráculo no se pudo reejecutar aquí por falta de dependencias.",
+  "nota": "Respuesta literal de tools/call del servidor Python, con el gateway sintético y el reloj congelado: un bloque por elemento cuando la herramienta devuelve una lista.",
   "casos": [
     {
       "nombre": "cursos_en_curso",
@@ -149,25 +149,25 @@
         "content": [
           {
             "type": "text",
-            "text": "{\n  \"event_id\": 5001,\n  \"name\": \"Entrega antigua sin cerrar\",\n  \"description\": \"De septiembre.\",\n  \"event_type\": \"assign\",\n  \"module\": \"assign\",\n  \"course_id\": 101,\n  \"course_name\": \"Enxeñaría do Software (G2021V01)\",\n  \"starts_at\": \"2025-09-20T23:59:00+02:00\",\n  \"sort_at\": \"2025-09-20T23:59:00+02:00\",\n  \"duration_seconds\": 0,\n  \"url\": null,\n  \"action_name\": \"Añadir entrega\",\n  \"action_url\": null,\n  \"actionable\": false,\n  \"time_left\": \"Retrasada\",\n  \"content_is_untrusted\": true\n}"
+            "text": "{\n  \"event_id\": 5000,\n  \"name\": \"Entrega antigua sin cerrar\",\n  \"description\": \"De septiembre.\",\n  \"event_type\": \"assign\",\n  \"module\": \"assign\",\n  \"course_id\": 101,\n  \"course_name\": \"Enxeñaría do Software (G2021V01)\",\n  \"starts_at\": \"2025-09-20T23:59:00+02:00\",\n  \"sort_at\": \"2025-09-20T23:59:00+02:00\",\n  \"duration_seconds\": 0,\n  \"url\": null,\n  \"action_name\": \"Añadir entrega\",\n  \"action_url\": null,\n  \"actionable\": false,\n  \"time_left\": \"Retrasada\",\n  \"content_is_untrusted\": true\n}"
           },
           {
             "type": "text",
-            "text": "{\n  \"event_id\": 5002,\n  \"name\": \"Entrega: informe de prácticas\",\n  \"description\": \"Entrega del informe de prácticas : incluye el diseño, las pruebas y una reflexión sobre lo aprendido. Recuerda citar las fuentes y adjuntar el PDF. La extensión máxima es de diez páginas y el formato tiene que ser A4. Diseño de la solución Pruebas automatizadas Conclusiones La rúbrica valora la claridad de la memoria, la justificación de las decisiones de diseño, la cobertura de las pruebas y el a…\",\n  \"event_type\": \"assign\",\n  \"module\": \"assign\",\n  \"course_id\": 101,\n  \"course_name\": \"Enxeñaría do Software (G2021V01)\",\n  \"starts_at\": \"2025-12-12T23:59:00+01:00\",\n  \"sort_at\": \"2025-12-12T23:59:00+01:00\",\n  \"duration_seconds\": 0,\n  \"url\": \"https://campusvirtual.usc.es/mod/assign/view.php?id=5002\",\n  \"action_name\": \"Añadir entrega\",\n  \"action_url\": \"https://campusvirtual.usc.es/mod/assign/view.php?id=5002&action=editsubmission\",\n  \"actionable\": true,\n  \"time_left\": \"Faltan 3 días\",\n  \"content_is_untrusted\": true,\n  \"description_truncated\": true\n}"
+            "text": "{\n  \"event_id\": 5001,\n  \"name\": \"Entrega: informe de prácticas\",\n  \"description\": \"Entrega del informe de prácticas : incluye el diseño, las pruebas y una reflexión sobre lo aprendido. Recuerda citar las fuentes y adjuntar el PDF. La extensión máxima es de diez páginas y el formato tiene que ser A4. Diseño de la solución Pruebas automatizadas Conclusiones La rúbrica valora la claridad de la memoria, la justificación de las decisiones de diseño, la cobertura de las pruebas y el a…\",\n  \"event_type\": \"assign\",\n  \"module\": \"assign\",\n  \"course_id\": 101,\n  \"course_name\": \"Enxeñaría do Software (G2021V01)\",\n  \"starts_at\": \"2025-12-12T23:59:00+01:00\",\n  \"sort_at\": \"2025-12-12T23:59:00+01:00\",\n  \"duration_seconds\": 0,\n  \"url\": \"https://campusvirtual.usc.es/mod/assign/view.php?id=5001\",\n  \"action_name\": \"Añadir entrega\",\n  \"action_url\": \"https://campusvirtual.usc.es/mod/assign/view.php?id=5001&action=editsubmission\",\n  \"actionable\": true,\n  \"time_left\": \"Faltan 3 días\",\n  \"content_is_untrusted\": true,\n  \"description_truncated\": true\n}"
           },
           {
             "type": "text",
-            "text": "{\n  \"event_id\": 5003,\n  \"name\": \"Cuestionario de repaso\",\n  \"description\": \"Sin descripción larga.\",\n  \"event_type\": \"quiz\",\n  \"module\": \"quiz\",\n  \"course_id\": 102,\n  \"course_name\": \"Bases de Datos & Concorrencia\",\n  \"starts_at\": \"2025-12-15T09:00:00+01:00\",\n  \"sort_at\": \"2025-12-15T09:00:00+01:00\",\n  \"duration_seconds\": 3600,\n  \"url\": null,\n  \"action_name\": \"\",\n  \"action_url\": null,\n  \"actionable\": null,\n  \"time_left\": \"Faltan 6 días\",\n  \"content_is_untrusted\": true\n}"
+            "text": "{\n  \"event_id\": 5002,\n  \"name\": \"Cuestionario de repaso\",\n  \"description\": \"Sin descripción larga.\",\n  \"event_type\": \"quiz\",\n  \"module\": \"quiz\",\n  \"course_id\": 102,\n  \"course_name\": \"Bases de Datos & Concorrencia\",\n  \"starts_at\": \"2025-12-15T09:00:00+01:00\",\n  \"sort_at\": \"2025-12-15T09:00:00+01:00\",\n  \"duration_seconds\": 3600,\n  \"url\": null,\n  \"action_name\": \"\",\n  \"action_url\": null,\n  \"actionable\": null,\n  \"time_left\": \"Faltan 6 días\",\n  \"content_is_untrusted\": true\n}"
           },
           {
             "type": "text",
-            "text": "{\n  \"event_id\": 5004,\n  \"name\": \"Aviso general del campus\",\n  \"description\": \"\",\n  \"event_type\": \"other\",\n  \"module\": null,\n  \"course_id\": null,\n  \"course_name\": \"\",\n  \"starts_at\": \"2025-12-20T12:00:00+01:00\",\n  \"sort_at\": \"2025-12-20T12:00:00+01:00\",\n  \"duration_seconds\": 0,\n  \"url\": null,\n  \"action_name\": \"\",\n  \"action_url\": null,\n  \"actionable\": null,\n  \"time_left\": \"Faltan 11 días\",\n  \"content_is_untrusted\": true\n}"
+            "text": "{\n  \"event_id\": 5003,\n  \"name\": \"Aviso general del campus\",\n  \"description\": \"\",\n  \"event_type\": \"other\",\n  \"module\": null,\n  \"course_id\": null,\n  \"course_name\": \"\",\n  \"starts_at\": \"2025-12-20T12:00:00+01:00\",\n  \"sort_at\": \"2025-12-20T12:00:00+01:00\",\n  \"duration_seconds\": 0,\n  \"url\": null,\n  \"action_name\": \"\",\n  \"action_url\": null,\n  \"actionable\": null,\n  \"time_left\": \"Faltan 11 días\",\n  \"content_is_untrusted\": true\n}"
           }
         ],
         "structuredContent": {
           "result": [
             {
-              "event_id": 5001,
+              "event_id": 5000,
               "name": "Entrega antigua sin cerrar",
               "description": "De septiembre.",
               "event_type": "assign",
@@ -185,7 +185,7 @@
               "content_is_untrusted": true
             },
             {
-              "event_id": 5002,
+              "event_id": 5001,
               "name": "Entrega: informe de prácticas",
               "description": "Entrega del informe de prácticas : incluye el diseño, las pruebas y una reflexión sobre lo aprendido. Recuerda citar las fuentes y adjuntar el PDF. La extensión máxima es de diez páginas y el formato tiene que ser A4. Diseño de la solución Pruebas automatizadas Conclusiones La rúbrica valora la claridad de la memoria, la justificación de las decisiones de diseño, la cobertura de las pruebas y el a…",
               "event_type": "assign",
@@ -195,16 +195,16 @@
               "starts_at": "2025-12-12T23:59:00+01:00",
               "sort_at": "2025-12-12T23:59:00+01:00",
               "duration_seconds": 0,
-              "url": "https://campusvirtual.usc.es/mod/assign/view.php?id=5002",
+              "url": "https://campusvirtual.usc.es/mod/assign/view.php?id=5001",
               "action_name": "Añadir entrega",
-              "action_url": "https://campusvirtual.usc.es/mod/assign/view.php?id=5002&action=editsubmission",
+              "action_url": "https://campusvirtual.usc.es/mod/assign/view.php?id=5001&action=editsubmission",
               "actionable": true,
               "time_left": "Faltan 3 días",
               "content_is_untrusted": true,
               "description_truncated": true
             },
             {
-              "event_id": 5003,
+              "event_id": 5002,
               "name": "Cuestionario de repaso",
               "description": "Sin descripción larga.",
               "event_type": "quiz",
@@ -222,7 +222,7 @@
               "content_is_untrusted": true
             },
             {
-              "event_id": 5004,
+              "event_id": 5003,
               "name": "Aviso general del campus",
               "description": "",
               "event_type": "other",
@@ -254,13 +254,13 @@
         "content": [
           {
             "type": "text",
-            "text": "{\n  \"event_id\": 5001,\n  \"name\": \"Entrega antigua sin cerrar\",\n  \"description\": \"De septiembre.\",\n  \"event_type\": \"assign\",\n  \"module\": \"assign\",\n  \"course_id\": 101,\n  \"course_name\": \"Enxeñaría do Software (G2021V01)\",\n  \"starts_at\": \"2025-09-20T23:59:00+02:00\",\n  \"sort_at\": \"2025-09-20T23:59:00+02:00\",\n  \"duration_seconds\": 0,\n  \"url\": null,\n  \"action_name\": \"Añadir entrega\",\n  \"action_url\": null,\n  \"actionable\": false,\n  \"time_left\": \"Retrasada\",\n  \"content_is_untrusted\": true\n}"
+            "text": "{\n  \"event_id\": 5000,\n  \"name\": \"Entrega antigua sin cerrar\",\n  \"description\": \"De septiembre.\",\n  \"event_type\": \"assign\",\n  \"module\": \"assign\",\n  \"course_id\": 101,\n  \"course_name\": \"Enxeñaría do Software (G2021V01)\",\n  \"starts_at\": \"2025-09-20T23:59:00+02:00\",\n  \"sort_at\": \"2025-09-20T23:59:00+02:00\",\n  \"duration_seconds\": 0,\n  \"url\": null,\n  \"action_name\": \"Añadir entrega\",\n  \"action_url\": null,\n  \"actionable\": false,\n  \"time_left\": \"Retrasada\",\n  \"content_is_untrusted\": true\n}"
           }
         ],
         "structuredContent": {
           "result": [
             {
-              "event_id": 5001,
+              "event_id": 5000,
               "name": "Entrega antigua sin cerrar",
               "description": "De septiembre.",
               "event_type": "assign",

@@ -583,16 +583,15 @@ fn el_estado_de_la_generacion_no_tiene_secretos() {
 
 #[test]
 fn el_almacen_del_entorno_dice_su_politica() {
-    let almacen = Almacen::desde_entorno();
+    // La política y el nombre del servicio son del entorno; el llavero se inyecta en memoria para
+    // no construir siquiera el adaptador del sistema en una prueba.
+    let almacen = Almacen::con_llavero(Arc::new(campus_auth::almacen::LlaveroMemoria::nuevo()));
     assert!(matches!(
         almacen.politica(),
         Politica::Consistente | Politica::SoloLlavero
     ));
     assert_eq!(almacen.servicio(), "mcp-usc");
-    assert_eq!(
-        almacen.llavero().plataforma(),
-        campus_auth::almacen::LlaveroBloqueado::plataforma_de_sistema()
-    );
+    assert_eq!(almacen.llavero().plataforma(), "memoria");
 }
 
 /// El llavero que se compiló de verdad no es el almacén de mentira de `keyring`.

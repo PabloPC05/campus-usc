@@ -156,6 +156,44 @@ mod tests {
         assert_eq!((mes, dia), (10, 27));
     }
 
+    /// Los instantes y los textos de esta prueba salen de `zoneinfo` (`Europe/Madrid`) fuera de
+    /// este repositorio: es la comprobación independiente de la regla, con los años del curso que
+    /// de verdad se usa (2025-26) y los dos cambios de hora de cada uno.
+    #[test]
+    fn la_regla_coincide_con_zoneinfo_en_los_cursos_de_2025_a_2027() {
+        let casos: [(i64, &str); 8] = [
+            (1_743_296_340, "2025-03-30T01:59:00+01:00"), // un minuto antes del cambio de marzo
+            (1_743_296_400, "2025-03-30T03:00:00+02:00"), // el cambio de marzo, ya en verano
+            (1_756_684_800, "2025-09-01T02:00:00+02:00"), // empieza el curso 2025-26
+            (1_761_440_340, "2025-10-26T02:59:00+02:00"), // un minuto antes del cambio de octubre
+            (1_761_440_400, "2025-10-26T02:00:00+01:00"), // el cambio de octubre, ya en invierno
+            (1_765_794_400, "2025-12-15T11:26:40+01:00"), // el reloj congelado de los dorados
+            (1_769_817_600, "2026-01-31T01:00:00+01:00"), // termina el primer cuatrimestre
+            (1_801_440_000, "2027-02-01T01:00:00+01:00"),
+        ];
+        for (marca, esperado) in casos {
+            assert_eq!(
+                isoformat(marca).as_deref(),
+                Some(esperado),
+                "instante {marca}"
+            );
+        }
+        // Los dos cambios de 2026 y 2027, donde una semana de error se vería en la hora local.
+        for (cambio, antes, despues) in [
+            (1_774_746_000, 3_600, 7_200),
+            (1_792_890_000, 7_200, 3_600),
+            (1_806_195_600, 3_600, 7_200),
+            (1_824_944_400, 7_200, 3_600),
+        ] {
+            assert_eq!(
+                desfase_madrid(cambio - 1),
+                Some(antes),
+                "justo antes de {cambio}"
+            );
+            assert_eq!(desfase_madrid(cambio), Some(despues), "justo en {cambio}");
+        }
+    }
+
     #[test]
     fn isoformat_da_el_desfase_de_madrid_y_no_el_de_utc() {
         assert_eq!(

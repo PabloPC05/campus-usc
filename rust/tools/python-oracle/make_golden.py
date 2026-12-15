@@ -39,6 +39,16 @@ AHORA = 1_765_000_000  # 2025-12-06T05:46:40Z (06:46:40 en Madrid), dentro del c
 IMPLEMENTADAS = ("simulate_grade", "list_courses", "list_pending_work", "get_my_grades")
 
 
+def texto_de(resultado: Any) -> str:
+    """El texto serializado del valor, el que compara el dorado del producto (`texto`).
+
+    No es lo que va en `content[0].text` cuando la herramienta devuelve una lista —ahí FastMCP
+    reparte un bloque por elemento, y eso lo guarda `paquete_de`—, sino el valor entero tal cual,
+    que es lo que deja escrito `fixtures/golden/pilot_cases.json`.
+    """
+    return json.dumps(resultado, indent=2, ensure_ascii=False)
+
+
 def paquete_de(resultado: Any) -> tuple[list[str], dict[str, Any] | None]:
     """Lo que FastMCP pone en el cable: bloques y `structuredContent`.
 

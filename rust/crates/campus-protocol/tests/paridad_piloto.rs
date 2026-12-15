@@ -29,6 +29,20 @@ fn leer_golden(nombre: &str) -> Value {
     serde_json::from_str(&texto).expect("el dorado no es JSON válido")
 }
 
+/// Los bloques de `content` que mandaría FastMCP para un valor: uno por elemento en las listas y
+/// uno solo en los objetos, que es la regla que replica `bloques_de` del despacho.
+fn bloques_del_valor(valor: &serde_json::Value) -> Vec<String> {
+    match valor {
+        serde_json::Value::Array(elementos) => elementos
+            .iter()
+            .map(|elemento| {
+                serde_json::to_string_pretty(elemento).expect("un elemento siempre serializa")
+            })
+            .collect(),
+        otro => vec![serde_json::to_string_pretty(otro).expect("el valor siempre serializa")],
+    }
+}
+
 #[test]
 fn las_cuatro_herramientas_reproducen_lo_que_el_oraculo_manda() {
     let documento = dorado();
@@ -49,13 +63,32 @@ fn las_cuatro_herramientas_reproducen_lo_que_el_oraculo_manda() {
             .as_str()
             .expect("cada caso tiene herramienta");
         let argumentos = &caso["argumentos"];
-        let esperados: Vec<&str> = caso["bloques"]
-            .as_array()
-            .expect("cada caso trae sus bloques")
-            .iter()
-            .map(|bloque| bloque.as_str().expect("cada bloque es texto"))
-            .collect();
-        let esperado_estructurado = &caso["estructurado"];
+        // Dos esquemas de dorado conviven y los dos vienen del oráculo: `cable_listas.json` guarda
+        // el cable tal cual (un bloque por elemento, capturado por stdio) y `pilot_cases.json`
+        // guarda el valor serializado. Si el caso no trae `bloques`, se compara el valor entero
+        // (`texto`) y los bloques se derivan con la misma regla que aplica FastMCP: uno por elemento
+        // en las listas, uno solo en los objetos. El contenido comparado es el mismo en los dos
+        // caminos; lo que cambia es dónde se guardó.
+        let del_valor: Option<serde_json::Value> = caso["texto"]
+            .as_str()
+            .and_then(|texto| serde_json::from_str(texto).ok());
+        let esperados: Vec<String> = if let Some(bloques) = caso["bloques"].as_array() {
+            bloques
+                .iter()
+                .map(|bloque| bloque.as_str().expect("cada bloque es texto").to_owned())
+                .collect()
+        } else {
+            let valor = del_valor
+                .as_ref()
+                .unwrap_or_else(|| panic!("{nombre} no trae ni «bloques» ni «texto»"));
+            bloques_del_valor(valor)
+        };
+        let esperado_estructurado = caso.get("estructurado").cloned().unwrap_or_else(|| {
+            del_valor.as_ref().filter(|valor| valor.is_array()).map_or(
+                serde_json::Value::Null,
+                |valor| serde_json::json!({ "result": valor }),
+            )
+        });
         let pedido = Pedido {
             nombre: herramienta,
             argumentos,
@@ -65,7 +98,7 @@ fn las_cuatro_herramientas_reproducen_lo_que_el_oraculo_manda() {
         let (obtenidos, estructurado) = (respuesta.bloques, respuesta.estructurado);
         let igual_bloques = obtenidos.len() == esperados.len()
             && obtenidos.iter().zip(&esperados).all(|(a, b)| a == b);
-        let igual_estructurado = estructurado.as_ref() == Some(esperado_estructurado)
+        let igual_estructurado = estructurado.as_ref() == Some(&esperado_estructurado)
             || (estructurado.is_none() && esperado_estructurado.is_null());
         if !igual_bloques || !igual_estructurado {
             fallos.push(format!(
