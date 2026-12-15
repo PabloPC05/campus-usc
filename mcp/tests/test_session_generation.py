@@ -237,6 +237,28 @@ def test_ending_a_session_without_a_cookie_still_moves_on(monkeypatch):
     assert session_state.changed_since(before) is True
 
 
+def test_a_change_with_the_same_size_and_second_is_never_missed():
+    """El caso que rompía una caché por (mtime, tamaño): subir 11 a 12 en el mismo segundo.
+
+    En un sistema de ficheros con marcas de un segundo, el siguiente bump puede dejar el mismo
+    tamaño y la misma marca; si eso se tomara por «no ha cambiado» se aceptaría una sesión
+    vieja. La generación se lee del fichero, sin caché.
+    """
+
+    first = session_state.bump("session_started")
+    path = Path(session_state.state_path())
+    before = path.stat()
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    payload["epoch"] = first.epoch + 1
+    payload["nonce"] = "f" * len(first.nonce)
+    path.write_text(json.dumps(payload, separators=(",", ":")), encoding="utf-8")
+    os.utime(path, ns=(before.st_atime_ns, before.st_mtime_ns))  # mismo tamaño, mismo mtime
+
+    assert path.stat().st_size == before.st_size
+    assert session_state.generation().epoch == first.epoch + 1
+    assert session_state.changed_since(first) is True
+
+
 # --- read-modify-write, nonce and failing closed ---------------------------------------
 
 

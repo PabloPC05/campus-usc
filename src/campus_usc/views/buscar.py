@@ -45,6 +45,7 @@ from ..ui import (
     course_title,
     empty,
     fold,
+    is_campus_url,
     navbar,
     out,
     status_line,
@@ -190,22 +191,18 @@ def _int(value: Any) -> int | None:
     return number if number > 0 else None
 
 
-def _is_campus_url(value: str) -> bool:
-    return value.startswith((CAMPUS_URL + "/", "http://cv.usc.es/"))
-
-
 def _safe_url(value: Any, course: dict[str, Any]) -> str:
     """Only Campus links are printed: a cached URL can never smuggle another scheme."""
 
     url = _clean(value)
-    return url if _is_campus_url(url) else _course_url(course)
+    return url if is_campus_url(url) else _course_url(course)
 
 
 def _course_url(course: dict[str, Any]) -> str:
     course_id = _int(course.get("id"))
     fallback = f"{CAMPUS_URL}/course/view.php?id={course_id}" if course_id else CAMPUS_URL
     url = _clean(course.get("url"))
-    return url if _is_campus_url(url) else fallback
+    return url if is_campus_url(url) else fallback
 
 
 def _alias(course: dict[str, Any]) -> str:

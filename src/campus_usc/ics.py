@@ -24,13 +24,14 @@ from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
+from .ui import is_campus_url
+
 ZONE = "Europe/Madrid"
 PRODID = "-//campus-usc//campus calendario//ES"
 MAX_LINE = 75  # octets per line, the line break excluded (RFC 5545 §3.1)
 MAX_TEXT = 900  # a summary is a line in a calendar, not a document
 
 _CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
-_URI = re.compile(r"^https?://[^\s\x00-\x1f\x7f]+$", re.IGNORECASE)
 _KIND = re.compile(r"[^a-z0-9]+")
 
 
@@ -63,10 +64,14 @@ def escape_text(value: Any) -> str:
 
 
 def safe_url(value: Any) -> str:
-    """The event's link, only when it is http(s): anything else is dropped, not escaped."""
+    """The event's link, only when it points at the Campus: anything else is dropped.
+
+    The same policy the screens apply to a cached URL (see :func:`campus_usc.ui.is_campus_url`):
+    the calendar hands these links to another program, which opens them later.
+    """
 
     text = str(value or "").strip()
-    return text if _URI.match(text) else ""
+    return text if is_campus_url(text) else ""
 
 
 def uid(kind: str, *parts: Any) -> str:

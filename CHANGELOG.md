@@ -98,6 +98,38 @@ se publican juntas y se piden entre sí con `==0.11.0`.
   `.github/workflows/publicar.yml` construye y publica solo al empujar una etiqueta; no se ha
   publicado ninguna todavía, y `main` no se ha tocado.
 
+### Integración de la fase 1 de la hoja de ruta (#13)
+
+- **`campus upgrade` instala versiones publicadas, no ramas.** El objetivo es una versión exacta
+  (`campus-usc[extras]==0.11.0`) y los bytes salen de la release: `artefactos.json` se valida, se
+  ata al commit de la etiqueta y se contrasta con `SHA256SUMS`, y cada wheel y `constraints.txt` se
+  comprueba por sha256 antes de que uv vea una ruta. Una release sin manifiesto, sin
+  `SHA256SUMS`, con un hash que no cuadra o con otra versión en alguna pieza no se instala y se
+  dice por qué. Los extras se conservan en el requisito, la instalación va con `--no-config
+  --constraint --find-links` (sin índice para las cuatro piezas) y volver atrás reinstala los
+  ficheros ya verificados, sin red. `--json --meta` lleva el sobre como el resto de comandos.
+  Queda pendiente el recibo de la instalación: los extras se siguen leyendo con `find_spec`.
+- **El historial de `campus cambios` se publica con la operación congelada.** `remember` usa
+  `store.publish(store.operation(), …)` y devuelve cuántas instantáneas quedaron: la pantalla ya no
+  puede decir «historial privado» sobre una carpeta donde no se escribió nada.
+- **La caché por cuenta elimina la capa de «atribución» anterior.** Con la identidad en el store,
+  un fichero de la caché es de esa cuenta: desaparecen `attributable`, `per_account_cache`,
+  `store_scope` y `ask_the_campus` (y su lectura extra del Campus), y con ellos los campos
+  `origen`/`sin_atribuir` de `--json`, que ya no podían variar. Sin identidad no se compara ni se
+  guarda nada, igual que antes.
+- **Una sola política de enlaces.** `ui.is_campus_url` decide qué URL cacheada se imprime o se
+  exporta: la usan `campus buscar` y `campus calendario --ics`, así que un enlace a otro sitio
+  guardado en la caché no llega ni a la pantalla ni al calendario.
+- **La generación de sesión se lee sin caché por `(mtime, tamaño)`.** En un sistema de ficheros
+  con marcas de un segundo, un cambio de generación con los mismos dígitos podía pasar inadvertido
+  y aceptar una respuesta de una sesión cerrada.
+- **`campus abrir` responde con el sobre uniforme** en las dos rutas (`--url` y abrir la
+  actividad), conservando `content_is_untrusted` en `datos`.
+- **Arreglo de un fallo real con websockets 15:** `websockets.exceptions` se resolvía de forma
+  perezosa dentro de un `except`, así que el manejador lanzaba `AttributeError`. Ahora se importa
+  la excepción antes.
+- **`ROADMAP.md` con la fase 1 y la prioridad móvil (iPhone/iPad primero).**
+
 ### Novedades
 
 - **`campus descargar`: simulación, novedades y carpetas.** El manifiesto de cada carpeta pasa a

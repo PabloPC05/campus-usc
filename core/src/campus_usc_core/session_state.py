@@ -50,7 +50,6 @@ _LOCK_SLEEP = 0.01
 _LOCK_STALE_SECONDS = 5.0
 
 _local_generation = 0
-_cached: tuple[float, int, int, str] | None = None  # (mtime, size, epoch, nonce)
 
 
 @dataclass(frozen=True, slots=True)
@@ -108,26 +107,23 @@ def bump(reason: str = "") -> Generation:
 
 
 def reset_cache() -> None:
-    """Forget the cached read of the file and the in-process counter (tests only)."""
+    """Forget the in-process counter (tests only)."""
 
-    global _cached, _local_generation
-    _cached = None
+    global _local_generation
     _local_generation = 0
 
 
 def _read_state(*, force: bool = False) -> tuple[int, str]:
-    """``(epoch, nonce)``; ``(0, "")`` when there is no readable state."""
+    """``(epoch, nonce)``; ``(0, "")`` when there is no readable state.
 
-    global _cached
+    Read every time, with no cache: a cached ``(mtime, size)`` key is not proof of anything on
+    a filesystem with one-second timestamps, where the next bump can land with the same digits
+    and the same size inside the same second. A stale generation is a stale session accepted,
+    so the file is the only source of truth here.
+    """
+
+    del force  # kept in the signature: callers inside a lock already read after acquiring it
     path = state_path()
-    try:
-        info = path.stat()
-    except OSError:
-        _cached = None
-        return (0, "")
-    stamp = (info.st_mtime, info.st_size)
-    if not force and _cached is not None and _cached[:2] == stamp:
-        return (_cached[2], _cached[3])
     try:
         record = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -140,14 +136,12 @@ def _read_state(*, force: bool = False) -> tuple[int, str]:
         return (0, "")
     if not isinstance(nonce, str) or not nonce:
         return (0, "")
-    _cached = (info.st_mtime, info.st_size, value, nonce)
     return (value, nonce)
 
 
 def _write_state(epoch: int, nonce: str, reason: str) -> bool:
     """Atomic write of the counter; False when it could not be recorded."""
 
-    global _cached
     path = state_path()
     payload = json.dumps(
         {
@@ -179,13 +173,10 @@ def _write_state(epoch: int, nonce: str, reason: str) -> bool:
             raise
     except OSError:
         return False
-    _cached = None
     return True
 
 
 def _unlink_state() -> None:
-    global _cached
-    _cached = None
     with contextlib.suppress(OSError):
         state_path().unlink(missing_ok=True)
 

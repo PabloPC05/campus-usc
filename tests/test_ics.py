@@ -59,7 +59,9 @@ def test_a_very_long_text_is_cut_with_an_ellipsis() -> None:
 
 def test_only_http_links_are_exported() -> None:
     assert ics.safe_url("https://cv.usc.es/mod/assign/view.php?id=1").startswith("https://")
-    assert ics.safe_url("http://example.org/a") == "http://example.org/a"
+    # Un enlace cacheado a otro sitio no se exporta: el calendario se lo pasa a otro programa.
+    assert ics.safe_url("http://example.org/a") == ""
+    assert ics.safe_url("https://cv.usc.es.evil.example/mod/assign/view.php?id=1") == ""
     assert ics.safe_url("javascript:alert(1)") == ""
     assert ics.safe_url("  ") == ""
     assert ics.safe_url(None) == ""

@@ -38,6 +38,17 @@ from .style import (
 
 CAMPUS_URL = "https://cv.usc.es"
 
+
+def is_campus_url(value: str) -> bool:
+    """A Campus link, and only a Campus link: the one policy for anything read from the cache.
+
+    Screens print these links and a calendar exports them, so a cached URL must never smuggle
+    another host or scheme into what the user opens next.
+    """
+
+    return value.startswith((CAMPUS_URL + "/", "http://cv.usc.es/"))
+
+
 # Galician, as the Campus prints dates («martes, 17 de novembro»).
 WEEKDAYS = ("luns", "martes", "mércores", "xoves", "venres", "sábado", "domingo")
 WEEKDAYS_SHORT = ("lun", "mar", "mér", "xov", "ven", "sáb", "dom")
