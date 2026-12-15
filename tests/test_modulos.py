@@ -86,7 +86,7 @@ def test_a_missing_module_is_offered_with_its_install_line(capsys, monkeypatch):
     _, output, _ = _run(capsys, "ayuda")
     assert "Módulos que puedes añadir: horarios" in output
     _, output, _ = _run(capsys, "modulos")
-    assert "sin instalar" in output and "campus-usc[horarios] @ https://github.com" in output
+    assert "sin instalar" in output and "campus-usc[horarios]==" in output
     _, output, _ = _run(capsys, "inicio")
     assert "campus modulos" in output
 
@@ -100,7 +100,7 @@ def test_an_installed_module_adds_its_commands_data_and_blocks(capsys, fake_modu
     _, output, _ = _run(capsys, "inicio")
     assert "BLOQUE DO MÓDULO" in output
     _, output, _ = _run(capsys, "modulos")
-    assert "● instalado" in output and 'uv tool install --reinstall "campus-usc @' in output
+    assert "● instalado" in output and "uv tool install --reinstall --no-config" in output
 
 
 def test_actualizar_asks_for_the_modules_data(capsys, fake_module, monkeypatch):
@@ -136,7 +136,14 @@ def test_a_broken_module_never_breaks_the_campus(capsys, monkeypatch):
     assert modulos.loaded() == []
 
 
-def test_install_command_keeps_the_other_modules():
-    assert modulos.install_command(set()).startswith('uv tool install --reinstall "campus-usc @')
-    assert "campus-usc[a,b] @" in modulos.install_command({"b", "a"})
+def test_install_command_pins_the_version_and_keeps_the_other_modules():
+    """Not `campus-usc @ main.zip`: the four pieces are one version, with exact pins."""
+
+    from campus_usc import __version__
+
+    line = modulos.install_command(set())
+    assert line.startswith("uv tool install --reinstall --no-config")
+    assert "--constraint" in line and "--find-links" in line
+    assert line.split()[-1] == f"campus-usc=={__version__}"
+    assert f"campus-usc[a,b]=={__version__}" in modulos.install_command({"b", "a"})
     assert date  # (imported for the hooks' signature)
