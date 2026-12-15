@@ -430,6 +430,26 @@ def test_the_api_of_another_origin_is_never_asked():
         upgrade._json("https://evil.example/releases", timeout=1)
 
 
+# --- how it knows where uv keeps its tools -----------------------------------------------------
+
+
+def test_uv_tool_dir_in_the_environment_wins_and_uv_is_not_asked(monkeypatch, tmp_path):
+    monkeypatch.setenv("UV_TOOL_DIR", str(tmp_path / "tools"))
+    monkeypatch.setattr(upgrade, "_run", lambda argv, timeout: pytest.fail("llamó a uv"))
+    assert upgrade.tools_dir("/usr/bin/uv") == tmp_path / "tools"
+
+
+def test_when_uv_does_not_answer_the_usual_folder_is_used(monkeypatch, tmp_path):
+    monkeypatch.delenv("UV_TOOL_DIR", raising=False)
+    monkeypatch.setattr(
+        upgrade,
+        "_run",
+        lambda argv, timeout: subprocess.CompletedProcess(argv, 1, "", "sin permiso"),
+    )
+    found = upgrade.tools_dir("/usr/bin/uv")
+    assert found == upgrade._default_tools_dir() and found.name == "tools"
+
+
 # --- the plan ---------------------------------------------------------------------------------
 
 
