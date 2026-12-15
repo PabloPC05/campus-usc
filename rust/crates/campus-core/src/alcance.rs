@@ -123,6 +123,18 @@ pub enum FueraDeAlcance {
         /// Lo que dice la lectura.
         observado: String,
     },
+    /// La autorización fija un tope de curso académico que esta fase no admite.
+    ///
+    /// El tope lo declara el propio fichero, así que por sí solo no acota nada: un fichero que se
+    /// declare `2026/2027` cumpliría su propia regla. Quien carga la autorización dice cuál es el
+    /// máximo que **soporta** el programa, y esta comprobación es la que impide que un fichero suba
+    /// ese límite por su cuenta.
+    MaximoNoSoportado {
+        /// El tope que declara el fichero.
+        declarado: CursoAcademico,
+        /// El tope que admite esta fase.
+        soportado: CursoAcademico,
+    },
 }
 
 impl fmt::Display for FueraDeAlcance {
@@ -155,6 +167,13 @@ impl fmt::Display for FueraDeAlcance {
             } => write!(
                 formatter,
                 "el curso {course_id} dice ser {observado} y la autorización dice {declarado}: no se lee"
+            ),
+            Self::MaximoNoSoportado {
+                declarado,
+                soportado,
+            } => write!(
+                formatter,
+                "la autorización fija {declarado} como curso máximo y esta fase solo admite {soportado}"
             ),
         }
     }
@@ -378,6 +397,30 @@ impl Alcance {
         Ok(())
     }
 
+    /// Comprueba que el tope que declara la autorización no pasa del que admite el programa.
+    ///
+    /// El tope del fichero acota los cursos **del fichero**, no el programa: un fichero que declare
+    /// `2026/2027` como máximo y un curso de `2026/2027` cumple su propia regla. Esta comprobación es
+    /// la que pone el límite de fuera, y por eso todo el que cargue una autorización para leer tiene
+    /// que llamarla con el tope que soporta.
+    ///
+    /// # Errors
+    ///
+    /// [`FueraDeAlcance::SinDeclaraciones`] si la autorización no declara ningún tope, y
+    /// [`FueraDeAlcance::MaximoNoSoportado`] si el suyo pasa del permitido.
+    pub fn comprobar_tope(&self, soportado: CursoAcademico) -> Result<(), FueraDeAlcance> {
+        let Some(declarado) = self.maximo else {
+            return Err(FueraDeAlcance::SinDeclaraciones);
+        };
+        if declarado > soportado {
+            return Err(FueraDeAlcance::MaximoNoSoportado {
+                declarado,
+                soportado,
+            });
+        }
+        Ok(())
+    }
+
     /// Confirma que lo que la lectura dice del curso académico coincide con la autorización.
     ///
     /// Sirve después de leer la cabecera de la asignatura —el `courseacademicyear` o el nombre
@@ -429,6 +472,41 @@ mod tests {
         {"course_id": 92001, "curso_academico": "2026/2027", "etiqueta": "curso en marcha"}
       ]
     }"#;
+
+    #[test]
+    fn el_tope_del_fichero_no_puede_subir_el_del_programa() {
+        let soportado = CursoAcademico::desde_texto("2025/2026").unwrap();
+        let pasado = Alcance::desde_json(AUTORIZACION).expect("la autorización es válida");
+        assert_eq!(pasado.comprobar_tope(soportado), Ok(()));
+
+        // Un fichero que se declare 2026/2027 cumple su propia regla; el programa no lo admite.
+        let en_marcha = Alcance::desde_json(
+            r#"{
+              "curso_maximo_autorizado": "2026/2027",
+              "cursos": [
+                {"course_id": 92001, "curso_academico": "2026/2027", "etiqueta": "curso en marcha"}
+              ]
+            }"#,
+        )
+        .expect("el fichero es válido para sí mismo");
+        assert_eq!(
+            en_marcha.comprobar_tope(soportado),
+            Err(FueraDeAlcance::MaximoNoSoportado {
+                declarado: CursoAcademico::desde_texto("2026/2027").unwrap(),
+                soportado,
+            })
+        );
+        assert!(
+            format!("{}", en_marcha.comprobar_tope(soportado).unwrap_err()).contains("2025/2026"),
+            "el mensaje dice cuál es el tope que se admite"
+        );
+
+        let vacio = Alcance::vacio();
+        assert_eq!(
+            vacio.comprobar_tope(soportado),
+            Err(FueraDeAlcance::SinDeclaraciones)
+        );
+    }
 
     #[test]
     fn un_curso_academico_se_lee_en_las_tres_formas_que_se_escriben() {

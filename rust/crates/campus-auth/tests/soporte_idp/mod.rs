@@ -915,7 +915,7 @@ impl ValidadorDeMentira {
 impl ValidarSesion for ValidadorDeMentira {
     fn validar(&self, sesion: &SesionObtenida) -> Result<(), ErrorAcceso> {
         self.validaciones.fetch_add(1, Ordering::SeqCst);
-        if sesion.cuenta().user_id != self.cuenta {
+        if sesion.cuenta().map(|cuenta| cuenta.user_id) != Some(self.cuenta) {
             return Err(ErrorAcceso::Rechazado(TEXTO_CUENTA_AJENA.to_owned()));
         }
         let Some(cookie) = cookie_del_perfil(&self.perfil) else {
