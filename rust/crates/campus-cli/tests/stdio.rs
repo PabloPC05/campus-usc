@@ -447,3 +447,307 @@ fn negotiate_la_version_con_los_clientes_que_hay() {
     cliente.cerrar_entrada();
     assert!(cliente.esperar_salida(Duration::from_secs(10)).success());
 }
+
+// ---------------------------------------------------------------------------------------------
+// Recursos y prompts: la otra mitad de la superficie MCP, por el cable.
+//
+// Son texto local, así que tienen que contestar igual con el Campus sintético y sin él. Eso se
+// comprueba en las dos ramas a propósito: si algún día un cuerpo empezara a depender de una sesión,
+// una de las dos se pondría roja.
+// ---------------------------------------------------------------------------------------------
+
+/// El saludo anuncia recursos y prompts, y con la misma forma que el oráculo.
+#[test]
+fn el_saludo_anuncia_recursos_y_prompts() {
+    let mut cliente = Cliente::arrancar();
+    let saludo = cliente.inicializar();
+    let capacidades = &saludo["result"]["capabilities"];
+    assert_eq!(
+        capacidades["resources"]["subscribe"], false,
+        "el piloto no notifica cambios de recursos: no los hay"
+    );
+    assert_eq!(capacidades["resources"]["listChanged"], false);
+    assert_eq!(capacidades["prompts"]["listChanged"], false);
+    assert_eq!(capacidades["tools"]["listChanged"], false);
+    assert!(
+        capacidades["resources"].is_object() && capacidades["prompts"].is_object(),
+        "las dos capacidades tienen que anunciarse: {capacidades}"
+    );
+    let instrucciones = saludo["result"]["instructions"]
+        .as_str()
+        .expect("hay instrucciones");
+    assert!(
+        instrucciones.contains("cuatro herramientas"),
+        "las instrucciones siguen diciendo cuántas herramientas hay: {instrucciones}"
+    );
+}
+
+/// `resources/list` y `resources/read` por stdio, con el texto exacto del oráculo.
+#[test]
+fn los_recursos_se_listan_y_se_leen_por_stdio() {
+    let mut cliente = Cliente::arrancar();
+    cliente.inicializar();
+
+    let listado = cliente.peticion(2, "resources/list", &json!({}));
+    let recursos = listado["result"]["resources"]
+        .as_array()
+        .expect("resources/list devuelve una lista");
+    let uris: Vec<&str> = recursos
+        .iter()
+        .filter_map(|recurso| recurso["uri"].as_str())
+        .collect();
+    assert_eq!(
+        uris,
+        vec!["usc://safety", "usc://workflows"],
+        "se anuncian los dos recursos servidos, en el orden del oráculo"
+    );
+    assert_eq!(recursos[0]["name"], "mcp_usc_safety");
+    assert_eq!(recursos[0]["title"], "Contrato de seguridad");
+    assert_eq!(recursos[0]["mimeType"], "text/markdown");
+    assert_eq!(recursos[1]["mimeType"], "application/json");
+
+    let leido = cliente.peticion(3, "resources/read", &json!({"uri": "usc://safety"}));
+    let contenido = &leido["result"]["contents"][0];
+    assert_eq!(contenido["uri"], "usc://safety");
+    assert_eq!(contenido["mimeType"], "text/markdown");
+    let cuerpo = contenido["text"].as_str().expect("el cuerpo es texto");
+    assert!(
+        cuerpo.starts_with("# Contrato de seguridad de mcp-usc\n"),
+        "el cuerpo del oráculo empieza así: {cuerpo:.60}"
+    );
+    assert!(
+        cuerpo.contains("Este recurso es local, estático y no contacta con Moodle ni con la USC."),
+        "el cuerpo del oráculo termina con su promesa de no tocar la red"
+    );
+
+    // El catálogo de flujos se sirve tal cual: es JSON válido y habla de los cuatro prompts.
+    let flujos = cliente.peticion(4, "resources/read", &json!({"uri": "usc://workflows"}));
+    let texto = flujos["result"]["contents"][0]["text"]
+        .as_str()
+        .expect("el catálogo es texto");
+    let catalogo: Value = serde_json::from_str(texto).expect("el catálogo es JSON");
+    assert_eq!(
+        catalogo["prompts"].as_array().map(Vec::len),
+        Some(4),
+        "el catálogo describe los cuatro prompts"
+    );
+    assert_eq!(catalogo["network_contacted"], false);
+}
+
+/// Los dos recursos que el piloto no sirve se explican; un `uri` inventado, no se inventa.
+#[test]
+fn los_recursos_excluidos_se_explican_en_vez_de_fingirse() {
+    let mut cliente = Cliente::arrancar();
+    cliente.inicializar();
+    for uri in ["usc://about", "usc://compatibility"] {
+        let respuesta = cliente.peticion(2, "resources/read", &json!({"uri": uri}));
+        let mensaje = respuesta["error"]["message"]
+            .as_str()
+            .unwrap_or_else(|| panic!("{uri} tiene que contestar un error: {respuesta}"));
+        assert_eq!(respuesta["error"]["code"], -32602);
+        assert!(
+            mensaje.contains(uri),
+            "el error tiene que decir qué recurso no se sirve: {mensaje}"
+        );
+        assert!(
+            mensaje.contains("docs/RECURSOS-PROMPTS.md"),
+            "el error tiene que remitir a la razón escrita: {mensaje}"
+        );
+        assert!(
+            mensaje.contains("100 herramientas"),
+            "y a que el cuerpo enumera herramientas que aquí no están: {mensaje}"
+        );
+    }
+    let inventado = cliente.peticion(9, "resources/read", &json!({"uri": "usc://inventado"}));
+    assert_eq!(inventado["error"]["code"], -32602);
+    assert_eq!(
+        inventado["error"]["message"],
+        "Unknown resource: usc://inventado"
+    );
+}
+
+/// `prompts/list` y `prompts/get` por stdio, con los valores por defecto del oráculo.
+#[test]
+fn los_prompts_se_listan_y_se_renderean_por_stdio() {
+    let mut cliente = Cliente::arrancar();
+    cliente.inicializar();
+
+    let listado = cliente.peticion(2, "prompts/list", &json!({}));
+    let prompts = listado["result"]["prompts"]
+        .as_array()
+        .expect("prompts/list devuelve una lista");
+    let nombres: Vec<&str> = prompts
+        .iter()
+        .filter_map(|prompt| prompt["name"].as_str())
+        .collect();
+    assert_eq!(
+        nombres,
+        vec![
+            "daily_briefing",
+            "exam_planning",
+            "assignment_review",
+            "prepare_assignment_submission"
+        ]
+    );
+    assert_eq!(prompts[0]["title"], "Resumen académico");
+    assert_eq!(
+        prompts[0]["arguments"][0]["name"], "days",
+        "el primer argumento del oráculo"
+    );
+    assert_eq!(prompts[0]["arguments"][0]["required"], false);
+    assert_eq!(
+        prompts[1]["arguments"][0]["required"], true,
+        "academic_year es obligatorio en el oráculo"
+    );
+
+    // Sin argumentos: los valores por defecto, que son los del oráculo.
+    let diario = cliente.peticion(3, "prompts/get", &json!({"name": "daily_briefing"}));
+    assert_eq!(
+        diario["result"]["description"],
+        "Prioriza pendientes, calendario, avisos y notificaciones mediante lecturas puras."
+    );
+    let mensajes = diario["result"]["messages"]
+        .as_array()
+        .expect("el resultado trae mensajes");
+    assert_eq!(mensajes.len(), 1, "el oráculo devuelve un solo mensaje");
+    assert_eq!(mensajes[0]["role"], "user");
+    let cuerpo = mensajes[0]["content"]["text"].as_str().expect("texto");
+    assert!(cuerpo.starts_with("Prepara mi resumen académico de los próximos 7 días"));
+    assert!(cuerpo.contains("include_archived=false"));
+    assert!(cuerpo.contains("list_pending_work(days=7, include_overdue=true)"));
+    assert!(
+        diario["result"].get("resultType").is_none(),
+        "un cliente 2025-06-18 no recibe resultType"
+    );
+
+    // Con argumentos obligatorios.
+    let examenes = cliente.peticion(
+        4,
+        "prompts/get",
+        &json!({"name": "exam_planning", "arguments": {"academic_year": "2025/2026"}}),
+    );
+    let cuerpo = examenes["result"]["messages"][0]["content"]["text"]
+        .as_str()
+        .expect("texto");
+    assert!(cuerpo.starts_with("Construye mi plan de exámenes del curso académico 2025/2026."));
+    assert!(cuerpo.contains(r#"get_my_official_exam_schedule(academic_year="2025/2026")"#));
+
+    // El identificador de una entrega va como número, y el cambio por defecto entrecomillado.
+    let entrega = cliente.peticion(
+        5,
+        "prompts/get",
+        &json!({"name": "prepare_assignment_submission", "arguments": {"assignment_id": 42}}),
+    );
+    let cuerpo = entrega["result"]["messages"][0]["content"]["text"]
+        .as_str()
+        .expect("texto");
+    assert!(cuerpo.contains("la tarea 42."));
+    assert!(cuerpo.contains(r#"(dato literal): "revisar la entrega""#));
+}
+
+/// Los argumentos que el oráculo rechaza se rechazan aquí, con su mismo mensaje.
+#[test]
+fn los_argumentos_invalidos_de_un_prompt_se_rechazan() {
+    let mut cliente = Cliente::arrancar();
+    cliente.inicializar();
+    let casos = [
+        (
+            json!({"name": "daily_briefing", "arguments": {"days": 0}}),
+            "days debe estar entre 1 y 90",
+        ),
+        (
+            json!({"name": "exam_planning", "arguments": {}}),
+            "Missing required arguments: {'academic_year'}",
+        ),
+        (
+            json!({"name": "exam_planning", "arguments": {"academic_year": "2025/2027"}}),
+            "academic_year debe tener formato consecutivo YYYY/YYYY",
+        ),
+        (
+            json!({"name": "assignment_review", "arguments": {"days": 91}}),
+            "days debe estar entre 1 y 90",
+        ),
+    ];
+    for (indice, (parametros, esperado)) in casos.into_iter().enumerate() {
+        let id = 10 + i64::try_from(indice).expect("índice pequeño");
+        let respuesta = cliente.peticion(id, "prompts/get", &parametros);
+        assert_eq!(respuesta["error"]["code"], -32602, "{parametros}");
+        assert_eq!(respuesta["error"]["message"], esperado, "{parametros}");
+    }
+    let desconocido = cliente.peticion(20, "prompts/get", &json!({"name": "no_existe"}));
+    assert_eq!(
+        desconocido["error"]["message"], "Unknown prompt: no_existe",
+        "el mensaje del oráculo cuando el nombre no existe"
+    );
+}
+
+/// Los recursos y los prompts contestan igual con el Campus sintético encendido.
+///
+/// Son texto local: si alguna vez dejaran de serlo, esta prueba y la de arriba dirían cosas
+/// distintas y una de las dos se pondría roja.
+#[test]
+fn recursos_y_prompts_no_dependen_del_modo_fixtures() {
+    let mut cerrado = Cliente::arrancar();
+    cerrado.inicializar();
+    let mut sintetico = Cliente::arrancar_con_fixtures();
+    sintetico.inicializar();
+
+    let listado_cerrado = cerrado.peticion(2, "resources/list", &json!({}));
+    let listado_sintetico = sintetico.peticion(2, "resources/list", &json!({}));
+    assert_eq!(listado_cerrado["result"], listado_sintetico["result"]);
+
+    for (indice, uri) in ["usc://safety", "usc://workflows"].into_iter().enumerate() {
+        let id = 10 + i64::try_from(indice).expect("índice pequeño");
+        let uno = cerrado.peticion(id, "resources/read", &json!({"uri": uri}));
+        let otro = sintetico.peticion(id, "resources/read", &json!({"uri": uri}));
+        assert_eq!(uno["result"], otro["result"], "{uri} cambia con el modo");
+    }
+
+    let prompts_cerrado = cerrado.peticion(3, "prompts/list", &json!({}));
+    let prompts_sintetico = sintetico.peticion(3, "prompts/list", &json!({}));
+    assert_eq!(prompts_cerrado["result"], prompts_sintetico["result"]);
+
+    let uno = cerrado.peticion(4, "prompts/get", &json!({"name": "assignment_review"}));
+    let otro = sintetico.peticion(4, "prompts/get", &json!({"name": "assignment_review"}));
+    assert_eq!(uno["result"], otro["result"]);
+}
+
+/// `manifest` publica también los recursos y los prompts, y solo los servidos.
+#[test]
+fn el_manifiesto_publica_recursos_y_prompts_servidos() {
+    let manifiesto = manifiesto_con(None);
+    assert_eq!(manifiesto["counts"]["tools"], 4);
+    assert_eq!(
+        manifiesto["counts"]["resources"], 2,
+        "los dos recursos servidos, no los cuatro del oráculo"
+    );
+    assert_eq!(manifiesto["counts"]["prompts"], 4);
+    let uris: Vec<&str> = manifiesto["resources"]
+        .as_array()
+        .expect("resources es una lista")
+        .iter()
+        .filter_map(|recurso| recurso["uri"].as_str())
+        .collect();
+    assert_eq!(uris, vec!["usc://safety", "usc://workflows"]);
+    let nombres: Vec<&str> = manifiesto["prompts"]
+        .as_array()
+        .expect("prompts es una lista")
+        .iter()
+        .filter_map(|prompt| prompt["name"].as_str())
+        .collect();
+    assert_eq!(
+        nombres,
+        vec![
+            "daily_briefing",
+            "exam_planning",
+            "assignment_review",
+            "prepare_assignment_submission"
+        ]
+    );
+    // El manifiesto no lleva el inventario del oráculo: ni los dos recursos excluidos ni sus 100
+    // herramientas tienen que aparecer por aquí.
+    let serializado = manifiesto.to_string();
+    assert!(!serializado.contains("usc://about"));
+    assert!(!serializado.contains("usc://compatibility"));
+    assert!(!serializado.contains("send_message"));
+}
