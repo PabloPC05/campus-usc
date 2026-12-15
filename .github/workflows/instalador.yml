@@ -3,8 +3,11 @@
 # Microsoft sign-in. Each push to main, and every Monday in case the USC changes something.
 #
 # What is installed matters as much as whether it installs. The student path is a release asset:
-# `…/releases/download/v<versión>/instalar.sh`, an immutable URL whose file is pinned to that tag
-# and to the sha256 of the `instalar.py` it runs. Nothing here reads `main` for the stable path.
+# `…/releases/download/v<versión>/instalar.sh`, a URL that stays put while nobody edits the release
+# (a convention of this repository, not a lock: see DISTRIBUCION.md, «Límites de confianza»), and
+# whose file is pinned to that tag and to the sha256 of the `instalar.py` it runs. That sha256 is
+# an integrity check inside the release, not a signature. Nothing here reads `main` for the
+# stable path.
 # When this version has no release yet there is nothing to pin to, so the job says so and tests
 # the development channel *explicitly* (`--desarrollo`), which is also the only way a user gets it.
 name: Instalador real
@@ -35,7 +38,8 @@ jobs:
           "$python_exe" ci/esperar_publicacion.py
 
       # The tag is derived, not written twice: the four pieces declare one version. `gh release
-      # view` answers one question only — is there an immutable URL to install from today.
+      # view` answers one question only — is there a release to pin to today. Without one, the
+      # channel that moves is only reached by asking for it (`--desarrollo`).
       - name: ¿Hay una versión publicada a la que fijarse?
         id: canal
         shell: bash

@@ -336,7 +336,7 @@ pyproject.toml (==0.11.0)   ci/distribucion.py  ──build──▶  dist/ (whe
         │                          │                        instalar.sh/ps1 fijados,
         │                          │                        artefactos.json, SHA256SUMS, NOTAS.md)
         │                          ▼
-        │                   publicar.yml ──▶ release de GitHub (assets inmutables)
+        │                   publicar.yml ──▶ release de GitHub (assets que no cambian solos)
         │
    artefactos.py ◀── instalar.py (descarga + verifica + uv tool install -f -c)
         ▲                    ▲
