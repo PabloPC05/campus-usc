@@ -151,6 +151,9 @@ fn las_lecturas_p1_que_faltan_se_cuentan_sobre_las_p1_no_sobre_el_total() {
     let anunciado: Vec<usize> = documento
         .lines()
         .filter_map(|linea| {
+            if linea.starts_with("La única lectura P1 que queda") {
+                return Some(1);
+            }
             linea
                 .strip_prefix("Las ")
                 .and_then(|resto| resto.split_once(" lecturas P1 restantes"))

@@ -46,6 +46,23 @@ IMPLEMENTADAS_P1 = {
     "list_notifications": "campus-auth::lecturas",
     "list_quiz_attempts": "campus-auth::lecturas",
     "list_quizzes": "campus-auth::lecturas",
+    # Fase 3: calendario, mensajería, contenidos, búsqueda y las dos de texto.
+    "describe_mcp_usc": "campus-core::proyecto",
+    "get_quiz_attempt_summary": "campus-auth::calendario (falla cerrada)",
+    "get_submission_status": "campus-auth::contenidos",
+    "get_work_item": "campus-auth::calendario",
+    "list_announcements": "campus-auth::mensajeria",
+    "list_calendar_events": "campus-auth::calendario",
+    "list_conversation_messages": "campus-auth::mensajeria",
+    "list_course_contents": "campus-auth::contenidos",
+    "list_course_resources": "campus-auth::contenidos",
+    "list_forum_discussions": "campus-auth::mensajeria",
+    "list_forums": "campus-auth::mensajeria",
+    "list_messages": "campus-auth::mensajeria",
+    "list_student_capabilities": "campus-auth::capacidades",
+    "list_upcoming_events": "campus-auth::calendario",
+    "search_campus_content": "campus-auth::busqueda",
+    "search_message_contacts": "campus-auth::mensajeria",
 }
 
 # Lecturas que caben en el mismo transporte que el piloto ya tiene: REST de Moodle, sin
@@ -297,8 +314,14 @@ def main() -> int:
             "  servidor con el transporte HTTP de la fase 2 las anuncia todas con una línea; ver",
             "  `docs/HTTP-TRANSPORT.md`.",
             "",
-            f"Las {pendientes_p1} lecturas P1 restantes siguen aquí para que la migración total",
-            "tenga un plan contable, no para prometerlas: no tienen código todavía.",
+            f"Las {pendientes_p1} lecturas P1 restantes siguen aquí para que la migración total"
+            if pendientes_p1 != 1
+            else "La única lectura P1 que queda sigue aquí para que la migración total",
+            (
+                "tenga un plan contable, no para prometerlas: no tienen código todavía."
+                if pendientes_p1 != 1
+                else "tenga un plan contable, no para prometerla: no tiene código todavía."
+            ),
             "",
         ]
     )

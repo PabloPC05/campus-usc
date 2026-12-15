@@ -237,9 +237,14 @@ mod tests {
     fn el_registro_del_piloto_anuncia_lo_que_el_oraculo_ordena() {
         let registro = Registro::del_piloto();
         let nombres = registro.nombres();
-        assert_eq!(nombres.len(), 21);
-        assert_eq!(nombres.first(), Some(&"auth_status"));
-        assert_eq!(nombres.last(), Some(&"simulate_grade"));
+        // El número no se escribe: sale de la tabla, y la tabla sale del manifiesto del oráculo.
+        assert_eq!(nombres.len(), crate::HERRAMIENTAS_IMPLEMENTADAS.len());
+        // `describe_mcp_usc` es la primera del manifiesto del oráculo, no la primera que se escribió.
+        assert_eq!(nombres.first(), Some(&"describe_mcp_usc"));
+        // Las cuatro del piloto tienen que estar entre las que se despachan.
+        for piloto in crate::HERRAMIENTAS_ANUNCIADAS {
+            assert!(nombres.contains(&piloto), "{piloto} no está en el registro");
+        }
     }
 
     #[test]

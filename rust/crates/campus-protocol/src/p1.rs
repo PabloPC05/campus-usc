@@ -9,7 +9,11 @@
 //! `despacho.rs`, que es donde estaban y donde las pruebas las conocen, y esto solo las envuelve
 //! para que `tools/list` y la ejecución salgan de la misma tabla.
 
-use campus_auth::lecturas;
+use std::sync::LazyLock;
+
+use campus_auth::ficheros::Referencias;
+use campus_auth::{busqueda, calendario, capacidades, contenidos, lecturas, mensajeria};
+use campus_core::proyecto;
 use serde_json::{Value, json};
 
 use crate::despacho;
@@ -109,6 +113,50 @@ fn lista_de_cursos(valor: Option<&Value>) -> Result<Option<Vec<i64>>, String> {
             Ok(Some(salida))
         }
         Some(_) => Err("course_ids tiene que ser una lista de enteros".to_owned()),
+    }
+}
+
+/// La variable con la que el oráculo fija el secreto de las referencias firmadas.
+const VARIABLE_DEL_SECRETO: &str = "MCP_USC_STATE_SECRET";
+
+/// Las referencias firmadas de este proceso.
+///
+/// Se construye una vez: si se construyera por llamada, una referencia emitida por
+/// `list_course_resources` no valdría en la siguiente llamada. Con el secreto del entorno, la clave
+/// es la misma en todos los procesos —lo que hace que una referencia se pueda compartir—, y sin él
+/// se usa la clave efímera de este proceso, igual que el oráculo cuando la variable no está.
+static REFERENCIAS: LazyLock<Referencias> = LazyLock::new(|| {
+    Referencias::con_secreto(&std::env::var(VARIABLE_DEL_SECRETO).unwrap_or_default())
+});
+
+fn requerido_texto(argumentos: &Value, nombre: &str) -> Result<String, String> {
+    Ok(texto(Some(requerido(argumentos, nombre)?), nombre)?.unwrap_or_default())
+}
+
+/// Un texto con valor por defecto: ausente o vacío se quedan en el defecto del oráculo.
+fn opcional_texto(valor: Option<&Value>, nombre: &str, defecto: &str) -> Result<String, String> {
+    Ok(texto(valor, nombre)?
+        .filter(|texto| !texto.is_empty())
+        .unwrap_or_else(|| defecto.to_owned()))
+}
+
+/// Un texto que puede faltar de verdad: `None` es «no lo dijo» y no «vacío».
+fn opcional_texto_opcional(valor: Option<&Value>, nombre: &str) -> Result<Option<String>, String> {
+    Ok(texto(valor, nombre)?.filter(|texto| !texto.is_empty()))
+}
+
+/// Un entero que puede venir o no: `None` es «no lo dijo» y no «cero».
+fn entero_opcional(valor: Option<&Value>, nombre: &str) -> Result<Option<i64>, String> {
+    match valor {
+        None | Some(Value::Null) => Ok(None),
+        Some(valor) => {
+            if matches!(valor, Value::Bool(_)) {
+                return Err(format!("{nombre} tiene que ser un entero"));
+            }
+            campus_core::valores::como_entero(Some(valor))
+                .map(Some)
+                .ok_or_else(|| format!("{nombre} tiene que ser un entero"))
+        }
     }
 }
 
@@ -314,6 +362,275 @@ lectura!(
     }
 );
 
+lectura!(
+    ListCalendarEvents,
+    "list_calendar_events",
+    |argumentos: &Value, contexto: &Contexto<'_>| {
+        let inicio = requerido_entero(argumentos, "start")?;
+        let fin = requerido_entero(argumentos, "end")?;
+        let cursos = lista_de_cursos(argumentos.get("course_ids"))?;
+        let propios = opcional_booleano(
+            argumentos.get("include_user_events"),
+            true,
+            "include_user_events",
+        )?;
+        let sitio = opcional_booleano(
+            argumentos.get("include_site_events"),
+            true,
+            "include_site_events",
+        )?;
+        calendario::eventos_de_calendario(
+            contexto.transporte,
+            inicio,
+            fin,
+            cursos.as_deref(),
+            propios,
+            sitio,
+        )
+        .map_err(|error| error.mensaje())
+    }
+);
+
+lectura!(
+    ListUpcomingEvents,
+    "list_upcoming_events",
+    |argumentos: &Value, contexto: &Contexto<'_>| {
+        let dias = opcional_entero(argumentos.get("days"), 60, "days")?;
+        let cursos = lista_de_cursos(argumentos.get("course_ids"))?;
+        let limite = opcional_entero(argumentos.get("limit"), 50, "limit")?;
+        calendario::eventos_proximos(
+            contexto.transporte,
+            contexto.ahora,
+            dias,
+            cursos.as_deref(),
+            limite,
+        )
+        .map_err(|error| error.mensaje())
+    }
+);
+
+lectura!(
+    GetWorkItem,
+    "get_work_item",
+    |argumentos: &Value, contexto: &Contexto<'_>| {
+        let evento = requerido_entero(argumentos, "event_id")?;
+        calendario::elemento_de_trabajo(contexto.transporte, evento)
+            .map_err(|error| error.mensaje())
+    }
+);
+
+lectura!(
+    GetQuizAttemptSummary,
+    "get_quiz_attempt_summary",
+    |_argumentos: &Value, _contexto: &Contexto<'_>| {
+        // El oráculo la bloquea: leer el resumen puede procesar el vencimiento de un intento, así
+        // que falla cerrada con su mismo texto en vez de esconderse.
+        calendario::resumen_de_intento_no_disponible().map_err(|error| error.mensaje())
+    }
+);
+
+lectura!(
+    ListMessages,
+    "list_messages",
+    |argumentos: &Value, contexto: &Contexto<'_>| {
+        let direccion = opcional_texto(argumentos.get("direction"), "direction", "received")?;
+        let tipo = opcional_texto(
+            argumentos.get("message_type"),
+            "message_type",
+            "conversations",
+        )?;
+        let estado = opcional_texto(argumentos.get("read_status"), "read_status", "all")?;
+        let offset = opcional_entero(argumentos.get("offset"), 0, "offset")?;
+        let limite = opcional_entero(argumentos.get("limit"), 50, "limit")?;
+        let recientes = opcional_booleano(argumentos.get("newest"), true, "newest")?;
+        mensajeria::mensajes(
+            contexto.transporte,
+            &direccion,
+            &tipo,
+            &estado,
+            offset,
+            limite,
+            recientes,
+        )
+        .map_err(|error| error.mensaje())
+    }
+);
+
+lectura!(
+    ListConversationMessages,
+    "list_conversation_messages",
+    |argumentos: &Value, contexto: &Contexto<'_>| {
+        let conversacion = requerido_entero(argumentos, "conversation_id")?;
+        let offset = opcional_entero(argumentos.get("offset"), 0, "offset")?;
+        let limite = opcional_entero(argumentos.get("limit"), 50, "limit")?;
+        let recientes = opcional_booleano(argumentos.get("newest"), true, "newest")?;
+        let desde = opcional_entero(argumentos.get("time_from"), 0, "time_from")?;
+        mensajeria::mensajes_de_conversacion(
+            contexto.transporte,
+            conversacion,
+            offset,
+            limite,
+            recientes,
+            desde,
+        )
+        .map_err(|error| error.mensaje())
+    }
+);
+
+lectura!(
+    ListForums,
+    "list_forums",
+    |argumentos: &Value, contexto: &Contexto<'_>| {
+        let cursos = lista_de_cursos(argumentos.get("course_ids"))?;
+        let offset = opcional_entero(argumentos.get("offset"), 0, "offset")?;
+        let limite = opcional_entero(argumentos.get("limit"), 50, "limit")?;
+        mensajeria::foros(contexto.transporte, cursos.as_deref(), offset, limite)
+            .map_err(|error| error.mensaje())
+    }
+);
+
+lectura!(
+    ListForumDiscussions,
+    "list_forum_discussions",
+    |argumentos: &Value, contexto: &Contexto<'_>| {
+        let foro = requerido_entero(argumentos, "forum_id")?;
+        let pagina = opcional_entero(argumentos.get("page"), 0, "page")?;
+        let por_pagina = opcional_entero(argumentos.get("per_page"), 20, "per_page")?;
+        // El oráculo llama al servicio sin pasar estos dos, así que valen los suyos.
+        mensajeria::discusiones(contexto.transporte, foro, pagina, por_pagina, -1, 0)
+            .map_err(|error| error.mensaje())
+    }
+);
+
+lectura!(
+    ListAnnouncements,
+    "list_announcements",
+    |argumentos: &Value, contexto: &Contexto<'_>| {
+        let cursos = lista_de_cursos(argumentos.get("course_ids"))?;
+        let desde = opcional_entero(argumentos.get("since_days"), 30, "since_days")?;
+        let limite = opcional_entero(argumentos.get("limit"), 30, "limit")?;
+        mensajeria::anuncios(
+            contexto.transporte,
+            contexto.ahora,
+            cursos.as_deref(),
+            desde,
+            limite,
+        )
+        .map_err(|error| error.mensaje())
+    }
+);
+
+lectura!(
+    SearchMessageContacts,
+    "search_message_contacts",
+    |argumentos: &Value, contexto: &Contexto<'_>| {
+        let consulta = requerido_texto(argumentos, "query")?;
+        let limite = opcional_entero(argumentos.get("limit"), 20, "limit")?;
+        mensajeria::contactos(contexto.transporte, &consulta, limite)
+            .map_err(|error| error.mensaje())
+    }
+);
+
+lectura!(
+    ListCourseContents,
+    "list_course_contents",
+    |argumentos: &Value, contexto: &Contexto<'_>| {
+        let curso = requerido_entero(argumentos, "course_id")?;
+        let seccion = entero_opcional(argumentos.get("section_id"), "section_id")?;
+        let offset = opcional_entero(argumentos.get("offset"), 0, "offset")?;
+        let limite = opcional_entero(argumentos.get("limit"), 50, "limit")?;
+        contenidos::contenidos(
+            contexto.transporte,
+            curso,
+            seccion,
+            offset,
+            limite,
+            &REFERENCIAS,
+            contexto.ahora,
+        )
+        .map_err(|error| error.mensaje())
+    }
+);
+
+lectura!(
+    ListCourseResources,
+    "list_course_resources",
+    |argumentos: &Value, contexto: &Contexto<'_>| {
+        let curso = requerido_entero(argumentos, "course_id")?;
+        let seccion = entero_opcional(argumentos.get("section_id"), "section_id")?;
+        let offset = opcional_entero(argumentos.get("offset"), 0, "offset")?;
+        let limite = opcional_entero(argumentos.get("limit"), 50, "limit")?;
+        contenidos::recursos(
+            contexto.transporte,
+            curso,
+            seccion,
+            offset,
+            limite,
+            &REFERENCIAS,
+            contexto.ahora,
+        )
+        .map_err(|error| error.mensaje())
+    }
+);
+
+lectura!(
+    GetSubmissionStatus,
+    "get_submission_status",
+    |argumentos: &Value, contexto: &Contexto<'_>| {
+        let tarea = entero_opcional(argumentos.get("assignment_id"), "assignment_id")?;
+        let modulo = entero_opcional(argumentos.get("course_module_id"), "course_module_id")?;
+        contenidos::estado_de_entrega(contexto.transporte, tarea, modulo)
+            .map_err(|error| error.mensaje())
+    }
+);
+
+lectura!(
+    SearchCampusContent,
+    "search_campus_content",
+    |argumentos: &Value, contexto: &Contexto<'_>| {
+        let consulta = requerido_texto(argumentos, "query")?;
+        let cursos = lista_de_cursos(argumentos.get("course_ids"))?;
+        let tipo = opcional_texto_opcional(argumentos.get("kind"), "kind")?;
+        let limite = opcional_entero(argumentos.get("limit"), 20, "limit")?;
+        let offset = opcional_entero(argumentos.get("offset"), 0, "offset")?;
+        let max_cursos = opcional_entero(argumentos.get("max_courses"), 10, "max_courses")?;
+        busqueda::buscar_contenido(
+            contexto.transporte,
+            &consulta,
+            cursos.as_deref(),
+            tipo.as_deref(),
+            limite,
+            offset,
+            max_cursos,
+        )
+        .map_err(|error| error.mensaje())
+    }
+);
+
+lectura!(
+    DescribeMcpUsc,
+    "describe_mcp_usc",
+    |_argumentos: &Value, _contexto: &Contexto<'_>| Ok(proyecto::descripcion_del_proyecto())
+);
+
+lectura!(
+    ListStudentCapabilities,
+    "list_student_capabilities",
+    |argumentos: &Value, contexto: &Contexto<'_>| {
+        let categoria = opcional_texto_opcional(argumentos.get("category"), "category")?;
+        let acceso = opcional_texto_opcional(argumentos.get("access"), "access")?;
+        let solo_disponibles =
+            opcional_booleano(argumentos.get("available_only"), false, "available_only")?;
+        capacidades::listar_capacidades(
+            contexto.transporte,
+            categoria.as_deref(),
+            acceso.as_deref(),
+            solo_disponibles,
+        )
+        .map_err(|error| error.mensaje())
+    }
+);
+
 /// Envuelve una de las cuatro herramientas del piloto, que siguen viviendo en `despacho`.
 macro_rules! piloto {
     ($tipo:ident, $nombre:literal) => {
@@ -375,5 +692,22 @@ pub fn registradas() -> Vec<Box<dyn Herramienta>> {
         Box::new(ListQuizzes),
         Box::new(ListQuizAttempts),
         Box::new(SimulateGrade),
+        // Fase 3: calendario, mensajería, contenidos, búsqueda y las dos de texto.
+        Box::new(DescribeMcpUsc),
+        Box::new(ListCalendarEvents),
+        Box::new(ListUpcomingEvents),
+        Box::new(GetWorkItem),
+        Box::new(ListMessages),
+        Box::new(ListConversationMessages),
+        Box::new(ListForums),
+        Box::new(ListForumDiscussions),
+        Box::new(ListAnnouncements),
+        Box::new(SearchMessageContacts),
+        Box::new(ListCourseContents),
+        Box::new(ListCourseResources),
+        Box::new(GetSubmissionStatus),
+        Box::new(SearchCampusContent),
+        Box::new(ListStudentCapabilities),
+        Box::new(GetQuizAttemptSummary),
     ]
 }
