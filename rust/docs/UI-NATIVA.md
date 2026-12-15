@@ -15,11 +15,17 @@ y este binario no se ha instalado ni abierto desde el artefacto en una máquina 
 
 ```sh
 cd rust
-cargo run --release -p campus-ui-desktop -- --demostracion   # datos inventados, ninguna red
-cargo run --release -p campus-ui-desktop -- --resumen        # la pantalla como texto, sin ventana
-cargo run --release -p campus-ui-desktop -- --version        # nombre y versión, sin ventana
-cargo test -p campus-ui-state -p campus-ui-desktop           # todas, sin abrir ventana
+cargo run --release -p campus-ui-desktop -- --resumen             # la pantalla como texto, sin ventana
+cargo run --release -p campus-ui-desktop -- --modo fixtures       # datos inventados, ninguna red
+cargo run --release -p campus-ui-desktop -- --version             # nombre y versión, sin ventana
+cargo test -p campus-ui-state -p campus-ui-desktop                # todas, sin abrir ventana
 ```
+
+Sin `--modo`, la ventana arranca en **modo cerrado**, igual que el servidor: sin sesión, sin datos y
+sin red, diciendo dónde va la credencial y cómo se borra. La demostración se pide (`--modo fixtures`,
+o su alias `--demostracion`) y lo dice en la propia ventana; `--motor` es el modo de acceso, y una
+combinación que se contradice —`--modo cerrado --motor …`, `--modo motor` sin `--motor`— no arranca:
+sale con 2 y lo explica.
 
 `--resumen` y `--version` contestan por la salida estándar y salen con 0 sin llegar a crear la
 ventana: `--version` imprime `campus-usc-ui <versión del workspace>`, la que fija
@@ -130,8 +136,8 @@ prueba:
 - **nada de secretos**: un par cuyo nombre suena a credencial se muestra redactado.
 
 Lo que se envía por defecto es `SoloLectura`: no hay peticiones y cualquier decisión se rechaza, así
-que **con el binario de hoy es imposible provocar una escritura**. La demostración (`--demostracion`)
-enseña el diálogo con una petición inventada y lo dice en la propia ventana.
+que **con el binario de hoy es imposible provocar una escritura**. La demostración (`--modo
+fixtures`) enseña el diálogo con una petición inventada y lo dice en la propia ventana.
 
 ## 5. Teclado, foco y accesibilidad
 

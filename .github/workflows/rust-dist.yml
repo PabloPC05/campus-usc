@@ -231,12 +231,15 @@ jobs:
       # y aquí el binario de la ventana se ejecuta: se instalan para medir lo mismo que tendrá quien
       # descargue el artefacto. `pkg-config` lo usan esos dos `build.rs` (ya viene en la imagen; se
       # nombra para no depender de eso).
-      - name: Las dependencias de sistema que eframe necesita (sólo Linux)
+      # `libdbus-1-dev` es del llavero, no de la ventana: `keyring` con `linux-native-sync-persistent`
+      # compila `dbus-secret-service`, que enlaza `libdbus-1` por `libdbus-sys` y lo busca con
+      # `pkg-config` al compilar. Sin él, `Compilar los dos binarios` muere en la dependencia.
+      - name: Las dependencias de sistema que eframe y el llavero necesitan (sólo Linux)
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            pkg-config libxkbcommon-dev libwayland-dev libx11-dev libgl1-mesa-dev
+            pkg-config libdbus-1-dev libxkbcommon-dev libwayland-dev libx11-dev libgl1-mesa-dev
 
       # El destino se comprueba antes de compilar nada: si el runner no es el de su nombre, todo lo
       # que salga de aquí llevaría el nombre de otra arquitectura.
@@ -275,13 +278,31 @@ jobs:
         working-directory: rust
         run: cargo build --release --locked -p campus-cli -p campus-ui-desktop
 
-      - name: El árbol de dependencias del piloto sigue sin red
+      # Aquí se repite, abreviada, la política de dependencias que `rust.yml` comprueba entera: el
+      # artefacto que se empaqueta no puede llevar la pila TLS del sistema (`openssl`, `native-tls`,
+      # `schannel`), que rompería «cero infraestructura» y ataría el binario a cada máquina, y sí
+      # tiene que llevar la suya (`reqwest` + `rustls` con las raíces dentro). Este paso existía como
+      # «el piloto no puede tener clientes de red» y dejó de ser cierto en cuanto el motor de acceso
+      # leyó el Campus por `https`; lo que sigue prohibido es la TLS del sistema, no la propia.
+      - name: El árbol de dependencias va por TLS propio y sin la pila del sistema
         run: |
-          arboles=$(cd rust && cargo tree --workspace -e normal --prefix none | sort -u)
-          if echo "$arboles" | grep -Eq '^(reqwest|hyper|openssl|native-tls|rustls) '; then
-            echo "el piloto no puede tener clientes de red:" >&2
+          arboles=$(cd rust && cargo tree --workspace -e normal --locked --prefix none | sort -u)
+          casos='openssl|openssl-sys|native-tls|hyper-tls|schannel'
+          # `security-framework` es el Keychain de macOS: no cifra tráfico ni abre sockets. Se permite
+          # sólo en macOS; en los otros dos sistemas, verla sería un error.
+          if [ "$RUNNER_OS" != "macOS" ]; then
+            casos="$casos|security-framework"
+          fi
+          if echo "$arboles" | grep -Eq "^($casos) "; then
+            echo "el piloto no puede depender de la pila TLS del sistema:" >&2
+            echo "$arboles" | grep -E "^($casos) " >&2
             exit 1
           fi
+          for esperada in reqwest rustls; do
+            echo "$arboles" | grep -Eq "^$esperada " \
+              || { echo "falta $esperada en el árbol normal" >&2; exit 1; }
+          done
+          echo "$arboles" | grep -E '^(reqwest|rustls|hyper) '
 
       - name: Empaquetar
         run: |
