@@ -108,7 +108,7 @@ impl ServerHandler for ServidorCampus {
         _context: RequestContext<RoleServer>,
     ) -> Result<ListToolsResult, McpError> {
         Ok(ListToolsResult {
-            tools: campus_protocol::herramientas()
+            tools: campus_protocol::herramientas_por_entorno()
                 .iter()
                 .map(como_herramienta)
                 .collect(),
