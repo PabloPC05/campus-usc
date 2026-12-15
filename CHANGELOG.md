@@ -117,6 +117,23 @@ Primera versión, separada de mcp-usc en su propio repositorio.
   cuando no pudo leer una de las dos fuentes. El expediente oficial (actas y créditos) no se
   automatiza: se pide en la Secretaría. No añade datos privados ni fuentes nuevas: usa la misma
   caché y las mismas páginas que `campus notas`.
+- **`campus buscar`: buscar dentro de tus asignaturas.** Busca en nombres, descripciones, materiales
+  y secciones de lo que el Campus ya contó para «Os meus cursos», sin descargar ni abrir nada. Los
+  acentos y las mayúsculas dan igual, todas las palabras tienen que aparecer en el mismo elemento y
+  los resultados salen ordenados por coincidencia, cada uno con su asignatura, tipo, sección, id y
+  enlace. `--curso`, `--tipo` y `--max` acotan; `--plano` y `--json` añaden `truncado`, `parcial` y
+  `sin_leer` para decir qué parte falta, en vez de dar una lista a medias por buena. `--texto`
+  (explícito, 5 MB, 20 páginas y 40 documentos por búsqueda) lee además el texto de los materiales
+  autorizados, nunca foros ni mensajes. No hay índice persistente: cada búsqueda se hace en memoria
+  con lo que ya está en caché, y el texto del Campus viaja marcado como no fiable.
+- **`campus calendario --ics`: el calendario en un fichero.** Escribe esa pantalla como `.ics`
+  (RFC 5545) para tu agenda o tu móvil: entregas y, si tienes el módulo `horarios`, clases y
+  exámenes oficiales. Horas en UTC con `Europe/Madrid` como zona, día completo cuando la fecha no
+  trae hora, tildes y comas escapadas, líneas plegadas a 75 octetos y un identificador estable por
+  evento, así que reimportar actualiza y no duplica. Por stdout solo sale el fichero; `--desde`,
+  `--hasta`, `--salida`, `--solo` y `--forzar` lo acotan, y no sobrescribe un fichero existente sin
+  `--forzar`. Si falta el módulo o una fuente falla, no escribe nada y lo explica por stderr. El
+  módulo de horarios contribuye con dos hooks nuevos (`calendar_ics_keys`, `calendar_ics_events`).
 
 
 - **Simular la nota de una asignatura.** `campus notas <curso> --simular` calcula una media
