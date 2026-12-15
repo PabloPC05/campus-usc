@@ -110,6 +110,21 @@ dispositivo.
 - Prometer un servidor MCP local que iOS no permite mantener.
 - Publicar en App Store, TestFlight o el directorio de extensiones en esta fase.
 
+## Relación con el diseño de acceso móvil de la fase 2 (PR #21)
+
+`ACCESO-MOVIL.md` (rama `docs/acceso-movil`) diseña el camino largo: app nativa, cliente HTTP
+reescrito y login en la sesión de navegación del sistema (`ASWebAuthenticationSession`), con la
+cookie en el llavero del dispositivo. Este informe no lo repite; aporta lo complementario:
+
+- La **matriz de costes y límites** (99 USD/año, TestFlight, revisión, perfiles de 7 días) que
+  decide si ese camino se puede pagar y mantener.
+- La **exportación explícita** ya probada, que funciona hoy sin app, sin cuenta y sin sesión, y
+  que sirve para medir si el flujo convence antes de escribir Swift.
+- Una advertencia compartida: el punto que #21 deja abierto —qué almacén de cookies comparte
+  `ASWebAuthenticationSession` con un `WKWebView` de la misma app— es requisito para que el
+  camino largo funcione; hasta verificarlo en aparato real, no se promete.
+
+
 ## Preguntas abiertas
 
 - ¿El paso "Compartir → app" es aceptable para un alumno de primero, o se pierde por el camino?

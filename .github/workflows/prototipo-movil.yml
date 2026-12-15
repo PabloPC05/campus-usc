@@ -1,15 +1,16 @@
-name: Prototipo móvil
+name: Prototipos
 
-# El prototipo de exportación explícita es pequeño y sin dependencias: se comprueba en los
-# tres sistemas porque es justo donde una Share Extension viviría, y porque sus guardas
-# (nada de red, nada de sesiones) tienen que valer en todos.
+# Los prototipos (exportación explícita en iOS y pantalla de acceso) son pequeños y sin
+# dependencias: se comprueban en los tres sistemas porque es donde una Share Extension o una
+# ventana de login vivirían, y porque sus guardas (nada de red, nada de sesiones, nada de
+# descargas sin consentimiento) tienen que valer en todos.
 
 on:
   push:
     branches: [main]
-    paths: ["prototipos/movil/**", ".github/workflows/prototipo-movil.yml"]
+    paths: ["prototipos/**", ".github/workflows/prototipo-movil.yml"]
   pull_request:
-    paths: ["prototipos/movil/**", ".github/workflows/prototipo-movil.yml"]
+    paths: ["prototipos/**", ".github/workflows/prototipo-movil.yml"]
 
 permissions:
   contents: read
@@ -53,9 +54,9 @@ jobs:
 
       - name: Lint the prototype
         run: |
-          "$PY" -m ruff check prototipos/movil
-          "$PY" -m ruff format --check prototipos/movil
+          "$PY" -m ruff check prototipos
+          "$PY" -m ruff format --check prototipos
 
       - name: Test the prototype
         run: |
-          "$PY" -m pytest prototipos/movil/pruebas
+          "$PY" -m pytest prototipos

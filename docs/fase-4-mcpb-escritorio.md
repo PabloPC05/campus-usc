@@ -87,3 +87,42 @@ Diseño del prototipo que se habría construido, por si se retoma:
   comando con un `PATH` lleno de dobles (`open`, `pip`, `uv`, `curl`) que apuntan a un registro,
   y hablar MCP por stdio. Así se demuestra, sin Claude Desktop, que el bundle no abre navegador
   ni instala nada; y se documenta como simulación, no como prueba en la app real.
+
+## El contrato de login de la fase 2, ya usado
+
+La fase 2 publicó la interfaz en el PR #20 (`core/src/campus_usc_core/auth_flow.py`, docstring y
+sección «Una sola forma de entrar» del README). No se espera al merge para diseñar contra ella:
+el contrato es estable y aquí se consume tal cual.
+
+- `capabilities()` elige el botón. `log_in(LoginOptions(...))` hace el trabajo y devuelve
+  `LoginResult.as_dict()`, que ya es JSON y no lleva sesión ni `sesskey`.
+- Los cuatro eventos (`renewing`, `safari`, `safari_failed`, `window`) son lo único que se pinta
+  mientras se espera; el botón «Cancelar» es un `asyncio.Event` pasado como `cancel`.
+- Los fallos son `LoginUnavailable` (`no_browser`, `no_screen`, `needs_person`, `timed_out`,
+  `window_failed`, `safari_*`) y `LoginCancelled`. **Solo `no_browser`** se arregla descargando
+  algo: cualquier otra descarga sería ruido.
+- La cookie vive en el llavero del sistema, que ya usaba el motor. El manifest y el `user_config`
+  de esta fase no tienen ningún campo con secretos, y por eso el prototipo **no ofrece pegar una
+  sesión** aunque el contrato tenga ese método (`moodle_http_session`).
+
+El lado gráfico está en `prototipos/sesion/`: `pantalla()` decide qué enseñar antes de intentar
+nada, `texto_de_evento()` lo que se dice mientras ocurre, `resumen()` y `fallo()` lo que queda.
+Veintisiete pruebas con diccionarios que imitan el contrato, sin navegador, sin llavero y sin la
+rama mergeada.
+
+### Tres cosas que conviene ajustar en el contrato (para la fase 2)
+
+1. **`log_in(options)` no es la firma real**: es `log_in(settings=None, options=None)`. Quien
+   llame como dice el README pasaría el `LoginOptions` como `settings`. Con `options=` por
+   nombre no hay duda; el README podría decirlo así.
+2. **`capabilities()` devuelve además `headless`**, que no aparece en la lista del README. No
+   estorba, pero una interfaz que lea la lista al pie de la letra se lo pierde.
+3. **`window_unavailable` prioriza `no_browser` sobre `no_screen`**: un servidor sin navegador y
+   sin pantalla se anuncia como `no_browser`, y una interfaz que solo mire ese campo ofrecería
+   descargar 160 MB que no arreglan nada. Por eso la pantalla mira `screen` antes, y por eso
+   quizá convenga que el contrato distinga «no hay navegador» de «no hay donde abrirlo».
+
+Aparte: `capabilities()` no hace peticiones, pero sí consulta el llavero para saber dónde está la
+sesión. Si en macOS eso puede mostrar un aviso del sistema antes de que la persona pulse nada,
+conviene un modo que se salte esa consulta en la primera pantalla.
+
