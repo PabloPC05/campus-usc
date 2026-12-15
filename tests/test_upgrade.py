@@ -82,6 +82,9 @@ def _run(capsys, *argv: str) -> tuple[int, str, str]:
 def _terminal(monkeypatch):
     monkeypatch.setenv("NO_COLOR", "1")
     monkeypatch.setenv("COLUMNS", "100")
+    # CI exports UV_TOOL_DIR (setup-uv and the installer do): honoring it is right, so the tests
+    # that say where uv keeps its tools start from a clean environment.
+    monkeypatch.delenv("UV_TOOL_DIR", raising=False)
     style.caps.reset()
     yield
     style.caps.reset()
@@ -448,6 +451,19 @@ def test_when_uv_does_not_answer_the_usual_folder_is_used(monkeypatch, tmp_path)
     )
     found = upgrade.tools_dir("/usr/bin/uv")
     assert found == upgrade._default_tools_dir() and found.name == "tools"
+
+
+def test_a_copy_inside_the_uv_tool_dir_is_uv_tool(monkeypatch, tmp_path):
+    """`UV_TOOL_DIR` decides, as it does for uv itself: CI exports it, and this broke there."""
+    tools = tmp_path / "dir-de-uv"
+    monkeypatch.setenv("UV_TOOL_DIR", str(tools))
+    monkeypatch.setattr(upgrade, "_run", lambda argv, timeout: pytest.fail("llamó a uv"))
+    monkeypatch.setattr(upgrade, "checkout_root", lambda: None)
+    monkeypatch.setattr(upgrade, "extras_installed", lambda: ())
+    monkeypatch.setattr(sys, "prefix", str(tools / "campus-usc"))
+    assert upgrade.installation().kind == "uv-tool"
+    monkeypatch.setattr(sys, "prefix", str(tmp_path / "outro-sitio"))
+    assert upgrade.installation().kind == "pip"
 
 
 # --- the plan ---------------------------------------------------------------------------------
