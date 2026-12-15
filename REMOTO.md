@@ -34,7 +34,7 @@ plataforma serverless no puede ofrecer escrituras. Cualquier diseño remoto part
 
 | # | Línea | Interfaz que consume | Depende de | Gate |
 |---|---|---|---|---|
-| 1 | Acceso delegado USC | `session_state` + el contrato de login (§3.1) | — | un mecanismo autorizado y documentado; hoy **no existe** |
+| 1 | Acceso delegado USC | `session_state` + el contrato de login (§3.1) | — | un mecanismo autorizado y documentado; hoy **no existe** (§3.5, `ACCESO-DELEGADO.md`) |
 | 2 | Aislamiento multiusuario y OAuth | §1 completo + token por cuenta | 1 | auditoría de §3.4 y prueba «ningún camino lee una credencial de la petición» |
 | 3 | Infraestructura y coste | ninguna de código; mide §1 y el ASGI | 1, 2 | modelo de coste ≤ 5 EUR/mes verificado, sin contratar |
 | 4 | Escrituras seguras | `student_action` + `confirmations` + `store.publish` | 1, 2 | §3.3 con previsualización y token de un uso probados en simulado |
@@ -90,6 +90,28 @@ Moodle, ni parámetro de sesión, `sesskey` o contraseña en ninguna herramienta
 código, con prueba propia (la de #16 la enuncia así, y no pretende ser un detector de cookies). Si
 alguna línea necesita una credencial, la respuesta es **no**: se rediseña la línea.
 
+### 3.5 Proveedor simulado (línea 1 → agente remoto 2)
+
+Definido en **`ACCESO-DELEGADO.md`** (rama `docs/acceso-delegado`), con las fuentes de la
+investigación. Resumen de lo que obliga:
+
+- **`ProveedorDelegado`**: `catalogo()` sin red, `autorizar/canjear/renovar/revocar/introspeccionar`
+  y `leer/previsualizar/aplicar`. Los nombres de operación son los del catálogo del motor.
+- **Scopes** derivados del catálogo real, no inventados: categoría × acceso, con
+  `escritura.destructiva` **aparte**, y confirmación por operación (espejo de `ActionConfirmationStore`).
+- **Cifras reales de la documentación 5.3**: access 1 h, refresh 1 mes, secreto 1 año, token personal
+  de 7 días a 1 año. El simulado usa esas, no otras inventadas.
+- **Once errores tipados** con el mismo `code` en CLI, MCP y remoto, y **ocho invariantes** con prueba
+  propia (sin contraseña, sin cookie, revocar corta la siguiente llamada, renovar no amplía scopes,
+  destructiva con confirmación, aislamiento, registros sin contenido, todo sintético y sin red).
+- **Prohibido**: *client credentials* (actúa como administrador del sitio, lo dice la propia
+  documentación de Moodle), ROPC, *device code* como atajo y cualquier exportación de sesión.
+
+Lo que la investigación deja claro y conviene no olvidar al planificar: la REST API nueva de Moodle
+solo cubre **una parte** del producto en 5.3, así que «paridad completa» por esa vía **no existe
+todavía ni en teoría**; la vía con cobertura real es el servicio web clásico, que exige que el sitio
+lo habilite. Ambas cosas están en `ACCESO-DELEGADO.md` §2.
+
 ## 4. Grafo de dependencias
 
 ```
@@ -112,7 +134,7 @@ dependen de código nuevo, solo de lo que ya hay en §1.
 | #17 | `2e36e4d` | borrador | revisión; depende del contrato de login (§3.1) |
 | #18 | `c5ab8f2` | borrador, **en conflicto**, CI en rojo en Windows 3.11/3.14: `test_the_file_is_readable_only_by_its_owner` compara modos POSIX (438 vs 384) | rebase sobre #13, ese test adaptado a Windows, CI verde y revisión |
 | #19 | `e06e825` | borrador | revisión; no es prototipo remoto, pero no se integra sin ella |
-| #20 | `97b6ea4` | borrador, **en conflicto**, sin CI (GitHub no lanza workflows con conflictos) | rebase, CI verde y revisión |
+| #20 | `fe00841` | borrador, **rebasado sobre esta base** y sin conflictos; CI lanzado | revisión y CI verde |
 | #21 | `28b3cda` | borrador | revisión; es documentación de la vía móvil |
 
 Motivo del «no» a #18 y #20 en esta integración: son borradores **sin revisión**, en conflicto con
@@ -133,7 +155,7 @@ head de #13, CI completo en verde, revisión aprobada y las suites de §6 ejecut
 
 | Id | Dependencia | Dueño | Estado |
 |---|---|---|---|
-| R1 | mecanismo autorizado de acceso a Moodle | línea 1 | **bloqueada**: sin él no hay remoto privado |
+| R1 | mecanismo autorizado de acceso a Moodle | línea 1 | **bloqueada**: sin él no hay remoto privado. Investigación cerrada y contrato simulado listo en `ACCESO-DELEGADO.md` (§3.5) |
 | R2 | contrato `auth_flow` (§3.1) | #20 | en revisión |
 | R3 | superficie de lectura remota (§3.2) | #18 | en revisión |
 | R4 | escrituras con confirmación (§3.3) | línea 4 | diseño |
