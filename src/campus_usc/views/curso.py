@@ -4,7 +4,8 @@
 * ``materiales`` only the files and folders, with the numbers ``descargar aed 3 5`` takes;
 * ``descargar``  downloads them, keeping the confirmation of ``mcp-usc descargar``:
   with a session Moodle records that each new material was opened, so we ask first;
-* ``abrir``      opens the course or a Campus page in the browser.
+* ``abrir``      opens the course, one of its activities or a Campus page in the browser
+  (or, with ``--url``, only prints the address; see :mod:`campus_usc.recursos`).
 
 Only the standard library and ``campus_usc`` are imported at module level: the
 service (and httpx, bs4…) load inside ``descargar`` alone.
@@ -21,7 +22,7 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
-from .. import sources, store
+from .. import plano, recursos, sources, store
 from ..auth import SessionExpired, run_with_session
 from ..courses import CourseNotFound, course_year, current, find
 from ..style import (
@@ -769,30 +770,234 @@ def configure_descargar(parser: argparse.ArgumentParser) -> None:
 # --- abrir ---------------------------------------------------------------------------------------
 
 
+def _course_items(course: dict[str, Any], fresco: bool) -> list[dict[str, Any]] | None:
+    """A course's activities, from the same cache key `campus curso` reads."""
+
+    key = f"contenidos/{course['id']}"
+    result = sources.load([key], force=fresco)[key]
+    if not result.ok:
+        fail(
+            result.error
+            or "No pude leer el contenido de la asignatura. Prueba `campus actualizar`."
+        )
+        return None
+    return list((result.data or {}).get("items") or [])
+
+
+def _alias(course: dict[str, Any]) -> str:
+    return course_alias(course.get("full_name")) or str(course["id"])
+
+
+def _payload(
+    course: dict[str, Any] | None,
+    item: dict[str, Any] | None,
+    url: str,
+    opened: bool | None = None,
+) -> dict[str, Any]:
+    """--json: the address, what it is, and whether the browser took it."""
+
+    payload: dict[str, Any] = {"url": url}
+    if course is not None:
+        payload["curso"] = _alias(course)
+    if item is not None:
+        payload["id"] = recursos.module_id(item)
+        payload["tipo"] = recursos.type_of(item)
+        payload["nombre"] = recursos.name_of(item)
+        payload["content_is_untrusted"] = True  # the name is the teacher's, not an instruction
+    if opened is not None:
+        payload["abierto"] = opened
+    return payload
+
+
+def _plain_rows(course: dict[str, Any] | None, item: dict[str, Any] | None, url: str) -> list[str]:
+    """--plano: one tab-separated line, the address last."""
+
+    if course is None:
+        return [plano.row("abrir", "paxina", url)]
+    if item is None:
+        return [plano.row("abrir", _alias(course), course_title(course.get("full_name")), url)]
+    return [
+        plano.row(
+            "abrir",
+            _alias(course),
+            recursos.module_id(item),
+            recursos.type_of(item),
+            recursos.name_of(item),
+            url,
+        )
+    ]
+
+
+def _chip(course: dict[str, Any] | None, item: dict[str, Any] | None, name: str) -> str:
+    if course is None:
+        return paint("▌", BLUE) + " " + name
+    head = course_chip(course["id"], course.get("full_name"))
+    if item is None:
+        return head
+    return head + muted(" › ") + activity_icon(recursos.type_of(item)) + " " + truncate(name, 40)
+
+
+def _report_ambiguo(exc: recursos.RecursoAmbiguo, course: dict[str, Any]) -> None:
+    """The candidates, each with the id that tells it apart: never the first one silently."""
+
+    fail(str(exc))
+    cells = term_width()
+    for item in exc.options[: _LABEL_ROWS * 5]:
+        identifier = recursos.module_id(item) or "?"
+        where = clean_text(item.get("section_name"))
+        note = recursos.type_label(item) + (" · " + where if where else "")
+        sys.stderr.write(
+            "  "
+            + muted(f"{identifier:>7}")
+            + "  "
+            + activity_icon(recursos.type_of(item))
+            + " "
+            + truncate(recursos.name_of(item), max(10, cells - 30))
+            + "  "
+            + muted(note)
+            + "\n"
+        )
+    sys.stderr.write(
+        muted("  Elige uno: ")
+        + paint(f"campus abrir {_alias(course)} ", BLUE, bold=True)
+        + paint("<id>", BLUE, bold=True)
+        + "\n"
+    )
+
+
+def _list_recursos(args: argparse.Namespace, course: dict[str, Any], items: list[Any]) -> int:
+    """--lista: what can be opened here, with the ids `campus abrir <curso> <id>` takes."""
+
+    available = recursos.openable(items)
+    if args.json:
+        plano.printable(
+            [
+                {
+                    "id": recursos.module_id(item),
+                    "tipo": recursos.type_of(item),
+                    "nombre": recursos.name_of(item),
+                    "seccion": clean_text(item.get("section_name")),
+                    "url": recursos.activity_url(item),
+                    "content_is_untrusted": True,
+                }
+                for item in available
+            ],
+            args,
+            lean=True,
+        )
+        return 0
+    if plano.wanted(args):
+        out(
+            [
+                plano.UNTRUSTED,
+                *(
+                    [
+                        plano.row(
+                            recursos.module_id(item),
+                            recursos.type_of(item),
+                            recursos.name_of(item),
+                            clean_text(item.get("section_name")),
+                            recursos.activity_url(item),
+                        )
+                        for item in available
+                    ]
+                    or [plano.note("sin actividades que abrir")]
+                ),
+            ]
+        )
+        return 0
+    cells = term_width()
+    lines = [block("Abrir", course_title(course.get("full_name")), cells)]
+    if not available:
+        return lines + ["", empty("Esta asignatura no tiene actividades que se puedan abrir.")]
+    for item in available:
+        number = muted(f"{recursos.module_id(item):>7}")
+        where = clean_text(item.get("section_name"))
+        kind = muted(recursos.type_label(item) + (" · " + where if where else ""))
+        room = max(10, cells - 12 - width(kind) - 2)
+        lines.append(
+            f"  {number}  {activity_icon(recursos.type_of(item))} "
+            + truncate(bold(recursos.name_of(item)), room)
+            + " " * max(2, cells - width(kind) - room - 12)
+            + kind
+        )
+    lines += [
+        "",
+        muted("  Abre uno con: ")
+        + paint(f"campus abrir {_alias(course)} ", BLUE, bold=True)
+        + paint("<id>", BLUE, bold=True)
+        + muted("  (o su nombre exacto)"),
+    ]
+    out(lines)
+    return 0
+
+
 def run_abrir(args: argparse.Namespace) -> int:
     from ..ui import fold
 
     target = (args.destino or "taboleiro").strip()
+    query = " ".join(str(word) for word in (args.recurso or [])).strip()
+    if args.lista and args.url:
+        return fail("--url imprime una sola dirección; --lista enumera el curso. Elige una.")
     page = _PAGE_ALIASES.get(fold(target), fold(target))
+    course: dict[str, Any] | None = None
+    item: dict[str, Any] | None = None
     if page in PAGES:
+        if query or args.lista:
+            return fail(
+                f"«{target}» es una página del Campus, no una asignatura: no tiene recursos."
+            )
         path, label = PAGES[page]
-        url = CAMPUS_URL + path
-        chip = paint("▌", BLUE) + " " + label
+        url, name = CAMPUS_URL + path, label
     else:
         course = resolve_course(target)
         if course is None:
             return 1
-        url = _course_url(course)
-        chip = course_chip(course["id"], course.get("full_name"))
+        if args.lista:
+            items = _course_items(course, args.fresco)
+            return 1 if items is None else _list_recursos(args, course, items)
+        if not query:
+            url, name = _course_url(course), course_title(course.get("full_name"))
+        else:
+            items = _course_items(course, args.fresco)
+            if items is None:
+                return 1
+            try:
+                item = recursos.resolve(items, query, course=course_title(course.get("full_name")))
+            except recursos.RecursoNotFound as exc:
+                return fail(str(exc))
+            except recursos.RecursoAmbiguo as exc:
+                _report_ambiguo(exc, course)
+                return 1
+            url = recursos.activity_url(item) or ""
+            if not url:  # never open something the policy did not build or accept
+                return fail("Esa actividad no tiene una página propia que se pueda abrir.")
+            name = recursos.name_of(item)
+    if args.url:  # only the address: no browser at all
+        if args.json:
+            print(json.dumps(_payload(course, item, url), ensure_ascii=False))
+        elif plano.wanted(args):
+            out([plano.UNTRUSTED, *_plain_rows(course, item, url)])
+        else:
+            out(url)  # just the address, to pipe: `campus abrir redes 11 --url | pbcopy`
+        return 0
     import webbrowser
 
-    opened = webbrowser.open(url)
+    opened = bool(webbrowser.open(url))
     if args.json:
-        print(json.dumps({"url": url, "abierto": bool(opened)}, ensure_ascii=False))
+        print(json.dumps(_payload(course, item, url, opened), ensure_ascii=False))
+        return 0 if opened else 1
+    if plano.wanted(args):
+        out([plano.UNTRUSTED, *_plain_rows(course, item, url)])
         return 0 if opened else 1
     if not opened:
         return fail(f"No pude abrir el navegador. Abre esto a mano: {url}")
-    out(f"  {paint('↗', BLUE, bold=True)} Abrindo {chip}  {link(muted(url), url)}")
+    out(
+        f"  {paint('↗', BLUE, bold=True)} Abrindo {_chip(course, item, name)}"
+        f"  {link(muted(url), url)}"
+    )
+    if item is not None and recursos.type_of(item) == "url":
+        out(muted("    Ábrese a páxina de Moodle: o enlace externo, alí e cun clic."))
     return 0
 
 
@@ -801,6 +1006,21 @@ def configure_abrir(parser: argparse.ArgumentParser) -> None:
         "destino",
         nargs="?",
         help="Asignatura (ia, redes…) o taboleiro, cursos, calendario, notas, mensaxes",
+    )
+    parser.add_argument(
+        "recurso",
+        nargs="*",
+        help="Una actividad de la asignatura: su id o su nombre exacto",
+    )
+    parser.add_argument(
+        "--url",
+        action="store_true",
+        help="Solo imprime la dirección; no abre el navegador",
+    )
+    parser.add_argument(
+        "--lista",
+        action="store_true",
+        help="Las actividades de la asignatura y su id, sin abrir nada",
     )
 
 
@@ -826,7 +1046,7 @@ COMMANDS = [
     ),
     Command(
         "abrir",
-        "Abre una asignatura o página del Campus en el navegador",
+        "Abre una asignatura, una actividad o una página del Campus",
         run_abrir,
         configure_abrir,
         aliases=("open",),
