@@ -21,13 +21,8 @@ cargo test                              # paridad, stdio, dominio, correo y la v
 | [`docs/MIGRATION-PRIORITIES.md`](docs/MIGRATION-PRIORITIES.md) | por dónde seguir, y cuándo parar |
 | [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) | arranque, latencia, memoria y tamaño, medidos |
 | [`docs/SECURITY.md`](docs/SECURITY.md) | lo que este piloto no toca y cómo se garantiza |
-| [`docs/SAFE-WRITES.md`](docs/SAFE-WRITES.md) | escrituras con confirmación: modelo, garantías y contrato de integración |
-| [`docs/CORREO-MOTOR.md`](docs/CORREO-MOTOR.md) | el motor de correo: contrato portado, adaptadores IMAP/Graph, saneado y lo que está bloqueado |
-| [`docs/CORREO-INTEGRACION.md`](docs/CORREO-INTEGRACION.md) | cómo encaja el correo: el interruptor opt-in, las dos costuras y el delta del workspace |
-| [`docs/CORREO-TRANSPORTE.md`](docs/CORREO-TRANSPORTE.md) | el transporte del correo: TLS, aplicación propia, token de `#45`, envío y lo que falta para hablar con un proveedor |
-| [`docs/CORREO-AUDITORIA.md`](docs/CORREO-AUDITORIA.md) | modelo de amenazas, superficie de ataque y bloqueos con nombre |
-| [`docs/CORREO-PRUEBA-REAL.md`](docs/CORREO-PRUEBA-REAL.md) | el plan de la prueba mínima de ida y vuelta, con sus prohibiciones |
-| [`docs/CORREO-LICENCIA.md`](docs/CORREO-LICENCIA.md) | qué se reutiliza del motor privado y qué no, verificado con la API |
+| [`docs/DISTRIBUTION.md`](docs/DISTRIBUTION.md) | el artefacto de los seis destinos: qué lleva, las comprobaciones y qué está medido |
+| [`docs/CLIENTES.md`](docs/CLIENTES.md) | los documentos de cliente y el `.mcpb`: qué declaran y qué no se promete |
 | [`docs/UI-NATIVA.md`](docs/UI-NATIVA.md) | la ventana nativa: decisión medida, contrato y límites |
 | [`docs/REFERENCES.md`](docs/REFERENCES.md) | referencias externas, licencias y revisiones fijadas |
 

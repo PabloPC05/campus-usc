@@ -3,6 +3,8 @@
 Cuatro ventanas mínimas con el mismo contenido, para medir lo que cuesta cada toolkit **antes** de
 escribir la ventana del producto. No son la interfaz: la interfaz está en
 `crates/campus-ui-desktop` y su decisión, en [`../docs/UI-NATIVA.md`](../docs/UI-NATIVA.md).
+Las sondas viven en la rama `rust/native-ui`, con sus revisiones y sus `Cargo.lock`: en esta rama
+queda solo este registro y el producto.
 
 ```sh
 python3 evaluacion/medir.py --compilar   # borra target/, compila cada sonda y mide

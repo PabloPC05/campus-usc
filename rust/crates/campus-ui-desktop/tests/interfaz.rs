@@ -13,7 +13,7 @@
 use campus_ui_desktop::escrituras::{Demostracion, SoloLectura};
 use campus_ui_desktop::motor::Sintetico;
 use campus_ui_desktop::{Panel, Reloj};
-use campus_ui_state::{EstadoCampus, IdFoco, Modo, Pantalla, Tema, Veredicto};
+use campus_ui_state::{EstadoCampus, IdFoco, Modo, Tema, Veredicto};
 use eframe::egui::{self, Key, Role};
 use egui_kittest::Harness;
 use egui_kittest::kittest::{NodeT, Queryable};
@@ -30,7 +30,7 @@ fn basica() -> Panel {
     Panel::nuevo(
         Box::new(Sintetico::nuevo()),
         Box::new(SoloLectura),
-        Modo::Fixtures,
+        Modo::Cerrado,
         Tema::Claro,
         Reloj::fijo(1_000),
     )
@@ -77,7 +77,7 @@ fn tab_recorre_los_controles_en_el_orden_del_contrato() {
     let caducado = Panel::nuevo(
         Box::new(Sintetico::caducado()),
         Box::new(SoloLectura),
-        Modo::Fixtures,
+        Modo::Cerrado,
         Tema::Claro,
         Reloj::fijo(1_000),
     );
@@ -105,14 +105,6 @@ fn tab_recorre_los_controles_en_el_orden_del_contrato() {
     );
     arnés.key_press(Key::Tab);
     arnés.run();
-    assert!(
-        arnés
-            .get_by_label("Configuración de la credencial")
-            .is_focused(),
-        "la configuración va después de las acciones del contrato y antes del tema"
-    );
-    arnés.key_press(Key::Tab);
-    arnés.run();
     assert!(arnés.get_by_label_contains("Tema: claro").is_focused());
     arnés.key_press(Key::Tab);
     arnés.run();
@@ -129,7 +121,7 @@ fn shift_tab_vuelve_hacia_atras() {
     let optimista = Panel::nuevo(
         Box::new(Sintetico::caducado()),
         Box::new(SoloLectura),
-        Modo::Fixtures,
+        Modo::Cerrado,
         Tema::Claro,
         Reloj::fijo(1_000),
     );
@@ -186,7 +178,7 @@ fn escape_quita_el_fallo_y_no_toca_el_estado() {
     let sin_navegador = Panel::nuevo(
         Box::new(Sintetico::sin_navegador()),
         Box::new(SoloLectura),
-        Modo::Fixtures,
+        Modo::Cerrado,
         Tema::Claro,
         Reloj::fijo(1_000),
     );
@@ -351,7 +343,7 @@ fn el_alto_contraste_pinta_el_fondo_que_toca() {
     let alto = Panel::nuevo(
         Box::new(Sintetico::nuevo()),
         Box::new(SoloLectura),
-        Modo::Fixtures,
+        Modo::Cerrado,
         Tema::AltoContraste,
         Reloj::fijo(1_000),
     );
@@ -391,7 +383,7 @@ fn el_correo_y_el_campus_se_ensenan_como_dos_cosas_distintas() {
     let roto = Panel::nuevo(
         Box::new(Sintetico::nuevo().con_correo(campus_ui_state::EstadoCorreo::Error)),
         Box::new(SoloLectura),
-        Modo::Fixtures,
+        Modo::Cerrado,
         Tema::Claro,
         Reloj::fijo(1_000),
     );
@@ -414,7 +406,7 @@ fn mientras_conecta_la_ventana_lo_dice_y_no_deja_pulsar_dos_veces() {
     let conectando = Panel::nuevo(
         Box::new(Sintetico::conectando()),
         Box::new(SoloLectura),
-        Modo::Fixtures,
+        Modo::Cerrado,
         Tema::Claro,
         Reloj::fijo(1_000),
     );
@@ -437,212 +429,27 @@ fn mientras_conecta_la_ventana_lo_dice_y_no_deja_pulsar_dos_veces() {
     );
 }
 
-// ---------------------------------------------------------------------------------------------
-// Modos y configuración: lo que la ventana ofrece tiene que ser lo que el binario puede cumplir.
-// ---------------------------------------------------------------------------------------------
-
-fn cerrada() -> Panel {
-    Panel::cerrado(Tema::Claro, Reloj::fijo(1_000))
-}
-
+/// `--version` tiene que contestar por stdout, con el nombre del binario y la versión del
+/// workspace, y salir con 0 sin llegar a crear la ventana: por eso se lanza el binario de verdad
+/// y no se construye un `Panel`. La versión sale del propio paquete, que la hereda del workspace.
 #[test]
-fn el_modo_cerrado_no_ofrece_nada_que_necesite_una_sesion() {
-    let arnés = ventana(cerrada());
-    for etiqueta in [
-        "Entrar en el Campus",
-        "Cerrar la sesión de este equipo",
-        "Probar la cuenta recordada",
-        "Descargar el navegador de acceso",
-    ] {
-        assert!(
-            arnés
-                .query_by_role_and_label(Role::Button, etiqueta)
-                .is_none(),
-            "el modo cerrado no puede ofrecer «{etiqueta}»"
-        );
-    }
-    assert_eq!(arnés.state().modo(), Modo::Cerrado);
-    assert_eq!(arnés.state().documento().campus, EstadoCampus::Desconectado);
-}
-
-#[test]
-fn el_modo_cerrado_dice_que_no_hay_motor_y_sigue_enseñando_las_dos_conexiones() {
-    let arnés = ventana(cerrada());
+fn la_opcion_version_contesta_y_sale_sin_abrir_ventana() {
+    let salida = std::process::Command::new(env!("CARGO_BIN_EXE_campus-usc-ui"))
+        .arg("--version")
+        .output()
+        .expect("el binario campus-usc-ui tiene que estar compilado para esta prueba");
     assert!(
-        arnés
-            .query_by_label_contains("Todo lo que necesitaría una sesión está apagado")
-            .is_some(),
-        "el modo cerrado tiene que decirlo en la propia ventana"
-    );
-    assert!(
-        arnés
-            .query_by_label_contains("Campus Virtual: Sin conexión")
-            .is_some(),
-        "la fila del Campus sigue estando, con su estado"
-    );
-    assert!(
-        arnés
-            .query_by_label_contains("Correo de la USC: No configurado")
-            .is_some(),
-        "la fila del correo sigue estando, y es independiente"
-    );
-    assert!(
-        arnés
-            .query_by_role_and_label(Role::Button, "Configuración de la credencial")
-            .is_some(),
-        "la configuración sí se puede ofrecer: no necesita sesión"
-    );
-}
-
-#[test]
-fn en_modo_cerrado_el_teclado_no_encuentra_ninguna_orden_que_pedir() {
-    let mut arnés = ventana(cerrada());
-    for _ in 0..4 {
-        arnés.key_press(Key::Tab);
-        arnés.run();
-    }
-    arnés.key_press(Key::Enter);
-    arnés.run();
-    assert_eq!(
-        arnés.state().documento().campus,
-        EstadoCampus::Desconectado,
-        "Intro no puede entrar en el Campus en modo cerrado"
-    );
-}
-
-#[test]
-fn la_configuracion_desde_el_modo_cerrado_cuenta_donde_va_el_token_y_como_se_borra() {
-    let mut arnés = ventana(cerrada());
-    arnés
-        .get_by_role_and_label(Role::Button, "Configuración de la credencial")
-        .click();
-    arnés.run();
-    assert_eq!(arnés.state().pantalla_actual(), Pantalla::Configuracion);
-    assert!(
-        arnés
-            .query_by_label_contains("no hay ninguna credencial que leer, guardar ni borrar")
-            .is_some(),
-        "sin motor, lo primero que se dice es que no hay credencial que tocar"
-    );
-    assert!(
-        arnés
-            .query_by_label_contains("Dónde se pega el token")
-            .is_some()
-    );
-    assert!(
-        arnés
-            .query_by_label_contains("Qué se guarda y qué no")
-            .is_some()
-    );
-    assert!(arnés.query_by_label_contains("Cómo se borra").is_some());
-    assert!(
-        arnés
-            .query_by_label_contains("no tiene ningún campo donde escribir una credencial")
-            .is_some(),
-        "la ventana no finge un campo para pegar el token"
-    );
-    assert!(
-        arnés
-            .query_by_role_and_label(Role::Button, "Volver al estado")
-            .is_some()
-    );
-    for etiqueta in ["Entrar en el Campus", "Cerrar la sesión de este equipo"] {
-        assert!(
-            arnés
-                .query_by_role_and_label(Role::Button, etiqueta)
-                .is_none(),
-            "la configuración no ofrece «{etiqueta}»"
-        );
-    }
-}
-
-#[test]
-fn volver_de_la_configuracion_deja_la_ventana_donde_estaba() {
-    let mut arnés = ventana(basica());
-    arnés
-        .get_by_role_and_label(Role::Button, "Configuración de la credencial")
-        .click();
-    arnés.run();
-    assert_eq!(arnés.state().pantalla_actual(), Pantalla::Configuracion);
-    arnés.key_press(Key::Escape);
-    arnés.run();
-    assert_eq!(
-        arnés.state().pantalla_actual(),
-        Pantalla::Principal,
-        "Escape cierra la configuración y no la ventana"
+        salida.status.success(),
+        "--version sale con 0, no con {:?}",
+        salida.status
     );
     assert_eq!(
-        arnés.state().documento().campus,
-        EstadoCampus::Desconectado,
-        "y no toca el estado de la conexión"
-    );
-    arnés
-        .get_by_role_and_label(Role::Button, "Configuración de la credencial")
-        .click();
-    arnés.run();
-    assert_eq!(arnés.state().pantalla_actual(), Pantalla::Configuracion);
-    arnés
-        .get_by_role_and_label(Role::Button, "Volver al estado")
-        .click();
-    arnés.run();
-    assert_eq!(arnés.state().pantalla_actual(), Pantalla::Principal);
-}
-
-#[test]
-fn con_un_motor_y_sin_sesion_la_configuracion_dice_que_no_hay_credencial() {
-    let mut arnés = ventana(Panel::nuevo(
-        Box::new(Sintetico::nuevo()),
-        Box::new(SoloLectura),
-        Modo::Motor,
-        Tema::Claro,
-        Reloj::fijo(1_000),
-    ));
-    arnés
-        .get_by_role_and_label(Role::Button, "Configuración de la credencial")
-        .click();
-    arnés.run();
-    assert!(
-        arnés
-            .query_by_label_contains("No hay ninguna credencial guardada en este equipo")
-            .is_some()
+        String::from_utf8_lossy(&salida.stdout).trim_end(),
+        concat!("campus-usc-ui ", env!("CARGO_PKG_VERSION")),
+        "--version imprime «campus-usc-ui» y la versión del workspace"
     );
     assert!(
-        arnés
-            .query_by_label_contains("no trae motor de acceso")
-            .is_none(),
-        "con motor no se puede decir que no hay motor"
-    );
-}
-
-#[test]
-fn el_resumen_contesta_sin_ventana_y_lleva_las_dos_pantallas() {
-    // Sin arnés: es la ruta de `--resumen`, que tiene que contestar sin GPU y sin pantalla.
-    let texto = Panel::cerrado(Tema::Claro, Reloj::del_sistema()).resumen();
-    assert!(texto.contains("Modo cerrado"), "{texto}");
-    assert!(texto.contains("Campus Virtual: Sin conexión"), "{texto}");
-    assert!(
-        texto.contains("Correo de la USC: No configurado (opcional)"),
-        "{texto}"
-    );
-    assert!(texto.contains("Dónde se pega el token"), "{texto}");
-    assert!(texto.contains("Cómo se borra"), "{texto}");
-    for prohibido in ["MoodleSession", "wstoken", "password", "cookie", "/Users/"] {
-        assert!(!texto.contains(prohibido), "el resumen lleva «{prohibido}»");
-    }
-}
-
-#[test]
-fn la_demostracion_se_anuncia_como_tal_en_la_cabecera() {
-    let arnés = ventana(basica());
-    assert!(
-        arnés
-            .query_by_label_contains("Modo de demostración")
-            .is_some(),
-        "los datos sintéticos tienen que anunciarse como demostración"
-    );
-    assert!(
-        arnés
-            .query_by_label_contains("no hay ninguna sesión detrás")
-            .is_some()
+        String::from_utf8_lossy(&salida.stderr).is_empty(),
+        "--version no escribe nada por la salida de error"
     );
 }

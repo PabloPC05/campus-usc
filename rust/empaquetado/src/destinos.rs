@@ -44,6 +44,9 @@ pub(crate) struct Destino {
     pub maquina: &'static str,
     /// Qué sistema hace falta, en una frase que se pueda leer en un LEEME.
     pub sistema: &'static str,
+    /// Cómo se llama el destino en un `display_name` y en un informe, con las palabras de #41
+    /// (`packaging/motor/targets.py`): «macOS, Apple Silicon (arm64)», «Windows, x64»…
+    pub etiqueta: &'static str,
     /// El formato del archivo.
     pub formato: Formato,
     /// La etiqueta del runner de GitHub Actions que compila este destino de forma nativa.
@@ -62,6 +65,7 @@ pub(crate) const DESTINOS: [Destino; 6] = [
         plataforma: "darwin",
         maquina: "arm64",
         sistema: "macOS 13 o superior (Apple Silicon)",
+        etiqueta: "macOS, Apple Silicon (arm64)",
         formato: Formato::Tar,
         runner: "macos-latest",
         cliente_documentado: true,
@@ -73,6 +77,7 @@ pub(crate) const DESTINOS: [Destino; 6] = [
         plataforma: "darwin",
         maquina: "x86_64",
         sistema: "macOS 13 o superior (Intel)",
+        etiqueta: "macOS, Intel (x86_64)",
         formato: Formato::Tar,
         runner: "macos-15-intel",
         cliente_documentado: true,
@@ -84,6 +89,7 @@ pub(crate) const DESTINOS: [Destino; 6] = [
         plataforma: "win32",
         maquina: "x86_64",
         sistema: "Windows 10 o posterior (x64)",
+        etiqueta: "Windows, x64",
         formato: Formato::Zip,
         runner: "windows-latest",
         cliente_documentado: true,
@@ -95,6 +101,7 @@ pub(crate) const DESTINOS: [Destino; 6] = [
         plataforma: "win32",
         maquina: "arm64",
         sistema: "Windows 11 ARM64",
+        etiqueta: "Windows, ARM64",
         formato: Formato::Zip,
         runner: "windows-11-arm",
         cliente_documentado: false,
@@ -106,6 +113,7 @@ pub(crate) const DESTINOS: [Destino; 6] = [
         plataforma: "linux",
         maquina: "x86_64",
         sistema: "Linux x86_64 con glibc (Ubuntu 24.04 o posterior)",
+        etiqueta: "Linux, x86_64",
         formato: Formato::Tar,
         runner: "ubuntu-latest",
         cliente_documentado: false,
@@ -117,6 +125,7 @@ pub(crate) const DESTINOS: [Destino; 6] = [
         plataforma: "linux",
         maquina: "arm64",
         sistema: "Linux ARM64 con glibc (Ubuntu 24.04 o posterior)",
+        etiqueta: "Linux, ARM64",
         formato: Formato::Tar,
         runner: "ubuntu-24.04-arm",
         cliente_documentado: false,
@@ -124,108 +133,56 @@ pub(crate) const DESTINOS: [Destino; 6] = [
     },
 ];
 
-/// El nombre del paquete: la carpeta que va dentro del archivo y el archivo mismo.
+/// El nombre del binario del MCP dentro del artefacto.
 ///
-/// Se llamaba `campus-usc-mcp`, que era el nombre inventado para los paquetes de escritorio de #38 y
-/// #41 —que no están en este repositorio—. El paquete lleva más de un binario desde que el workspace
-/// se consolidó, así que se llama como el producto (`campus-usc`) y los ejecutables de dentro
-/// conservan su nombre real de Cargo. Nada se ha publicado todavía, así que no hay artefacto
-/// instalado que se quede con el nombre viejo.
-pub(crate) const PAQUETE: &str = "campus-usc";
+/// En Cargo se llama `campus-mcp-rs`. En el artefacto se llama `campus-usc-mcp` porque es el nombre
+/// que ya declaran los paquetes de escritorio: `${PLUGIN_ROOT}/bin/campus-usc-mcp` en
+/// `packaging/chatgpt/plataformas.json` (#38) y el ejecutable que `packaging/claude/build.py`
+/// copia a `server/bin/` con `--runtime native` (#41). Se copia, no se renombra el crate.
+pub(crate) const NOMBRE_MCP: &str = "campus-usc-mcp";
 
-/// Qué es un binario dentro del paquete. Manda en lo que se le puede pedir al comprobarlo.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Papel {
-    /// El servidor MCP por stdio: es el que tiene contrato de protocolo.
-    Servidor,
-    /// La CLI de fuentes públicas: contesta por argumentos, no por JSON-RPC.
-    Fuentes,
-}
+/// El nombre del binario de la ventana dentro del artefacto: `crates/campus-ui-desktop` ya se
+/// compila con este nombre.
+pub(crate) const NOMBRE_UI: &str = "campus-usc-ui";
 
-impl Papel {
-    /// El identificador que va en el manifiesto.
-    #[must_use]
-    pub(crate) fn id(self) -> &'static str {
-        match self {
-            Self::Servidor => "servidor-mcp",
-            Self::Fuentes => "cli-fuentes",
-        }
-    }
-}
-
-/// Un binario que viaja dentro del artefacto, con su nombre real de Cargo.
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Binario {
-    /// El nombre del ejecutable tal y como lo produce Cargo, sin `.exe`.
-    pub nombre: &'static str,
-    /// Qué papel cumple en el paquete.
-    pub papel: Papel,
-    /// Una frase para el LEEME y el manifiesto.
-    pub descripcion: &'static str,
-}
-
-/// Los binarios del paquete, en el orden en que se escriben dentro del archivo.
+/// El componente principal del artefacto, que es el MCP y su CLI.
 ///
-/// Son los del workspace consolidado que se reparten: el servidor MCP y la CLI de fuentes públicas.
-/// El nombre es el de Cargo, sin renombrar: lo que se compila es lo que se entrega y lo que se
-/// documenta. `campus-usc-ui` no está aquí, y el motivo está en [`FUERA_DEL_PAQUETE`].
-pub(crate) const BINARIOS: [Binario; 2] = [
-    Binario {
-        nombre: "campus-mcp-rs",
-        papel: Papel::Servidor,
-        descripcion: "el servidor MCP por stdio: las cuatro herramientas de solo lectura del piloto",
-    },
-    Binario {
-        nombre: "campus-fuentes",
-        papel: Papel::Fuentes,
-        descripcion: "la CLI de fuentes públicas: inventario, iCalendar, catálogo, planes, horarios, \
-                      exámenes y búsqueda en páginas guardadas",
-    },
-];
+/// Se llama «principal» porque el manifiesto de nivel de artefacto (`sha256`, `contenido`, `bytes`)
+/// describe este y no el otro: es lo que leen los verificadores anteriores al esquema 2.
+pub(crate) const NOMBRE_BINARIO: &str = NOMBRE_MCP;
 
-/// Un binario que se queda fuera del paquete, con el motivo escrito.
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Excluido {
-    /// El nombre del ejecutable que no viaja.
-    pub nombre: &'static str,
-    /// Por qué no viaja. Se imprime en el LEEME, en el manifiesto y en el error de `empaquetar`.
-    pub motivo: &'static str,
-}
-
-/// Lo que **no** lleva el paquete, declarado para poder probarlo.
-pub(crate) const FUERA_DEL_PAQUETE: [Excluido; 1] = [Excluido {
-    nombre: "campus-usc-ui",
-    motivo: "la ventana no se reparte todavía: abre una ventana, no habla por stdio y no entra en \
-             el contrato que este artefacto verifica; además, sin firma ni notarización un paquete \
-             de escritorio no es algo que se pueda entregar (docs/MIGRATION-PRIORITIES.md)",
-}];
-
-/// El binario declarado con ese nombre de Cargo, si está en el paquete.
-#[must_use]
-pub(crate) fn binario_por_nombre(nombre: &str) -> Option<Binario> {
-    BINARIOS
-        .iter()
-        .copied()
-        .find(|binario| binario.nombre == nombre)
-}
-
-/// El binario excluido con ese nombre, si es uno de los que se quedan fuera.
-#[must_use]
-pub(crate) fn excluido_por_nombre(nombre: &str) -> Option<Excluido> {
-    FUERA_DEL_PAQUETE
-        .iter()
-        .copied()
-        .find(|excluido| excluido.nombre == nombre)
-}
+/// La carpeta del artefacto donde viajan los dos ejecutables.
+pub(crate) const DIRECTORIO_BIN: &str = "bin";
 
 impl Destino {
-    /// El nombre del ejecutable de un binario, con `.exe` donde toca.
+    /// Lo que se le añade al nombre del componente en este sistema: `.exe` en Windows y nada más.
     #[must_use]
-    pub(crate) fn ejecutable(self, binario: Binario) -> String {
+    pub(crate) fn sufijo(self) -> &'static str {
         match self.formato {
-            Formato::Zip => format!("{}.exe", binario.nombre),
-            Formato::Tar => binario.nombre.to_owned(),
+            Formato::Zip => ".exe",
+            Formato::Tar => "",
         }
+    }
+
+    /// El nombre del ejecutable del componente `nombre`, con `.exe` donde toca.
+    #[must_use]
+    pub(crate) fn ejecutable_de(self, nombre: &str) -> String {
+        format!("{nombre}{}", self.sufijo())
+    }
+
+    /// El nombre del ejecutable del componente principal (el MCP), con `.exe` donde toca.
+    #[must_use]
+    pub(crate) fn ejecutable(self) -> String {
+        self.ejecutable_de(NOMBRE_MCP)
+    }
+
+    /// La ruta relativa de un componente dentro del artefacto: `bin/campus-usc-mcp`.
+    ///
+    /// Las dos son relativas a la raíz del artefacto y con `/`, que es lo que entienden `tar`,
+    /// `Expand-Archive` y una línea de `SHA256SUMS` leída desde esa raíz.
+    #[must_use]
+    pub(crate) fn ruta_componente(self, nombre: &str) -> String {
+        format!("{DIRECTORIO_BIN}/{}", self.ejecutable_de(nombre))
     }
 
     /// El nombre del instalador que viaja dentro del artefacto.
@@ -238,12 +195,16 @@ impl Destino {
     }
 
     /// El nombre de la carpeta que envuelve el artefacto y de su archivo.
+    ///
+    /// Lleva el nombre del componente principal y no el de la ventana ni uno nuevo: el archivo se
+    /// llama así desde la primera versión de esta herramienta y cambiarlo rompería los enlaces, el
+    /// `SHA256SUMS` conjunto y el flujo de trabajo que ya lo publica.
     #[must_use]
     pub(crate) fn base(self, version: &str) -> String {
-        format!("{PAQUETE}-{version}-{}", self.id)
+        format!("{NOMBRE_BINARIO}-{version}-{}", self.id)
     }
 
-    /// El nombre del archivo: `campus-usc-<versión>-<destino>.<ext>`.
+    /// El nombre del archivo: `campus-usc-mcp-<versión>-<destino>.<ext>`.
     #[must_use]
     pub(crate) fn archivo(self, version: &str) -> String {
         format!("{}.{}", self.base(version), self.formato.extension())
@@ -279,6 +240,17 @@ mod tests {
         }
     }
 
+    // La etiqueta es lo que un lector ve en el `display_name` del `.mcpb`: no puede repetirse, porque
+    // con dos nombres iguales instalar el paquete de otra arquitectura reemplazaría al bueno.
+    #[test]
+    fn cada_destino_tiene_su_etiqueta_y_no_se_repiten() {
+        let mut etiquetas: Vec<&str> = DESTINOS.iter().map(|destino| destino.etiqueta).collect();
+        assert!(etiquetas.iter().all(|etiqueta| !etiqueta.is_empty()));
+        etiquetas.sort_unstable();
+        etiquetas.dedup();
+        assert_eq!(etiquetas.len(), DESTINOS.len());
+    }
+
     #[test]
     fn cada_destino_tiene_un_runner_y_un_triple_distintos() {
         let mut runners: Vec<&str> = DESTINOS.iter().map(|destino| destino.runner).collect();
@@ -295,66 +267,46 @@ mod tests {
     #[test]
     fn el_nombre_del_archivo_y_del_ejecutable_cuadran() {
         let macos = buscar("macos-arm64").expect("macos-arm64");
-        let servidor = binario_por_nombre("campus-mcp-rs").expect("servidor");
-        assert_eq!(macos.ejecutable(servidor), "campus-mcp-rs");
-        assert_eq!(macos.archivo("0.1.0"), "campus-usc-0.1.0-macos-arm64.tar");
+        assert_eq!(macos.ejecutable(), "campus-usc-mcp");
+        assert_eq!(
+            macos.archivo("0.1.0"),
+            "campus-usc-mcp-0.1.0-macos-arm64.tar"
+        );
         let windows = buscar("windows-x64").expect("windows-x64");
-        assert_eq!(windows.ejecutable(servidor), "campus-mcp-rs.exe");
-        assert_eq!(windows.archivo("0.1.0"), "campus-usc-0.1.0-windows-x64.zip");
+        assert_eq!(windows.ejecutable(), "campus-usc-mcp.exe");
+        assert_eq!(
+            windows.archivo("0.1.0"),
+            "campus-usc-mcp-0.1.0-windows-x64.zip"
+        );
         assert_eq!(windows.instalador(), "instalar.ps1");
         assert_eq!(macos.instalador(), "instalar.sh");
     }
 
-    /// Lo que se pidió alinear: el paquete lleva los binarios del workspace consolidado con su
-    /// nombre real, y la ventana no va —dicho aquí y comprobado en `tests/marco.rs`—.
     #[test]
-    fn el_paquete_lleva_los_binarios_reales_y_deja_fuera_la_ventana() {
-        let nombres: Vec<&str> = BINARIOS.iter().map(|binario| binario.nombre).collect();
-        assert_eq!(nombres, ["campus-mcp-rs", "campus-fuentes"]);
-        assert_eq!(BINARIOS[0].papel, Papel::Servidor);
-        assert_eq!(BINARIOS[1].papel, Papel::Fuentes);
-
-        assert!(
-            binario_por_nombre("campus-usc-ui").is_none(),
-            "la ventana no viaja en el paquete"
+    fn los_dos_componentes_van_en_bin_y_el_sufijo_segun_el_sistema() {
+        let macos = buscar("macos-arm64").expect("macos-arm64");
+        assert_eq!(macos.ruta_componente(NOMBRE_MCP), "bin/campus-usc-mcp");
+        assert_eq!(macos.ruta_componente(NOMBRE_UI), "bin/campus-usc-ui");
+        let windows = buscar("windows-x64").expect("windows-x64");
+        assert_eq!(
+            windows.ruta_componente(NOMBRE_MCP),
+            "bin/campus-usc-mcp.exe"
         );
-        let excluido =
-            excluido_por_nombre("campus-usc-ui").expect("la ventana está declarada fuera");
-        assert!(
-            excluido.motivo.contains("ventana"),
-            "el motivo tiene que decir qué es: {}",
-            excluido.motivo
-        );
-
-        // Cada destino escribe los dos ejecutables con su nombre y su extensión, sin repetirse.
-        for destino in DESTINOS {
-            let mut nombres: Vec<String> = BINARIOS
-                .iter()
-                .map(|binario| destino.ejecutable(*binario))
-                .collect();
-            for nombre in &nombres {
-                assert!(
-                    excluido_por_nombre(nombre.trim_end_matches(".exe")).is_none(),
-                    "{nombre} no puede viajar"
-                );
-            }
-            let cuantos = nombres.len();
-            nombres.sort_unstable();
-            nombres.dedup();
-            assert_eq!(nombres.len(), cuantos, "{} repite un binario", destino.id);
-        }
+        assert_eq!(windows.ruta_componente(NOMBRE_UI), "bin/campus-usc-ui.exe");
     }
 
     #[test]
     fn el_nombre_del_archivo_cabe_en_una_cabecera_ustar() {
         // la cabecera ustar admite 100 bytes de nombre; el de dentro del tar es el más largo.
         for destino in DESTINOS {
-            for binario in BINARIOS {
-                let largo = format!("{}/{}", destino.base("0.11.0"), destino.ejecutable(binario));
+            for nombre in [NOMBRE_MCP, NOMBRE_UI] {
+                let largo = format!(
+                    "{}/{}",
+                    destino.base("0.11.0"),
+                    destino.ruta_componente(nombre)
+                );
                 assert!(largo.len() <= 100, "«{largo}» no cabe");
             }
-            let largo = format!("{}/artefacto.json", destino.base("0.11.0"));
-            assert!(largo.len() <= 100, "«{largo}» no cabe");
         }
     }
 }

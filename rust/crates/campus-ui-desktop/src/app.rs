@@ -129,6 +129,16 @@ impl Panel {
         )
     }
 
+    /// La ventana con un aviso a la vista.
+    ///
+    /// Lo usa el modo de demostración para decirlo en la propia ventana: los datos son inventados y
+    /// no hay ninguna sesión detrás.
+    #[must_use]
+    pub fn con_aviso(mut self, aviso: &str) -> Self {
+        self.aviso = Some(aviso.to_owned());
+        self
+    }
+
     /// El documento que se está enseñando.
     #[must_use]
     pub fn documento(&self) -> &Documento {

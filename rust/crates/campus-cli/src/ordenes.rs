@@ -207,9 +207,11 @@ fn doctor(resto: &[String]) -> ExitCode {
         [] => None,
         [bandera, ruta] if bandera == "--alcance" => Some(ruta.as_str()),
         [otra, ..] => {
-            eprintln!("orden desconocida para doctor: {otra}
+            eprintln!(
+                "orden desconocida para doctor: {otra}
 
-{AYUDA}");
+{AYUDA}"
+            );
             return ExitCode::from(64);
         }
     };

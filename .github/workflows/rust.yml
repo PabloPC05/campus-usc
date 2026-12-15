@@ -70,18 +70,22 @@ jobs:
           rustc --version
           cargo --version
 
-      # `keyring`, con la feature `linux-native-sync-persistent`, compila `dbus-secret-service` para
-      # hablar con el Secret Service del escritorio. Esa crate enlaza con `libdbus-1` por FFI a
-      # través de `libdbus-sys`, que resuelve la biblioteca con `pkg-config` en tiempo de
-      # compilación: sin cabeceras y sin `pkg-config`, Clippy muere antes de compilar una línea
-      # nuestra. Esto no es infraestructura del piloto ni una herramienta de CI: es la biblioteca
-      # de desarrollo del sistema con la que el llavero de Linux enlaza, y el equivalente existe
-      # ya en macOS (Keychain) y en Windows (Credential Manager), donde no hay nada que instalar.
-      - name: Bibliotecas del sistema para el llavero (Linux)
+      # Clippy y la compilación release recorren el workspace, y el workspace incluye la ventana
+      # (`campus-ui-desktop`, eframe) y el llavero de Linux. Sin estas bibliotecas el trabajo falla
+      # en las dependencias y no en el código: `smithay-client-toolkit` busca `xkbcommon.pc` y
+      # `wayland-sys` busca `wayland-client.pc` con pkg-config, porque la feature `wayland` de winit
+      # se pide sin `wayland-dlopen` y aquí se enlaza, no se abre a demanda; y `keyring`, con
+      # `linux-native-sync-persistent`, compila `dbus-secret-service`, que enlaza con `libdbus-1`
+      # por FFI a través de `libdbus-sys` y resuelve la biblioteca con `pkg-config` en tiempo de
+      # compilación. `libx11-dev` y `libgl1-mesa-dev` no las necesita el compilador —`x11-dl` y
+      # `khronos-egl` abren con dlopen— pero sí la ventana si alguien la abre en la imagen. Es el
+      # mismo paso que el de `.github/workflows/rust-dist.yml`.
+      - name: Las dependencias de sistema de la ventana y del llavero (sólo Linux)
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libdbus-1-dev pkg-config
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config libdbus-1-dev libxkbcommon-dev libwayland-dev libx11-dev libgl1-mesa-dev
 
       - name: Format
         run: cargo fmt --all --check
@@ -272,6 +276,20 @@ jobs:
           rustup default stable
           rustc --version
           cargo --version
+
+      # Este trabajo compila la ventana (`campus-ui-desktop`, eframe), y eframe no compila en Linux sin
+      # bibliotecas de sistema: `smithay-client-toolkit` busca `xkbcommon.pc` y `wayland-sys` busca
+      # `wayland-client.pc` con pkg-config, porque la feature `wayland` de winit se pide sin
+      # `wayland-dlopen` y aquí se enlaza, no se abre a demanda. Sin este paso el trabajo falla en las
+      # dependencias y no en el código. `libx11-dev` y `libgl1-mesa-dev` no las necesita el
+      # compilador —`x11-dl` y `khronos-egl` abren con dlopen— pero sí el binario si alguien abre la
+      # ventana en la imagen. Es el mismo paso que el de `.github/workflows/rust-dist.yml`.
+      - name: Las dependencias de sistema que eframe necesita (sólo Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config libxkbcommon-dev libwayland-dev libx11-dev libgl1-mesa-dev
 
       - name: Pruebas de la ventana, sin abrir ventana
         run: cargo test --locked -p campus-ui-state -p campus-ui-desktop

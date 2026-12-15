@@ -1,10 +1,13 @@
-# Distribución nativa del piloto Rust: seis destinos, artefactos reproducibles y nada publicado.
+# Distribución nativa del piloto Rust: los dos binarios, seis destinos y nada publicado.
 #
-# El paquete lleva dos binarios del workspace consolidado, con su nombre real de Cargo:
-# `campus-mcp-rs` (el servidor MCP por stdio) y `campus-fuentes` (la CLI de fuentes públicas).
-# `campus-usc-ui`, la ventana, no viaja todavía y `campus-dist verificar` comprueba que no esté.
+# Qué construye:
+#   En cada destino se compilan **dos** ejecutables con el mismo `cargo build`:
+#     · `campus-cli`        → `bin/campus-usc-mcp`, el servidor MCP por stdio y su CLI de diagnóstico;
+#     · `campus-ui-desktop` → `bin/campus-usc-ui`, la ventana nativa (eframe/egui), que sólo se abre
+#                             cuando la lanza una persona.
+#   El artefacto de cada destino los lleva a los dos: `campus-dist empaquetar --mcp … --ui …`.
 #
-# Qué hace este flujo de trabajo, y por qué cada cosa:
+# Qué mide, por destino, y por qué cada cosa:
 #
 #   matriz      — un trabajo por destino y **un runner por sistema y arquitectura**: sin compilación
 #                 cruzada. Compilar para ARM64 desde x64 es justo donde un artefacto sale sin que
@@ -12,17 +15,46 @@
 #   host        — la primera comprobación es que el runner es de verdad el del destino. Si un
 #                 `macos-latest` cambia de arquitectura, el trabajo lo dice en vez de publicar un
 #                 binario con el nombre equivocado.
+#   sumas       — el sha256 del archivo y las **dos** líneas de `SHA256SUMS` (una por componente) se
+#                 comprueban con la herramienta del sistema: `shasum -a 256 -c` en macOS y Linux,
+#                 `Get-FileHash` en Windows. Si la implementación propia de SHA-256 se equivocara, el
+#                 número sería coherente consigo mismo y falso.
 #   empaquetar  — `campus-dist` escribe el `.tar` (macOS, Linux) o el `.zip` (Windows) con fecha fija,
-#                 su sha256 y su manifiesto, y comprueba el sha256 con la herramienta del sistema.
+#                 su sha256 y un manifiesto de esquema 2 que declara los dos componentes con su rol,
+#                 su arquitectura, su modo y su hash.
 #   verificar   — se descomprime con `tar` o `Expand-Archive` (las herramientas que usará quien
-#                 descargue) y se valida el contrato stdio contra el dorado del oráculo.
-#   instalar    — se ejecuta el instalador que viaja dentro, se arranca el binario desde donde lo
-#                 dejó y se desinstala: la carpeta tiene que quedar limpia.
-#   recalcular  — se borra el binario, se recompila y se compara el sha256. Es la prueba de que el
-#                 artefacto publicado se puede volver a obtener.
+#                 descargue) y `campus-dist verificar` valida el manifiesto, los dos componentes, sus
+#                 permisos y el contrato stdio contra el dorado y el inventario del oráculo, que usa
+#                 por defecto. Valida además los documentos de cliente que viajan dentro
+#                 (`cliente/mcp.json`, `cliente/plugin.json` y `cliente/manifest.json`) y el paquete
+#                 `.mcpb` que va al lado del archivo, abriéndolo: que su manifiesto esté en la raíz,
+#                 que su binario sea el mismo del componente `mcp-cli` y que su sha256 sea el que
+#                 declara el manifiesto de fuera. El informe se publica además en JSON.
+#   ventana     — `campus-usc-ui --version` y `--resumen` contestan **sin pantalla** (sin `DISPLAY`
+#                 ni `WAYLAND_DISPLAY`), sin abrir ventana y sin dejar procesos hijos: es lo que
+#                 demuestra que el binario de la ventana arranca de verdad.
+#   sin red     — el mismo contrato stdio se repite con `HTTP_PROXY`, `HTTPS_PROXY` y `ALL_PROXY`
+#                 apuntando a `http://127.0.0.1:9`, donde no escucha nadie: si el servidor usara la
+#                 red, ese intento fallaría. Que pase no dice que el runner no tenga red (la tiene);
+#                 dice que este binario no la usa.
+#   instalar    — se ejecuta el instalador que viaja dentro, se arrancan **los dos** binarios desde
+#                 donde los dejó y se desinstala: de la versión no queda ni un fichero, y una versión
+#                 vecina, escrita a mano al lado, sigue intacta.
+#   recalcular  — se borra cada binario, se recompila y se compara el sha256 con el que declara el
+#                 manifiesto. Es la prueba de que el artefacto publicado se puede volver a obtener.
+#   resumen     — un solo trabajo junta los seis y comprueba, en cada manifiesto, los dos componentes
+#                 con su rol y su arquitectura, el recuento «N de M» del inventario del oráculo y los
+#                 hashes.
 #
-# No hay `gh release`, ni firma, ni notarización, ni credenciales: subir el artefacto de la ejecución
-# es lo único que se hace, y caduca en 7 días.
+# Lo que este flujo de trabajo **no** hace, a propósito: no firma, no notariza, no publica releases
+# (ni `gh release`), no usa credenciales ni secretos y no toca la configuración de ningún cliente. Lo
+# único que sube es el artefacto de la ejecución —el `.tar` o el `.zip`, su `.sha256`, el manifiesto,
+# el informe de la verificación y el paquete de cliente `.mcpb` con su `.sha256`—, y caduca en 7 días.
+#
+# Sobre Linux: `campus-ui-desktop` arrastra eframe y, en Linux, no compila sin dos bibliotecas de
+# desarrollo (ver el paso de dependencias de sistema). El binario de la ventana las necesita también
+# en tiempo de ejecución, porque en esta configuración winit enlaza `libwayland-client` en vez de
+# abrirla a demanda, y aquí se ejecuta (`--resumen`).
 #
 # Sobre los runners ARM64 y el Intel de macOS: `macos-15-intel`, `windows-11-arm` y
 # `ubuntu-24.04-arm` son las mismas etiquetas que ya usa el empaquetado de escritorio (#38). Si en
@@ -46,7 +78,7 @@ concurrency:
 
 env:
   # La fecha que llevan las cabeceras del archivo y los ficheros de texto. Fija, para que dos
-  # empaquetados del mismo binario den el mismo sha256.
+  # empaquetados del mismo par de binarios den el mismo sha256.
   SOURCE_DATE_EPOCH: "1765000000"
 
 jobs:
@@ -54,7 +86,7 @@ jobs:
   paquete:
     name: El crate de empaquetado
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     defaults:
       run:
         shell: bash
@@ -71,6 +103,15 @@ jobs:
           rustup default stable
           rustc --version
 
+      # Aquí también compila `campus-ui-desktop`, así que hacen falta las mismas dos bibliotecas de
+      # desarrollo que en el trabajo de Linux de la matriz. El detalle de cuáles y por qué está en el
+      # paso equivalente de `artefactos`.
+      - name: Las dependencias de sistema que eframe necesita
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config libxkbcommon-dev libwayland-dev libx11-dev libgl1-mesa-dev
+
       - name: Format
         working-directory: rust/empaquetado
         run: cargo fmt --all --check
@@ -79,19 +120,18 @@ jobs:
         working-directory: rust/empaquetado
         run: cargo clippy --all-targets --locked -- -D warnings
 
-      # Aquí el binario del piloto es de otro workspace: se compila primero, y la prueba de extremo a
-      # extremo lo recibe por `CAMPUS_DIST_BINARIO`. `CAMPUS_DIST_EXIGIR_BINARIO=1` hace que su
-      # ausencia sea un fallo en vez de una prueba omitida.
-      - name: Compilar el piloto para la prueba de extremo a extremo
+      # Los dos binarios del piloto son de otro workspace: se compilan primero, y la prueba de extremo
+      # a extremo los recibe por `CAMPUS_DIST_BINARIO` y `CAMPUS_DIST_UI`. `CAMPUS_DIST_EXIGIR_BINARIO=1`
+      # hace que su ausencia sea un fallo en vez de una prueba omitida: el artefacto lleva los dos
+      # componentes y sin los dos no hay nada que probar.
+      - name: Compilar los dos binarios para la prueba de extremo a extremo
         run: cargo build --release --locked --manifest-path rust/Cargo.toml
 
       - name: Pruebas del empaquetado
         working-directory: rust/empaquetado
         env:
-          # El paquete lleva dos binarios: la prueba de extremo a extremo los recibe por separado y,
-          # con `CAMPUS_DIST_EXIGIR_BINARIO=1`, la ausencia de cualquiera de los dos es un fallo.
           CAMPUS_DIST_BINARIO: ${{ github.workspace }}/rust/target/release/campus-mcp-rs
-          CAMPUS_DIST_FUENTES: ${{ github.workspace }}/rust/target/release/campus-fuentes
+          CAMPUS_DIST_UI: ${{ github.workspace }}/rust/target/release/campus-usc-ui
           CAMPUS_DIST_EXIGIR_BINARIO: "1"
         run: cargo test --locked
 
@@ -99,7 +139,7 @@ jobs:
     name: ${{ matrix.destino }}
     needs: paquete
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -133,24 +173,66 @@ jobs:
       run:
         shell: bash
 
-    env:
-      # En Windows, el enlazador de MSVC no es reproducible por defecto: dos enlaces del mismo código
-      # incrustan firmas distintas del PDB. `/Brepro` las hace deterministas. Está medido en
-      # docs/DISTRIBUTION.md: sin esta bandera, recompilar cambiaba el binario.
-      RUSTFLAGS: ${{ matrix.rustflags }}
-
     steps:
       - name: Check out repository
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
 
+      # Las banderas del compilador se componen aquí, en un solo sitio, y de aquí salen por
+      # `GITHUB_ENV` para todas las compilaciones del trabajo: así no hay dos verdades que se puedan
+      # desincronizar.
+      #
+      # 1) Windows: `/Brepro`. El enlazador de MSVC no es reproducible por defecto —dos enlaces del
+      #    mismo código incrustan firmas distintas del PDB— y `/Brepro` las hace deterministas. Está
+      #    medido en docs/DISTRIBUTION.md: sin la bandera, recompilar cambiaba el binario.
+      #
+      # 2) macOS y Linux: dos `--remap-path-prefix`. `strip = "symbols"` no quita las localizaciones
+      #    de pánico, y las de las dependencias van dentro del ejecutable con la forma
+      #    `/Users/<usuario>/.cargo/registry/src/…`. No son un secreto, pero sí el nombre de quien
+      #    compiló, y atan el sha256 a dónde viva el registro de cargo de esa máquina. Medido en
+      #    macOS con este árbol: apariciones de `/Users/` en el MCP 93 → 0 y en la ventana 323 → 0;
+      #    los dos binarios siguen reproduciendo byte a byte con las banderas puestas.
+      #    Se remapan las dos raíces —el registro (`$HOME/.cargo`, o `CARGO_HOME`) y la raíz del
+      #    árbol de trabajo— a `/cargo` y `/build`. La opción se puede repetir y gana el prefijo más
+      #    largo, así que `…/rust/crates/…` cae en `/build`.
+      #
+      # 3) Windows **no** lleva remapeo, a propósito: bash del runner le pasa rutas MSYS (`/d/a/…`) a
+      #    un rustc nativo, el prefijo no casaría con lo que rustc ve y el remapeo saldría mal. Allí
+      #    las rutas que quedan dentro del ejecutable son las de la cuenta del propio runner
+      #    (`C:\Users\runneradmin`), de nadie más.
       - name: Install Rust stable
         run: |
           rustup toolchain install stable --profile minimal
           rustup default stable
           rustc --version
-          echo "RUSTFLAGS=${RUSTFLAGS:-(ninguna)}"
+          banderas="${{ matrix.rustflags }}"
+          if [ "$RUNNER_OS" != "Windows" ]; then
+            banderas="${banderas:+$banderas }--remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo"
+            banderas="$banderas --remap-path-prefix=$(pwd)=/build"
+          fi
+          echo "RUSTFLAGS=$banderas" >> "$GITHUB_ENV"
+          echo "RUSTFLAGS=${banderas:-(ninguna)}"
+
+      # eframe no compila en Linux sin bibliotecas de sistema, y sin este paso el trabajo falla en las
+      # dependencias, no en el código. Qué hace falta de verdad, leído de los `build.rs` de las
+      # dependencias y no de la lista de la receta:
+      #   libxkbcommon-dev — `smithay-client-toolkit` busca `xkbcommon.pc` con pkg-config al compilar;
+      #   libwayland-dev   — `wayland-sys` busca `wayland-client.pc`, porque eframe pide la feature
+      #                      `wayland` de winit sin `wayland-dlopen`: aquí se enlaza, no se abre a
+      #                      demanda. Por eso mismo `libwayland-client0` hace falta también al ejecutar
+      #                      la ventana, incluso para `--resumen`.
+      # `libx11-dev` y `libgl1-mesa-dev` no las necesita el compilador —`x11-dl` y `khronos-egl` abren
+      # sus bibliotecas con dlopen— pero sí las necesita la ventana si alguien la abre en esta imagen,
+      # y aquí el binario de la ventana se ejecuta: se instalan para medir lo mismo que tendrá quien
+      # descargue el artefacto. `pkg-config` lo usan esos dos `build.rs` (ya viene en la imagen; se
+      # nombra para no depender de eso).
+      - name: Las dependencias de sistema que eframe necesita (sólo Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config libxkbcommon-dev libwayland-dev libx11-dev libgl1-mesa-dev
 
       # El destino se comprueba antes de compilar nada: si el runner no es el de su nombre, todo lo
       # que salga de aquí llevaría el nombre de otra arquitectura.
@@ -174,82 +256,80 @@ jobs:
           # Los ejecutables con su nombre real: en Windows llevan `.exe` y bash no lo adivina.
           if [ "$RUNNER_OS" = "Windows" ]; then
             echo "DIST=$(pwd)/rust/empaquetado/target/release/campus-dist.exe" >> "$GITHUB_ENV"
-            echo "BINARIO=$(pwd)/rust/target/release/campus-mcp-rs.exe" >> "$GITHUB_ENV"
-            echo "FUENTES=$(pwd)/rust/target/release/campus-fuentes.exe" >> "$GITHUB_ENV"
+            echo "BINARIO_MCP=$(pwd)/rust/target/release/campus-mcp-rs.exe" >> "$GITHUB_ENV"
+            echo "BINARIO_UI=$(pwd)/rust/target/release/campus-usc-ui.exe" >> "$GITHUB_ENV"
           else
             echo "DIST=$(pwd)/rust/empaquetado/target/release/campus-dist" >> "$GITHUB_ENV"
-            echo "BINARIO=$(pwd)/rust/target/release/campus-mcp-rs" >> "$GITHUB_ENV"
-            echo "FUENTES=$(pwd)/rust/target/release/campus-fuentes" >> "$GITHUB_ENV"
+            echo "BINARIO_MCP=$(pwd)/rust/target/release/campus-mcp-rs" >> "$GITHUB_ENV"
+            echo "BINARIO_UI=$(pwd)/rust/target/release/campus-usc-ui" >> "$GITHUB_ENV"
           fi
 
-      - name: Compilar el piloto
-        run: cargo build --release --locked --manifest-path rust/Cargo.toml
+      # El mismo comando compila los dos: el servidor MCP con su CLI y la ventana. `--locked` para que
+      # lo que se mide sea lo que se compila, y `RUSTFLAGS` (arriba) para que en Windows los dos
+      # enlaces sean reproducibles.
+      - name: Compilar los dos binarios
+        working-directory: rust
+        run: cargo build --release --locked -p campus-cli -p campus-ui-desktop
 
-      # La misma regla que `rust.yml`, y por el mismo motivo: el producto tiene un cliente HTTP
-      # (`reqwest` con `rustls` y las raíces dentro del binario) y lo que no puede llevar es la pila
-      # TLS del sistema, que ataría el artefacto a lo que tenga instalado cada máquina. Esta
-      # comprobación vivía aquí con la regla vieja —«ningún cliente de red»— y por eso los destinos
-      # de Linux y Windows fallaban cuando el producto ganó el transporte HTTP: la regla se cambió
-      # en un fichero y no en el otro.
-      - name: El árbol de dependencias no lleva la pila TLS del sistema
+      - name: El árbol de dependencias del piloto sigue sin red
         run: |
           arboles=$(cd rust && cargo tree --workspace -e normal --prefix none | sort -u)
-          if echo "$arboles" | grep -Eq '^(openssl|openssl-sys|native-tls|hyper-tls|schannel|security-framework) '; then
-            echo "el artefacto no puede depender de la pila TLS del sistema:" >&2
-            echo "$arboles" | grep -E '^(openssl|openssl-sys|native-tls|hyper-tls|schannel|security-framework) ' >&2
+          if echo "$arboles" | grep -Eq '^(reqwest|hyper|openssl|native-tls|rustls) '; then
+            echo "el piloto no puede tener clientes de red:" >&2
             exit 1
           fi
-          for esperada in reqwest rustls webpki-roots; do
-            echo "$arboles" | grep -Eq "^$esperada " \
-              || { echo "falta $esperada en el árbol normal" >&2; exit 1; }
-          done
-          echo "$arboles" | grep -E '^(reqwest|rustls|webpki-roots|hyper) '
 
       - name: Empaquetar
         run: |
           "$DIST" empaquetar \
-            --binario "$BINARIO" \
-            --binario "$FUENTES" \
+            --mcp "$BINARIO_MCP" \
+            --ui "$BINARIO_UI" \
             --destino "${{ matrix.destino }}" \
             --salida rust/target/artefactos \
             --epoch "$SOURCE_DATE_EPOCH" \
             --rustc "$(rustc --version)"
 
-      # El sha256 que escribe `campus-dist` se contrasta con el del sistema: si la implementación
-      # propia de SHA-256 se equivocara, el número sería coherente consigo mismo y falso.
-      - name: El sha256 coincide con la herramienta del sistema
-        run: |
-          cd rust/target/artefactos
-          archivo=$(ls | grep -E '\.(tar|zip)$' | head -1)
-          esperado=$(cut -d' ' -f1 "$archivo.sha256")
-          if [ "$RUNNER_OS" = "Windows" ]; then
-            real=$(sha256sum "$archivo" | cut -d' ' -f1)
-          else
-            real=$(shasum -a 256 "$archivo" | cut -d' ' -f1)
-          fi
-          echo "archivo: $archivo"
-          echo "campus-dist: $esperado"
-          echo "sistema:     $real"
-          [ "$esperado" = "$real" ]
+          # Los nombres son deterministas, pero se leen aquí una vez y se pasan por `GITHUB_ENV`: en
+          # la carpeta acaban también el árbol desplegado y el informe de la verificación, y ningún
+          # paso posterior tiene que adivinar cuál de los `.json` es el manifiesto.
+          #
+          # Nada de `ls` con dos patrones: en Linux sólo hay `.tar` y en Windows sólo `.zip`, así que
+          # el patrón que no casa hace que `ls` salga distinto de cero y, con `bash -e -o pipefail`,
+          # la asignación mata el paso entero —así falló `linux-arm64` en el primer run real—.
+          # `nullglob` deja el patrón sin casar en nada y lo que falte se dice con un mensaje.
+          shopt -s nullglob
+          manifiestos=(rust/target/artefactos/*.json)
+          archivos=(rust/target/artefactos/*.tar rust/target/artefactos/*.zip)
+          [ "${#manifiestos[@]}" -eq 1 ] || {
+            echo "se esperaba un manifiesto en rust/target/artefactos y hay ${#manifiestos[@]}" >&2
+            ls -l rust/target/artefactos >&2
+            exit 1
+          }
+          [ "${#archivos[@]}" -eq 1 ] || {
+            echo "se esperaba un archivo (.tar o .zip) en rust/target/artefactos y hay ${#archivos[@]}" >&2
+            ls -l rust/target/artefactos >&2
+            exit 1
+          }
+          manifiesto=${manifiestos[0]}
+          archivo=${archivos[0]}
+          echo "MANIFIESTO=$(pwd)/$manifiesto" >> "$GITHUB_ENV"
+          echo "ARCHIVO=$(pwd)/$archivo" >> "$GITHUB_ENV"
 
-      # La lista de binarios, comprobada sobre el manifiesto y sobre lo que hay en la carpeta: los dos
-      # del paquete, con su sha256, y la ventana fuera.
-      - name: El paquete lleva los dos binarios y ni uno más
+      # El sha256 que escribe `campus-dist` para el archivo se contrasta con el del sistema: si la
+      # implementación propia de SHA-256 se equivocara, el número sería coherente consigo mismo y
+      # falso.
+      - name: El sha256 del archivo coincide con la herramienta del sistema
         run: |
-          cd rust/target/artefactos
-          jq -e '.binarios | length == 2' ./*.json >/dev/null
-          jq -e '[.binarios[].nombre] == ["campus-mcp-rs", "campus-fuentes"] or [.binarios[].nombre] == ["campus-mcp-rs.exe", "campus-fuentes.exe"]' ./*.json >/dev/null
-          jq -r '.binarios[] | "\(.nombre)\t\(.bytes)\t\(.sha256)"' ./*.json
-          carpeta=$(ls -d campus-usc-*/ | head -1)
-          ls -l "$carpeta"
-          test ! -e "$carpeta/campus-usc-ui" && test ! -e "$carpeta/campus-usc-ui.exe"
-          jq -e '.fuera_del_paquete[0].nombre == "campus-usc-ui"' ./*.json >/dev/null
-          echo "dos binarios, su sha256 y la ventana fuera"
+          archivo=$(basename "$ARCHIVO")
+          if command -v shasum >/dev/null 2>&1; then
+            ( cd rust/target/artefactos && shasum -a 256 -c "$archivo.sha256" )
+          else
+            ( cd rust/target/artefactos && sha256sum -c "$archivo.sha256" )
+          fi
 
       - name: El artefacto no presume de firma
         run: |
-          cd rust/target/artefactos
-          jq -e '.firma == "sin_firmar" and .notarizacion == "no"' ./*.json >/dev/null
+          jq -e '.firma == "sin_firmar" and .notarizacion == "no"' "$MANIFIESTO" >/dev/null
           echo "sin firma y sin notarización, como dice el manifiesto: este trabajo no firma nada"
 
       - name: Descomprimir con la herramienta del sistema
@@ -257,110 +337,361 @@ jobs:
           # Rutas desde la raíz del repositorio y sin `cd`: el intento anterior subía dos niveles
           # desde `rust/target/artefactos` y acababa en `rust/`, donde no hay ningún artefacto.
           mkdir -p rust/target/extraido
-          archivo=$(ls rust/target/artefactos | grep -E '\.(tar|zip)$' | head -1)
-          echo "artefacto: $archivo"
+          echo "artefacto: $(basename "$ARCHIVO")"
           if [ "$RUNNER_OS" = "Windows" ]; then
             powershell -NoProfile -Command "Expand-Archive -Path 'rust/target/artefactos/*.zip' -DestinationPath 'rust/target/extraido' -Force"
           else
-            tar -xf "rust/target/artefactos/$archivo" -C rust/target/extraido
+            tar -xf "$ARCHIVO" -C rust/target/extraido
           fi
           find rust/target/extraido -maxdepth 2 | sort
 
-      - name: Verificar el artefacto descomprimido
-        run: |
-          carpeta=$(find rust/target/extraido -maxdepth 1 -mindepth 1 -type d | head -1)
-          "$DIST" verificar \
-            --directorio "$carpeta" \
-            --fixtures rust/fixtures/golden/pilot_cases.json \
-            --limite 30
-
-      - name: Instalador, arranque y desinstalación limpia (macOS y Linux)
+      # `SHA256SUMS` lleva una línea por componente, con la ruta relativa, y es el formato de
+      # `shasum -a 256 -c` ejecutado desde la raíz del artefacto: se comprueban las dos líneas, que
+      # son las dos que hay.
+      - name: Las dos líneas de SHA256SUMS, con shasum (macOS y Linux)
         if: runner.os != 'Windows'
         run: |
-          carpeta=$(find rust/target/extraido -maxdepth 1 -mindepth 1 -type d | head -1)
-          raiz=rust/target/instalado
-          sh "$carpeta/instalar.sh" --raiz "$raiz"
-          version=$(jq -r .version "$carpeta/artefacto.json")
-          servidor="$raiz/$version/${{ matrix.destino }}/campus-mcp-rs"
-          fuentes="$raiz/$version/${{ matrix.destino }}/campus-fuentes"
-          "$servidor" --version
-          "$fuentes" --version
-          "$fuentes" fuentes >/dev/null
-          sh "$carpeta/instalar.sh" --raiz "$raiz" --desinstalar
-          if [ -e "$raiz" ]; then
-            echo "la desinstalación dejó rastro en $raiz" >&2
-            find "$raiz" >&2
+          # Sin `| head -1`: con `pipefail`, un segundo resultado de `find` mataría el paso con 141.
+          carpeta=$(find rust/target/extraido -maxdepth 1 -mindepth 1 -type d -print -quit || true)
+          [ -n "$carpeta" ] || {
+            echo "no hay carpeta desplegada en rust/target/extraido" >&2
+            ls -l rust/target/extraido >&2
             exit 1
+          }
+          cd "$carpeta"
+          lineas=$(wc -l < SHA256SUMS | tr -d ' ')
+          [ "$lineas" = "2" ] || {
+            echo "SHA256SUMS trae $lineas líneas y tienen que ser 2 (el MCP y la ventana)" >&2
+            cat SHA256SUMS >&2
+            exit 1
+          }
+          if command -v shasum >/dev/null 2>&1; then
+            shasum -a 256 -c SHA256SUMS
+          else
+            echo "no hay shasum en este sistema: se usa sha256sum" >&2
+            sha256sum -c SHA256SUMS
           fi
-          echo "instalado, ejecutado y desinstalado sin dejar rastro"
+          cat SHA256SUMS
 
-      - name: Instalador, arranque y desinstalación limpia (Windows)
+      - name: Las dos líneas de SHA256SUMS, con Get-FileHash (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $carpeta = Get-ChildItem -Path rust/target/extraido -Directory | Select-Object -First 1
-          $raiz = "rust/target/instalado"
-          powershell -ExecutionPolicy Bypass -File "$($carpeta.FullName)/instalar.ps1" -Raiz $raiz
-          $version = (Get-Content "$($carpeta.FullName)/artefacto.json" | ConvertFrom-Json).version
-          & "$raiz/$version/${{ matrix.destino }}/campus-mcp-rs.exe" --version
-          & "$raiz/$version/${{ matrix.destino }}/campus-fuentes.exe" --version
-          & "$raiz/$version/${{ matrix.destino }}/campus-fuentes.exe" fuentes | Out-Null
-          powershell -ExecutionPolicy Bypass -File "$($carpeta.FullName)/instalar.ps1" -Raiz $raiz -Desinstalar
-          if (Test-Path $raiz) { throw "la desinstalación dejó rastro en $raiz" }
-          Write-Host "instalado, ejecutado y desinstalado sin dejar rastro"
+          Push-Location $carpeta.FullName
+          $lineas = @(Get-Content SHA256SUMS | Where-Object { $_.Trim() -ne '' })
+          if ($lineas.Count -ne 2) {
+            throw "SHA256SUMS trae $($lineas.Count) líneas y tienen que ser 2 (el MCP y la ventana)"
+          }
+          foreach ($linea in $lineas) {
+            $partes = $linea -split '\s+', 2
+            $esperado = $partes[0]
+            $ruta = $partes[1]
+            $real = (Get-FileHash -Algorithm SHA256 -Path $ruta).Hash.ToLower()
+            Write-Host "$ruta  $real"
+            if ($real -ne $esperado) {
+              throw "el sha256 de $ruta es $real y SHA256SUMS dice $esperado"
+            }
+          }
+          Write-Host "las dos líneas de SHA256SUMS cuadran con Get-FileHash"
 
-      # Borrar y recompilar en el mismo directorio: si el sha256 cambia, el artefacto no se puede
-      # volver a obtener y hay que decirlo. (En macOS, dos directorios distintos dan hashes distintos
-      # por el LC_UUID del enlazador; está medido y contado en docs/DISTRIBUTION.md.)
-      - name: Recalcular el binario y comparar
+      # El `.mcpb` va al lado del archivo, no dentro, y `verificar` lo busca ahí: comprobarlo aquí, con
+      # su nombre, hace que un paquete que falte se lea como lo que es en vez de salir como una
+      # comprobación del verificador. Se mira después de descomprimir a propósito: así también se
+      # comprueba que nada lo ha movido de sitio.
+      - name: El paquete de cliente está al lado del archivo
+        run: |
+          mcpb="${ARCHIVO%.*}.mcpb"
+          echo "paquete de cliente: $(basename "$mcpb")"
+          test -f "$mcpb" || {
+            echo "falta el paquete de cliente $mcpb: lo escribe el propio empaquetado y verificar no pasa sin él" >&2
+            ls -l "$(dirname "$ARCHIVO")" >&2
+            exit 1
+          }
+          test -f "$mcpb.sha256" || {
+            echo "falta la suma del paquete, $(basename "$mcpb").sha256" >&2
+            ls -l "$(dirname "$ARCHIVO")" >&2
+            exit 1
+          }
+
+      # El dorado y el inventario del oráculo son los que `campus-dist` trae por defecto: aquí no se
+      # pasan ni `--fixtures` ni `--inventario`, para que la comprobación sea la de serie y no una
+      # receta de este fichero.
+      #
+      # No se mueve nada de sitio, y no es un detalle: el verificador busca el `<base>.json` y el
+      # `<base>.mcpb` al lado de la carpeta desplegada y, si no están, en las carpetas hermanas de su
+      # padre. Aquí la carpeta desplegada es `rust/target/extraido/<base>` y el archivo, su `.json` y
+      # su `.mcpb` siguen en `rust/target/artefactos`, las dos a un nivel de `rust/target`: ese es
+      # justo el caso que el verificador cubre. Si alguien cambia la carpeta de extracción, tiene que
+      # dejar el paquete y el manifiesto a un solo nivel de distancia o el verificador no los verá.
+      - name: Verificar el artefacto descomprimido
+        run: |
+          # Sin `| head -1`: con `pipefail`, un segundo resultado de `find` mataría el paso con 141.
+          carpeta=$(find rust/target/extraido -maxdepth 1 -mindepth 1 -type d -print -quit || true)
+          [ -n "$carpeta" ] || {
+            echo "no hay carpeta desplegada en rust/target/extraido" >&2
+            ls -l rust/target/extraido >&2
+            exit 1
+          }
+          "$DIST" verificar --directorio "$carpeta" --limite 30
+
+      # El mismo informe, en JSON, para publicarlo junto al artefacto: quien lo lea no tiene que
+      # rebuscar en el registro del trabajo.
+      - name: El informe de la verificación, en JSON
+        run: |
+          # Sin `| head -1`: con `pipefail`, un segundo resultado de `find` mataría el paso con 141.
+          carpeta=$(find rust/target/extraido -maxdepth 1 -mindepth 1 -type d -print -quit || true)
+          [ -n "$carpeta" ] || {
+            echo "no hay carpeta desplegada en rust/target/extraido" >&2
+            ls -l rust/target/extraido >&2
+            exit 1
+          }
+          informe="rust/target/artefactos/verificacion-${{ matrix.destino }}.json"
+          "$DIST" verificar --directorio "$carpeta" --limite 30 --json > "$informe"
+          jq -r '"\(.destino): ok \(.ok), \(.comprobaciones | length) comprobaciones y \(.fallos) fallos; herramientas anunciadas \(.herramientas_anunciadas // "?") de \(.inventario.herramientas // "?") del inventario"' "$informe"
+
+      # La ventana sólo se abre cuando la lanza una persona: aquí se comprueba que contesta y sale sin
+      # servidor gráfico. Si se empeñara en abrir ventana, fallaría en vez de quedarse esperando.
+      - name: La ventana contesta sin pantalla (macOS y Linux)
+        if: runner.os != 'Windows'
+        run: |
+          # Sin `| head -1`: con `pipefail`, un segundo resultado de `find` mataría el paso con 141.
+          carpeta=$(find rust/target/extraido -maxdepth 1 -mindepth 1 -type d -print -quit || true)
+          [ -n "$carpeta" ] || {
+            echo "no hay carpeta desplegada en rust/target/extraido" >&2
+            ls -l rust/target/extraido >&2
+            exit 1
+          }
+          ui="$carpeta/bin/campus-usc-ui"
+          version=$(env -u DISPLAY -u WAYLAND_DISPLAY "$ui" --version)
+          echo "ventana --version: $version"
+          [ -n "$version" ] || { echo "la ventana no dijo su versión" >&2; exit 1; }
+          resumen=$(env -u DISPLAY -u WAYLAND_DISPLAY "$ui" --resumen)
+          echo "ventana --resumen: ${#resumen} caracteres"
+          [ "${#resumen}" -gt 100 ] || {
+            echo "el resumen de la ventana es demasiado corto: «$resumen»" >&2
+            exit 1
+          }
+          if pgrep -x campus-usc-ui >/dev/null 2>&1; then
+            echo "la ventana dejó procesos vivos detrás:" >&2
+            pgrep -x -l campus-usc-ui >&2
+            exit 1
+          fi
+
+      - name: La ventana contesta sin pantalla (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $carpeta = Get-ChildItem -Path rust/target/extraido -Directory | Select-Object -First 1
+          $ui = Join-Path $carpeta.FullName 'bin/campus-usc-ui.exe'
+          # En Windows no hay `DISPLAY`, pero se limpian igual: el contrato es el mismo en los seis
+          # destinos y nadie tiene que leer dos versiones de la prueba.
+          $env:DISPLAY = $null
+          $env:WAYLAND_DISPLAY = $null
+          $version = & $ui --version
+          if ($LASTEXITCODE -ne 0) { throw "la ventana no contestó --version: $LASTEXITCODE" }
+          Write-Host "ventana --version: $version"
+          $resumen = (& $ui --resumen) -join "`n"
+          if ($LASTEXITCODE -ne 0) { throw "la ventana no contestó --resumen: $LASTEXITCODE" }
+          Write-Host "ventana --resumen: $($resumen.Length) caracteres"
+          if ($resumen.Length -lt 100) { throw "el resumen de la ventana es demasiado corto" }
+          if (Get-Process -Name 'campus-usc-ui' -ErrorAction SilentlyContinue) {
+            throw "la ventana dejó procesos vivos detrás"
+          }
+
+      # El mismo contrato stdio, con la salida a Internet cerrada: los tres proxies apuntan al puerto
+      # de descarte (127.0.0.1:9), donde no escucha nadie. Esto es lo que prueba la afirmación «el
+      # binario no usa la red»: si la usara, la conexión fallaría y la prueba también.
+      - name: La verificación stdio pasa con la red cerrada
+        run: |
+          # Sin `| head -1`: con `pipefail`, un segundo resultado de `find` mataría el paso con 141.
+          carpeta=$(find rust/target/extraido -maxdepth 1 -mindepth 1 -type d -print -quit || true)
+          [ -n "$carpeta" ] || {
+            echo "no hay carpeta desplegada en rust/target/extraido" >&2
+            ls -l rust/target/extraido >&2
+            exit 1
+          }
+          cat > rust/target/stdio-peticiones.jsonl <<'JSON'
+          {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"rust-dist","version":"0"}}}
+          {"jsonrpc":"2.0","method":"notifications/initialized"}
+          {"jsonrpc":"2.0","id":2,"method":"tools/list"}
+          JSON
+          # Cerrar la entrada es el final de la conversación: el servidor tiene que salir con 0.
+          HTTP_PROXY=http://127.0.0.1:9 HTTPS_PROXY=http://127.0.0.1:9 ALL_PROXY=http://127.0.0.1:9 \
+          http_proxy=http://127.0.0.1:9 https_proxy=http://127.0.0.1:9 all_proxy=http://127.0.0.1:9 \
+          NO_PROXY= no_proxy= \
+            "$carpeta/bin/campus-usc-mcp" \
+            < rust/target/stdio-peticiones.jsonl > rust/target/stdio-respuestas.jsonl
+          # `grep -c` sale con 1 cuando la cuenta es cero, y con `-e` eso mataría el paso antes de
+          # que dijera nada: el «|| true» deja que el mensaje de abajo sea el que hable.
+          respuestas=$(grep -c . rust/target/stdio-respuestas.jsonl || true)
+          [ "$respuestas" = "2" ] || {
+            echo "la conversación tuvo $respuestas respuestas y se esperaban 2" >&2
+            cat rust/target/stdio-respuestas.jsonl >&2
+            exit 1
+          }
+          anunciadas=$(jq -r 'select(.id == 2) | .result.tools[].name' rust/target/stdio-respuestas.jsonl)
+          declaradas=$(jq -r '.herramientas[]' "$MANIFIESTO")
+          [ "$anunciadas" = "$declaradas" ] || {
+            echo "por stdio: [$(echo $anunciadas)] y el manifiesto: [$(echo $declaradas)]" >&2
+            exit 1
+          }
+          echo "sin red: $(echo "$anunciadas" | wc -l | tr -d ' ') herramientas y salida 0 al cerrar la entrada"
+
+      - name: Instalador, arranque y desinstalación de los dos (macOS y Linux)
+        if: runner.os != 'Windows'
+        run: |
+          # Sin `| head -1`: con `pipefail`, un segundo resultado de `find` mataría el paso con 141.
+          carpeta=$(find rust/target/extraido -maxdepth 1 -mindepth 1 -type d -print -quit || true)
+          [ -n "$carpeta" ] || {
+            echo "no hay carpeta desplegada en rust/target/extraido" >&2
+            ls -l rust/target/extraido >&2
+            exit 1
+          }
+          raiz=rust/target/instalado
+          version=$(jq -r .version "$carpeta/artefacto.json")
+          # Una versión vecina, escrita a mano: la desinstalación no puede llevarse nada que no sea suyo.
+          mkdir -p "$raiz/0.0.9/${{ matrix.destino }}/bin"
+          echo "vecina" > "$raiz/0.0.9/${{ matrix.destino }}/bin/campus-usc-mcp"
+          sh "$carpeta/instalar.sh" --raiz "$raiz"
+          mcp="$raiz/$version/${{ matrix.destino }}/bin/campus-usc-mcp"
+          ui="$raiz/$version/${{ matrix.destino }}/bin/campus-usc-ui"
+          "$mcp" --version
+          env -u DISPLAY -u WAYLAND_DISPLAY "$ui" --version
+          env -u DISPLAY -u WAYLAND_DISPLAY "$ui" --resumen >/dev/null
+          sh "$carpeta/instalar.sh" --raiz "$raiz" --desinstalar
+          # De la versión instalada no queda ni un fichero…
+          if [ -e "$raiz/$version" ]; then
+            echo "la desinstalación dejó rastro de $version:" >&2
+            find "$raiz" >&2
+            exit 1
+          fi
+          # …y la vecina sigue donde estaba.
+          if [ ! -f "$raiz/0.0.9/${{ matrix.destino }}/bin/campus-usc-mcp" ]; then
+            echo "la desinstalación se llevó por delante la versión vecina:" >&2
+            find "$raiz" >&2
+            exit 1
+          fi
+          rm -rf "$raiz"
+          echo "instalados, ejecutados y desinstalados los dos sin dejar rastro; la versión vecina, intacta"
+
+      - name: Instalador, arranque y desinstalación de los dos (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $carpeta = Get-ChildItem -Path rust/target/extraido -Directory | Select-Object -First 1
+          $destino = "${{ matrix.destino }}"
+          $raiz = "rust/target/instalado"
+          $version = (Get-Content (Join-Path $carpeta.FullName 'artefacto.json') | ConvertFrom-Json).version
+          # Una versión vecina, escrita a mano: la desinstalación no puede llevarse nada que no sea suyo.
+          $vecina = Join-Path $raiz "0.0.9/$destino/bin"
+          New-Item -ItemType Directory -Force -Path $vecina | Out-Null
+          Set-Content -Path (Join-Path $vecina 'campus-usc-mcp.exe') -Value 'vecina'
+          & powershell -ExecutionPolicy Bypass -File (Join-Path $carpeta.FullName 'instalar.ps1') -Raiz $raiz
+          if ($LASTEXITCODE -ne 0) { throw "el instalador del artefacto falló: $LASTEXITCODE" }
+          $mcp = Join-Path $raiz "$version/$destino/bin/campus-usc-mcp.exe"
+          $ui = Join-Path $raiz "$version/$destino/bin/campus-usc-ui.exe"
+          & $mcp --version
+          if ($LASTEXITCODE -ne 0) { throw "el MCP instalado no contestó --version: $LASTEXITCODE" }
+          & $ui --version
+          if ($LASTEXITCODE -ne 0) { throw "la ventana instalada no contestó --version: $LASTEXITCODE" }
+          & powershell -ExecutionPolicy Bypass -File (Join-Path $carpeta.FullName 'instalar.ps1') -Raiz $raiz -Desinstalar
+          if ($LASTEXITCODE -ne 0) { throw "la desinstalación falló: $LASTEXITCODE" }
+          # De la versión instalada no queda ni un fichero…
+          $deLaVersion = Join-Path $raiz $version
+          if (Test-Path $deLaVersion) {
+            Get-ChildItem -Recurse $deLaVersion | ForEach-Object { Write-Host $_.FullName }
+            throw "la desinstalación dejó rastro de $version"
+          }
+          # …y la vecina sigue donde estaba.
+          if (-not (Test-Path (Join-Path $vecina 'campus-usc-mcp.exe'))) {
+            throw "la desinstalación se llevó por delante la versión vecina"
+          }
+          Remove-Item -Recurse -Force $raiz
+          Write-Host "instalados, ejecutados y desinstalados los dos sin dejar rastro; la versión vecina, intacta"
+
+      # Borrar y recompilar en el mismo directorio: si el sha256 de cualquiera de los dos cambia, el
+      # artefacto no se puede volver a obtener y hay que decirlo. Se compara con el hash que declara
+      # el manifiesto para cada rol, no con uno solo: el manifiesto describe dos componentes y los dos
+      # tienen que cuadrar. (En macOS, dos directorios distintos dan hashes distintos por el LC_UUID
+      # del enlazador; está medido y contado en docs/DISTRIBUTION.md.)
+      #
+      # Lo medido, para que nadie cambie el comando por uno que «parece lo mismo»: reconstruir los
+      # DOS paquetes juntos (`-p campus-cli -p campus-ui-desktop`) reproduce el sha256 del manifiesto.
+      # Recompilar un solo paquete con `-p` **no** lo reproduce: en el MCP, 2.177.792 bytes y
+      # `1994e336…` con `-p campus-cli` a secas frente a 2.177.808 y `d97a5712…` con los dos juntos
+      # (cifras tomadas antes del remapeo de rutas de arriba: con otras banderas los números son
+      # otros, y lo que no cambia es que un solo `-p` no reproduce). La causa es la unificación de
+      # features del conjunto: la misma crate se compila distinto según con quién comparta el grafo,
+      # y eso cambia los bytes del binario sin cambiar una línea de código. Y el hash sólo casa con
+      # las mismas banderas (`RUSTFLAGS`, arriba) y en el mismo orden: con otras banderas, u otro
+      # conjunto de paquetes, el número es otro aunque el código sea el mismo.
+      - name: Recompilar los dos y comparar con el manifiesto
         run: |
           hash_de() {
-            if command -v sha256sum >/dev/null 2>&1; then
-              sha256sum "$1" | cut -d' ' -f1
-            else
+            if command -v shasum >/dev/null 2>&1; then
               shasum -a 256 "$1" | cut -d' ' -f1
+            else
+              sha256sum "$1" | cut -d' ' -f1
             fi
           }
-          antes_servidor=$(hash_de "$BINARIO")
-          antes_fuentes=$(hash_de "$FUENTES")
-          ( cd rust && cargo clean --release -p campus-cli -p campus-public )
-          cargo build --release --locked --manifest-path rust/Cargo.toml
-          despues_servidor=$(hash_de "$BINARIO")
-          despues_fuentes=$(hash_de "$FUENTES")
-          declarado_servidor=$(jq -r '.binarios[] | select(.papel == "servidor-mcp") | .sha256' rust/target/artefactos/*.json)
-          declarado_fuentes=$(jq -r '.binarios[] | select(.papel == "cli-fuentes") | .sha256' rust/target/artefactos/*.json)
-          echo "servidor  primera compilación: $antes_servidor"
-          echo "servidor  segunda compilación: $despues_servidor"
-          echo "servidor  declarado:           $declarado_servidor"
-          echo "fuentes   primera compilación: $antes_fuentes"
-          echo "fuentes   segunda compilación: $despues_fuentes"
-          echo "fuentes   declarado:           $declarado_fuentes"
-          echo "banderas de enlace:            ${RUSTFLAGS:-(ninguna)}"
-          [ "$antes_servidor" = "$despues_servidor" ] || { echo "recompilar cambió campus-mcp-rs" >&2; exit 1; }
-          [ "$antes_servidor" = "$declarado_servidor" ] || { echo "el manifiesto no corresponde a campus-mcp-rs" >&2; exit 1; }
-          [ "$antes_fuentes" = "$despues_fuentes" ] || { echo "recompilar cambió campus-fuentes" >&2; exit 1; }
-          [ "$antes_fuentes" = "$declarado_fuentes" ] || { echo "el manifiesto no corresponde a campus-fuentes" >&2; exit 1; }
+          antes_mcp=$(hash_de "$BINARIO_MCP")
+          antes_ui=$(hash_de "$BINARIO_UI")
+          ( cd rust && cargo clean --release -p campus-cli -p campus-ui-desktop )
+          cargo build --release --locked --manifest-path rust/Cargo.toml \
+            -p campus-cli -p campus-ui-desktop
+          despues_mcp=$(hash_de "$BINARIO_MCP")
+          despues_ui=$(hash_de "$BINARIO_UI")
+          declarado_mcp=$(jq -r '.componentes[] | select(.rol == "mcp-cli") | .sha256' "$MANIFIESTO")
+          declarado_ui=$(jq -r '.componentes[] | select(.rol == "ui") | .sha256' "$MANIFIESTO")
+          echo "mcp-cli  primera: $antes_mcp  segunda: $despues_mcp  manifiesto: $declarado_mcp"
+          echo "ui       primera: $antes_ui  segunda: $despues_ui  manifiesto: $declarado_ui"
+          echo "banderas de enlace: ${RUSTFLAGS:-(ninguna)}"
+          [ "$antes_mcp" = "$despues_mcp" ] || {
+            echo "recompilar cambió el binario del MCP" >&2
+            exit 1
+          }
+          [ "$antes_ui" = "$despues_ui" ] || {
+            echo "recompilar cambió el binario de la ventana" >&2
+            exit 1
+          }
+          [ "$antes_mcp" = "$declarado_mcp" ] || {
+            echo "el manifiesto no corresponde al MCP recompilado" >&2
+            exit 1
+          }
+          [ "$antes_ui" = "$declarado_ui" ] || {
+            echo "el manifiesto no corresponde a la ventana recompilada" >&2
+            exit 1
+          }
 
       - name: Tamaño y resumen
         run: |
-          cd rust/target/artefactos
-          ls -l
-          jq -r '"", (.destino + ": " + .triple + " (" + .formato + ")"), (.binarios[] | "  " + .nombre + ": " + (.bytes|tostring) + " bytes, sha256 " + .sha256 + ", " + .arquitectura)' ./*.json
+          ls -l rust/target/artefactos
+          jq -r '"\(.destino): \(.archivo), \(.sha256_archivo)",
+                 (.componentes[] | "  \(.rol)  \(.archivo)  \(.bytes) bytes  \(.arquitectura)  \(.sha256)"),
+                 "  herramientas: \(.herramientas | length)"' "$MANIFIESTO"
 
+      # El `.mcpb` y su `.sha256` no son un extra: los escribe `campus-dist empaquetar` al lado del
+      # archivo, y `verificar` falla si el paquete no está. Aquí no hay ningún «si existe»: `*.sha256`
+      # cubre `<base>.mcpb.sha256` y `*.mcpb` cubre el paquete. Lo que `upload-artifact` no sabe hacer
+      # es exigir un fichero concreto de la lista —sólo se queja si no coincide **ninguno**—, así que
+      # la exigencia de verdad está antes, en el paso «El paquete de cliente está al lado del
+      # archivo», que falla diciendo qué falta.
       - name: Publicar el artefacto de la ejecución (sin publicar nada fuera)
         uses: actions/upload-artifact@v4
         with:
-          name: campus-usc-${{ matrix.destino }}
+          name: campus-usc-mcp-${{ matrix.destino }}
           path: |
             rust/target/artefactos/*.tar
             rust/target/artefactos/*.zip
             rust/target/artefactos/*.sha256
             rust/target/artefactos/*.json
+            rust/target/artefactos/*.mcpb
           retention-days: 7
           if-no-files-found: error
 
-  # Un solo trabajo que junta los seis y confirma que están los seis: el resto de comprobaciones ya
-  # las hizo cada destino sobre su propia máquina.
+  # Un solo trabajo que junta los seis y confirma que están los seis y que cada manifiesto declara lo
+  # que tiene que declarar: el resto de comprobaciones ya las hizo cada destino sobre su máquina.
   resumen:
     name: Los seis destinos, con sus hashes
     needs: artefactos
@@ -387,13 +718,23 @@ jobs:
           path: artefactos
           merge-multiple: true
 
-      - name: Están los seis y sus hashes cuadran
+      - name: Están los seis, con dos componentes y su inventario
         run: |
           cargo build --release --locked --manifest-path rust/empaquetado/Cargo.toml
+          inventario=$(jq 'length' rust/fixtures/golden/tools_manifest.json)
+          [ "$inventario" -gt 0 ] || { echo "el inventario del oráculo está vacío" >&2; exit 1; }
           faltan=0
           : > SHA256SUMS-todos.txt
           for destino in $(rust/empaquetado/target/release/campus-dist destinos --json | jq -r '.destinos[].id'); do
-            manifiesto=$(ls artefactos/*-"$destino".json 2>/dev/null | head -1)
+            # El manifiesto se reconoce por lo que declara y no por cómo se llama: en la carpeta viaja
+            # también el informe JSON de la verificación de ese destino.
+            manifiesto=""
+            for f in artefactos/*.json; do
+              [ "$(jq -r '.destino // empty' "$f")" = "$destino" ] || continue
+              jq -e 'has("sha256_archivo")' "$f" >/dev/null || continue
+              manifiesto=$f
+              break
+            done
             if [ -z "$manifiesto" ]; then
               echo "falta el manifiesto de $destino" >&2
               faltan=1
@@ -407,13 +748,29 @@ jobs:
             fi
             ( cd artefactos && shasum -a 256 -c "$archivo.sha256" )
             cat "artefactos/$archivo.sha256" >> SHA256SUMS-todos.txt
-            # Un artefacto sin los dos binarios declarados no entra en el resumen.
-            jq -e '.binarios | length == 2' "$manifiesto" >/dev/null || {
-              echo "$destino no declara los dos binarios" >&2
+
+            # Los dos componentes, cada uno con su rol, su ruta dentro del artefacto, su arquitectura
+            # declarada y su hash. Y el principal con los tres nombres de siempre.
+            jq -e '
+              (.componentes | length) == 2
+              and ([.componentes[] | select(.rol == "mcp-cli")] | length) == 1
+              and ([.componentes[] | select(.rol == "ui")] | length) == 1
+              and ([.componentes[]
+                    | select((.arquitectura | length) > 0
+                             and (.archivo | startswith("bin/"))
+                             and (.sha256 | length) == 64)] | length) == 2
+              and .sha256 == .componentes[0].sha256
+              and (.herramientas | length) > 0
+            ' "$manifiesto" >/dev/null || {
+              echo "$destino: el manifiesto no declara los dos componentes como toca" >&2
+              jq '.componentes' "$manifiesto" >&2
               faltan=1
               continue
             }
-            jq -r '"\(.destino)\t\(.triple)\t\([.binarios[] | .nombre + "=" + (.bytes|tostring)] | join(","))\t\([.binarios[].sha256] | join(","))\t\(.firma)\t\(.notarizacion)"' "$manifiesto"
+            anunciadas=$(jq '.herramientas | length' "$manifiesto")
+            echo "$destino: $(jq -r .triple "$manifiesto"), $(jq -r .archivo "$manifiesto"), sha256 $(jq -r .sha256_archivo "$manifiesto")"
+            jq -r '.componentes[] | "  \(.rol)  \(.archivo)  \(.arquitectura)  \(.sha256)"' "$manifiesto"
+            echo "  herramientas: $anunciadas de $inventario del inventario del oráculo"
           done
           [ "$faltan" = "0" ] || { echo "faltan destinos" >&2; exit 1; }
           sort -o SHA256SUMS-todos.txt SHA256SUMS-todos.txt
@@ -423,7 +780,7 @@ jobs:
       - name: Publicar el resumen de hashes
         uses: actions/upload-artifact@v4
         with:
-          name: campus-usc-SHA256SUMS-todos
+          name: campus-usc-mcp-SHA256SUMS-todos
           path: SHA256SUMS-todos.txt
           retention-days: 7
           if-no-files-found: error

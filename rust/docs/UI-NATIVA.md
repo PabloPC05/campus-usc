@@ -1,41 +1,48 @@
 # La ventana nativa del Campus: decisión, contrato y lo que falta
 
-Esta línea del piloto (fase 2, ramas `rust/native-ui` y `rust/ui-configuracion`) entrega **la
-primera interfaz gráfica real en Rust**: un binario aparte, `campus-usc-ui`, que se abre a demanda,
-enseña el estado de las dos conexiones (Campus Virtual y correo de la USC), pide las órdenes al
-motor y **pide aprobación humana antes de cualquier escritura**.
-
-Y una cosa más, que es la que cambió después: la ventana **nace cerrada**. Su alcance es acceso y
-configuración, no un cliente académico: no enseña cursos, ni notas, ni tareas, y no tiene de dónde
-sacarlos. En modo cerrado no ofrece ni un botón que necesite una sesión, y lo dice.
+Esta línea del piloto (fase 2, nacida en `rust/native-ui` y recuperada en `rust/distribution-completion`)
+entrega **la primera interfaz gráfica real en Rust**: un binario aparte, `campus-usc-ui`, que se abre a
+demanda —lo lanza una persona y nunca lo abre el servidor MCP—, enseña el estado de las dos conexiones
+(Campus Virtual y correo de la USC), pide las órdenes al motor y **pide aprobación humana antes de
+cualquier escritura**. Su alcance es acceso y configuración: no es un cliente académico.
 
 No es una maqueta: es la ventana que se pinta, con sus estados, su teclado, sus temas, su árbol
-accesible y sus capturas generadas desde el mismo código. Tampoco es la ventana que se empaqueta
-todavía: la que se distribuye sigue siendo la de Qt de #40, y cambiar eso exige lo que está en
-«Lo que falta» al final.
+accesible y sus capturas generadas desde el mismo código. Y desde esta fase **sí viaja en el artefacto
+nativo**: `campus-dist` la empaqueta como componente `ui` en los seis destinos, con su sha256, su
+`--version` y su `--resumen`, y CI la ejecuta sin pantalla. Lo que no hace todavía es sustituir a la
+ventana de Qt del producto Python (#40): el paquete que se distribuye hoy por Python sigue siendo ese,
+y este binario no se ha instalado ni abierto desde el artefacto en una máquina de nadie.
 
 ```sh
 cd rust
-cargo run --release -p campus-ui-desktop -- --resumen        # modo cerrado, las dos pantallas como texto
-cargo run --release -p campus-ui-desktop                     # la ventana, en modo cerrado (sin sesión)
 cargo run --release -p campus-ui-desktop -- --demostracion   # datos inventados, ninguna red
-cargo run --release -p campus-ui-desktop -- --motor PROGRAMA # el contrato de #40, con un motor aparte
-cargo test -p campus-ui-state -p campus-ui-desktop           # 109 pruebas, sin abrir ventana
+cargo run --release -p campus-ui-desktop -- --resumen        # la pantalla como texto, sin ventana
+cargo run --release -p campus-ui-desktop -- --version        # nombre y versión, sin ventana
+cargo test -p campus-ui-state -p campus-ui-desktop           # todas, sin abrir ventana
 ```
+
+`--resumen` y `--version` contestan por la salida estándar y salen con 0 sin llegar a crear la
+ventana: `--version` imprime `campus-usc-ui <versión del workspace>`, la que fija
+`Cargo.toml` para todos los crates.
 
 ## 1. Qué hay, en dos crates
 
 | Pieza | Dónde | Qué decide |
 | --- | --- | --- |
-| estados, textos, modos, configuración de la credencial, permisos, aprobación, teclado, contraste | `crates/campus-ui-state` | **todo** lo que se puede decidir sin pintar |
+| estados, textos, permisos, aprobación, teclado, contraste | `crates/campus-ui-state` | **todo** lo que se puede decidir sin pintar |
 | la ventana | `crates/campus-ui-desktop` | pintar, recoger teclas y ratón, hablar con el motor |
 | los estados sintéticos | `crates/campus-ui-desktop/fixtures/*.json` | seis documentos escritos a mano |
 | las capturas | `crates/campus-ui-desktop/tests/snapshots/*.png` | generadas por la propia ventana |
-| las sondas de medición | `evaluacion/` | lo que cuesta cada toolkit, medido |
+| el registro de la medición | `evaluacion/` | lo que costó cada toolkit y cómo se midió |
 
 Separarlo no es purismo: `campus-ui-state` no depende de `eframe`, así que sus 48 pruebas corren
 en cualquier sitio, sin GPU y sin pantalla, y si mañana se cambia de toolkit se reescribe la
 cáscara y no los estados. `campus-ui-desktop` no decide ni un texto.
+
+Las sondas de los cuatro toolkits (`evaluacion/egui`, `evaluacion/iced`, `evaluacion/slint` y
+`evaluacion/tauri`) no están en esta rama: se quedan en `rust/native-ui`, con sus revisiones y sus
+`Cargo.lock`. Aquí queda solo el registro de la medición —`evaluacion/README.md`, `medir.py` y
+`mediciones.json`— y el producto. Para repetir la medición se compilan las sondas en esa rama.
 
 ## 2. La decisión: egui/eframe, y por qué
 
@@ -80,74 +87,7 @@ Detalle que también hay que decir: la sonda de egui usa `glow` (OpenGL) y la de
 iguales, y la memoria con ventana lo nota: la mayor parte de esos ~110 MB es el driver gráfico del
 sistema, no el toolkit. Sin ventana, el proceso del producto ocupa 6,5 MB.
 
-## 3. Los tres modos, y por qué el de por defecto está cerrado
-
-La ventana no adivina qué puede hacer: lo dice. Un **modo** es la verdad del binario y se pinta en la
-cabecera, antes que ningún botón.
-
-| `Modo` | Cómo se pide | Qué hay detrás | Qué se ofrece |
-| --- | --- | --- | --- |
-| `cerrado` | **por defecto**, o `--modo cerrado` | nada: ni sesión, ni datos, ni red | nada que necesite una sesión; solo la configuración de la credencial y el tema |
-| `fixtures` | `--demostracion`, `--estado FICHERO` o `--modo fixtures` | el Campus sintético de este crate | las órdenes que el motor sintético contesta, con el aviso de demostración en la cabecera |
-| `motor` | `--motor PROGRAMA` o `--modo motor` | un programa aparte por el contrato de líneas JSON de #40 | lo que ese programa ofrezca, resuelto por él |
-
-Es la misma decisión que la del servidor MCP (`campus-cli::acceso`) y por la misma razón: **no hay
-caída a datos sintéticos**. Antes de esto, `campus-usc-ui` nacía en modo de demostración y enseñaba
-«Entrar en el Campus» con un motor de mentira detrás, avisando solo al final del texto. Ahora nace
-cerrada, y en cerrado **no hay ni un botón que pida una sesión**: ni entrar, ni reconectar, ni
-descargar el navegador. Lo que hay en pantalla es lo que se puede cumplir.
-
-En modo cerrado la ventana sigue teniendo algo que decir, y lo dice: que no hay motor de acceso, que
-las dos conexiones están como están y dónde va la credencial cuando la haya. Eso no necesita sesión y
-por eso es la única oferta. El motor del modo cerrado (`motor::SinMotor`) no inventa estados ni
-siquiera para `log_in`: contesta el documento cerrado y rechaza cualquier orden con un fallo que se
-lee.
-
-Los argumentos que se contradicen no se aceptan: `--modo cerrado --motor …` sale con código 2 y un
-mensaje, en vez de decidir por su cuenta cuál de los dos gana.
-
-### 3.1 La pantalla de configuración mínima
-
-`campus_ui_state::configuracion` decide los textos; la cáscara los pinta. Se abre con el botón
-«Configuración de la credencial» desde la pantalla del estado, se vuelve con «Volver al estado» o con
-Escape, y está en los tres modos porque no necesita sesión. Contesta cuatro cosas y una más:
-
-| Bloque | Qué dice |
-| --- | --- |
-| Tu credencial ahora mismo | lo que se sabe: sin motor, demostración, sin credencial, o dónde está (llavero, archivo privado, entorno, petición) |
-| Dónde se pega el token | **aquí no**: la ventana no tiene campo para una credencial. La pone el motor en el llavero (`mcp-usc` / `moodle-session`) o, sin llavero, en el archivo privado 0600 dentro de una carpeta 0700; `USC_MOODLE_SESSION` da una sesión suelta para una ejecución |
-| Qué se guarda y qué no | la sesión que emite la web oficial y sus metadatos; nunca la contraseña, ni el aviso del móvil, ni nada del navegador personal. Esta ventana no guarda nada en ningún sitio |
-| Cómo se borra | con `log_out` del motor, que quita las dos copias; esta ventana no borra nada y no finge un botón que no haría nada. Sin motor, los dos caminos a mano: la entrada del llavero o el archivo privado |
-| Sin red y sin telemetría | no manda nada a ninguna parte y no escribe un registro de lo que se hace en ella |
-
-Lo que **no** hay en esa pantalla, a propósito: ni un cuadro de texto, ni un botón de guardar, ni de
-borrar, ni un enlace que abra nada. Una prueba comprueba que el texto no lleva `wstoken`, `password`,
-`cookie`, `MoodleSession`, `Bearer` ni una ruta del sistema, en las ocho situaciones posibles de la
-credencial.
-
-En modo cerrado no se sabe qué hay guardado en el equipo, y por eso no se dice que haya nada: la
-ventana no lee el llavero ni el archivo privado, no tiene código para hacerlo. En demostración, la
-sesión del documento es inventada y la pantalla lo dice en vez de hacerla pasar por una de verdad.
-
-### 3.2 Lo que queda fuera del alcance, y por qué
-
-El alcance de esta fase es **acceso y configuración**. La ventana no es un cliente académico y no se
-va a convertir en uno por esta vía:
-
-- **no hay listados de cursos, ni notas, ni tareas, ni expediente**, y no hay de dónde sacarlos: los
-  dos crates de la interfaz no dependen de `campus-core`, `campus-auth`, `campus-mail`,
-  `campus-writes`, `campus-public` ni `reqwest`, y una prueba lo comprueba leyendo los manifiestos;
-- **ninguna acción académica se ofrece jamás**: una prueba recorre las tres pantallas reales y falla
-  si aparece una clave de esa familia (`list_courses`, `get_my_grades`, `list_pending_work`, …);
-- **el vocabulario de expediente no aparece en pantalla**, ni siquiera para decir que no existe: otra
-  prueba busca curso, nota, tarea, expediente y calificación en el texto de las tres pantallas;
-- la **demostración** —el diálogo de aprobación con una petición inventada— solo existe en modo
-  `fixtures`, y ese modo lleva su aviso en la cabecera: es lo único que se parece a un uso real y está
-  separado del modo con motor.
-
-Si una fase futura quiere enseñar el Campus, será otro crate y otra pantalla, no un añadido aquí.
-
-## 4. Los estados, que son los de #40
+## 3. Los estados, que son los de #40
 
 Los estados no se inventan aquí: son los del contrato de #40 (su `docs/ONBOARDING-ESCRITORIO.md`,
 que vive en la rama `desktop/local-onboarding` y todavía no está en esta) y sus palabras son las
@@ -177,7 +117,7 @@ Los fallos son el catálogo de #40 con las mismas frases, y la regla se prueba s
 `no_browser` propone descargar algo**. Un código nuevo no se inventa: se enseña con su código a la
 vista.
 
-## 5. La aprobación de escrituras: qué hace la ventana y qué no
+## 4. La aprobación de escrituras: qué hace la ventana y qué no
 
 La ventana **no escribe**. Enseña la petición que le llega y devuelve un sí o un no; la vista
 previa, el token y el consumo atómico son de `campus-writes` (fase 3). Lo que sí está aquí, y se
@@ -193,7 +133,7 @@ Lo que se envía por defecto es `SoloLectura`: no hay peticiones y cualquier dec
 que **con el binario de hoy es imposible provocar una escritura**. La demostración (`--demostracion`)
 enseña el diálogo con una petición inventada y lo dice en la propia ventana.
 
-## 6. Teclado, foco y accesibilidad
+## 5. Teclado, foco y accesibilidad
 
 Lo que se prueba con `egui_kittest`, sin abrir ventana, sobre el mismo `eframe::App` que se ejecuta:
 
@@ -210,14 +150,6 @@ Lo que se prueba con `egui_kittest`, sin abrir ventana, sobre el mismo `eframe::
 | la aprobación se enseña y se decide una vez | `la_aprobacion_ensena_la_peticion_y_se_decide_una_vez` |
 | sin llavero de escrituras no hay diálogo | `con_escrituras_de_solo_lectura_no_hay_dialogo_de_aprobacion` |
 | no se cuela un secreto ni una ruta en pantalla | `la_ventana_no_ensena_secretos_ni_rutas` |
-| el modo cerrado no ofrece nada que pida sesión | `el_modo_cerrado_no_ofrece_nada_que_necesite_una_sesion`, `en_modo_cerrado_el_teclado_no_encuentra_ninguna_orden_que_pedir` |
-| el modo cerrado dice que no hay motor y mantiene las dos conexiones | `el_modo_cerrado_dice_que_no_hay_motor_y_sigue_enseñando_las_dos_conexiones` |
-| la configuración cuenta dónde va el token y cómo se borra | `la_configuracion_desde_el_modo_cerrado_cuenta_donde_va_el_token_y_como_se_borra` |
-| se vuelve de la configuración sin cerrar la ventana | `volver_de_la_configuracion_deja_la_ventana_donde_estaba` |
-| con motor y sin sesión se dice que no hay credencial | `con_un_motor_y_sin_sesion_la_configuracion_dice_que_no_hay_credencial` |
-| la demostración se anuncia como demostración | `la_demostracion_se_anuncia_como_tal_en_la_cabecera` |
-| `--resumen` contesta sin GPU y lleva las dos pantallas | `el_resumen_contesta_sin_ventana_y_lleva_las_dos_pantallas` |
-| el árbol accesible de la configuración solo tiene volver y el tema | `la_pantalla_de_configuracion_solo_ofrece_volver_y_el_tema` |
 
 El foco es de egui y el orden es de la vista: se pintan los botones en el orden del contrato y egui
 los recorre con Tab en ese mismo orden, con el nombre de cada control en el árbol de AccessKit. Un
@@ -239,14 +171,11 @@ un color y baja del umbral, falla una prueba.
 - **Ni Wayland ni GNOME/KDE reales.** egui usa winit; Wayland está compilado y no ejecutado.
 - **El contraste es una fórmula, no una pantalla.** No dice nada de reflejos, brillo bajo ni
   daltonismo más allá de la razón de contraste.
-- **La ventana del producto no es la que se empaqueta todavía** (sigue siendo Qt, #40) y no hay
-  firma, notarización ni instalador.
-- **La pantalla de configuración y el modo cerrado no tienen captura todavía.** Están probados por el
-  árbol accesible y por `--resumen`, pero las instantáneas PNG son de antes y no se han regenerado:
-  hace falta una máquina con GPU (`UPDATE_SNAPSHOTS=1 cargo test -p campus-ui-desktop --features
-  capturas --test capturas`), y no se ejecuta en CI a propósito.
+- **La ventana ya se empaqueta, pero no se ha abierto desde el paquete.** Viaja en el artefacto
+  nativo con su instalador y su verificación sin pantalla, y no hay firma ni notarización. El
+  producto Python sigue distribuyendo la ventana de Qt (#40).
 
-## 7. Convenciones por plataforma: lo que se sigue y lo que no
+## 6. Convenciones por plataforma: lo que se sigue y lo que no
 
 | Idea | macOS (HIG) | Windows (Fluent) | Linux (GNOME/KDE) | Aquí |
 | --- | --- | --- | --- | --- |
@@ -265,12 +194,12 @@ del sistema exigiría la función `system_fonts`, que se dejó fuera para no cre
 tema del sistema** (para que «claro» sea claro aunque el escritorio esté en oscuro, que es lo que
 espera quien acaba de pulsar «Tema: claro»).
 
-## 8. Contrato con las otras líneas del piloto
+## 7. Contrato con las otras líneas del piloto
 
 La ventana consume **dos costuras estrechas** y no toca nada más. Ninguna de las dos existe todavía
 en las ramas hermanas; esto es lo que tienen que cumplir.
 
-### 8.1 Con `rust/local-auth`: el motor, por líneas JSON
+### 7.1 Con `rust/local-auth`: el motor, por líneas JSON
 
 Es el contrato de #40, sin cambios (su `docs/ONBOARDING-ESCRITORIO.md`): una orden JSON por línea por
 `stdin`, una respuesta `state` por orden, líneas `status` mientras corre, `error` con código.
@@ -316,7 +245,7 @@ Invariantes que la ventana no rompe y que el motor no puede romper sin cambiar e
    del de la otra;
 4. **la cáscara no decide estados ni textos**: llegan resueltos; un campo nuevo se ignora.
 
-### 8.2 Con `rust/safe-writes`: la petición de aprobación
+### 7.2 Con `rust/safe-writes`: la petición de aprobación
 
 Lo que la ventana necesita es mínimo y está en `campus_ui_desktop::Escrituras`:
 
@@ -334,7 +263,7 @@ manda.
 Hasta que esa implementación exista, la que se envía es `SoloLectura`, y con ella no hay peticiones
 ni aprobaciones posibles.
 
-## 9. Delta en los ficheros compartidos (para el integrador)
+## 8. Delta en los ficheros compartidos (para el integrador)
 
 Esta línea **solo** añade, no reescribe. Lo que toca de lo compartido, para que el integrador lo
 sepa antes de fusionar:
@@ -346,7 +275,7 @@ sepa antes de fusionar:
 | `rust/docs/CRATE-BOUNDARIES.md` | dos filas nuevas y el sentido de dependencia de la ventana |
 | `rust/docs/SECURITY.md` | la fila «no hay toolkit gráfico en el árbol» deja de ser cierta y se sustituye por lo que sí se garantiza |
 | `rust/docs/MIGRATION-PRIORITIES.md` | una nota en la fase 5: la decisión de toolkit ya está tomada y medida |
-| `.github/workflows/rust.yml` | el trabajo `interfaz` ejecuta las pruebas de la ventana y `--resumen` en los tres sistemas, en modo cerrado y en modo de demostración, y comprueba que un modo que se contradice no arranca |
+| `.github/workflows/rust.yml` | un trabajo `interfaz` que ejecuta las pruebas de la ventana y `--resumen` en los tres sistemas |
 
 Lo que **no** se toca: `crates/campus-core`, `campus-auth`, `campus-protocol`, `campus-ui` ni
 `campus-cli`; ni el paquete Python; ni `rust/parity-harness/`; ni `main`.
@@ -355,13 +284,11 @@ Lo que **no** se toca: `crates/campus-core`, `campus-auth`, `campus-protocol`, `
 cliente HTTP ni lo tendrá. Lo que sí entra con `eframe` es `winit`, `glow`/`glutin` y `accesskit`,
 que es exactamente el precio de tener ventana.
 
-## 10. Capturas
+## 9. Capturas
 
 Generadas desde la ventana real, con datos inventados, por
 `cargo test -p campus-ui-desktop --features capturas --test capturas` (necesita GPU; no corre en
-CI a propósito). Son del modo de demostración: **el modo cerrado y la pantalla de configuración aún
-no tienen instantánea**, y hasta que la tengan se miran con `--resumen` y con las pruebas del árbol
-accesible.
+CI a propósito):
 
 | Estado | Claro | Oscuro | Alto contraste |
 | --- | --- | --- | --- |
@@ -372,15 +299,16 @@ accesible.
 | sin navegador | — | — | [`sin_navegador_alto_contraste.png`](../crates/campus-ui-desktop/tests/snapshots/sin_navegador_alto_contraste.png) |
 | aprobación de una escritura | [`aprobacion_claro.png`](../crates/campus-ui-desktop/tests/snapshots/aprobacion_claro.png) | [`aprobacion_oscuro.png`](../crates/campus-ui-desktop/tests/snapshots/aprobacion_oscuro.png) | — |
 
-## 11. Lo que falta para que esto sustituya a la ventana de Qt
+## 10. Lo que falta para que esto sustituya a la ventana de Qt
 
 1. **Un lector de pantalla real** en los tres sistemas, y una revisión con alguien que use uno.
 2. **La implementación de `Escrituras`** desde `campus-writes`, con su modelo de confirmación
    probado; hoy es un diálogo sin nada detrás.
-3. **El motor de `local-auth`** de verdad, hablando el contrato de §8.1: hoy el único motor que hay
+3. **El motor de `local-auth`** de verdad, hablando el contrato de §7.1: hoy el único motor que hay
    es el sintético.
 4. **Ver la ventana en Windows y Linux**, y con Wayland.
-5. **La captura del modo cerrado y de la configuración**, que hoy solo están probadas por texto.
-6. **Firma, notarización y empaquetado**, que es un problema de distribución y no de código.
-7. **Decidir si merece la pena**: en memoria no se gana frente a Qt; se gana en arranque, tamaño,
-   accesibilidad medible y no arrastrar Python.
+5. **Firma y notarización**, que siguen sin existir; el empaquetado ya está en
+   [`DISTRIBUTION.md`](DISTRIBUTION.md).
+6. **Abrirla desde el artefacto en una máquina que no sea esta**, y decidir si sustituye a la de Qt
+   en el producto. En memoria no se gana frente a Qt; se gana en arranque, tamaño, accesibilidad
+   medible y no arrastrar Python.

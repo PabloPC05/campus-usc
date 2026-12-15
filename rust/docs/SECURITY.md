@@ -139,7 +139,7 @@ Ningún dato procede de una cuenta real y ninguno se ha copiado de una respuesta
 
 ## `#![forbid(unsafe_code)]`
 
-Los cinco crates lo llevan. Las dependencias no: `tokio`, `rmcp`, `serde` y `keyring` tienen su
+Los once crates lo llevan. Las dependencias no: `tokio`, `rmcp`, `serde` y `keyring` tienen su
 propio código `unsafe` auditado por sus autores, y el enlace con `libdbus-1` y con el Keychain va por
 ahí. Este piloto no añade ninguno: los permisos de Windows se cierran lanzando `icacls` con
 `std::process::Command`, no con llamadas al sistema.

@@ -1,14 +1,15 @@
-//! `campus-dist`: empaquetado reproducible de los binarios nativos del Campus USC —el servidor MCP y
-//! la CLI de fuentes públicas— y verificación del contrato que ya cumplen las pruebas del piloto.
+//! `campus-dist`: empaquetado reproducible de los binarios del Campus USC y verificación del
+//! contrato que ya cumplen las pruebas del piloto.
 //!
 //! Órdenes:
 //!
 //! ```text
 //! campus-dist destinos [--json]
-//! campus-dist empaquetar --binario RUTA --destino ID [--salida DIR] [--version V] [--epoch S]
+//! campus-dist empaquetar --mcp RUTA --ui RUTA --destino ID [--salida DIR] [--version V] [--epoch S]
 //!                        [--firma ESTADO] [--notarizacion ESTADO] [--rustc TEXTO] [--json]
-//! campus-dist verificar [--directorio DIR] [--fixtures RUTA] [--limite SEGUNDOS] [--json]
-//! campus-dist enchufe --destino ID [--binario RUTA]
+//! campus-dist verificar [--directorio DIR] [--fixtures RUTA] [--inventario RUTA]
+//!                       [--limite SEGUNDOS] [--json]
+//! campus-dist enchufe --destino ID [--version V]
 //! ```
 //!
 //! No publica nada, no firma nada y no toca la configuración de nadie: escribe archivos donde se le
@@ -18,15 +19,19 @@
 
 mod archivo;
 mod binario;
+mod cliente;
 mod crc32;
 mod destinos;
 mod empaquetar;
 mod fechas;
 mod hash;
+mod inventario;
 mod manifiesto;
 mod plantillas;
+mod proceso;
 mod stdio;
 mod tar;
+mod unzip;
 mod verificar;
 mod zip;
 
@@ -39,31 +44,37 @@ use serde_json::{Value, json};
 use crate::destinos::{DESTINOS, Destino};
 
 const AYUDA: &str = "\
-campus-dist — empaquetado reproducible y verificación del paquete nativo del Campus USC
+campus-dist — empaquetado reproducible y verificación de los binarios del Campus USC
 
 Uso:
   campus-dist destinos [--json]                 los seis destinos, su triple y su runner
-  campus-dist empaquetar --binario RUTA --binario RUTA --destino ID [opciones]
-                                                escribe el archivo, su sha256 y su manifiesto
-      --binario RUTA        uno de los binarios del paquete; se repite una vez por binario
+  campus-dist empaquetar --mcp RUTA --ui RUTA --destino ID [opciones]
+                                                escribe el archivo, su sha256, el paquete .mcpb y
+                                                su manifiesto
+      --mcp RUTA            el binario del MCP y su CLI (rol mcp-cli)
+      --binario RUTA        alias de --mcp, por compatibilidad con la primera versión
+      --ui RUTA             el binario de la ventana (rol ui); obligatorio: el artefacto lleva los dos
       --salida DIR          dónde dejarlos (por defecto ./dist)
-      --version V           versión; si falta, se le pregunta a los binarios
+      --version V           versión; si falta, se le pregunta al binario del MCP
       --epoch SEGUNDOS      fecha de las cabeceras (por defecto SOURCE_DATE_EPOCH, o 1980-01-01)
       --firma ESTADO        sin_firmar | ad_hoc | desarrollador_id | notarizado
       --notarizacion EST    no | si
       --rustc TEXTO         la versión de rustc que compiló los binarios
-  campus-dist verificar [--directorio DIR] [--fixtures RUTA] [--limite SEGUNDOS] [--json]
-                                                comprueba un artefacto desplegado: manifiesto,
-                                                hashes, permisos y contrato stdio
-  campus-dist enchufe --destino ID [--binario RUTA]
-                                                cómo se enchufa el servidor en los paquetes de
-                                                escritorio (#38 ChatGPT, #41 Claude)
+  campus-dist verificar [--directorio DIR] [--fixtures RUTA] [--inventario RUTA] [--limite SEGUNDOS]
+                        [--json]                comprueba un artefacto desplegado: manifiesto,
+                                                componentes, documentos de cliente, el paquete
+                                                .mcpb, herramientas y contrato stdio
+      --inventario RUTA     el inventario del oráculo; por defecto se busca en
+                            fixtures/golden/ junto a quien llama y junto al
+                            ejecutable (igual que los dorados de --fixtures)
+  campus-dist enchufe --destino ID [--version V]
+                                                qué documentos de cliente se generan, dónde van y
+                                                qué sigue siendo de #38 y de #41
 
-El paquete lleva dos binarios del workspace y con su nombre real: campus-mcp-rs (el servidor MCP por
-stdio) y campus-fuentes (la CLI de fuentes públicas). campus-usc-ui, la ventana, no viaja todavía y
-`empaquetar` lo dice con su motivo si se le pasa.
+El artefacto lleva dentro los documentos de cliente (cliente/mcp.json, cliente/plugin.json,
+cliente/manifest.json y su LEEME) y, al lado, el paquete .mcpb con el binario del MCP dentro.
 
-Nada de esto hace red, firma, publica ni escribe configuración de ningún cliente.";
+Nada de esto hace red, firma, publica, instala un cliente ni escribe configuración de ninguno.";
 
 fn main() -> ExitCode {
     let argumentos: Vec<String> = std::env::args().skip(1).collect();
@@ -142,24 +153,29 @@ fn orden_destinos(argumentos: &[String]) {
 
 fn orden_empaquetar(argumentos: &[String]) -> Result<(), (u8, String)> {
     let destino = destino_pedido(argumentos)?;
-    let binarios: Vec<PathBuf> = opciones(argumentos, "--binario")
-        .into_iter()
+    // `--binario` sigue valiendo por `--mcp`: es el nombre que tenía la única entrada de la primera
+    // versión y hay flujos que lo usan. El artefacto lleva los dos binarios igualmente.
+    let mcp = opcion(argumentos, "--mcp")
+        .or_else(|| opcion(argumentos, "--binario"))
         .map(PathBuf::from)
-        .collect();
-    if binarios.is_empty() {
-        let esperados: Vec<&str> = destinos::BINARIOS
-            .iter()
-            .map(|binario| binario.nombre)
-            .collect();
-        return Err((
+        .ok_or_else(|| {
+            (
+                64,
+                "falta --mcp RUTA: el binario del MCP y su CLI que se empaqueta (--binario es su \
+                 alias)"
+                    .to_owned(),
+            )
+        })?;
+    let ui = opcion(argumentos, "--ui")
+        .map(PathBuf::from)
+        .ok_or_else(|| {
+            (
             64,
-            format!(
-                "falta --binario RUTA: el paquete lleva {} y se pasa una vez por binario ({})",
-                destinos::BINARIOS.len(),
-                esperados.join(", ")
-            ),
-        ));
-    }
+            "falta --ui RUTA: el binario de la ventana de acceso y configuración. El artefacto \
+             lleva los dos componentes (--mcp y --ui) y no se empaqueta con uno solo"
+                .to_owned(),
+        )
+        })?;
     let salida =
         opcion(argumentos, "--salida").map_or_else(|| PathBuf::from("dist"), PathBuf::from);
     let epoch = match opcion(argumentos, "--epoch") {
@@ -169,7 +185,8 @@ fn orden_empaquetar(argumentos: &[String]) -> Result<(), (u8, String)> {
         None => epoch_por_defecto(),
     };
     let peticion = empaquetar::Peticion {
-        binarios,
+        mcp,
+        ui,
         destino,
         salida,
         version: opcion(argumentos, "--version"),
@@ -190,8 +207,16 @@ fn orden_empaquetar(argumentos: &[String]) -> Result<(), (u8, String)> {
 fn orden_verificar(argumentos: &[String]) -> Result<(), (u8, String)> {
     let directorio =
         opcion(argumentos, "--directorio").map_or_else(|| PathBuf::from("."), PathBuf::from);
-    let fixtures = opcion(argumentos, "--fixtures")
-        .map_or_else(verificar::fixtures_por_defecto, PathBuf::from);
+    // Los dorados y el inventario se buscan al lado de quien llama y al lado del ejecutable; si no
+    // están en ninguno de esos sitios, se dice en cuáles se buscó en vez de fallar al leerlos.
+    let fixtures = match opcion(argumentos, "--fixtures") {
+        Some(texto) => PathBuf::from(texto),
+        None => verificar::fixtures_por_defecto().map_err(|error| (1, error))?,
+    };
+    let inventario = match opcion(argumentos, "--inventario") {
+        Some(texto) => PathBuf::from(texto),
+        None => verificar::inventario_por_defecto().map_err(|error| (1, error))?,
+    };
     let limite = match opcion(argumentos, "--limite") {
         Some(texto) => texto
             .parse::<u64>()
@@ -201,6 +226,7 @@ fn orden_verificar(argumentos: &[String]) -> Result<(), (u8, String)> {
     let opciones = verificar::Opciones {
         directorio,
         fixtures,
+        inventario,
         limite: Duration::from_secs(limite),
     };
     let informe = verificar::ejecutar(&opciones).map_err(|error| (1, error))?;
@@ -218,43 +244,59 @@ fn orden_verificar(argumentos: &[String]) -> Result<(), (u8, String)> {
 
 fn orden_enchufe(argumentos: &[String]) -> Result<(), (u8, String)> {
     let destino = destino_pedido(argumentos)?;
-    let servidor = *destinos::BINARIOS
-        .iter()
-        .find(|binario| binario.papel == destinos::Papel::Servidor)
-        .ok_or_else(|| (1, "la tabla del paquete no tiene servidor MCP".to_owned()))?;
-    let ejecutable = destino.ejecutable(servidor);
-    let binario = opcion(argumentos, "--binario")
-        .unwrap_or_else(|| format!("${{PLUGIN_ROOT}}/bin/{ejecutable}"));
+    // La versión solo cambia los nombres: sin ella se imprime la forma con su hueco escrito, que es
+    // más honesto que inventarse un número.
+    let version = opcion(argumentos, "--version").unwrap_or_else(|| "<versión>".to_owned());
+    let archivo = destino.archivo(&version);
+    let mcpb = cliente::nombre_mcpb(destino, &version);
+    let entrada_del_paquete = cliente::entrada_mcpb(destino);
+    let comando_en_el_plugin =
+        cliente::comando_del_plugin(&destino.ruta_componente(destinos::NOMBRE_MCP));
+    let comando_en_el_paquete = cliente::comando_en_el_paquete(&entrada_del_paquete);
     let documento = json!({
         "destino": destino.id,
         "triple": destino.triple,
-        "binario": ejecutable,
-        "donde_estan_los_paquetes": "los empaquetadores de escritorio (#38 ChatGPT, #41 Claude) no están en este repositorio: esto describe la costura para cuando lleguen, no una orden que se pueda ejecutar desde aquí",
-        "claude_desktop": {
-            "paquete": "#41 (packaging/claude/build.py, fuera de este repositorio)",
-            "costura": format!(
-                "python3 packaging/claude/build.py build --target {} --runtime native --executable {binario}",
-                destino.id
+        "plataforma": destino.plataforma,
+        "maquina": destino.maquina,
+        "etiqueta": destino.etiqueta,
+        "binario": destino.ejecutable(),
+        "artefacto": archivo,
+        "dentro_del_artefacto": {
+            "cliente/mcp.json": format!(
+                "un servidor «{}» por stdio: «{comando_en_el_plugin}» con «{}» de cwd, sin intérprete",
+                cliente::NOMBRE_CLIENTE,
+                cliente::VARIABLE_PLUGIN
             ),
-            "manifiesto": {"server": {"type": "binary", "entry_point": format!("server/bin/{ejecutable}")}},
-            "documentado_por_el_fabricante": destino.cliente_documentado,
-            "comprobado_aqui": "el binario habla MCP por stdio, negocia 2025-06-18 y sale con 0 al cerrarle la entrada; que Claude Desktop cargue el paquete no se ha probado en esta máquina",
+            "cliente/plugin.json": format!(
+                "la ficha del plugin: name «{}», la versión del artefacto y capacidades solo «Read»",
+                cliente::NOMBRE_CLIENTE
+            ),
+            "cliente/manifest.json": format!(
+                "el manifiesto del .mcpb: revisión {}, server.type binary, entry_point «{entrada_del_paquete}» y mcp_config.command «{comando_en_el_paquete}»",
+                cliente::MANIFEST_VERSION
+            ),
+            "cliente/LEEME-cliente.md": "qué es cada documento, qué no trae el paquete y qué no se ha probado",
         },
-        "chatgpt_desktop": {
-            "paquete": "#38 (packaging/chatgpt, fuera de este repositorio)",
-            "costura": "la entrada de mcp.json cambia de `python3 runtime/arranque.py` al binario nativo de al lado",
-            "mcp": {"servers": {"campus-usc": {"command": binario.clone(), "args": []}}},
-            "instalacion": "el catálogo personal (marketplace.json) sigue haciendo falta: no hay instalación de una carpeta suelta ni de un ZIP",
-            "documentado_por_el_fabricante": destino.cliente_documentado,
-            "comprobado_aqui": "el mismo stdio; ninguna suposición sobre Python",
+        "al_lado_del_artefacto": {
+            "mcpb": mcpb,
+            "suma": format!("{mcpb}.sha256"),
+            "entradas": [cliente::MANIFEST_EN_EL_PAQUETE, entrada_del_paquete],
+            "que_es": "un ZIP sin comprimir con el manifiesto en la raíz y el binario del MCP dentro, con los mismos bytes que el componente",
         },
-        "la_cli_no_se_enchufa": format!(
-            "{} no habla MCP y no se declara en ningún cliente: se ejecuta a mano",
-            destino.ejecutable(destinos::BINARIOS[1])
-        ),
+        "sigue_siendo_de_38": [
+            "el catálogo personal (marketplace.json): ChatGPT Desktop no instala una carpeta suelta, un ZIP ni un .mcpb",
+            "las skills y el onboarding del paquete de ChatGPT",
+            "publicar el paquete de cliente",
+        ],
+        "sigue_siendo_de_41": [
+            "empaquetar el .mcpb con su icono: aquí no hay icono y el manifiesto no declara ninguno",
+            "pasar el .mcpb por el validador oficial de mcpb: validador_oficial queda en no_ejecutado",
+        ],
+        "no_instala_ningun_cliente": true,
+        "no_escribe_configuracion": true,
         "no_comprobado": [
             "que un cliente real instale y cargue el paquete",
-            "la firma y la notarización (no hay certificado)",
+            "la firma y la notarización: el artefacto y el .mcpb van sin firmar",
             "los clientes en preview de Linux y en Windows ARM64",
         ],
     });
@@ -290,26 +332,6 @@ fn opcion(argumentos: &[String], nombre: &str) -> Option<String> {
         }
     }
     None
-}
-
-/// Todos los valores de `--clave valor` o `--clave=valor`, en el orden en que aparecen.
-///
-/// `--binario` se repite una vez por binario del paquete, así que hay que leerlos todos y no el
-/// primero: quedarse con el primero empaquetaría un paquete incompleto sin decirlo.
-fn opciones(argumentos: &[String], nombre: &str) -> Vec<String> {
-    let prefijo = format!("{nombre}=");
-    let mut valores = Vec::new();
-    let mut iter = argumentos.iter();
-    while let Some(actual) = iter.next() {
-        if actual == nombre {
-            if let Some(valor) = iter.next() {
-                valores.push(valor.clone());
-            }
-        } else if let Some(valor) = actual.strip_prefix(&prefijo) {
-            valores.push(valor.to_owned());
-        }
-    }
-    valores
 }
 
 /// Si `--clave` está presente.
@@ -373,29 +395,6 @@ mod tests {
         );
     }
 
-    /// El paquete lleva dos binarios: leer solo el primero empaquetaría la mitad y no lo diría.
-    #[test]
-    fn los_binarios_se_leen_todos() {
-        let argumentos: Vec<String> = [
-            "--binario",
-            "/x/campus-mcp-rs",
-            "--destino",
-            "macos-arm64",
-            "--binario=/x/campus-fuentes",
-        ]
-        .iter()
-        .map(|texto| (*texto).to_owned())
-        .collect();
-        assert_eq!(
-            opciones(&argumentos, "--binario"),
-            [
-                "/x/campus-mcp-rs".to_owned(),
-                "/x/campus-fuentes".to_owned()
-            ]
-        );
-        assert_eq!(opciones(&argumentos, "--firma"), Vec::<String>::new());
-    }
-
     #[test]
     fn un_destino_desconocido_se_rechaza_con_la_lista() {
         let argumentos: Vec<String> = ["--destino", "macos-universal"]
@@ -417,13 +416,58 @@ mod tests {
         for orden in ["destinos", "empaquetar", "verificar", "enchufe"] {
             assert!(AYUDA.contains(orden), "la ayuda no menciona {orden}");
         }
-        // La lista de binarios, con los nombres reales y con lo que se queda fuera.
-        for nombre in ["campus-mcp-rs", "campus-fuentes", "campus-usc-ui"] {
-            assert!(AYUDA.contains(nombre), "la ayuda no menciona {nombre}");
-        }
         assert!(
-            AYUDA.contains("no viaja"),
-            "la ayuda tiene que decir que la ventana no viaja"
+            AYUDA.contains("--inventario"),
+            "la ayuda tiene que decir contra qué inventario se comprueba"
         );
+    }
+
+    #[test]
+    fn la_ayuda_declara_los_dos_componentes_y_el_alias() {
+        assert!(AYUDA.contains("--mcp RUTA"), "la ayuda no menciona --mcp");
+        assert!(AYUDA.contains("--ui RUTA"), "la ayuda no menciona --ui");
+        assert!(
+            AYUDA.contains("alias de --mcp"),
+            "la ayuda tiene que decir que --binario es un alias"
+        );
+        assert!(AYUDA.contains("mcp-cli"));
+        assert!(AYUDA.contains("rol ui"));
+    }
+
+    #[test]
+    fn sin_ui_es_un_error_de_uso() {
+        let argumentos: Vec<String> = [
+            "--mcp",
+            "/no/existe/campus-usc-mcp",
+            "--destino",
+            "macos-arm64",
+        ]
+        .iter()
+        .map(|texto| (*texto).to_owned())
+        .collect();
+        match orden_empaquetar(&argumentos) {
+            Err((64, mensaje)) => assert!(mensaje.contains("--ui"), "{mensaje}"),
+            otro => panic!("se esperaba un error de uso: {otro:?}"),
+        }
+    }
+
+    #[test]
+    fn sin_mcp_se_dice_que_es_lo_que_falta() {
+        let argumentos: Vec<String> = [
+            "--ui",
+            "/no/existe/campus-usc-ui",
+            "--destino",
+            "macos-arm64",
+        ]
+        .iter()
+        .map(|texto| (*texto).to_owned())
+        .collect();
+        match orden_empaquetar(&argumentos) {
+            Err((64, mensaje)) => {
+                assert!(mensaje.contains("--mcp"), "{mensaje}");
+                assert!(mensaje.contains("--binario"), "y su alias: {mensaje}");
+            }
+            otro => panic!("se esperaba un error de uso: {otro:?}"),
+        }
     }
 }
