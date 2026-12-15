@@ -64,7 +64,7 @@ if ($Desinstalar) {
 
 $sumas = Join-Path $Aqui 'SHA256SUMS'
 if (-not (Test-Path -LiteralPath $sumas)) {
-    Write-Error "falta $sumas: este paquete no está completo"
+    Write-Error "falta ${sumas}: este paquete no está completo"
     exit 1
 }
 $declarado = $null

@@ -209,6 +209,15 @@ fn empaqueta_verifica_y_desinstala_sin_dejar_rastro() {
     if cfg!(unix) {
         let raiz = trabajo.join("instalado");
         let instalador = carpeta.join("instalar.sh");
+        // El intérprete del sistema lo analiza antes de ejecutarlo: un `.sh` con un error de sintaxis
+        // no llega a la persona que descarga el artefacto. (El `.ps1` no tiene comprobador aquí; lo
+        // analiza el trabajo de Windows en CI.)
+        let sintaxis = correr("sh", &["-n", &instalador.to_string_lossy()], &[]);
+        assert!(
+            sintaxis.estado,
+            "el instalador no analiza: {}",
+            sintaxis.stderr
+        );
         let con_raiz = raiz.to_string_lossy().into_owned();
         let instalado = correr(
             "sh",

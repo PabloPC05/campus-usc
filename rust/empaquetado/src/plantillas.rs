@@ -221,6 +221,41 @@ mod tests {
         }
     }
 
+    // PowerShell lee `$loquesea:` como una variable con unidad (`$env:PATH`) y el script entero deja
+    // de analizarse: pasó en el primer CI de Windows con `$sumas:`. Aquí se vigila sin Windows.
+    #[test]
+    fn el_instalador_de_windows_no_tiene_variables_con_dos_puntos() {
+        let texto = instalador(&para_windows());
+        let mut sospechosas = Vec::new();
+        let bytes = texto.as_bytes();
+        for (indice, byte) in bytes.iter().enumerate() {
+            if *byte != b':' || indice == 0 {
+                continue;
+            }
+            let mut inicio = indice;
+            while inicio > 0
+                && (bytes[inicio - 1].is_ascii_alphanumeric() || bytes[inicio - 1] == b'_')
+            {
+                inicio -= 1;
+            }
+            if inicio == 0 || bytes[inicio - 1] != b'$' || inicio < 2 {
+                continue;
+            }
+            let nombre = &texto[inicio..indice];
+            if nombre != "env" {
+                sospechosas.push(format!(
+                    "${}:{}",
+                    nombre,
+                    &texto[indice..(indice + 12).min(texto.len())]
+                ));
+            }
+        }
+        assert!(
+            sospechosas.is_empty(),
+            "variables con dos puntos: {sospechosas:?}"
+        );
+    }
+
     #[test]
     fn el_instalador_sale_segun_el_formato_del_destino() {
         assert!(instalador(&para_windows()).contains("campus-usc-mcp.exe"));
