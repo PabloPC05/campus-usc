@@ -1,0 +1,23 @@
+{
+  "name": "list_my_groups",
+  "description": "Lista los grupos de la cuenta autenticada dentro de una materia.",
+  "inputSchema": {
+    "properties": {
+      "course_id": {
+        "title": "Course Id",
+        "type": "integer"
+      }
+    },
+    "required": [
+      "course_id"
+    ],
+    "title": "list_my_groupsArguments",
+    "type": "object"
+  },
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": true
+  }
+}

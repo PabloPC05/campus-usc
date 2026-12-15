@@ -25,6 +25,29 @@ IMPLEMENTADAS = {
     "get_my_grades": ("campus-auth::servicio", "P0"),
 }
 
+# Lecturas P1 ya portadas y despachadas por el registro, con pruebas diferenciales contra el
+# oráculo. El binario del piloto no las anuncia porque su transporte sintético no las puede
+# servir; un servidor con transporte HTTP real sí, con una línea (ver docs/HTTP-TRANSPORT.md).
+IMPLEMENTADAS_P1 = {
+    "auth_status": "campus-auth::lecturas",
+    "call_student_read": "campus-auth::lecturas",
+    "get_my_completion": "campus-auth::lecturas",
+    "get_my_preferences": "campus-auth::lecturas",
+    "get_my_profile": "campus-auth::lecturas",
+    "get_private_files_info": "campus-auth::lecturas",
+    "get_quiz_attempt_review": "campus-auth::lecturas",
+    "get_quiz_best_grade": "campus-auth::lecturas",
+    "list_assignments": "campus-auth::lecturas",
+    "list_conversations": "campus-auth::lecturas",
+    "list_course_participants": "campus-auth::lecturas",
+    "list_discussion_posts": "campus-auth::lecturas",
+    "list_my_badges": "campus-auth::lecturas",
+    "list_my_groups": "campus-auth::lecturas",
+    "list_notifications": "campus-auth::lecturas",
+    "list_quiz_attempts": "campus-auth::lecturas",
+    "list_quizzes": "campus-auth::lecturas",
+}
+
 # Lecturas que caben en el mismo transporte que el piloto ya tiene: REST de Moodle, sin
 # ficheros locales y sin escribir nada. Son las siguientes que se migran.
 LECTURAS_P1 = {
@@ -152,6 +175,8 @@ def clasificar(nombre: str) -> tuple[str, str]:
     if nombre in IMPLEMENTADAS:
         crate, prioridad = IMPLEMENTADAS[nombre]
         return crate, prioridad
+    if nombre in IMPLEMENTADAS_P1:
+        return f"{IMPLEMENTADAS_P1[nombre]} (implementada)", "P1"
     if nombre in LECTURAS_P1:
         return "campus-auth::servicio", "P1"
     if nombre in ESCRITURAS_P2:
@@ -200,8 +225,10 @@ def main() -> int:
         "el servidor Python de este mismo repositorio. No se copia a mano: si el oráculo añade",
         "una herramienta, este script falla y obliga a decidir su destino.",
         "",
-        f"Total: **{len(filas)}** herramientas. Implementadas en el piloto: **"
-        f"{len(por_prioridad['P0'])}**.",
+        f"Total: **{len(filas)}** herramientas. Implementadas y despachadas: **"
+        f"{len(por_prioridad['P0']) + len(IMPLEMENTADAS_P1)}** "
+        f"({len(por_prioridad['P0'])} del piloto y {len(IMPLEMENTADAS_P1)} lecturas P1 de la "
+        f"fase 2).",
         "",
         "| Prioridad | Cuántas | Qué significa |",
         "| --- | --- | --- |",
@@ -214,8 +241,17 @@ def main() -> int:
     lineas.extend(
         [
             "",
-            "Un cliente que hable con el servidor Rust **solo ve cuatro herramientas**. Las demás",
-            "están aquí para que la migración total tenga un plan contable, no para prometerlas.",
+            "Dos superficies, a propósito:",
+            "",
+            "- El **binario del piloto** anuncia cuatro herramientas, porque su transporte es",
+            "  sintético y solo conoce seis funciones webservice. Anunciar más sería prometer lo que",
+            "  ese transporte no puede servir.",
+            "- El **registro** (`campus-protocol::registro`) despacha las 21 implementadas. Un",
+            "  servidor con el transporte HTTP de la fase 2 las anuncia todas con una línea; ver",
+            "  `docs/HTTP-TRANSPORT.md`.",
+            "",
+            "Las 13 lecturas P1 restantes siguen aquí para que la migración total tenga un plan",
+            "contable, no para prometerlas: no tienen código todavía.",
             "",
         ]
     )

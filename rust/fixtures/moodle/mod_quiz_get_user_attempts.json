@@ -1,0 +1,17 @@
+{
+  "attempts": [
+    {
+      "id": 8,
+      "quiz": 4,
+      "userid": 4242,
+      "attempt": 1,
+      "state": "finished",
+      "timestart": 1765000000,
+      "timefinish": 1765000900,
+      "timemodified": 1765000900,
+      "timecheckstate": 0,
+      "sumgrades": 7.5
+    }
+  ],
+  "warnings": []
+}

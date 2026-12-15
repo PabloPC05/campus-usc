@@ -7,19 +7,23 @@
 //!
 //! Módulos:
 //!
+//! - [`capacidades`] — la lista blanca de `call_student_read` y sus límites de argumentos.
 //! - [`decimal`] — los números como los escribe una persona (`7,5`) y las claves de nombre.
 //! - [`grades`] — la media ponderada de `simulate_grade`, con aritmética exacta.
 //! - [`html`] — `html_to_text`, el mismo texto plano que saca el oráculo con BeautifulSoup.
 //! - [`madrid`] — la hora de Madrid en ISO 8601, sin tzdb y con ventana declarada.
 //! - [`domain`] — `normalise_course` y `normalise_event`.
 //! - [`sanitise`] — `sanitise_result`: recorte, límites y redacción de secretos.
+//! - [`lecturas`] — el saneado acotado de las lecturas P1 (`_sanitise_remote`, `_warnings`).
 
 #![forbid(unsafe_code)]
 
+pub mod capacidades;
 pub mod decimal;
 pub mod domain;
 pub mod grades;
 pub mod html;
+pub mod lecturas;
 pub mod madrid;
 pub mod sanitise;
 pub mod valores;

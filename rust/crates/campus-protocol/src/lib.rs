@@ -11,6 +11,12 @@
 
 pub mod despacho;
 pub mod herramientas;
+pub mod p1;
+pub mod registro;
 
 pub use despacho::{ErrorInvocacion, Pedido, Respuesta, invocar};
-pub use herramientas::{HERRAMIENTAS_IMPLEMENTADAS, herramienta, herramientas};
+pub use herramientas::{
+    HERRAMIENTAS_ANUNCIADAS, HERRAMIENTAS_IMPLEMENTADAS, herramienta, herramientas,
+    herramientas_implementadas,
+};
+pub use registro::{Contexto, ErrorRegistro, Herramienta, Registro};

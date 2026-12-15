@@ -1,0 +1,10 @@
+{
+  "questions": [
+    {
+      "slot": 1,
+      "html": "<p>Enunciado</p>",
+      "status": "Correcto"
+    }
+  ],
+  "warnings": []
+}

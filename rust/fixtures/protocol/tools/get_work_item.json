@@ -1,0 +1,23 @@
+{
+  "name": "get_work_item",
+  "description": "Obtiene el detalle visible de un evento/tarea por su identificador Moodle.",
+  "inputSchema": {
+    "properties": {
+      "event_id": {
+        "title": "Event Id",
+        "type": "integer"
+      }
+    },
+    "required": [
+      "event_id"
+    ],
+    "title": "get_work_itemArguments",
+    "type": "object"
+  },
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": true
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "name": "list_discussion_posts",
+  "description": "Bloqueada: Moodle puede marcar posts; usa el flujo inspect confirmado.",
+  "inputSchema": {
+    "properties": {
+      "discussion_id": {
+        "title": "Discussion Id",
+        "type": "integer"
+      },
+      "offset": {
+        "default": 0,
+        "title": "Offset",
+        "type": "integer"
+      },
+      "limit": {
+        "default": 50,
+        "title": "Limit",
+        "type": "integer"
+      }
+    },
+    "required": [
+      "discussion_id"
+    ],
+    "title": "list_discussion_postsArguments",
+    "type": "object"
+  },
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": true
+  }
+}
