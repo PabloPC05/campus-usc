@@ -61,7 +61,11 @@ Y tres cosas que costaron una revisión independiente y ahora **sí** coinciden 
 
 Las fixtures son las de `#39` (`docs/correo/fixtures/correo_sintetico.json`), copiadas a
 `rust/fixtures/correo/correo_sintetico.json` con su procedencia en `PROCEDENCIA.json`. Una prueba
-falla si la copia se separa del original cuando las dos ramas conviven en el árbol.
+falla si la copia se separa del original cuando las dos ramas conviven en el árbol. El SHA-1 de
+`PROCEDENCIA.json` se comprueba sobre el contenido con LF, porque git en Windows convierte los
+finales de línea al sacar los ficheros y el hash de los mismos datos no debería depender de la
+configuración del clon; la prueba pasa el mismo caso por las dos formas para que la de Windows no
+quede sin cubrir en una máquina que no lo es.
 
 ```bash
 python3 rust/tools/correo-paridad/make_golden.py   # regenera el dorado desde la rama de #39

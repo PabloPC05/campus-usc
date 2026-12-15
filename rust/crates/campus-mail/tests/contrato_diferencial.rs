@@ -34,6 +34,21 @@ fn leer_json(nombre: &str) -> Value {
         .unwrap_or_else(|fallo| panic!("{} no es JSON válido: {fallo}", ruta.display()))
 }
 
+/// Pasa CRLF a LF. Las fixtures son texto y el CRLF solo aparece por cómo se hizo el checkout.
+fn a_lf(bytes: &[u8]) -> Vec<u8> {
+    let mut salida = Vec::with_capacity(bytes.len());
+    let mut resto = bytes;
+    while let Some((primero, siguientes)) = resto.split_first() {
+        if *primero == b'\r' && siguientes.first() == Some(&b'\n') {
+            resto = siguientes;
+            continue;
+        }
+        salida.push(*primero);
+        resto = siguientes;
+    }
+    salida
+}
+
 /// Materializa una orden de repetir del dorado.
 ///
 /// El dorado guarda una cadena larguísima como `{"__repetir__": {...}}` en vez de con cuatro
@@ -196,12 +211,21 @@ fn la_procedencia_de_las_fixtures_se_puede_comprobar_sin_la_rama() {
     let esperado = procedencia["sha1_de_las_copias"]["docs/correo/fixtures/correo_sintetico.json"]
         .as_str()
         .expect("la procedencia declara el sha1 de las fixtures");
-    let copia = std::fs::read(fixtures().join("correo_sintetico.json")).expect("la copia se lee");
-    assert_eq!(
-        campus_mail::huella::sha1_hex(&copia),
-        esperado,
-        "la copia de las fixtures no es la que se registró: regenera con make_golden.py"
-    );
+    let copia =
+        std::fs::read_to_string(fixtures().join("correo_sintetico.json")).expect("la copia se lee");
+    // La procedencia se comprueba sobre el contenido con LF, no sobre los bytes del checkout: git en
+    // Windows (`core.autocrlf`) convierte los finales de línea al sacar los ficheros, y entonces el
+    // hash de los mismos datos cambiaría según cómo esté configurado el clon. Se prueba con las dos
+    // formas para no dejar el caso de Windows sin cubrir en una máquina que no lo es.
+    let con_crlf = copia.replace('\n', "\r\n");
+    for (finales, bytes) in [("LF", copia.as_bytes()), ("CRLF", con_crlf.as_bytes())] {
+        assert_eq!(
+            campus_mail::huella::sha1_hex(&a_lf(bytes)),
+            esperado,
+            "la copia de las fixtures no es la que se registró (checkout con {finales}): \
+             regenera con make_golden.py"
+        );
+    }
     assert_eq!(procedencia["commit"].as_str().map(str::len), Some(40));
 }
 
