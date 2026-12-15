@@ -79,25 +79,37 @@ Lo que cada sistema arrastra, leído del `Cargo.lock` de esta rama:
 | Linux | `linux-keyutils` | `0.2.6` | el llavero del núcleo, que aquí hace de caché de la entrada persistente |
 
 `dbus-secret-service` enlaza `libdbus-1` por FFI y lo resuelve con `pkg-config` en tiempo de
-compilación, así que la CI instala `libdbus-1-dev` y `pkg-config` en el trabajo de Linux antes de
-Clippy. No es infraestructura del piloto: es la biblioteca de desarrollo del sistema con la que el
-llavero de Linux enlaza, y su equivalente ya está en macOS y Windows, donde no hay nada que
-instalar.
+compilación, así que **todos** los trabajos de CI que compilan el workspace en Linux —`quality` e
+`interfaz` en `rust.yml`, `paquete` y los destinos Linux de `rust-dist.yml`, y `auditoria` en
+`rust-audit.yml`— instalan `libdbus-1-dev` y `pkg-config` antes de compilar. No es infraestructura
+del piloto: es la biblioteca de desarrollo del sistema con la que el llavero de Linux enlaza, y su
+equivalente ya está en macOS y Windows, donde no hay nada que instalar.
+
+Y hay que decirlo entero, porque es una consecuencia de distribución y no un detalle: `libdbus-sys`
+enlaza **dinámicamente** (solo el feature `vendored`, que no se activa, compilaría la biblioteca
+dentro del binario). Así que el binario de Linux depende de `libdbus-1.so.3` también en tiempo de
+ejecución. En un escritorio de Linux está siempre —es la biblioteca de D-Bus del sistema— y en una
+máquina mínima puede no estar, y entonces el binario no arranca en vez de fallar solo el llavero. Las
+tres salidas, para que la decisión no se tome por accidente: dejar el enlace dinámico y documentarlo
+(lo que hay), activar `vendored` y pagar el tamaño de compilar libdbus dentro, o bajar a
+`linux-native` a secas y perder la persistencia entre reinicios. Elegir es de quien empaquete
+(#61/#65), no de este crate.
 
 ### Cuántas dependencias son, sin que se lea de dos maneras
 
 Hay dos formas de contar y conviene decir cuál se usa en cada sitio:
 
-- **Ocho dependencias directas externas distintas** en `[workspace.dependencies]` de `rust/Cargo.toml`:
-  `serde_json`, `thiserror`, `rust_decimal`, `unicode-normalization`, `caseless`, `tokio`, `rmcp` y
-  `keyring`. Es la cuenta por paquete, y es la que usan este documento y `SECURITY.md`.
-- **Catorce entradas externas** si se cuenta cada declaración de cada crate, que es lo que cuenta la
-  CI: `campus-auth` 3, `campus-cli` 3, `campus-core` 4, `campus-protocol` 3 y `campus-ui` 1. Los
-  paquetes se repiten entre crates (`serde_json` aparece en cuatro), así que catorce entradas son
-  ocho paquetes distintos.
+- **Doce entradas en `[workspace.dependencies]`** de `rust/Cargo.toml`: `serde_json`, `thiserror`,
+  `rust_decimal`, `unicode-normalization`, `caseless`, `tokio`, `sha2`, `getrandom`, `rmcp`,
+  `reqwest`, `eframe` y `keyring`.
+- **Trece dependencias directas externas distintas** contando todos los crates: las doce de arriba más
+  `egui_kittest`, que va con versión explícita en `campus-ui-desktop` porque es opcional (solo para
+  generar capturas). Es la cuenta que usan este documento, `SECURITY.md` y `README.md`.
+- **El número por declaración** lo cuenta la CI sobre `cargo metadata`, y aquí no se copia: cambia
+  cada vez que un crate añade una dependencia compartida.
 
-`keyring` es la única nueva de esta fase, y `Cargo.lock` pasa de 112 a 217 paquetes: **212 externos y
-5 del workspace**, que es justo el número de externos que cuenta `tools/licencias.py`.
+`keyring` es la única nueva de esta fase, y `Cargo.lock` pasa de **509 a 560 entradas**: los diez
+paquetes del workspace y el resto externos, entre ellos la cadena del llavero. OpenSSL no entra.
 
 ### Lo que sale del llavero, y lo que no
 

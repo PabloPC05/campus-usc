@@ -46,7 +46,20 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
 
-# Lista blanca: permisivas y las dos de fichero único que el piloto ya usa a sabiendas.
+# Lista blanca: permisivas y las de fichero único que el piloto ya usa a sabiendas.
+#
+# Las cuatro últimas entraron al consolidar la base, y cada una tiene su dueño y su motivo:
+#
+#   BSL-1.0          Boost, permisiva y aceptada por la FSF. La traen `clipboard-win` y `error-code`,
+#                    que son de `egui`/`eframe` en Windows (#51).
+#   OFL-1.1          SIL Open Font License, la de las fuentes que `epaint_default_fonts` incrusta.
+#   Ubuntu-font-1.0  la de la fuente Ubuntu, en ese mismo paquete.
+#   CDLA-Permissive-2.0  la de los datos de `webpki-roots` (las raíces de confianza), del
+#                    transporte HTTP (#47).
+#
+# Que se acepten aquí no significa que no haya nada que hacer: la OFL pide que su texto viaje con
+# las fuentes. Quien empaquete (#61/#65) tiene que incluir las licencias de esas fuentes en el
+# paquete; este script comprueba la expresión declarada, no el texto, y así está dicho arriba.
 PERMITIDAS = frozenset(
     {
         "MIT",
@@ -59,6 +72,10 @@ PERMITIDAS = frozenset(
         "MPL-2.0",
         "Unlicense",
         "Unicode-3.0",
+        "BSL-1.0",
+        "OFL-1.1",
+        "Ubuntu-font-1.0",
+        "CDLA-Permissive-2.0",
     }
 )
 

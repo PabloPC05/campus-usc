@@ -128,7 +128,7 @@ jobs:
       # Dos mitades de una misma política, y las dos se comprueban sobre el árbol resuelto: qué NO
       # puede entrar (la pila TLS del sistema, que rompería «cero infraestructura») y qué SÍ tiene
       # que entrar (el llavero, con el backend de esta plataforma).
-      - name: El árbol de dependencias: sin pila TLS del sistema y con llavero
+      - name: El árbol de dependencias, sin pila TLS del sistema y con llavero
         run: |
           arboles=$(cargo tree --workspace -e normal --locked --prefix none | sort -u)
 

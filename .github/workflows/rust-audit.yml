@@ -71,6 +71,15 @@ jobs:
           rustup default stable
           rustc --version
 
+      # El binario del piloto es el que se audita, y en Linux enlaza el llavero del sistema
+      # (`dbus-secret-service` → `libdbus-1` por FFI, resuelto con `pkg-config`). Sin cabeceras el
+      # enlace falla antes de compilar nada nuestro; en macOS y Windows no hay nada que instalar.
+      - name: Bibliotecas del sistema para el llavero (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libdbus-1-dev pkg-config
+
       # El binario del piloto es el que se audita: sin él, la auditoría diría «no medido».
       - name: Build the pilot (release, locked)
         working-directory: rust

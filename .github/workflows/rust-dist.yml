@@ -67,6 +67,14 @@ jobs:
           rustup default stable
           rustc --version
 
+      # La prueba de extremo a extremo compila el workspace del piloto, y ahí `campus-auth` enlaza el
+      # llavero de Linux (`dbus-secret-service` → `libdbus-1` por FFI, resuelto con `pkg-config`).
+      # Sin cabeceras, el enlace falla antes de compilar una línea nuestra.
+      - name: Bibliotecas del sistema para el llavero (Linux)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libdbus-1-dev pkg-config
+
       - name: Format
         working-directory: rust/empaquetado
         run: cargo fmt --all --check
@@ -147,6 +155,16 @@ jobs:
 
       # El destino se comprueba antes de compilar nada: si el runner no es el de su nombre, todo lo
       # que salga de aquí llevaría el nombre de otra arquitectura.
+      #
+      # Este trabajo compila el workspace del piloto, y en Linux eso incluye el llavero del sistema:
+      # `dbus-secret-service` enlaza `libdbus-1` por FFI y lo busca con `pkg-config`. La condición es
+      # por sistema operativo, así que en macOS y Windows no se ejecuta.
+      - name: Bibliotecas del sistema para el llavero (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libdbus-1-dev pkg-config
+
       - name: El runner es el del destino
         run: |
           cargo build --release --locked --manifest-path rust/empaquetado/Cargo.toml
