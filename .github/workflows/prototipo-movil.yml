@@ -1,0 +1,62 @@
+name: Prototipos
+
+# Los prototipos (exportación explícita en iOS y pantalla de acceso) son pequeños y sin
+# dependencias: se comprueban en los tres sistemas porque es donde una Share Extension o una
+# ventana de login vivirían, y porque sus guardas (nada de red, nada de sesiones, nada de
+# descargas sin consentimiento) tienen que valer en todos.
+
+on:
+  push:
+    branches: [main]
+    paths: ["prototipos/**", ".github/workflows/prototipo-movil.yml"]
+  pull_request:
+    paths: ["prototipos/**", ".github/workflows/prototipo-movil.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prototipo-movil-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pruebas:
+    name: ${{ matrix.os }} / Python ${{ matrix.python-version }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python-version: ["3.11", "3.14"]
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Install uv and Python
+        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Install pytest and ruff
+        run: |
+          uv venv
+          uv pip install -c constraints.txt "pytest>=8.4,<9" "ruff>=0.12,<1"
+          if [ -f .venv/bin/python ]; then PY="$(pwd)/.venv/bin/python"; else PY="$(pwd)/.venv/Scripts/python"; fi
+          echo "PY=$PY" >> "$GITHUB_ENV"
+
+      - name: Lint the prototype
+        run: |
+          "$PY" -m ruff check prototipos
+          "$PY" -m ruff format --check prototipos
+
+      - name: Test the prototype
+        run: |
+          "$PY" -m pytest prototipos
