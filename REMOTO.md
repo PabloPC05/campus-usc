@@ -157,22 +157,31 @@ el cuerpo: este documento es el contrato, y cambiarlo sin decirlo rompe a quien 
 
 ## 8. Estado de la consolidación remota (rama `stabilize/remote-unified`)
 
-Lo que hay, comprobado en local con `pytest remote/tests` (**246 pruebas**) y `ruff` limpio:
+Lo que hay, comprobado en local con `pytest remote/tests` (**271 pruebas**) y `ruff` limpio. Las
+246 de la consolidación más las 25 de la sexta revisión independiente
+(`remote/REVISION-6.md`), que encontró cuatro defectos —los cuatro corregidos aquí— y dejó
+constancia de lo que sí aguanta:
 
 | Propiedad | Cómo se sostiene |
 |---|---|
 | Un solo gateway MCP | `mcp_server.py` monta Streamable HTTP con el SDK; el REST `/v1/tools` de #24 desaparece |
 | Identidad por principal **y** proveedor | El sujeto del token es `proveedor/principal` y el registro resuelve el par, no el id |
-| Sin credenciales del Campus | Contrato sin parámetros de credencial, 400 por cabecera, rechazo de argumentos con forma de credencial, y ningún import del motor real (prueba por AST) |
+| Sin credenciales del Campus | Contrato sin parámetros de credencial, 400 por cabecera, rechazo de argumentos con forma de credencial, y ningún import del motor real (prueba por AST **y**, desde la revisión 6, tampoco al servir una identidad sintética en caliente) |
 | Sin modo `engine` | `config.reject_engine_environment`: el arranque falla con las variables de #26 o con `USC_MOODLE_*` en el entorno |
 | Consentimiento que el modelo no puede fabricar | `/humano/entrar` exige una frase por principal configurada fuera del servidor; la aprobación la escribe `/humano/aprobar` (cookie + CSRF) y las rutas humanas rechazan el bearer con 400 |
 | Sin TOCTOU | `provider.apply(expected_version=…)` compara e incrementa en la misma transacción, y el resultado se contrasta: el almacén debe mostrar **exactamente +1** sobre lo aprobado |
-| Idempotencia que no miente | La clave cubre payload **y** adjuntos; un rechazo previo al proveedor la deja usable |
+| Idempotencia que no miente | La clave cubre payload **y** adjuntos; un rechazo previo al proveedor la deja usable (**también** en el modo no verificable, que hasta la revisión 6 la envenenaba 24 h con `unknown` ante un `Conflict`) |
+| Un «no» no es un «no sé» | Una negativa declarada del proveedor viaja como negativa en los dos modos y libera la reserva; sólo lo que significa «no hubo respuesta» responde `outcome: unknown` + `do_not_retry`, y la aprobación gastada se retira en vez de seguir anunciándose |
+| Revocación completa | El token deja de valer en la llamada siguiente, la familia muere con el refresh reutilizado, y «salir de todas partes» borra además los códigos sin canjear, que son lo que todavía podía acuñar una familia nueva (una petición de consentimiento pendiente no se puede barrer: no nombra a nadie hasta que se responde) |
 | Atomicidad sólo donde se demuestra | El modo atómico exige que el proveedor declare el almacén por el que muta (`state_store`) y que el almacén muestre exactamente una versión más; el modo no verificable exige `allow_unverified_writes` explícito y está documentado como no desplegable |
 | Fallos con código y sin fuga | Un proveedor que se cae o una auditoría llena responden `writes_not_available`; lo que escape al despacho responde `internal_error`; nunca viaja el mensaje interno, y la fila de auditoría entra en la misma transacción que la escritura |
-| Límites que no se vuelven contra quien aprueba | **Sin bloqueo de intentos** (medido: los dos intentos de límite negaban la aprobación al dueño 357 de 360 veces), topes de auditoría **e** idempotencia por principal, página de entrada sin directorio |
-| Estado honesto | Una interfaz transaccional con expiración; memoria o SQLite de un nodo; `instancias: 1` |
+| Logs sin credenciales | Redacción por fábrica global de registros: tokens con prefijo, `Bearer`, parámetros con nombre —incluida la confirmación de escritura— y el **sobre** de la confirmación por su forma (`eyJ…`), que es lo que el SDK deja en DEBUG con el `tools/call` entero |
+| Límites que no se vuelven contra quien aprueba | **Sin bloqueo de intentos** (medido: los dos intentos de límite negaban la aprobación al dueño 357 de 360 veces), contador de fallos acotado, tope de 200 sesiones por principal, topos de auditoría **e** idempotencia por principal, 1 MiB de cuerpo en `/mcp` y 64 KiB en `/revoke`, página de entrada sin directorio |
+| Estado honesto | Una interfaz transaccional con expiración; memoria o SQLite de un nodo; `instancias: 1`; y la serialización de un `check` con su acción medida con **dos procesos** sobre el mismo fichero |
 
 Lo que **no** está hecho, y no se finge: no hay despliegue, no hay dominio, no hay acceso real
-(R1 sigue bloqueada), no hay multiinstancia y la revisión independiente está en curso. El informe
-de ese trabajo es el que decide si esto puede pasar de prototipo.
+(R1 sigue bloqueada), no hay multiinstancia —ni se simula: dos máquinas sobre el mismo SQLite no
+es un caso soportado— y el consentimiento sigue siendo una identidad ficticia elegida de una
+lista, que es la costura que un despliegue real sustituye. Nada de esto certifica producción: la
+revisión 6 es independiente del código que revisa, no de la institución.
+
