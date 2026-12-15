@@ -86,11 +86,13 @@ jobs:
         run: |
           mkdir -p dist
           if [ "$RUNNER_OS" = "Windows" ]; then
-            cp target/release/campus-mcp-rs.exe "dist/campus-mcp-rs-${{ matrix.target }}.exe"
-            cd dist && sha256sum * > "SHA256SUMS-${{ matrix.target }}.txt"
+            destino="dist/campus-mcp-rs-${{ matrix.target }}.exe"
+            cp target/release/campus-mcp-rs.exe "$destino"
+            ( cd dist && sha256sum campus-mcp-rs-* > "SHA256SUMS-${{ matrix.target }}.txt" )
           else
-            cp target/release/campus-mcp-rs "dist/campus-mcp-rs-${{ matrix.target }}"
-            cd dist && shasum -a 256 * > "SHA256SUMS-${{ matrix.target }}.txt"
+            destino="dist/campus-mcp-rs-${{ matrix.target }}"
+            cp target/release/campus-mcp-rs "$destino"
+            ( cd dist && shasum -a 256 campus-mcp-rs-* > "SHA256SUMS-${{ matrix.target }}.txt" )
           fi
           ls -l dist
 
