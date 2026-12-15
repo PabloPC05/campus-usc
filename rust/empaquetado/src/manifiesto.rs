@@ -113,8 +113,27 @@ pub(crate) struct Datos {
 }
 
 /// La frase que repetirá todo lo que se publique: qué alcance tiene este binario.
-pub(crate) const ALCANCE: &str = "Piloto Rust del Campus USC: cuatro lecturas de solo lectura sobre un \
-Campus sintético. Sin sesión, sin credenciales, sin red y sin escrituras.";
+///
+/// Se compone de la lista anunciada —recuento y nombres— y no de una constante con el número escrito
+/// a mano: si el binario anuncia otra cosa, la frase lo dice. Sin lista no inventa un recuento.
+#[must_use]
+pub(crate) fn alcance(herramientas: &[String]) -> String {
+    let dentro = match herramientas.len() {
+        0 => "un Campus sintético, sin ninguna herramienta anunciada".to_owned(),
+        1 => format!(
+            "una herramienta de solo lectura sobre un Campus sintético ({})",
+            herramientas[0]
+        ),
+        cuantas => format!(
+            "{cuantas} herramientas de solo lectura sobre un Campus sintético ({})",
+            herramientas.join(", ")
+        ),
+    };
+    format!(
+        "Piloto Rust del Campus USC: {dentro}. Sin sesión, sin credenciales, sin red y sin \
+         escrituras."
+    )
+}
 
 impl Datos {
     /// Los componentes en el orden en que se escriben: el principal primero.
@@ -152,7 +171,7 @@ impl Datos {
         documento.insert("notarizacion".to_owned(), json!(self.notarizacion));
         documento.insert("protocolo".to_owned(), json!(PROTOCOLO));
         documento.insert("herramientas".to_owned(), json!(self.herramientas));
-        documento.insert("alcance".to_owned(), json!(ALCANCE));
+        documento.insert("alcance".to_owned(), json!(alcance(&self.herramientas)));
         documento.insert(
             "cliente_documentado".to_owned(),
             json!(self.destino.cliente_documentado),
@@ -249,6 +268,21 @@ mod tests {
             mcp: componente(NOMBRE_MCP, ROL_MCP, &"00".repeat(32), 1234),
             ui: componente(NOMBRE_UI, ROL_UI, &"11".repeat(32), 4321),
         }
+    }
+
+    #[test]
+    fn el_alcance_se_compone_de_la_lista_anunciada() {
+        // Sin lista no hay recuento que decir: la frase no inventa un número.
+        assert!(alcance(&[]).contains("sin ninguna herramienta anunciada"));
+        let una = vec!["list_courses".to_owned()];
+        let texto = alcance(&una);
+        assert!(texto.contains("una herramienta de solo lectura"), "{texto}");
+        assert!(texto.contains("list_courses"), "{texto}");
+        let dos = vec!["list_courses".to_owned(), "get_my_grades".to_owned()];
+        let texto = alcance(&dos);
+        assert!(texto.contains("2 herramientas"), "{texto}");
+        assert!(texto.contains("get_my_grades"), "{texto}");
+        assert!(!texto.contains("cuatro"), "{texto}");
     }
 
     #[test]

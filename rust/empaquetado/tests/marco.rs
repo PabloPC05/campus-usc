@@ -1,17 +1,14 @@
 //! La prueba de extremo a extremo: empaquetar los dos binarios de verdad y verificarlos.
 //!
-//! Usa el binario del piloto por la ruta que le digan —`CAMPUS_DIST_BINARIO`, o la que haya en
-//! `../target/{release,debug}/campus-mcp-rs`— y el de la ventana por `CAMPUS_DIST_UI` o por
-//! `../target/{release,debug}/campus-usc-ui`; todo lo demás lo hace llamando a `campus-dist` como lo
-//! llamaría CI: sin tocar funciones por dentro.
+//! Usa los dos binarios de verdad —el del MCP y el de la ventana— por la ruta que le digan
+//! (`CAMPUS_DIST_BINARIO` y `CAMPUS_DIST_UI`) o por la que haya en
+//! `../target/{release,debug}/{campus-mcp-rs,campus-usc-ui}`; todo lo demás lo hace llamando a
+//! `campus-dist` como lo llamaría CI: sin tocar funciones por dentro.
 //!
-//! Si la ventana no está compilada, estas pruebas empaquetan el binario del piloto también como
-//! componente `ui`: lo que sujetan es el empaquetado de dos componentes y sus hashes, no que la
-//! ventana pinte nada, y así la prueba no se salta por un crate que no hace falta aquí.
-//!
-//! Si el binario del piloto no está, la prueba se salta con el motivo escrito. En CI no se salta: el
-//! flujo de trabajo define `CAMPUS_DIST_EXIGIR_BINARIO=1` y entonces la ausencia es un fallo, para
-//! que un `cargo test` verde no signifique «no probé nada».
+//! Los dos son obligatorios: la verificación comprueba el componente `ui` —su `--version` y su
+//! `--resumen` sin pantalla— y con un sustituto no se podría. Si falta alguno, la prueba se salta con
+//! el motivo escrito. En CI no se salta: el flujo de trabajo define `CAMPUS_DIST_EXIGIR_BINARIO=1` y
+//! entonces la ausencia es un fallo, para que un `cargo test` verde no signifique «no probé nada».
 
 use std::fmt::Write;
 
@@ -44,22 +41,42 @@ fn binario_del_piloto() -> Option<PathBuf> {
     None
 }
 
-/// El binario de la ventana, o el del piloto si no está compilado.
-fn binario_ui(piloto: &Path) -> PathBuf {
+/// El binario de la ventana: `CAMPUS_DIST_UI` o el que haya compilado en `../target`.
+fn binario_de_la_ventana() -> Option<PathBuf> {
     if let Ok(ruta) = std::env::var("CAMPUS_DIST_UI") {
         let ruta = PathBuf::from(ruta);
         if ruta.is_file() {
-            return ruta;
+            return Some(ruta);
         }
     }
     let raiz = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     for perfil in ["release", "debug"] {
         let candidato = raiz.join("target").join(perfil).join("campus-usc-ui");
         if candidato.is_file() {
-            return candidato;
+            return Some(candidato);
         }
     }
-    piloto.to_path_buf()
+    None
+}
+
+/// Los dos componentes de verdad: sin los dos no hay artefacto que verificar.
+fn binarios() -> Option<(PathBuf, PathBuf)> {
+    let mcp = binario_del_piloto()?;
+    let ui = binario_de_la_ventana()?;
+    Some((mcp, ui))
+}
+
+/// La cabecera de las pruebas que se saltan cuando no están los dos binarios.
+fn omitida_sin_binarios() {
+    assert!(
+        std::env::var("CAMPUS_DIST_EXIGIR_BINARIO").is_err(),
+        "CAMPUS_DIST_EXIGIR_BINARIO está definido y no están los dos binarios: compílalos antes"
+    );
+    eprintln!(
+        "omitida: faltan el binario del piloto o el de la ventana. Compila con \
+         `cargo build --release -p campus-cli -p campus-ui-desktop` en rust/ o define \
+         CAMPUS_DIST_BINARIO y CAMPUS_DIST_UI."
+    );
 }
 
 /// El destino que corresponde a esta máquina, para que el binario se pueda ejecutar al verificar.
@@ -76,11 +93,63 @@ fn destino_local() -> &'static str {
 }
 
 fn fichas() -> PathBuf {
+    dorados().join("pilot_cases.json")
+}
+
+/// El inventario del oráculo: la lista de las herramientas que existen en el servidor Python.
+fn inventario() -> PathBuf {
+    dorados().join("tools_manifest.json")
+}
+
+fn dorados() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("..")
         .join("fixtures")
         .join("golden")
-        .join("pilot_cases.json")
+}
+
+/// La forma del informe `--json`: lo que un script lee sin mirar el texto.
+fn comprobar_forma_json(corrida: &Salida, empaquetado: &serde_json::Value) {
+    assert!(
+        corrida.estado,
+        "verificar --json tiene que salir con 0:\n{}\n{}",
+        corrida.stdout, corrida.stderr
+    );
+    let informe: serde_json::Value =
+        serde_json::from_str(&corrida.stdout).expect("verificar --json devuelve JSON");
+    let declaradas = empaquetado["manifiesto"]["herramientas"]
+        .as_array()
+        .expect("herramientas del manifiesto")
+        .len();
+    assert_eq!(informe["ok"], true, "{informe}");
+    assert_eq!(informe["fallos"], 0, "{informe}");
+    assert!(
+        informe["destino"].is_string() && informe["version"].is_string(),
+        "{informe}"
+    );
+    assert_eq!(
+        informe["herramientas_anunciadas"], declaradas,
+        "por stdio se anuncian las herramientas del manifiesto: {informe}"
+    );
+    assert!(
+        informe["inventario"]["herramientas"].as_u64().unwrap_or(0) > 0,
+        "el inventario con el que se comprobó no puede estar vacío: {informe}"
+    );
+    assert!(
+        informe["inventario"]["error"].is_null(),
+        "un inventario que se leyó no puede traer error: {informe}"
+    );
+    let comprobaciones = informe["comprobaciones"]
+        .as_array()
+        .expect("comprobaciones");
+    assert!(!comprobaciones.is_empty());
+    for comprobacion in comprobaciones {
+        assert_eq!(comprobacion["ok"], true, "{comprobacion}");
+        assert!(
+            comprobacion["nombre"].is_string() && comprobacion["detalle"].is_string(),
+            "cada comprobación lleva nombre y detalle: {comprobacion}"
+        );
+    }
 }
 
 struct Salida {
@@ -159,19 +228,10 @@ fn empaquetar(
 #[allow(clippy::too_many_lines)]
 #[test]
 fn empaqueta_verifica_y_desinstala_sin_dejar_rastro() {
-    let Some(binario) = binario_del_piloto() else {
-        assert!(
-            std::env::var("CAMPUS_DIST_EXIGIR_BINARIO").is_err(),
-            "CAMPUS_DIST_EXIGIR_BINARIO está definido y no hay binario del piloto: compílalo antes"
-        );
-        eprintln!(
-            "omitida: no hay binario del piloto. Compila con `cargo build --release -p campus-cli` \
-             en rust/ o define CAMPUS_DIST_BINARIO."
-        );
+    let Some((binario, ui)) = binarios() else {
+        omitida_sin_binarios();
         return;
     };
-
-    let ui = binario_ui(&binario);
     let trabajo = carpeta_de_trabajo("e2e");
     let salida = trabajo.join("artefactos");
     let destino = destino_local();
@@ -214,13 +274,8 @@ fn empaqueta_verifica_y_desinstala_sin_dejar_rastro() {
         "dos empaquetados iguales tienen que dar el mismo archivo"
     );
 
-    // 3. Verificar la carpeta desplegada, que es lo que va dentro del archivo.
-    //
-    // El inventario de ficheros del verificador todavía cuenta los ejecutables en la raíz del
-    // artefacto; en el esquema 2 van en `bin/` y esa comprobación es la que cambia con la
-    // validación por inventario de `verificar.rs`. Aquí se sujetan las comprobaciones que dependen
-    // de este artefacto y no de ese cambio: el hash del componente principal, el permiso, las
-    // herramientas y el contrato stdio.
+    // 3. Verificar la carpeta desplegada, que es lo que va dentro del archivo: no puede quedar ni un
+    //    fallo, y el componente `ui` entra en la comprobación como cualquier otro.
     let verificacion = correr(
         campus_dist(),
         &[
@@ -229,14 +284,33 @@ fn empaqueta_verifica_y_desinstala_sin_dejar_rastro() {
             &carpeta.to_string_lossy(),
             "--fixtures",
             &fichas().to_string_lossy(),
+            "--inventario",
+            &inventario().to_string_lossy(),
         ],
         &[],
     );
+    assert!(
+        verificacion.estado,
+        "el artefacto tiene que verificar sin fallos:\n{}\n{}",
+        verificacion.stdout, verificacion.stderr
+    );
     for esperado in [
-        "ok   sha256 del binario",
-        "ok   permiso de ejecución",
-        "ok   manifest",
-        "ok   contrato stdio",
+        "ok   componentes",
+        &format!("ok   fichero de {mcp_ruta}"),
+        &format!("ok   modo de {mcp_ruta}"),
+        "ok   SHA256SUMS",
+        "ok   --version (mcp-cli)",
+        "ok   manifest (mcp-cli)",
+        "ok   --version (ui)",
+        "ok   --resumen (ui)",
+        "ok   inventario del oráculo",
+        "ok   saludo (initialize)",
+        "ok   tools/list",
+        "ok   herramientas en el inventario",
+        "ok   annotations",
+        "ok   llamada de referencia",
+        "ok   cierre de la entrada",
+        "0 fallos",
     ] {
         assert!(
             verificacion.stdout.contains(esperado),
@@ -244,6 +318,28 @@ fn empaqueta_verifica_y_desinstala_sin_dejar_rastro() {
             verificacion.stdout
         );
     }
+    assert!(
+        !verificacion.stdout.contains("FALLO"),
+        "no puede quedar ninguna comprobación en fallo:\n{}",
+        verificacion.stdout
+    );
+
+    // El mismo informe en JSON: la forma que se encadena en un script.
+    let en_json = correr(
+        campus_dist(),
+        &[
+            "verificar",
+            "--directorio",
+            &carpeta.to_string_lossy(),
+            "--fixtures",
+            &fichas().to_string_lossy(),
+            "--inventario",
+            &inventario().to_string_lossy(),
+            "--json",
+        ],
+        &[],
+    );
+    comprobar_forma_json(&en_json, &manifiesto);
 
     // 4. Los instaladores de verdad, si esta máquina los puede ejecutar.
     if cfg!(unix) {
@@ -317,15 +413,10 @@ fn destino_ajeno() -> &'static str {
 
 #[test]
 fn un_binario_de_otro_sistema_no_se_empaqueta_con_ese_nombre() {
-    let Some(binario) = binario_del_piloto() else {
-        assert!(
-            std::env::var("CAMPUS_DIST_EXIGIR_BINARIO").is_err(),
-            "CAMPUS_DIST_EXIGIR_BINARIO está definido y no hay binario del piloto: compílalo antes"
-        );
-        eprintln!("omitida: no hay binario del piloto para comprobar la arquitectura");
+    let Some((binario, ui)) = binarios() else {
+        omitida_sin_binarios();
         return;
     };
-    let ui = binario_ui(&binario);
     let trabajo = carpeta_de_trabajo("ajeno");
     let salida = trabajo.join("artefactos");
     let ajeno = destino_ajeno();
@@ -379,15 +470,10 @@ fn un_binario_de_otro_sistema_no_se_empaqueta_con_ese_nombre() {
 #[cfg(unix)]
 #[test]
 fn los_dos_componentes_aparecen_en_sha256sums() {
-    let Some(binario) = binario_del_piloto() else {
-        assert!(
-            std::env::var("CAMPUS_DIST_EXIGIR_BINARIO").is_err(),
-            "CAMPUS_DIST_EXIGIR_BINARIO está definido y no hay binario del piloto: compílalo antes"
-        );
-        eprintln!("omitida: no hay binario del piloto para comprobar SHA256SUMS");
+    let Some((binario, ui)) = binarios() else {
+        omitida_sin_binarios();
         return;
     };
-    let ui = binario_ui(&binario);
     let trabajo = carpeta_de_trabajo("sumas");
     let salida = trabajo.join("artefactos");
     let destino = destino_local();
@@ -494,15 +580,10 @@ fn sin_ui_es_un_error_de_uso_y_no_empaqueta_nada() {
 
 #[test]
 fn el_alias_binario_sigue_empaquetando_el_mcp() {
-    let Some(binario) = binario_del_piloto() else {
-        assert!(
-            std::env::var("CAMPUS_DIST_EXIGIR_BINARIO").is_err(),
-            "CAMPUS_DIST_EXIGIR_BINARIO está definido y no hay binario del piloto: compílalo antes"
-        );
-        eprintln!("omitida: no hay binario del piloto para probar el alias");
+    let Some((binario, ui)) = binarios() else {
+        omitida_sin_binarios();
         return;
     };
-    let ui = binario_ui(&binario);
     let trabajo = carpeta_de_trabajo("alias");
     let salida = trabajo.join("artefactos");
     let destino = destino_local();
@@ -522,15 +603,10 @@ fn el_alias_binario_sigue_empaquetando_el_mcp() {
 
 #[test]
 fn el_leeme_nombra_los_dos_binarios_y_las_tres_subordenes() {
-    let Some(binario) = binario_del_piloto() else {
-        assert!(
-            std::env::var("CAMPUS_DIST_EXIGIR_BINARIO").is_err(),
-            "CAMPUS_DIST_EXIGIR_BINARIO está definido y no hay binario del piloto: compílalo antes"
-        );
-        eprintln!("omitida: no hay binario del piloto para leer el LEEME");
+    let Some((binario, ui)) = binarios() else {
+        omitida_sin_binarios();
         return;
     };
-    let ui = binario_ui(&binario);
     let trabajo = carpeta_de_trabajo("leeme");
     let salida = trabajo.join("artefactos");
     let destino = destino_local();
@@ -574,15 +650,10 @@ fn el_leeme_nombra_los_dos_binarios_y_las_tres_subordenes() {
 
 #[test]
 fn artefacto_json_lleva_componentes_y_el_principal_sigue_en_sha256_contenido() {
-    let Some(binario) = binario_del_piloto() else {
-        assert!(
-            std::env::var("CAMPUS_DIST_EXIGIR_BINARIO").is_err(),
-            "CAMPUS_DIST_EXIGIR_BINARIO está definido y no hay binario del piloto: compílalo antes"
-        );
-        eprintln!("omitida: no hay binario del piloto para leer el manifiesto");
+    let Some((binario, ui)) = binarios() else {
+        omitida_sin_binarios();
         return;
     };
-    let ui = binario_ui(&binario);
     let trabajo = carpeta_de_trabajo("manifiesto");
     let salida = trabajo.join("artefactos");
     let destino = destino_local();
@@ -643,15 +714,10 @@ fn artefacto_json_lleva_componentes_y_el_principal_sigue_en_sha256_contenido() {
 #[cfg(unix)]
 #[test]
 fn el_desinstalador_quita_los_dos_ficheros_y_deja_otra_version_al_lado() {
-    let Some(binario) = binario_del_piloto() else {
-        assert!(
-            std::env::var("CAMPUS_DIST_EXIGIR_BINARIO").is_err(),
-            "CAMPUS_DIST_EXIGIR_BINARIO está definido y no hay binario del piloto: compílalo antes"
-        );
-        eprintln!("omitida: no hay binario del piloto para probar el desinstalador");
+    let Some((binario, ui)) = binarios() else {
+        omitida_sin_binarios();
         return;
     };
-    let ui = binario_ui(&binario);
     let trabajo = carpeta_de_trabajo("dos-ficheros");
     let salida = trabajo.join("artefactos");
     let destino = destino_local();
@@ -725,9 +791,9 @@ fn el_desinstalador_quita_los_dos_ficheros_y_deja_otra_version_al_lado() {
     std::fs::remove_dir_all(&trabajo).ok();
 }
 
-#[test]
-fn un_artefacto_manipulado_no_pasa_la_verificacion() {
-    let trabajo = carpeta_de_trabajo("manipulado");
+/// Un artefacto con la forma del esquema 2 y ficheros que no le corresponden: sirve para comprobar
+/// lo que el verificador rechaza sin depender de que haya binarios compilados.
+fn artefacto_de_mentira(trabajo: &Path) -> PathBuf {
     let carpeta = trabajo.join("campus-usc-mcp-0.1.0-macos-arm64");
     std::fs::create_dir_all(carpeta.join("bin")).expect("carpeta");
     // Un manifiesto con la forma del esquema 2 y un binario que no le corresponde.
@@ -791,6 +857,13 @@ fn un_artefacto_manipulado_no_pasa_la_verificacion() {
     )
     .expect("sumas");
     std::fs::write(carpeta.join("instalar.sh"), b"#!/bin/sh\n").expect("instalador");
+    carpeta
+}
+
+#[test]
+fn un_artefacto_manipulado_no_pasa_la_verificacion() {
+    let trabajo = carpeta_de_trabajo("manipulado");
+    let carpeta = artefacto_de_mentira(&trabajo);
 
     let verificacion = correr(
         campus_dist(),
@@ -800,6 +873,8 @@ fn un_artefacto_manipulado_no_pasa_la_verificacion() {
             &carpeta.to_string_lossy(),
             "--fixtures",
             &fichas().to_string_lossy(),
+            "--inventario",
+            &inventario().to_string_lossy(),
         ],
         &[],
     );
@@ -807,14 +882,66 @@ fn un_artefacto_manipulado_no_pasa_la_verificacion() {
         !verificacion.estado,
         "un artefacto con el hash cambiado no puede pasar"
     );
+    // El fallo dice qué componente y qué le pasa, no solo que algo falló.
     assert!(
-        verificacion.stdout.contains("sha256 del binario"),
-        "el informe tiene que decir qué comprobación falló:\n{}",
+        verificacion
+            .stdout
+            .contains("FALLO fichero de bin/campus-usc-mcp"),
+        "el informe tiene que nombrar el componente:\n{}",
         verificacion.stdout
     );
     assert!(
-        verificacion.stdout.contains("FALLO"),
-        "y marcarla como fallo:\n{}",
+        verificacion.stdout.contains("sha256"),
+        "y qué no cuadra:\n{}",
+        verificacion.stdout
+    );
+
+    std::fs::remove_dir_all(&trabajo).ok();
+}
+
+// Un inventario ausente no puede acabar en «todo bien»: es un fallo que dice qué ruta falta.
+#[test]
+fn sin_inventario_la_verificacion_falla_y_dice_que_falta() {
+    let trabajo = carpeta_de_trabajo("sin-inventario");
+    let carpeta = artefacto_de_mentira(&trabajo);
+    let ausente = trabajo.join("no-existe-tools_manifest.json");
+
+    let verificacion = correr(
+        campus_dist(),
+        &[
+            "verificar",
+            "--directorio",
+            &carpeta.to_string_lossy(),
+            "--fixtures",
+            &fichas().to_string_lossy(),
+            "--inventario",
+            &ausente.to_string_lossy(),
+        ],
+        &[],
+    );
+    assert!(
+        !verificacion.estado,
+        "sin inventario no se puede dar nada por bueno:\n{}",
+        verificacion.stdout
+    );
+    assert!(
+        verificacion.stdout.contains("FALLO inventario del oráculo"),
+        "la comprobación del inventario tiene que estar y fallar:\n{}",
+        verificacion.stdout
+    );
+    assert!(
+        verificacion
+            .stdout
+            .contains(&ausente.to_string_lossy().into_owned()),
+        "y el mensaje tiene que decir la ruta que falta:\n{}",
+        verificacion.stdout
+    );
+    // Y las herramientas no se dan por buenas sin inventario: no puede decir que todo cuadra.
+    assert!(
+        verificacion
+            .stdout
+            .contains("FALLO herramientas en el inventario"),
+        "sin inventario no se puede afirmar que nada sea inventado:\n{}",
         verificacion.stdout
     );
 
@@ -826,15 +953,10 @@ fn un_artefacto_manipulado_no_pasa_la_verificacion() {
 #[cfg(unix)]
 #[test]
 fn la_desinstalacion_no_toca_nada_fuera_de_su_carpeta() {
-    let Some(binario) = binario_del_piloto() else {
-        assert!(
-            std::env::var("CAMPUS_DIST_EXIGIR_BINARIO").is_err(),
-            "CAMPUS_DIST_EXIGIR_BINARIO está definido y no hay binario del piloto: compílalo antes"
-        );
-        eprintln!("omitida: no hay binario del piloto para probar el recibo");
+    let Some((binario, ui)) = binarios() else {
+        omitida_sin_binarios();
         return;
     };
-    let ui = binario_ui(&binario);
     let trabajo = carpeta_de_trabajo("recibo");
     let salida = trabajo.join("artefactos");
     let destino = destino_local();
@@ -885,5 +1007,138 @@ fn la_desinstalacion_no_toca_nada_fuera_de_su_carpeta() {
         "y tiene que avisar de lo que no toca: {}",
         quitado.stderr
     );
+    std::fs::remove_dir_all(&trabajo).ok();
+}
+
+/// El recuento se dice como «N de M del inventario del oráculo», con las dos cifras leídas de los
+/// ficheros: ni un número fijo en el código ni una lista de nombres escrita a mano.
+#[test]
+fn el_recuento_sale_del_manifiesto_del_artefacto_y_del_inventario() {
+    let Some((binario, ui)) = binarios() else {
+        omitida_sin_binarios();
+        return;
+    };
+    let trabajo = carpeta_de_trabajo("recuento");
+    let salida = trabajo.join("artefactos");
+    let destino = destino_local();
+    let manifiesto = empaquetar(&binario, &ui, destino, &salida, "1765000000", "--mcp");
+    let carpeta = PathBuf::from(manifiesto["carpeta"].as_str().expect("carpeta"));
+    let anunciadas = manifiesto["manifiesto"]["herramientas"]
+        .as_array()
+        .expect("el manifiesto declara herramientas")
+        .len();
+    let total = serde_json::from_str::<serde_json::Value>(
+        &std::fs::read_to_string(inventario()).expect("inventario del oráculo"),
+    )
+    .expect("el inventario es JSON")
+    .as_array()
+    .expect("el inventario es una lista")
+    .len();
+
+    let verificacion = correr(
+        campus_dist(),
+        &[
+            "verificar",
+            "--directorio",
+            &carpeta.to_string_lossy(),
+            "--fixtures",
+            &fichas().to_string_lossy(),
+            "--inventario",
+            &inventario().to_string_lossy(),
+        ],
+        &[],
+    );
+    assert!(
+        verificacion.estado,
+        "con el inventario del oráculo tiene que verificar entero:\n{}",
+        verificacion.stdout
+    );
+    let esperado = format!(
+        "ok   herramientas en el inventario: {anunciadas} de {total} del inventario del oráculo"
+    );
+    assert!(
+        verificacion.stdout.contains(&esperado),
+        "el recuento tiene que ser «{esperado}»:\n{}",
+        verificacion.stdout
+    );
+    // Y las anotaciones se comparan con las del inventario, no se inventan.
+    assert!(
+        verificacion.stdout.contains("ok   annotations"),
+        "las anotaciones tienen que cuadrar con el inventario:\n{}",
+        verificacion.stdout
+    );
+
+    std::fs::remove_dir_all(&trabajo).ok();
+}
+
+/// Una herramienta anunciada que no está en el inventario del oráculo es un fallo, y el detalle dice
+/// cuál: el artefacto no puede anunciar nada que el oráculo no tenga.
+#[test]
+fn una_herramienta_que_no_esta_en_el_inventario_es_un_fallo() {
+    let Some((binario, ui)) = binarios() else {
+        omitida_sin_binarios();
+        return;
+    };
+    let trabajo = carpeta_de_trabajo("herramienta-inventada");
+    let salida = trabajo.join("artefactos");
+    let destino = destino_local();
+    let manifiesto = empaquetar(&binario, &ui, destino, &salida, "1765000000", "--mcp");
+    let carpeta = PathBuf::from(manifiesto["carpeta"].as_str().expect("carpeta"));
+    let primera = manifiesto["manifiesto"]["herramientas"][0]
+        .as_str()
+        .expect("el manifiesto declara herramientas")
+        .to_owned();
+
+    // El inventario del oráculo sin la primera herramienta que el artefacto declara.
+    let completo: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(inventario()).expect("inventario del oráculo"),
+    )
+    .expect("el inventario es JSON");
+    let recortado: Vec<&serde_json::Value> = completo
+        .as_array()
+        .expect("el inventario es una lista")
+        .iter()
+        .filter(|entrada| entrada["name"] != primera.as_str())
+        .collect();
+    let ruta_recortado = trabajo.join("inventario-sin-una.json");
+    std::fs::write(
+        &ruta_recortado,
+        serde_json::to_string(&recortado).expect("json"),
+    )
+    .expect("inventario recortado");
+
+    let verificacion = correr(
+        campus_dist(),
+        &[
+            "verificar",
+            "--directorio",
+            &carpeta.to_string_lossy(),
+            "--fixtures",
+            &fichas().to_string_lossy(),
+            "--inventario",
+            &ruta_recortado.to_string_lossy(),
+        ],
+        &[],
+    );
+    assert!(
+        !verificacion.estado,
+        "una herramienta que no está en el inventario no puede pasar:\n{}",
+        verificacion.stdout
+    );
+    assert!(
+        verificacion
+            .stdout
+            .contains("FALLO herramientas en el inventario"),
+        "la comprobación del inventario tiene que fallar:\n{}",
+        verificacion.stdout
+    );
+    assert!(
+        verificacion
+            .stdout
+            .contains(&format!("no están en él: {primera}")),
+        "el detalle tiene que nombrar «{primera}»:\n{}",
+        verificacion.stdout
+    );
+
     std::fs::remove_dir_all(&trabajo).ok();
 }

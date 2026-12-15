@@ -7,7 +7,8 @@
 //! campus-dist destinos [--json]
 //! campus-dist empaquetar --mcp RUTA --ui RUTA --destino ID [--salida DIR] [--version V] [--epoch S]
 //!                        [--firma ESTADO] [--notarizacion ESTADO] [--rustc TEXTO] [--json]
-//! campus-dist verificar [--directorio DIR] [--fixtures RUTA] [--limite SEGUNDOS] [--json]
+//! campus-dist verificar [--directorio DIR] [--fixtures RUTA] [--inventario RUTA]
+//!                       [--limite SEGUNDOS] [--json]
 //! campus-dist enchufe --destino ID [--binario RUTA]
 //! ```
 //!
@@ -23,8 +24,10 @@ mod destinos;
 mod empaquetar;
 mod fechas;
 mod hash;
+mod inventario;
 mod manifiesto;
 mod plantillas;
+mod proceso;
 mod stdio;
 mod tar;
 mod verificar;
@@ -54,9 +57,11 @@ Uso:
       --firma ESTADO        sin_firmar | ad_hoc | desarrollador_id | notarizado
       --notarizacion EST    no | si
       --rustc TEXTO         la versión de rustc que compiló los binarios
-  campus-dist verificar [--directorio DIR] [--fixtures RUTA] [--limite SEGUNDOS] [--json]
-                                                comprueba un artefacto desplegado: manifiesto,
-                                                hash, permisos y contrato stdio
+  campus-dist verificar [--directorio DIR] [--fixtures RUTA] [--inventario RUTA] [--limite SEGUNDOS]
+                        [--json]                comprueba un artefacto desplegado: manifiesto,
+                                                componentes, herramientas y contrato stdio
+      --inventario RUTA     el inventario del oráculo (por defecto,
+                            rust/fixtures/golden/tools_manifest.json)
   campus-dist enchufe --destino ID [--binario RUTA]
                                                 cómo se enchufa este binario en los paquetes de
                                                 escritorio (#38 ChatGPT, #41 Claude)
@@ -196,6 +201,8 @@ fn orden_verificar(argumentos: &[String]) -> Result<(), (u8, String)> {
         opcion(argumentos, "--directorio").map_or_else(|| PathBuf::from("."), PathBuf::from);
     let fixtures = opcion(argumentos, "--fixtures")
         .map_or_else(verificar::fixtures_por_defecto, PathBuf::from);
+    let inventario = opcion(argumentos, "--inventario")
+        .map_or_else(verificar::inventario_por_defecto, PathBuf::from);
     let limite = match opcion(argumentos, "--limite") {
         Some(texto) => texto
             .parse::<u64>()
@@ -205,6 +212,7 @@ fn orden_verificar(argumentos: &[String]) -> Result<(), (u8, String)> {
     let opciones = verificar::Opciones {
         directorio,
         fixtures,
+        inventario,
         limite: Duration::from_secs(limite),
     };
     let informe = verificar::ejecutar(&opciones).map_err(|error| (1, error))?;
@@ -368,6 +376,10 @@ mod tests {
         for orden in ["destinos", "empaquetar", "verificar", "enchufe"] {
             assert!(AYUDA.contains(orden), "la ayuda no menciona {orden}");
         }
+        assert!(
+            AYUDA.contains("--inventario"),
+            "la ayuda tiene que decir contra qué inventario se comprueba"
+        );
     }
 
     #[test]

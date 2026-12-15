@@ -49,14 +49,20 @@ fn pares(datos: &Datos) -> Vec<(&'static str, String)> {
         ("PROTOCOLO", crate::manifiesto::PROTOCOLO.to_owned()),
         ("FIRMA", datos.firma.clone()),
         ("NOTARIZACION", datos.notarizacion.clone()),
+        // Los nombres y el recuento salen de la lista anunciada: sin lista, la frase no inventa un
+        // número, dice que no hay ninguna.
         (
             "HERRAMIENTAS",
-            datos
-                .herramientas
-                .iter()
-                .map(|nombre| format!("`{nombre}`"))
-                .collect::<Vec<String>>()
-                .join(", "),
+            if datos.herramientas.is_empty() {
+                "ninguna".to_owned()
+            } else {
+                datos
+                    .herramientas
+                    .iter()
+                    .map(|nombre| format!("`{nombre}`"))
+                    .collect::<Vec<String>>()
+                    .join(", ")
+            },
         ),
         ("CUANTAS", datos.herramientas.len().to_string()),
         ("NOTA_CLIENTE", nota_de_cliente(datos.destino)),
@@ -303,6 +309,17 @@ mod tests {
                 "el LEEME de un .zip no puede hablar de {ajeno}"
             );
         }
+    }
+
+    // Sin lista anunciada, el LEEME no puede inventarse un recuento: dice cero y «ninguna».
+    #[test]
+    fn sin_herramientas_el_leeme_no_inventa_un_recuento() {
+        let mut datos = datos();
+        datos.herramientas.clear();
+        let texto = leeme(&datos);
+        assert!(texto.contains("0 herramientas"), "{texto}");
+        assert!(texto.contains(": ninguna."), "{texto}");
+        assert!(!texto.contains("cuatro"), "{texto}");
     }
 
     // Las tres subórdenes de la CLI del MCP y el arranque de la ventana se nombran en el LEEME: es
