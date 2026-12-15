@@ -1,0 +1,191 @@
+{
+  "formato": "correo-usc/contrato-motor",
+  "version": 1,
+  "aviso": "Datos inventados. Ningún buzón, ninguna persona y ningún mensaje son reales: el dominio reservado .test lo garantiza. Este juego de fixtures es lo que un motor de correo (el piloto en Rust o cualquier otro) tiene que saber devolver, y lo que las pruebas del contrato validan.",
+  "casos": [
+    {
+      "nombre": "carpetas_de_una_cuenta_usc",
+      "operacion": "carpetas",
+      "solicitud": { "cuenta": "alumno@usc.test" },
+      "respuesta": {
+        "carpetas": [
+          { "alias": "entrada", "nombre": "INBOX", "mensajes_sin_leer": 3 },
+          { "alias": "enviados", "nombre": "Enviados", "mensajes_sin_leer": 0 },
+          { "alias": "borradores", "nombre": "Borradores", "mensajes_sin_leer": 0 },
+          { "alias": "archivo", "nombre": "Archivo", "mensajes_sin_leer": 0 },
+          { "alias": "spam", "nombre": "Correo no deseado", "mensajes_sin_leer": 1 },
+          { "alias": "papelera", "nombre": "Papelera", "mensajes_sin_leer": 0 }
+        ]
+      }
+    },
+    {
+      "nombre": "busqueda_paginada_primera_pagina",
+      "operacion": "buscar",
+      "solicitud": {
+        "cuenta": "alumno@usc.test",
+        "carpeta": "entrada",
+        "texto": "acta",
+        "limite": 2
+      },
+      "respuesta": {
+        "mensajes": [
+          {
+            "id": "usc.test.g.4f2a9c1e77",
+            "cuenta": "alumno@usc.test",
+            "carpeta": "entrada",
+            "asunto": "Acta de la reunión de coordinación",
+            "de": [{ "name": "Coordinación (inventada)", "address": "coordinacion@usc.test" }],
+            "para": [{ "address": "alumno@usc.test" }],
+            "fecha": "2026-02-03T09:15:00+01:00",
+            "extracto": "Adjunto el acta de la reunión con las fechas revisadas.",
+            "leido": 0,
+            "adjuntos": [
+              {
+                "nombre": "acta-2026-02-03.pdf",
+                "tipo": "application/pdf",
+                "bytes": 182734,
+                "incrustado": false,
+                "indice": 0
+              }
+            ],
+            "hilo": "usc.test:9a1b2c3d4e"
+          },
+          {
+            "id": "usc.test.g.1c8d0f73aa",
+            "cuenta": "alumno@usc.test",
+            "carpeta": "entrada",
+            "asunto": "Recordatorio: acta pendiente",
+            "de": [{ "address": "avisos@usc.test" }],
+            "para": [{ "address": "alumno@usc.test" }],
+            "fecha": "2026-02-02T18:40:00+01:00",
+            "extracto": "Falta el acta de la última sesión.",
+            "leido": 1,
+            "adjuntos": [],
+            "hilo": "usc.test:9a1b2c3d4e"
+          }
+        ],
+        "siguiente_pagina": "pagina-2-inventada"
+      }
+    },
+    {
+      "nombre": "busqueda_ultima_pagina",
+      "operacion": "buscar",
+      "solicitud": {
+        "cuenta": "alumno@usc.test",
+        "carpeta": "spam",
+        "limite": 50,
+        "pagina": "pagina-2-inventada"
+      },
+      "respuesta": { "mensajes": [], "siguiente_pagina": null }
+    },
+    {
+      "nombre": "mensaje_con_html_y_firma_incrustada",
+      "operacion": "leer",
+      "solicitud": { "id": "usc.test.g.4f2a9c1e77", "maximo_caracteres": 2000 },
+      "respuesta": {
+        "id": "usc.test.g.4f2a9c1e77",
+        "cuenta": "alumno@usc.test",
+        "asunto": "Acta de la reunión de coordinación",
+        "de": [{ "name": "Coordinación (inventada)", "address": "coordinacion@usc.test" }],
+        "para": [{ "address": "alumno@usc.test" }],
+        "fecha": "2026-02-03T09:15:00+01:00",
+        "texto": "Adjunto el acta de la reunión con las fechas revisadas.",
+        "html": "<p>Adjunto el acta de la reunión con las fechas revisadas.</p>",
+        "adjuntos": [
+          {
+            "nombre": "acta-2026-02-03.pdf",
+            "tipo": "application/pdf",
+            "bytes": 182734,
+            "incrustado": false,
+            "indice": 0
+          },
+          {
+            "nombre": "firma.png",
+            "tipo": "image/png",
+            "bytes": 4096,
+            "incrustado": true,
+            "indice": 1
+          }
+        ],
+        "content_is_untrusted": true,
+        "hilo": "usc.test:9a1b2c3d4e"
+      }
+    },
+    {
+      "nombre": "hilo_de_dos_mensajes",
+      "operacion": "hilo",
+      "solicitud": { "id": "usc.test.g.4f2a9c1e77" },
+      "respuesta": {
+        "mensajes": [
+          {
+            "id": "usc.test.g.1c8d0f73aa",
+            "cuenta": "alumno@usc.test",
+            "carpeta": "entrada",
+            "asunto": "Recordatorio: acta pendiente",
+            "de": [{ "address": "avisos@usc.test" }],
+            "para": [{ "address": "alumno@usc.test" }],
+            "fecha": "2026-02-02T18:40:00+01:00",
+            "extracto": "Falta el acta de la última sesión.",
+            "leido": 1,
+            "adjuntos": [],
+            "hilo": "usc.test:9a1b2c3d4e"
+          },
+          {
+            "id": "usc.test.g.4f2a9c1e77",
+            "cuenta": "alumno@usc.test",
+            "carpeta": "entrada",
+            "asunto": "Acta de la reunión de coordinación",
+            "de": [{ "address": "coordinacion@usc.test" }],
+            "para": [{ "address": "alumno@usc.test" }],
+            "fecha": "2026-02-03T09:15:00+01:00",
+            "extracto": "Adjunto el acta.",
+            "leido": 0,
+            "adjuntos": [],
+            "hilo": "usc.test:9a1b2c3d4e"
+          }
+        ]
+      }
+    },
+    {
+      "nombre": "adjunto_descargado",
+      "operacion": "adjunto",
+      "solicitud": { "id": "usc.test.g.4f2a9c1e77", "indice": 0 },
+      "respuesta": {
+        "nombre": "acta-2026-02-03.pdf",
+        "tipo": "application/pdf",
+        "bytes": 19,
+        "contenido": "JVBERi0xLjQgZXNpbnRldGljbw=="
+      }
+    },
+    {
+      "nombre": "borrador_creado_sin_enviar",
+      "operacion": "borrador",
+      "solicitud": {
+        "cuenta": "alumno@usc.test",
+        "para": ["profesorado@usc.test"],
+        "asunto": "Re: acta",
+        "texto": "Gracias, reviso las fechas.",
+        "responde_a": "usc.test.g.4f2a9c1e77"
+      },
+      "respuesta": { "borrador": "usc.test.d.77c1e2", "guardado_sin_enviar": true }
+    },
+    {
+      "nombre": "envio_confirmado",
+      "operacion": "enviar",
+      "solicitud": { "borrador": "usc.test.d.77c1e2" },
+      "respuesta": { "mensaje": "usc.test.s.90aa11", "enviado": true }
+    },
+    {
+      "nombre": "error_cuando_el_proveedor_pide_esperar",
+      "operacion": "buscar",
+      "solicitud": { "cuenta": "alumno@usc.test", "carpeta": "entrada", "limite": 10 },
+      "respuesta": { "error": "throttled", "retry_after": 30 }
+    },
+    {
+      "nombre": "error_sin_permiso_del_tenant",
+      "operacion": "buscar",
+      "solicitud": { "cuenta": "alumno@usc.test", "carpeta": "entrada", "limite": 10 },
+      "respuesta": { "error": "sin_permiso" }
+    }
+  ]
+}

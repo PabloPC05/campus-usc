@@ -92,11 +92,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "campus-mail"
+version = "0.1.0"
+dependencies = [
+ "campus-core",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
 name = "campus-protocol"
 version = "0.1.0"
 dependencies = [
  "campus-auth",
  "campus-core",
+ "campus-mail",
  "rust_decimal",
  "serde_json",
  "thiserror",

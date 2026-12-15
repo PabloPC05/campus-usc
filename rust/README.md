@@ -8,7 +8,7 @@ Campus **sintético**: sin red, sin credenciales y sin tocar la USC.
 cargo build --release
 ./target/release/campus-mcp-rs          # servidor MCP por stdio
 ./target/release/campus-mcp-rs doctor   # qué transporte, qué reloj, qué herramientas
-cargo test                              # 18 pruebas: paridad, stdio y dominio
+cargo test                              # 124 pruebas: paridad, stdio, dominio y correo
 ```
 
 | Documento | Qué cuenta |
@@ -20,20 +20,33 @@ cargo test                              # 18 pruebas: paridad, stdio y dominio
 | [`docs/MIGRATION-PRIORITIES.md`](docs/MIGRATION-PRIORITIES.md) | por dónde seguir, y cuándo parar |
 | [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) | arranque, latencia, memoria y tamaño, medidos |
 | [`docs/SECURITY.md`](docs/SECURITY.md) | lo que este piloto no toca y cómo se garantiza |
+| [`docs/CORREO-MOTOR.md`](docs/CORREO-MOTOR.md) | el motor de correo: contrato portado, adaptadores IMAP/Graph, saneado y lo que está bloqueado |
+| [`docs/CORREO-INTEGRACION.md`](docs/CORREO-INTEGRACION.md) | cómo encaja el correo: el interruptor opt-in, las dos costuras y el delta del workspace |
+| [`docs/CORREO-LICENCIA.md`](docs/CORREO-LICENCIA.md) | qué se reutiliza del motor privado y qué no, verificado con la API |
 | [`docs/REFERENCES.md`](docs/REFERENCES.md) | referencias externas, licencias y revisiones fijadas |
 
-## Los cinco crates
+## Los seis crates
 
 ```
 campus-core      dominio puro: texto, fechas, cursos, eventos, notas, saneado
 campus-auth      transporte inyectable, transporte sintético y la capa que sabe cómo se pide
+campus-mail      el motor de correo: contrato portado, adaptadores IMAP/Graph sobre costuras, saneado
 campus-protocol  contrato MCP: esquemas copiados del oráculo y despacho
 campus-ui        modelos de vista (sin toolkit) para la futura ventana
 campus-cli       el binario: adaptador rmcp, órdenes y reloj inyectable
 ```
 
-`#![forbid(unsafe_code)]` en los cinco. Siete dependencias directas, todas fijadas, con
-`Cargo.lock` commiteado.
+`#![forbid(unsafe_code)]` en los seis. Siete dependencias directas, todas fijadas, con
+`Cargo.lock` commiteado; `campus-mail` no añade ninguna nueva.
+
+## El correo, apagado por defecto
+
+`campus-mail` implementa el motor de correo del contrato de `#39` —siete operaciones, alias de
+carpeta, topes, `content_is_untrusted`, paginación y siete códigos de error— con adaptadores IMAP y
+Graph sobre costuras inyectables. **No hay ruta a un buzón real**: el permiso del proveedor no está
+demostrado, así que no se pide token, no se abre navegador y no se lee llavero. Con
+`CAMPUS_USC_RS_CORREO=1` el servidor añade una sola herramienta, `correo_motor_estado`, que lo dice
+tal cual; sin la variable, las cuatro herramientas de siempre.
 
 ## Los dorados
 

@@ -13,4 +13,7 @@ pub mod despacho;
 pub mod herramientas;
 
 pub use despacho::{ErrorInvocacion, Pedido, Respuesta, invocar};
-pub use herramientas::{HERRAMIENTAS_IMPLEMENTADAS, herramienta, herramientas};
+pub use herramientas::{
+    HERRAMIENTAS_IMPLEMENTADAS, herramienta, herramientas, herramientas_con,
+    herramientas_por_entorno,
+};

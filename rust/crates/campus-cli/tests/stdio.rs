@@ -15,6 +15,13 @@ use serde_json::{Value, json};
 /// El reloj congelado que usan los dorados del oráculo.
 const AHORA: &str = "1765000000";
 
+/// El interruptor del módulo de correo, que estas pruebas tienen que dejar **apagado**.
+///
+/// Sin esto, un desarrollador con `CAMPUS_USC_RS_CORREO=1` en su entorno vería cinco herramientas
+/// donde estas pruebas esperan cuatro, y el árbol se pondría rojo por la configuración de una
+/// persona. Una prueba que afirma el catálogo por defecto tiene que fijar el entorno por defecto.
+const CORREO: &str = "CAMPUS_USC_RS_CORREO";
+
 struct Cliente {
     hijo: Child,
     entrada: Option<ChildStdin>,
@@ -26,6 +33,7 @@ impl Cliente {
     fn arrancar() -> Self {
         let mut hijo = Command::new(env!("CARGO_BIN_EXE_campus-mcp-rs"))
             .env("CAMPUS_USC_RS_AHORA", AHORA)
+            .env_remove(CORREO)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -270,6 +278,7 @@ fn la_orden_manifest_imprime_solo_las_cuatro_herramientas() {
     let salida = Command::new(env!("CARGO_BIN_EXE_campus-mcp-rs"))
         .arg("manifest")
         .env("CAMPUS_USC_RS_AHORA", AHORA)
+        .env_remove(CORREO)
         .output()
         .expect("no se pudo ejecutar manifest");
     assert!(salida.status.success());

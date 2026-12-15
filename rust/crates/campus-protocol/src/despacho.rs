@@ -80,6 +80,20 @@ pub fn invocar(
     transporte: &dyn TransporteCampus,
     ahora: i64,
 ) -> Result<Respuesta, ErrorInvocacion> {
+    // El módulo de correo va opt-in: apagado, su herramienta no existe para el cliente y el
+    // mensaje es el mismo `Unknown tool` que da el oráculo con una herramienta que no tiene.
+    if let Some(resultado) = campus_mail::capacidad::despachar(pedido.nombre, pedido.argumentos) {
+        let valor = resultado.map_err(|mensaje| ErrorInvocacion::Fallo {
+            nombre: pedido.nombre.to_owned(),
+            mensaje,
+        })?;
+        let texto =
+            serde_json::to_string_pretty(&valor).map_err(|error| ErrorInvocacion::Fallo {
+                nombre: pedido.nombre.to_owned(),
+                mensaje: error.to_string(),
+            })?;
+        return Ok(Respuesta { valor, texto });
+    }
     let valor = match pedido.nombre {
         "simulate_grade" => simulate_grade(pedido.argumentos),
         "list_courses" => list_courses(pedido.argumentos, transporte),

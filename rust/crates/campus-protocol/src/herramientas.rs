@@ -27,8 +27,35 @@ const LIST_PENDING_WORK: &str =
     include_str!("../../../fixtures/protocol/tools/list_pending_work.json");
 const SIMULATE_GRADE: &str = include_str!("../../../fixtures/protocol/tools/simulate_grade.json");
 
-static ANUNCIADAS: LazyLock<Vec<Value>> = LazyLock::new(|| {
-    [
+static ANUNCIADAS: LazyLock<Vec<Value>> = LazyLock::new(|| herramientas_con(false));
+
+/// Las entradas de `tools/list` por defecto: las cuatro, en orden y con el JSON del oráculo.
+///
+/// Es la función **pura**: no mira el entorno, para que una prueba no dependa de cómo esté la
+/// máquina. Quien quiera el catálogo con el módulo de correo encendido usa [`herramientas_con`] o,
+/// si es el binario, [`herramientas_por_entorno`].
+#[must_use]
+pub fn herramientas() -> &'static [Value] {
+    &ANUNCIADAS
+}
+
+/// Las entradas de `tools/list` mirando el interruptor del entorno.
+///
+/// Es lo que llama el binario. Con el módulo de correo apagado —lo normal— son las cuatro de
+/// siempre; con `CAMPUS_USC_RS_CORREO=1`, el crate de correo añade **una** herramienta de estado que
+/// dice lo que hay y lo que falta, y ninguna de lectura, porque el permiso no está demostrado.
+#[must_use]
+pub fn herramientas_por_entorno() -> Vec<Value> {
+    herramientas_con(campus_mail::capacidad::activa())
+}
+
+/// Las entradas de `tools/list` con el módulo de correo encendido o apagado, sin mirar el entorno.
+///
+/// Existe para poder probar las dos ramas sin variable de entorno: en Rust 2024 escribir el entorno
+/// de un proceso de prueba no es algo que este workspace permita.
+#[must_use]
+pub fn herramientas_con(correo_activo: bool) -> Vec<Value> {
+    let mut anunciadas: Vec<Value> = [
         GET_MY_GRADES,
         LIST_COURSES,
         LIST_PENDING_WORK,
@@ -40,13 +67,11 @@ static ANUNCIADAS: LazyLock<Vec<Value>> = LazyLock::new(|| {
             panic!("la herramienta copiada del oráculo no es JSON válido: {error}")
         })
     })
-    .collect()
-});
-
-/// Las entradas de `tools/list`, en orden y con el JSON del oráculo.
-#[must_use]
-pub fn herramientas() -> &'static [Value] {
-    &ANUNCIADAS
+    .collect();
+    if correo_activo {
+        anunciadas.extend(campus_mail::capacidad::herramientas_con(true));
+    }
+    anunciadas
 }
 
 /// La entrada de `tools/list` de una herramienta, si está implementada.
