@@ -70,7 +70,7 @@ FICHEROS_TEXTO = frozenset({".py", ".json", ".md", ".txt", ".toml", ".cfg", ".in
 
 # Lo que no viaja en el ZIP: las pruebas, las herramientas y la salida del empaquetado.
 NO_VIAJAN = frozenset({"pruebas", "dist", "__pycache__"})
-NO_VIAJAN_FICHEROS = frozenset({"validar.py", "empaquetar.py"})
+NO_VIAJAN_FICHEROS = frozenset({"validar.py", "empaquetar.py", "medir.py"})
 
 
 @dataclass(frozen=True)

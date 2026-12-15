@@ -58,6 +58,14 @@ se publican juntas y se piden entre sí con `==0.11.0`.
   secretos, sin ramas ni zips mutables) y `empaquetar.py --verificar` exige el mismo sha256 en dos
   builds. 44 pruebas `unittest`: 39 sintéticas con un motor de juguete y 5 de paridad contra el
   motor real.
+- **Motor perezoso y sin sondeo.** Arrancar el paquete ya no lanza ningún proceso: se quitó el
+  `python -c "import mcp_usc"` que costaba un intérprete por sesión, y el motor se arranca con el
+  primer mensaje que lo necesita, una sola vez, sin reintentos si está roto. Medido: **0,000 s de
+  CPU en 3 s de reposo, 0 sockets, 1 proceso hijo** (el motor) y ninguno al empezar.
+- **Coste medido, no prometido.** `medir.py --verificar` comprueba tamaño (36 613 B de ZIP),
+  latencia de `initialize` (0,069 s sin motor, 0,246 s con el real), procesos, RSS, CPU en reposo y
+  sockets. El proxy ocupa 18,3 MiB; el motor real 75,6 MiB, y ese es el presupuesto de
+  `desktop/low-resource`, no de este paquete.
 - **Instalación privada, no publicación.** La app no instala carpetas ni ZIP: el camino
   documentado es el catálogo (repo o personal) y el botón **+**. Publicar un plugin con MCP local
   exige ser partner aprobado de OpenAI, así que no se ha publicado nada. Los límites y lo no

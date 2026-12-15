@@ -1,15 +1,24 @@
-"""Localiza el motor MCP del proyecto sin descargar nada y sin tocar credenciales.
+"""Dónde está el motor MCP del proyecto. Sin arrancarlo y sin sondearlo al empezar.
 
-Este paquete no reimplementa la superficie de `mcp-usc`: arranca la copia local que
-el estudiante ya tiene instalada (la de `instalar.py`, la misma del build verificado)
-y reenvía sus mensajes. Aquí solo se decide *qué intérprete* la tiene y *si importa*.
+El paquete no reimplementa la superficie de `mcp-usc`: arranca la copia local que el estudiante
+ya tiene instalada y reenvía sus mensajes. Aquí solo se decide **qué intérprete** la tiene.
 
-Orden de búsqueda, en este orden y sin adivinar más:
+Lo que este módulo ya **no** hace, porque costaba un proceso por sesión:
 
-1. `CAMPUS_USC_MOTOR`: ruta a un intérprete que tenga el motor instalado. Si está
-   puesta y no sirve, se informa el fallo; no se cae en silencio al siguiente.
-2. `sys.executable`, el intérprete que ejecuta este arranque. Si el paquete se lanza
-   con el Python del entorno donde vive `mcp-usc`, el motor se encuentra solo.
+- no lanza `python -c "import mcp_usc"` al arrancar (el sondeo era un tercer proceso, ~200 ms y
+  batería, solo para saber si el motor existía);
+- no arranca el motor hasta que llega un mensaje que de verdad lo necesita.
+
+El arranque es la comprobación: si el intérprete no tiene el motor, el hijo termina sin contestar
+y el proxy lo convierte en `motor_no_disponible` con el código de salida. Una versión, cuando
+alguien la pregunta (`campus_plugin_estado`), se consulta en ese momento y se recuerda.
+
+Orden de búsqueda, sin adivinar más:
+
+1. `CAMPUS_USC_MOTOR`: ruta a un intérprete que tenga el motor instalado. Si está puesta y no
+   sirve, se informa el fallo; no se cae en silencio al siguiente.
+2. `sys.executable`, el intérprete que ejecuta este arranque. Si el paquete se lanza con el
+   Python del entorno donde vive `mcp-usc`, el motor se encuentra solo.
 
 No se busca en el `PATH` ni se instala nada: dos formas de romper la reproducibilidad.
 """
@@ -19,7 +28,7 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 VARIABLE_MOTOR = "CAMPUS_USC_MOTOR"
 SONDEO = "import campus_usc_core, mcp_usc; print(campus_usc_core.__version__)"
@@ -27,56 +36,65 @@ TIEMPO_SONDEO = 25
 MODULO = ("-m", "mcp_usc", "serve")
 
 
-@dataclass(frozen=True)
+@dataclass
 class Motor:
-    """Dónde está el motor y en qué estado. Sin rutas de credenciales, sin secretos."""
+    """El plan de arranque y lo que se ha averiguado de él. Ningún secreto dentro."""
 
-    disponible: bool
-    version: str | None
     comando: tuple[str, ...]
+    origen: str
+    disponible: bool | None = None
+    version: str | None = None
     motivo: str | None = None
+    _version_pedida: bool = field(default=False, repr=False)
 
-    def estado(self) -> dict[str, object]:
+    def estado(self, *, arrancado: bool) -> dict[str, object]:
+        """Lo que se le enseña al cliente. Sin rutas de credenciales y sin inventar estado."""
+
         return {
+            "arrancado": arrancado,
             "disponible": self.disponible,
             "version": self.version,
             "motivo": self.motivo,
         }
 
+    def marcar_disponible(self) -> None:
+        self.disponible = True
+        self.motivo = None
 
-def _candidatos() -> list[tuple[str, str | None]]:
+    def marcar_fallo(self, motivo: str) -> None:
+        self.disponible = False
+        self.motivo = motivo
+
+    def version_real(self) -> str | None:
+        """Consulta la versión **solo si alguien la pregunta**, y no la repite."""
+
+        if self._version_pedida:
+            return self.version
+        self._version_pedida = True
+        if self.disponible is not True:
+            return None
+        interprete = self.comando[0]
+        try:
+            completado = subprocess.run(  # noqa: S603 - ruta explícita, sin shell
+                [interprete, "-c", SONDEO],
+                capture_output=True,
+                text=True,
+                timeout=TIEMPO_SONDEO,
+                check=False,
+            )
+        except (OSError, subprocess.SubprocessError):
+            return None
+        if completado.returncode != 0:
+            return None
+        lineas = (completado.stdout or "").strip().splitlines()
+        self.version = lineas[-1] if lineas else None
+        return self.version
+
+
+def plan() -> Motor:
+    """El plan de arranque, sin ejecutar nada."""
+
     declarado = os.environ.get(VARIABLE_MOTOR, "").strip()
     if declarado:
-        return [(declarado, "declarado_en_" + VARIABLE_MOTOR.lower())]
-    return [(sys.executable, "interprete_del_arranque")]
-
-
-def _sondear(interprete: str) -> tuple[str | None, str | None]:
-    """Devuelve (versión, motivo). Nunca lanza: un motor roto es un estado, no un crash."""
-
-    try:
-        completado = subprocess.run(  # noqa: S603 - ruta explícita, sin shell
-            [interprete, "-c", SONDEO],
-            capture_output=True,
-            text=True,
-            timeout=TIEMPO_SONDEO,
-            check=False,
-        )
-    except (OSError, subprocess.SubprocessError) as exc:
-        return None, f"no_se_pudo_ejecutar_el_interprete: {exc}"
-    if completado.returncode != 0:
-        detalle = (completado.stderr or "").strip().splitlines()
-        cola = detalle[-1] if detalle else "sin_salida"
-        return None, f"el_motor_no_importa: {cola[:200]}"
-    version = (completado.stdout or "").strip().splitlines()
-    return (version[-1] if version else ""), None
-
-
-def localizar() -> Motor:
-    motivo: str | None = None
-    for interprete, origen in _candidatos():
-        version, fallo = _sondear(interprete)
-        if fallo is None:
-            return Motor(True, version or None, (interprete, *MODULO))
-        motivo = f"{fallo} ({origen})"
-    return Motor(False, None, (), motivo or "no_hay_candidatos")
+        return Motor((declarado, *MODULO), VARIABLE_MOTOR.lower())
+    return Motor((sys.executable, *MODULO), "interprete_del_arranque")

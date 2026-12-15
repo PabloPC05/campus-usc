@@ -118,12 +118,12 @@ class Proxy:
 
     def __init__(
         self,
-        estado: motor_local.Motor,
+        motor: motor_local.Motor,
         entrada,
         salida,
         version: str | None = None,
     ) -> None:
-        self.estado = estado
+        self.motor = motor
         self.entrada = entrada
         self.salida = salida
         self.version = version or version_del_paquete()
@@ -132,6 +132,7 @@ class Proxy:
         self._hilo: threading.Thread | None = None
         self._degradado: str | None = None
         self._cerrado = False
+        self._respuestas_ok = 0
 
     # ---- Entrada y salida -------------------------------------------------
 
@@ -149,12 +150,16 @@ class Proxy:
 
     def _arrancar_motor(self) -> bool:
         if self._proceso is not None:
-            return True
-        if not self.estado.disponible:
+            if self._proceso.poll() is None:
+                return True
+            # Murió: no se reintenta en cada mensaje. Un motor roto no se arregla reintentando,
+            # y reintentar sería un proceso por llamada.
+            self._proceso = None
+        if self.motor.disponible is False:
             return False
         try:
             self._proceso = subprocess.Popen(  # noqa: S603 - comando explícito, sin shell
-                list(self.estado.comando),
+                list(self.motor.comando),
                 stdin=subprocess.PIPE,
                 stdout=subprocess.PIPE,
                 stderr=None,
@@ -172,7 +177,7 @@ class Proxy:
 
     def _degradar(self, motivo: str) -> None:
         self._degradado = motivo
-        self.estado = motor_local.Motor(False, self.estado.version, self.estado.comando, motivo)
+        self.motor.marcar_fallo(motivo)
         _traza(motivo)
 
     def _enviar_al_motor(self, mensaje: object) -> bool:
@@ -194,7 +199,7 @@ class Proxy:
                 self._degradar(f"{SIN_RESPUESTA}: el motor no contestó a tiempo")
                 return None
             if linea is None:
-                self._degradar(f"{SIN_RESPUESTA}: el motor cerró la salida")
+                self._degradar(self._motivo_de_cierre())
                 return None
             try:
                 mensaje = json.loads(linea)
@@ -206,8 +211,21 @@ class Proxy:
                 and mensaje.get("id") == ident
                 and ("result" in mensaje or "error" in mensaje)
             ):
+                self._respuestas_ok += 1
+                self.motor.marcar_disponible()
                 return mensaje
             self._escribir(mensaje)
+
+    def _motivo_de_cierre(self) -> str:
+        """Sin ninguna respuesta buena, el motor no estaba; con alguna, se cayó a mitad."""
+
+        codigo = None
+        if self._proceso is not None:
+            codigo = self._proceso.poll()
+        if self._respuestas_ok == 0:
+            detalle = f" (código {codigo})" if codigo is not None else ""
+            return f"{SIN_MOTOR}: el motor no llegó a responder{detalle}"
+        return f"{SIN_RESPUESTA}: el motor cerró la salida"
 
     def _delegar(self, mensaje: dict) -> dict | None:
         """Reenvía y devuelve la respuesta. `None` = no hay motor o no contestó."""
@@ -221,17 +239,32 @@ class Proxy:
     # ---- Herramientas propias --------------------------------------------
 
     def _estado_del_paquete(self, ident: object) -> dict:
-        datos = {
-            "paquete": {"nombre": NOMBRE_SERVIDOR, "version": self.version},
-            "motor": self.estado.estado(),
-            "siguiente_paso": (
-                "El motor está disponible: si una herramienta pide sesión, ejecuta "
+        arrancado = self._proceso is not None and self._proceso.poll() is None
+        if arrancado:
+            # Preguntar la versión arranca un intérprete: se hace solo aquí, cuando se pregunta.
+            self.motor.version_real()
+        motor = self.motor.estado(arrancado=arrancado)
+        if arrancado:
+            siguiente = (
+                "El motor está en marcha: si una herramienta pide sesión, ejecuta "
                 "`campus login` en una terminal o pide instrucciones para abrir el acceso "
                 "oficial en el navegador."
-                if self.estado.disponible
-                else "Instala el motor local con el instalador del proyecto y vuelve a "
-                "abrir ChatGPT Desktop. Este paquete no descarga ni instala nada."
-            ),
+            )
+        elif self.motor.disponible is False:
+            siguiente = (
+                "No se pudo arrancar el motor local. Instálalo con el instalador del proyecto "
+                "y vuelve a abrir ChatGPT Desktop; este paquete no descarga ni instala nada."
+            )
+        else:
+            siguiente = (
+                "El motor todavía no se ha usado en esta sesión, así que no se ha arrancado: "
+                "pide una lectura del Campus y arrancará. Si no lo tienes instalado, hazlo con "
+                "el instalador del proyecto."
+            )
+        datos = {
+            "paquete": {"nombre": NOMBRE_SERVIDOR, "version": self.version},
+            "motor": motor,
+            "siguiente_paso": siguiente,
         }
         return _texto(ident, json.dumps(datos, ensure_ascii=False, indent=2))
 
@@ -304,7 +337,9 @@ class Proxy:
             {
                 "motivo": self._degradado or SIN_MOTOR,
                 "herramienta": nombre,
-                "datos_del_motor": self.estado.estado(),
+                "datos_del_motor": self.motor.estado(
+                    arrancado=self._proceso is not None and self._proceso.poll() is None
+                ),
             },
         )
 
@@ -343,7 +378,7 @@ class Proxy:
     # ---- Bucle -----------------------------------------------------------
 
     def servir(self) -> int:
-        _traza(f"arranque; motor disponible={self.estado.disponible}")
+        _traza(f"arranque; motor={self.motor.origen}; sin arrancarlo todavía")
         for linea in self.entrada:
             linea = linea.strip()
             if not linea:
@@ -411,8 +446,7 @@ def _configurar_flux(entrada, salida) -> None:
 
 def main() -> int:
     _configurar_flux(sys.stdin, sys.stdout)
-    estado = motor_local.localizar()
-    proxy = Proxy(estado, sys.stdin, sys.stdout)
+    proxy = Proxy(motor_local.plan(), sys.stdin, sys.stdout)
     try:
         return proxy.servir()
     except KeyboardInterrupt:

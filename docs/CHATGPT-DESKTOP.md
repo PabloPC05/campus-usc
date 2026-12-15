@@ -18,7 +18,7 @@ verificado**. Vive sobre `stabilize/core-integration` (#34, `d2c5867`), no sobre
 | `packaging/chatgpt/assets/marketplace-personal.json` | catálogo listo para copiar como `~/.agents/plugins/marketplace.json` |
 | `packaging/chatgpt/validar.py` | 29 comprobaciones sobre el paquete |
 | `packaging/chatgpt/empaquetar.py` | ZIP determinista (dos builds, los mismos bytes) |
-| `packaging/chatgpt/pruebas/` | 44 pruebas `unittest`: 39 sintéticas + 5 contra el motor real |
+| `packaging/chatgpt/pruebas/` | 55 pruebas `unittest`: 50 sintéticas + 5 contra el motor real |
 
 ## Lo que el runtime es y lo que no
 
@@ -95,13 +95,62 @@ Conclusión honesta: **este paquete se instala en local y no está publicado en 
 se ha abierto el portal, no se ha enviado nada y no hay release. Si algún día se publica, el
 manifiesto ya cumple la forma portable, pero eso no es compatibilidad probada.
 
+## Coste en el ordenador: medido, no prometido
+
+La prioridad de esta rama es que el paquete cueste lo mínimo. `packaging/chatgpt/medir.py` lo mide
+y `--verificar` falla si algo se pasa de los umbrales:
+
+| qué | valor medido | cómo |
+|---|---|---|
+| tamaño | **11 ficheros, 35 357 B** en el árbol, **36 613 B** en el ZIP | `medir.py` |
+| latencia de `initialize` | **0,069 s** sin motor · **0,044 s** con motor de juguete · **0,246 s** con el motor real arrancándolo | `medir.py` |
+| procesos | **1** hijo en reposo (el motor), ninguno al arrancar | `medir.py` + `test_eficiencia.py` |
+| memoria | proxy **18,3 MiB**, motor falso 15,2 MiB, **motor real 75,6 MiB** | `ps` |
+| CPU en reposo | **0,000 s en 3 s** | `ps` dos veces |
+| red en reposo | **0 sockets** en proxy y motor | `lsof -a -p` |
+
+Medido en macOS (CPython 3.15, Apple Silicon). En Windows la CI da el tamaño y la latencia; las
+columnas de proceso dicen `null` donde no hay `ps`/`lsof`, en vez de inventar un cero.
+
+### Qué se quita para abaratarlo
+
+- **Sin daemon, sin Electron, sin navegador propio, sin Chromium.** No hay nada que instalar ni
+  que mantener vivo: el paquete es una carpeta de 35 KB y el Python que ya está en el ordenador.
+  El acceso abre el navegador del estudiante una vez, y no deja nada corriendo.
+- **Sin sondeo al arrancar.** Antes se lanzaba `python -c "import mcp_usc"` para saber si el motor
+  existía: un proceso por sesión, para nada. Ahora el arranque del motor *es* la comprobación, y
+  se hace cuando llega el primer mensaje que lo necesita. `test_eficiencia.py` lo vigila con un
+  motor de juguete que deja marca al importarse, y comprueba primero que el detector funciona.
+- **Sin reintentos.** Un motor que no arranca no se reintenta en cada mensaje: cinco llamadas con
+  el motor ausente son un intento, no cinco.
+- **Sin polling.** En reposo, el proxy está bloqueado leyendo una tubería; no hay temporizadores,
+  ni hilos despiertos, ni refresco. De ahí los 0,000 s de CPU.
+
+### Lo que se midió y **no** se cambió
+
+- `python -S` en el arranque: **112 KiB menos** (18 480 → 18 368 KiB). Ruido a cambio de una
+  línea más rara en `mcp.json`; descartado con el número delante.
+- Quitar `pathlib` y `dataclasses` del proxy: **0,75 MiB menos** de 18,3 MiB (4 %). Descartado por
+  legibilidad; `subprocess`, `threading` y `queue` (2,1 MiB) sí se quedan, porque son el diseño.
+- Comprimir el ZIP: **20 KB menos** y perder el sha256 estable entre sistemas. El ZIP es de 36 KB.
+
+### El coste que no es de este paquete
+
+El motor real ocupa **75,6 MiB** frente a los 18,3 MiB del proxy: cuatro quintos del total son
+`mcp-usc` (httpx, pydantic y el esquema de 100 herramientas), que es código de #34 y no se toca
+aquí. Ese es el presupuesto que le toca a `desktop/low-resource`, y estos números son el punto de
+partida para medirlo. Quien prefiera ahorrarse el proxy tiene la salida documentada: apuntar
+`mcp.json` directamente a `python3 -m mcp_usc serve`, a cambio de perder las dos herramientas
+propias (`campus_plugin_estado`, `campus_plugin_instrucciones`) y los errores estructurados. No es
+el camino por defecto, y por eso el paquete que se valida sigue siendo el del proxy.
+
 ## Qué está verificado y qué no
 
 | afirmación | estado |
 |---|---|
 | el paquete valida (29 comprobaciones) en macOS | **verificado** aquí |
 | el ZIP es reproducible byte a byte | **verificado** aquí (`--verificar`) |
-| 39 pruebas de protocolo con motor falso, sin red | **verificado** aquí |
+| 50 pruebas de protocolo con motor falso, sin red | **verificado** aquí |
 | 5 pruebas de paridad contra el motor real del árbol (102 herramientas) | **verificado** aquí, en macOS |
 | lo mismo en Windows y en macOS en CI | workflow propio; **se ve en la PR** |
 | que ChatGPT Desktop cargue el paquete y muestre las 102 herramientas | **no verificado**: no se ha instalado en ninguna cuenta ni app real |
@@ -118,6 +167,8 @@ python3 packaging/chatgpt/validar.py --json
 python3 -m unittest discover -s packaging/chatgpt/pruebas -t packaging/chatgpt/pruebas
 
 python3 packaging/chatgpt/empaquetar.py --verificar
+python3 packaging/chatgpt/medir.py --verificar                      # coste en el ordenador
+CAMPUS_USC_MOTOR=<venv del motor> python3 packaging/chatgpt/medir.py --verificar --motor-real
 ```
 
 Y con el motor del árbol delante, que es lo que hace CI:

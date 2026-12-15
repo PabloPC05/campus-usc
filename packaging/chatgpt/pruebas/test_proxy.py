@@ -97,18 +97,35 @@ class ConMotor(unittest.TestCase):
         respuesta = ayuda.por_id(respuestas, 7)
         self.assertEqual(json.loads(ayuda.texto(respuesta)), {"curso": "sintético"})
 
-    def test_la_herramienta_propia_no_molesta_al_motor(self) -> None:
+    def test_la_herramienta_propia_no_arranca_el_motor(self) -> None:
+        """Preguntar el estado no cuesta un proceso: si nadie lo ha usado, no se arranca."""
+
         respuestas, _ = ayuda.hablar([ayuda.llamar("campus_plugin_estado", 9)], self.entorno)
-        texto = ayuda.texto(ayuda.por_id(respuestas, 9))
-        datos = json.loads(texto)
+        datos = json.loads(ayuda.texto(ayuda.por_id(respuestas, 9)))
+        self.assertFalse(datos["motor"]["arrancado"])
+        self.assertIsNone(datos["motor"]["disponible"])
+        self.assertIsNone(datos["motor"]["version"])
+        self.assertIn("todavía no se ha usado", datos["siguiente_paso"])
+        self.assertEqual(ayuda.registro(self.registro), [], "el motor no debía arrancar")
+        self.assertEqual(
+            [e for e in ayuda.registro(self.registro) if e.get("id") == 9],
+            [],
+            "el motor no debía ver la llamada propia",
+        )
+
+    def test_tras_usar_el_motor_el_estado_trae_su_version_y_no_lo_arranca_dos_veces(self) -> None:
+        respuestas, _ = ayuda.hablar(
+            [ayuda.llamar("falsa_eco", 1), ayuda.llamar("campus_plugin_estado", 2)], self.entorno
+        )
+        datos = json.loads(ayuda.texto(ayuda.por_id(respuestas, 2)))
+        self.assertTrue(datos["motor"]["arrancado"])
         self.assertTrue(datos["motor"]["disponible"])
         self.assertEqual(datos["motor"]["version"], "0.11.0+fixture")
-        llamadas = [
-            evento
-            for evento in ayuda.registro(self.registro)
-            if evento["evento"] == "peticion" and evento.get("id") == 9
+        arranques = [
+            evento for evento in ayuda.registro(self.registro) if evento["evento"] == "arranque"
         ]
-        self.assertEqual(llamadas, [], "el motor no debía ver la llamada propia")
+        self.assertEqual(len(arranques), 1, f"el motor debía arrancar una vez: {arranques}")
+        self.assertIn("serve", arranques[0]["argv"])
 
     def test_las_notificaciones_se_reenvian(self) -> None:
         ayuda.hablar(

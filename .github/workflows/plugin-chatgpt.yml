@@ -69,6 +69,11 @@ jobs:
       - name: The ZIP is the same bytes twice
         run: python packaging/chatgpt/empaquetar.py --verificar --json
 
+      # El coste, medido en el runner: tamaño, latencia, procesos hijos, CPU en reposo y sockets.
+      # Falla si se pasa de los umbrales de `medir.py`; donde `ps`/`lsof` no existen, dice null.
+      - name: Cost on the machine (no engine yet)
+        run: python packaging/chatgpt/medir.py --verificar
+
       # El build verificable de #34, desde este mismo árbol: el motor de verdad, editable y con
       # las versiones fijadas de constraints.txt. No se instala nada de una rama ni de un zip.
       - name: Install the local engine from this checkout
@@ -92,3 +97,7 @@ jobs:
             echo "::error::el motor no estaba disponible y las pruebas de paridad se saltaron"
             exit 1
           fi
+
+      # Y el coste con el motor de verdad: el proxy añade poco, el motor es lo que pesa.
+      - name: Cost on the machine (real engine)
+        run: python packaging/chatgpt/medir.py --verificar --motor-real
