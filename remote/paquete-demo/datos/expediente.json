@@ -1,0 +1,23 @@
+{
+  "ficticio": true,
+  "aviso": "Expediente inventado. El alumno no existe y las calificaciones no son reales.",
+  "alumno": {
+    "id": "demo-000",
+    "nombre": "Alumno de Ejemplo",
+    "titulacion_id": "demo-grado-informatica"
+  },
+  "notas": [
+    {
+      "materia_id": "demo-materia-programacion",
+      "curso_academico": "2026-2027",
+      "calificacion": "Notable (ejemplo)",
+      "sobre": 10
+    },
+    {
+      "materia_id": "demo-materia-bases",
+      "curso_academico": "2026-2027",
+      "calificacion": "Aprobado (ejemplo)",
+      "sobre": 10
+    }
+  ]
+}

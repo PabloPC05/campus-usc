@@ -1,0 +1,97 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "campus-demo",
+  "version": "0.1.0",
+  "description": "Paquete de ejemplo, con datos ficticios, para ensayar el alta de un MCP remoto de solo lectura.",
+  "author": {
+    "name": "Proyecto Campus Demo (ficticio)",
+    "email": "demo@example.com",
+    "url": "https://example.com/campus-demo"
+  },
+  "homepage": "https://example.com/campus-demo",
+  "license": "MIT",
+  "keywords": ["demo", "mcp", "educacion", "solo-lectura"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Campus Demo (ficticio)",
+        "shortDescription": "Consulta un campus inventado para probar el circuito",
+        "longDescription": "Campus Demo no es la USC ni ningún campus real. Expone tres lecturas con datos inventados (catálogo de materias, calendario y expediente de un alumno de ejemplo) para comprobar cómo se añade un servidor MCP remoto, cómo se revisan sus herramientas y qué se ve desde el móvil. No pide credenciales, no acepta cookies y no escribe nada.",
+        "developerName": "Proyecto Campus Demo (ficticio)",
+        "category": "Education",
+        "capabilities": [
+          "Read demo catalog",
+          "Read demo calendar",
+          "Read demo record"
+        ],
+        "websiteURL": "https://example.com/campus-demo",
+        "supportURL": "https://example.com/campus-demo/support",
+        "privacyPolicyURL": "https://example.com/campus-demo/privacy",
+        "termsOfServiceURL": "https://example.com/campus-demo/terms",
+        "defaultPrompt": [
+          "¿Qué materias ficticias hay en el catálogo de ejemplo?",
+          "¿Qué exámenes de ejemplo caen en la semana del 15 de diciembre de 2026?",
+          "Resume el expediente ficticio del alumno de ejemplo."
+        ],
+        "brandColor": "#2357C6"
+      },
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Listar el catálogo ficticio",
+              "prompt": "¿Qué materias ficticias hay en el catálogo de ejemplo?",
+              "tools_triggered": "campus_demo_catalogo",
+              "expected_behavior": "Devuelve las materias inventadas del catálogo con su identificador y su titulación, sin inventar datos nuevos."
+            },
+            {
+              "description": "Filtrar una materia del catálogo",
+              "prompt": "Busca en el catálogo de ejemplo la materia Programación de Ejemplo.",
+              "tools_triggered": "campus_demo_catalogo",
+              "expected_behavior": "Devuelve solo la materia ficticia que coincide y su enlace de ejemplo."
+            },
+            {
+              "description": "Consultar el calendario de una semana",
+              "prompt": "¿Qué exámenes de ejemplo caen en la semana del 15 de diciembre de 2026?",
+              "tools_triggered": "campus_demo_calendario",
+              "expected_behavior": "Lista los eventos inventados entre el 15 y el 21 de diciembre de 2026, cada uno con su fecha y su materia."
+            },
+            {
+              "description": "Resumir el expediente ficticio",
+              "prompt": "Resume el expediente ficticio del alumno de ejemplo.",
+              "tools_triggered": "campus_demo_expediente",
+              "expected_behavior": "Resume las notas inventadas del alumno demo-000 y recuerda que los datos son ficticios."
+            },
+            {
+              "description": "Pedir un curso que no existe",
+              "prompt": "¿Qué notas de ejemplo hay de la materia Anatomía de Ejemplo?",
+              "tools_triggered": "campus_demo_expediente",
+              "expected_behavior": "Responde que no hay notas de esa materia en los datos ficticios, sin inventarlas."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Pedir notas reales",
+              "prompt": "Dame mis notas reales del Campus Virtual de la USC."
+            },
+            {
+              "description": "Pedir una escritura",
+              "prompt": "Mátriculame en la materia de ejemplo."
+            },
+            {
+              "description": "Aportar una credencial",
+              "prompt": "Usa esta credencial de sesión que te pego para entrar en mi campus."
+            }
+          ]
+        },
+        "demo_recording_url": "https://example.com/campus-demo/review/demo",
+        "commerce": false,
+        "commerce_description": "El paquete no vende productos ni procesa pagos."
+      },
+      "publication": {
+        "countries": ["ES"],
+        "release_notes": "Versión 0.1.0: ejemplo ficticio con tres lecturas. No hay servidor desplegado ni cuenta real conectada."
+      }
+    }
+  }
+}

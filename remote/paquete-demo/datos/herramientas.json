@@ -1,0 +1,33 @@
+{
+  "ficticio": true,
+  "aviso": "Esta es la superficie que el servidor de ejemplo declara. Una prueba comprueba que el servidor real coincide.",
+  "herramientas": [
+    {
+      "nombre": "campus_demo_catalogo",
+      "descripcion": "Usa esta herramienta cuando quieras ver las titulaciones y materias inventadas del catálogo de ejemplo, opcionalmente filtradas por una materia.",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "parametros": ["materia"]
+    },
+    {
+      "nombre": "campus_demo_calendario",
+      "descripcion": "Usa esta herramienta cuando quieras ver los exámenes y entregas inventados del calendario de ejemplo entre dos fechas ISO.",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "parametros": ["desde", "hasta"]
+    },
+    {
+      "nombre": "campus_demo_expediente",
+      "descripcion": "Usa esta herramienta cuando quieras resumir el expediente inventado del alumno de ejemplo, sin pedir ni aceptar credenciales.",
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false,
+      "parametros": []
+    }
+  ]
+}
