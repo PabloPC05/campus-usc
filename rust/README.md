@@ -21,6 +21,7 @@ cargo test                              # paridad, stdio, dominio y la ventana s
 | [`docs/MIGRATION-PRIORITIES.md`](docs/MIGRATION-PRIORITIES.md) | por dónde seguir, y cuándo parar |
 | [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) | arranque, latencia, memoria y tamaño, medidos |
 | [`docs/SECURITY.md`](docs/SECURITY.md) | lo que este piloto no toca y cómo se garantiza |
+| [`docs/DISTRIBUTION.md`](docs/DISTRIBUTION.md) | el artefacto de los seis destinos: qué lleva, las 21 comprobaciones y qué está medido |
 | [`docs/UI-NATIVA.md`](docs/UI-NATIVA.md) | la ventana nativa: decisión medida, contrato y límites |
 | [`docs/REFERENCES.md`](docs/REFERENCES.md) | referencias externas, licencias y revisiones fijadas |
 
