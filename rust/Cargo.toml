@@ -45,6 +45,10 @@ rmcp = { version = "=3.14.0", default-features = false, features = ["server", "t
 # corchetes (`options[0][name]`), y `.form()` viene sin feature en esta versión. Sin `json`: la
 # respuesta se parsea con `serde_json`, que ya está; sin `gzip` ni `http2`: el Campus no los usa.
 reqwest = { version = "=0.12.28", default-features = false, features = ["rustls-tls-webpki-roots"] }
+# campus-mail: el transporte TLS del correo y el servidor de pruebas. `rustls` no se elige: es lo
+# que ya lleva `reqwest` en este workspace (`ring` incluido), así que fijarlo aquí no añade ni un
+# paquete al grafo. La pila TLS del sistema sigue prohibida (la CI la busca por nombre).
+rustls = { version = "=0.23.49", default-features = false, features = ["ring", "std"] }
 # La ventana nativa: `glow` (OpenGL) en vez de `wgpu`, y sin WebView de ninguna clase.
 eframe = { version = "=0.38.1", default-features = false, features = [
   "accesskit",

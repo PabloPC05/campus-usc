@@ -102,7 +102,29 @@ pub fn estado() -> Value {
                 "usar el consentimiento de otro programa",
             ],
         },
-        "red": "ninguna: el árbol de dependencias no tiene cliente HTTP",
+        "transporte": {
+            "implementado": true,
+            "detalle": "HTTPS con rustls y las raíces dentro del binario; redirecciones sin seguir; \
+    el token no sale de su dominio; tope de bytes por respuesta",
+            "hosts": ["graph.microsoft.com"],
+            "bucle_local_de_pruebas": "https con CA sintética, solo en las pruebas",
+            "conexiones_en_reposo": 0,
+            "buzon_real": false,
+            "buzon_real_motivo": "el consentimiento del proveedor lo tiene que dar un administrador \
+    del tenant; no está demostrado y no se ha pedido",
+        },
+        "envio": {
+            "disponible": false,
+            "motivo": "el transporte de envío existe y se prueba contra un servidor de laboratorio, \
+    pero un buzón real sigue necesitando el consentimiento del tenant",
+            "aprobaciones": "dos, una para el borrador y otra para el envío, atadas al contenido \
+    exacto y de un solo uso",
+            "modo_de_prueba": "remitente propio y destinatarios propios verificados por una persona; \
+    sin Cc ni Cco",
+            "idempotencia": "registro persistente; un envío ambiguo no se reintenta",
+        },
+        "red": "ninguna conexión en reposo; el transporte solo habla cuando se le pide y con la \
+    política de destinos delante",
         "fixtures": "rust/fixtures/correo/correo_sintetico.json",
         "contrato": "portado de #39; la prueba diferencial compara el texto de cada rechazo",
         "secretos_expuestos": false,
