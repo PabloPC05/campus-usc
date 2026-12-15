@@ -11,6 +11,10 @@ campus-auth ───────────────┤   (transporte + có
 campus-protocol ───────────┤   (contrato MCP: esquemas y despacho; depende de auth y core)
    ▲                       │
 campus-cli ────────────────┴─► campus-ui   (presentación; depende solo de valores JSON)
+
+campus-ui-state ──────────────┐   (estados, textos, permisos, aprobación, teclado, contraste)
+   ▲                          │
+campus-ui-desktop ────────────┴   (la ventana: egui/eframe; depende solo de ui-state y JSON)
 ```
 
 | Crate | Puede depender de | No puede depender de | Contiene |
@@ -20,6 +24,8 @@ campus-cli ────────────────┴─► campus-ui  
 | `campus-protocol` | `campus-core`, `campus-auth`, `serde_json`, `rust_decimal`, `thiserror` | `rmcp`, `tokio` | las cuatro entradas de `tools/list`, el despacho y los mensajes de error del cable |
 | `campus-ui` | `serde_json` | todo lo demás | bloques y filas para pintar una respuesta; es la costura de la futura ventana |
 | `campus-cli` | los cuatro anteriores, `rmcp`, `tokio`, `serde_json` | — | el binario: adaptador `rmcp`, órdenes (`serve`, `manifest`, `call`, `doctor`) y el reloj inyectable |
+| `campus-ui-state` | `serde_json` | todo lo demás, incluido `egui` | estados, textos del contrato, permisos, aprobación de escrituras, teclado y contraste |
+| `campus-ui-desktop` | `campus-ui-state`, `serde_json`, `eframe` | `campus-core`, `campus-auth`, `campus-protocol`, `rmcp`, `tokio`, red | el binario `campus-usc-ui`: pinta la vista y habla con el motor por el contrato JSON |
 
 ## Lo que cada frontera compra
 
@@ -31,10 +37,14 @@ campus-cli ────────────────┴─► campus-ui  
   cambia de versión mayor, se toca un fichero, no el contrato.
 - **`campus-ui` sin transporte** demuestra que la ventana futura no necesita el SDK ni el
   transporte: solo un JSON.
+- **`campus-ui-state` sin toolkit** es lo que permite probar los estados, el teclado, la
+  aprobación y el contraste sin pantalla y sin GPU, y cambiar de toolkit sin tocar una palabra.
+- **`campus-ui-desktop` sin dominio ni red** es lo que garantiza que la ventana no puede entrar en
+  el Campus por su cuenta: solo pide órdenes a un programa y pinta lo que le contesten.
 
 ## `#![forbid(unsafe_code)]`
 
-Los cinco crates lo llevan en su raíz. No hay ninguna excepción, ningún `#[allow]` y ninguna
+Los siete crates lo llevan en su raíz. No hay ninguna excepción, ningún `#[allow]` y ninguna
 dependencia con código `unsafe` propio (`rmcp`, `tokio` y `serde` lo tienen internamente; eso es
 otra discusión y va en `SECURITY.md`).
 
@@ -64,6 +74,8 @@ La columna «oráculo» es el fichero de `core/src/campus_usc_core/` que se est�
 | `degree_catalog.py`, `public_web.py`, `public_http_cache.py` | `campus-public` (nuevo) | — | fase 4: web pública y su caché |
 | `change_history.py`, `campus_changes.py` | `campus-history` (nuevo) | — | fase 5: instantáneas en disco |
 | `src/campus_usc/*` (CLI de terminal), `views/*` | `campus-cli` + `campus-ui` | — | fase 5, o no se migra |
+| `onboarding/{engine,presenter,controller}.py` (la ventana de #40) | `campus-ui-state` + `campus-ui-desktop` | `estado`, `app` | portado el contrato y los estados; ver `UI-NATIVA.md` |
+| `confirmations.py` (el diálogo de aprobación) | `campus-writes` (fase 3) | `permisos` en `campus-ui-state` | portado el diálogo y sus reglas, no el modelo de confirmación |
 | `mcp_usc/http_app.py` (transporte HTTP) | — | — | no entra en el piloto |
 
 Las cinco fases están ordenadas en `MIGRATION-PRIORITIES.md`.

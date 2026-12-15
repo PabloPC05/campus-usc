@@ -1,0 +1,16 @@
+[package]
+name = "campus-ui-state"
+description = "Estados, textos, permisos, aprobación de escrituras, teclado y contraste de la interfaz, sin toolkit"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+serde_json.workspace = true
