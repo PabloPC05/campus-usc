@@ -370,6 +370,26 @@
       },
       "texto": "Error executing tool list_student_capabilities: access debe ser read o action",
       "es_error": true
+    },
+    {
+      "nombre": "catalogo_categoria_vacia",
+      "herramienta": "list_student_capabilities",
+      "motor": "rest",
+      "argumentos": {
+        "category": ""
+      },
+      "texto": "Error executing tool list_student_capabilities: category no pertenece al catálogo estudiantil",
+      "es_error": true
+    },
+    {
+      "nombre": "catalogo_acceso_vacio",
+      "herramienta": "list_student_capabilities",
+      "motor": "rest",
+      "argumentos": {
+        "access": ""
+      },
+      "texto": "Error executing tool list_student_capabilities: access debe ser read o action",
+      "es_error": true
     }
   ]
 }

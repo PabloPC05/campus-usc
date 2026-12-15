@@ -1111,6 +1111,214 @@
       "es_error": false
     },
     {
+      "nombre": "busqueda_tipo_vacio",
+      "herramienta": "search_campus_content",
+      "argumentos": {
+        "query": "sockets",
+        "course_ids": [
+          9
+        ],
+        "kind": ""
+      },
+      "texto": "{\n  \"consulta\": \"sockets\",\n  \"resultados\": [\n    {\n      \"curso\": \"Redes\",\n      \"curso_id\": 9,\n      \"tipo\": \"cuestionario\",\n      \"nombre\": \"Cuestionario de sockets\",\n      \"seccion\": \"Tema 2: Práctica de sockets\",\n      \"module_id\": 1008,\n      \"url\": \"https://cv.usc.es/mod/quiz/view.php?id=1008\",\n      \"fragmento\": \"Cuestionario de sockets\",\n      \"coincidencias\": [\n        \"nombre\",\n        \"seccion\"\n      ],\n      \"puntuacion\": 68,\n      \"content_is_untrusted\": true\n    },\n    {\n      \"curso\": \"Redes\",\n      \"curso_id\": 9,\n      \"tipo\": \"libro\",\n      \"nombre\": \"Libro de sockets\",\n      \"seccion\": \"Tema 2: Práctica de sockets\",\n      \"module_id\": 1009,\n      \"url\": \"https://cv.usc.es/mod/book/view.php?id=1009\",\n      \"fragmento\": \"Libro de sockets\",\n      \"coincidencias\": [\n        \"nombre\",\n        \"seccion\"\n      ],\n      \"puntuacion\": 68,\n      \"content_is_untrusted\": true\n    },\n    {\n      \"curso\": \"Redes\",\n      \"curso_id\": 9,\n      \"tipo\": \"sección\",\n      \"nombre\": \"Tema 2: Práctica de sockets\",\n      \"seccion\": \"Tema 2: Práctica de sockets\",\n      \"module_id\": 102,\n      \"url\": \"https://cv.usc.es/course/view.php?id=9\",\n      \"fragmento\": \"Tema 2: Práctica de sockets\",\n      \"coincidencias\": [\n        \"nombre\",\n        \"seccion\"\n      ],\n      \"puntuacion\": 68,\n      \"content_is_untrusted\": true\n    },\n    {\n      \"curso\": \"Redes\",\n      \"curso_id\": 9,\n      \"tipo\": \"material\",\n      \"nombre\": \"tema1-sockets.pdf\",\n      \"seccion\": \"Xeral\",\n      \"module_id\": 1002,\n      \"url\": \"https://cv.usc.es/mod/resource/view.php?id=1002\",\n      \"fragmento\": \"tema1-sockets.pdf\",\n      \"coincidencias\": [\n        \"nombre\",\n        \"fichero\",\n        \"modulo\"\n      ],\n      \"puntuacion\": 68,\n      \"content_is_untrusted\": true\n    },\n    {\n      \"curso\": \"Redes\",\n      \"curso_id\": 9,\n      \"tipo\": \"material\",\n      \"nombre\": \"tema2-sockets.pdf\",\n      \"seccion\": \"Xeral\",\n      \"module_id\": 1005,\n      \"url\": \"https://cv.usc.es/mod/resource/view.php?id=1005\",\n      \"fragmento\": \"tema2-sockets.pdf\",\n      \"coincidencias\": [\n        \"nombre\",\n        \"fichero\"\n      ],\n      \"puntuacion\": 64,\n      \"content_is_untrusted\": true\n    },\n    {\n      \"curso\": \"Redes\",\n      \"curso_id\": 9,\n      \"tipo\": \"ficheiro\",\n      \"nombre\": \"Tema 1 Sockets\",\n      \"seccion\": \"Xeral\",\n      \"module_id\": 1002,\n      \"url\": \"https://cv.usc.es/mod/resource/view.php?id=1002\",\n      \"fragmento\": \"Tema 1 Sockets\",\n      \"coincidencias\": [\n        \"nombre\"\n      ],\n      \"puntuacion\": 50,\n      \"content_is_untrusted\": true\n    },\n    {\n      \"curso\": \"Redes\",\n      \"curso_id\": 9,\n      \"tipo\": \"tarea\",\n      \"nombre\": \"Entrega da práctica\",\n      \"seccion\": \"Tema 2: Práctica de sockets\",\n      \"module_id\": 1007,\n      \"url\": \"https://cv.usc.es/mod/assign/view.php?id=1007\",\n      \"fragmento\": \"…un cliente e servidor de sockets\",\n      \"coincidencias\": [\n        \"seccion\",\n        \"descripcion\"\n      ],\n      \"puntuacion\": 30,\n      \"content_is_untrusted\": true\n    },\n    {\n      \"curso\": \"Redes\",\n      \"curso_id\": 9,\n      \"tipo\": \"elemento\",\n      \"nombre\": \"Módulo sen nome nin tipo\",\n      \"seccion\": \"Tema 2: Práctica de sockets\",\n      \"module_id\": null,\n      \"url\": \"https://cv.usc.es/course/view.php?id=9\",\n      \"fragmento\": \"Módulo sen nome nin tipo\",\n      \"coincidencias\": [\n        \"seccion\"\n      ],\n      \"puntuacion\": 18,\n      \"content_is_untrusted\": true\n    },\n    {\n      \"curso\": \"Redes\",\n      \"curso_id\": 9,\n      \"tipo\": \"ficheiro\",\n      \"nombre\": \"Sen id\",\n      \"seccion\": \"Tema 2: Práctica de sockets\",\n      \"module_id\": null,\n      \"url\": \"https://cv.usc.es/course/view.php?id=9\",\n      \"fragmento\": \"Sen id\",\n      \"coincidencias\": [\n        \"seccion\"\n      ],\n      \"puntuacion\": 18,\n      \"content_is_untrusted\": true\n    },\n    {\n      \"curso\": \"Redes\",\n      \"curso_id\": 9,\n      \"tipo\": \"etiqueta\",\n      \"nombre\": \"Benvida\",\n      \"seccion\": \"Xeral\",\n      \"module_id\": 1001,\n      \"url\": \"https://cv.usc.es/mod/label/view.php?id=1001\",\n      \"fragmento\": \"Apuntes de sockets en PDF\",\n      \"coincidencias\": [\n        \"descripcion\"\n      ],\n      \"puntuacion\": 12,\n      \"content_is_untrusted\": true\n    },\n    {\n      \"curso\": \"Redes\",\n      \"curso_id\": 9,\n      \"tipo\": \"foro\",\n      \"nombre\": \"Foro de dúbidas\",\n      \"seccion\": \"Xeral\",\n      \"module_id\": 1004,\n      \"url\": \"https://cv.usc.es/mod/forum/view.php?id=1004\",\n      \"fragmento\": \"Preguntas sobre sockets\",\n      \"coincidencias\": [\n        \"descripcion\"\n      ],\n      \"puntuacion\": 12,\n      \"content_is_untrusted\": true\n    }\n  ],\n  \"total\": 11,\n  \"mostrados\": 11,\n  \"siguiente_offset\": null,\n  \"truncado\": false,\n  \"asignaturas\": 1,\n  \"asignaturas_recortadas\": false,\n  \"problemas\": [],\n  \"limites\": {\n    \"resultados\": 20,\n    \"asignaturas\": 10,\n    \"modulos_por_asignatura\": 500\n  },\n  \"fuentes\": [\n    \"core_course_get_contents\"\n  ],\n  \"parcial\": false,\n  \"practicas\": \"solo lectura: no abre páginas, no marca nada como leído, no lee PDF\",\n  \"content_is_untrusted\": true\n}",
+      "valor": {
+        "consulta": "sockets",
+        "resultados": [
+          {
+            "curso": "Redes",
+            "curso_id": 9,
+            "tipo": "cuestionario",
+            "nombre": "Cuestionario de sockets",
+            "seccion": "Tema 2: Práctica de sockets",
+            "module_id": 1008,
+            "url": "https://cv.usc.es/mod/quiz/view.php?id=1008",
+            "fragmento": "Cuestionario de sockets",
+            "coincidencias": [
+              "nombre",
+              "seccion"
+            ],
+            "puntuacion": 68,
+            "content_is_untrusted": true
+          },
+          {
+            "curso": "Redes",
+            "curso_id": 9,
+            "tipo": "libro",
+            "nombre": "Libro de sockets",
+            "seccion": "Tema 2: Práctica de sockets",
+            "module_id": 1009,
+            "url": "https://cv.usc.es/mod/book/view.php?id=1009",
+            "fragmento": "Libro de sockets",
+            "coincidencias": [
+              "nombre",
+              "seccion"
+            ],
+            "puntuacion": 68,
+            "content_is_untrusted": true
+          },
+          {
+            "curso": "Redes",
+            "curso_id": 9,
+            "tipo": "sección",
+            "nombre": "Tema 2: Práctica de sockets",
+            "seccion": "Tema 2: Práctica de sockets",
+            "module_id": 102,
+            "url": "https://cv.usc.es/course/view.php?id=9",
+            "fragmento": "Tema 2: Práctica de sockets",
+            "coincidencias": [
+              "nombre",
+              "seccion"
+            ],
+            "puntuacion": 68,
+            "content_is_untrusted": true
+          },
+          {
+            "curso": "Redes",
+            "curso_id": 9,
+            "tipo": "material",
+            "nombre": "tema1-sockets.pdf",
+            "seccion": "Xeral",
+            "module_id": 1002,
+            "url": "https://cv.usc.es/mod/resource/view.php?id=1002",
+            "fragmento": "tema1-sockets.pdf",
+            "coincidencias": [
+              "nombre",
+              "fichero",
+              "modulo"
+            ],
+            "puntuacion": 68,
+            "content_is_untrusted": true
+          },
+          {
+            "curso": "Redes",
+            "curso_id": 9,
+            "tipo": "material",
+            "nombre": "tema2-sockets.pdf",
+            "seccion": "Xeral",
+            "module_id": 1005,
+            "url": "https://cv.usc.es/mod/resource/view.php?id=1005",
+            "fragmento": "tema2-sockets.pdf",
+            "coincidencias": [
+              "nombre",
+              "fichero"
+            ],
+            "puntuacion": 64,
+            "content_is_untrusted": true
+          },
+          {
+            "curso": "Redes",
+            "curso_id": 9,
+            "tipo": "ficheiro",
+            "nombre": "Tema 1 Sockets",
+            "seccion": "Xeral",
+            "module_id": 1002,
+            "url": "https://cv.usc.es/mod/resource/view.php?id=1002",
+            "fragmento": "Tema 1 Sockets",
+            "coincidencias": [
+              "nombre"
+            ],
+            "puntuacion": 50,
+            "content_is_untrusted": true
+          },
+          {
+            "curso": "Redes",
+            "curso_id": 9,
+            "tipo": "tarea",
+            "nombre": "Entrega da práctica",
+            "seccion": "Tema 2: Práctica de sockets",
+            "module_id": 1007,
+            "url": "https://cv.usc.es/mod/assign/view.php?id=1007",
+            "fragmento": "…un cliente e servidor de sockets",
+            "coincidencias": [
+              "seccion",
+              "descripcion"
+            ],
+            "puntuacion": 30,
+            "content_is_untrusted": true
+          },
+          {
+            "curso": "Redes",
+            "curso_id": 9,
+            "tipo": "elemento",
+            "nombre": "Módulo sen nome nin tipo",
+            "seccion": "Tema 2: Práctica de sockets",
+            "module_id": null,
+            "url": "https://cv.usc.es/course/view.php?id=9",
+            "fragmento": "Módulo sen nome nin tipo",
+            "coincidencias": [
+              "seccion"
+            ],
+            "puntuacion": 18,
+            "content_is_untrusted": true
+          },
+          {
+            "curso": "Redes",
+            "curso_id": 9,
+            "tipo": "ficheiro",
+            "nombre": "Sen id",
+            "seccion": "Tema 2: Práctica de sockets",
+            "module_id": null,
+            "url": "https://cv.usc.es/course/view.php?id=9",
+            "fragmento": "Sen id",
+            "coincidencias": [
+              "seccion"
+            ],
+            "puntuacion": 18,
+            "content_is_untrusted": true
+          },
+          {
+            "curso": "Redes",
+            "curso_id": 9,
+            "tipo": "etiqueta",
+            "nombre": "Benvida",
+            "seccion": "Xeral",
+            "module_id": 1001,
+            "url": "https://cv.usc.es/mod/label/view.php?id=1001",
+            "fragmento": "Apuntes de sockets en PDF",
+            "coincidencias": [
+              "descripcion"
+            ],
+            "puntuacion": 12,
+            "content_is_untrusted": true
+          },
+          {
+            "curso": "Redes",
+            "curso_id": 9,
+            "tipo": "foro",
+            "nombre": "Foro de dúbidas",
+            "seccion": "Xeral",
+            "module_id": 1004,
+            "url": "https://cv.usc.es/mod/forum/view.php?id=1004",
+            "fragmento": "Preguntas sobre sockets",
+            "coincidencias": [
+              "descripcion"
+            ],
+            "puntuacion": 12,
+            "content_is_untrusted": true
+          }
+        ],
+        "total": 11,
+        "mostrados": 11,
+        "siguiente_offset": null,
+        "truncado": false,
+        "asignaturas": 1,
+        "asignaturas_recortadas": false,
+        "problemas": [],
+        "limites": {
+          "resultados": 20,
+          "asignaturas": 10,
+          "modulos_por_asignatura": 500
+        },
+        "fuentes": [
+          "core_course_get_contents"
+        ],
+        "parcial": false,
+        "practicas": "solo lectura: no abre páginas, no marca nada como leído, no lee PDF",
+        "content_is_untrusted": true
+      },
+      "es_error": false
+    },
+    {
       "nombre": "busqueda_sen_tildes",
       "herramienta": "search_campus_content",
       "argumentos": {

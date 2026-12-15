@@ -320,6 +320,15 @@ CASOS: tuple[tuple[str, str, dict[str, Any], tuple[str, ...]], ...] = (
         {"offset": 1, "limit": 1},
         ("core_message_get_messages", "core_message_get_messages_no_leidos"),
     ),
+    # La cadena vacía es un valor y el oráculo la rechaza; el envoltorio no puede convertirla en
+    # «recibidos» y devolver una lectura que él no devuelve.
+    (
+        "mensajes_direccion_vacia",
+        "list_messages",
+        {"direction": ""},
+        # El oráculo lo rechaza antes de llamar al Campus: el caso no gasta ninguna respuesta.
+        (),
+    ),
     (
         "mensajes_enviados_no_leidos",
         "list_messages",

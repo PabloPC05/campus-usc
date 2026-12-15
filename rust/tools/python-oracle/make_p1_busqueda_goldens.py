@@ -230,6 +230,7 @@ CASOS: tuple[tuple[str, dict[str, Any]], ...] = (
     ("busqueda_foro", {"query": "sockets", "course_ids": [9], "kind": "foro"}),
     ("busqueda_seccion", {"query": "practica", "course_ids": [9], "kind": "seccion"}),
     ("busqueda_tipo_de_moodle", {"query": "sockets", "course_ids": [9], "kind": "resource"}),
+    ("busqueda_tipo_vacio", {"query": "sockets", "course_ids": [9], "kind": ""}),
     ("busqueda_sen_tildes", {"query": "practica", "course_ids": [9]}),
     ("busqueda_dos_cursos", {"query": "sockets", "course_ids": [10, 9], "limit": 5}),
     ("busqueda_max_cursos", {"query": "sockets", "course_ids": [10, 9], "max_courses": 1}),

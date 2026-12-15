@@ -84,6 +84,10 @@ CASOS_CAPACIDADES: tuple[tuple[str, dict[str, Any], bool], ...] = (
     ("catalogo_sin_token", {"category": "account"}, False),
     ("catalogo_categoria_desconocida", {"category": "quizzes"}, True),
     ("catalogo_acceso_invalido", {"access": "write"}, True),
+    # La cadena vacía es un valor, no un «no lo dijo»: el oráculo la rechaza y el envoltorio del
+    # registro tiene que dejar que la rechace, en vez de devolver el catálogo entero.
+    ("catalogo_categoria_vacia", {"category": ""}, True),
+    ("catalogo_acceso_vacio", {"access": ""}, True),
 )
 
 # Los casos de los cuatro prompts. Se piden como los pide un cliente MCP, para que el dorado

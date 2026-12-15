@@ -159,6 +159,17 @@
       ]
     },
     {
+      "nombre": "mensajes_direccion_vacia",
+      "herramienta": "list_messages",
+      "argumentos": {
+        "direction": ""
+      },
+      "texto": "Error executing tool list_messages: direction debe ser received o sent",
+      "valor": null,
+      "es_error": true,
+      "intercambios": []
+    },
+    {
       "nombre": "mensajes_enviados_no_leidos",
       "herramienta": "list_messages",
       "argumentos": {

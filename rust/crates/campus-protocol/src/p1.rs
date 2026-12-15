@@ -133,16 +133,20 @@ fn requerido_texto(argumentos: &Value, nombre: &str) -> Result<String, String> {
     Ok(texto(Some(requerido(argumentos, nombre)?), nombre)?.unwrap_or_default())
 }
 
-/// Un texto con valor por defecto: ausente o vacío se quedan en el defecto del oráculo.
+/// Un texto con valor por defecto **solo cuando no viene**: ausente o `null`.
+///
+/// La cadena vacía se pasa tal cual. No es un detalle de estilo: el oráculo valida el valor
+/// —`direction` tiene que ser `received` o `sent`, `kind` tiene que ser un tipo conocido— y
+/// convertir `""` en «no lo dijo» borraría un error suyo y devolvería una lectura que él no
+/// devuelve. Lo encontró el agente de recursos probando el registro contra el oráculo, con
+/// `category: ""` pidiendo el catálogo entero donde Python contesta que no.
 fn opcional_texto(valor: Option<&Value>, nombre: &str, defecto: &str) -> Result<String, String> {
-    Ok(texto(valor, nombre)?
-        .filter(|texto| !texto.is_empty())
-        .unwrap_or_else(|| defecto.to_owned()))
+    Ok(texto(valor, nombre)?.unwrap_or_else(|| defecto.to_owned()))
 }
 
-/// Un texto que puede faltar de verdad: `None` es «no lo dijo» y no «vacío».
+/// Un texto que puede faltar de verdad: `None` es «no lo dijo» y `""` es un valor vacío.
 fn opcional_texto_opcional(valor: Option<&Value>, nombre: &str) -> Result<Option<String>, String> {
-    Ok(texto(valor, nombre)?.filter(|texto| !texto.is_empty()))
+    texto(valor, nombre)
 }
 
 /// Un entero que puede venir o no: `None` es «no lo dijo» y no «cero».
