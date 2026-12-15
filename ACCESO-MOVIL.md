@@ -165,6 +165,10 @@ remoto; aquí solo se decide cómo se entra. Reparto, para que no se contradigan
   del estudiante. En un despliegue remoto esa cabecera sería exactamente «exportar la cookie al
   servidor», así que la fase 7 no puede apoyarse en ella sin revisión de seguridad y sin
   autorización; queda anotado como restricción de diseño, no como algo que este documento habilite.
+  **No se queda en el papel**: el prototipo de la fase 7 (PR #16) rechaza esa cabecera con
+  `400 credential_header_not_accepted` y un test que lo exige en las tres formas de escribirla, de
+  modo que el silencio no se confunda con que funcionó. Cubre la ruta documentada —la que el propio
+  motor sugiere cuando no hay navegador—, no es un filtro general.
 - Fase 7 sigue siendo investigación y prototipo con fixtures: nada de sesiones reales fuera del
   dispositivo.
 
