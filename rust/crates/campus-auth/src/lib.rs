@@ -29,6 +29,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod busqueda;
 pub mod calendario;
 pub mod contenidos;
 pub mod credencial;
