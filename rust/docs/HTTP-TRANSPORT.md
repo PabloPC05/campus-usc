@@ -96,7 +96,7 @@ webservice: anunciar el resto sería prometer lo que no puede servir. Un servido
 real cambia una línea (`campus_protocol::herramientas_implementadas()` o
 `Registro::del_piloto().herramientas()` en su `tools/list`) y ya las anuncia todas.
 
-## 5. Las 17 lecturas P1 de esta tanda y las 13 que faltan
+## 5. Las 17 lecturas P1 de esta tanda y las 17 que faltan
 
 Implementadas (`campus-auth::lecturas`), cada una con caso diferencial contra el oráculo:
 
@@ -122,6 +122,7 @@ Pendientes, en el orden en que conviene atacarlas, con lo que ya está averiguad
 | `search_campus_content` | varias, con `text_search.py` | motor de búsqueda sobre nombres y contenidos |
 | `list_course_resources` | `core_course_get_contents` + `pluginfile` | referencias locales seguras (necesita `campus-files`) |
 | `read_course_resource` | descarga + extracción de texto | depende de PDF/Office: candidato a quedarse en Python |
+| `search_message_contacts` | `core_message_search_contacts` | búsqueda de destinatarios por nombre, con sus IDs; no envía nada |
 | `describe_mcp_usc` | ninguna | texto de `project_info.py`, sin red |
 | `list_student_capabilities` | `site_info` + catálogo | la tabla ya está en `campus-core::capacidades`; falta el catálogo filtrado |
 | `get_submission_status` | `mod_assign_get_submission_status` | `assignments.py`, con estado de borrador y permisos |

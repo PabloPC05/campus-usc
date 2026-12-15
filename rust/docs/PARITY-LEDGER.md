@@ -23,8 +23,8 @@ Dos superficies, a propósito:
   servidor con el transporte HTTP de la fase 2 las anuncia todas con una línea; ver
   `docs/HTTP-TRANSPORT.md`.
 
-Las 13 lecturas P1 restantes siguen aquí para que la migración total tenga un plan
-contable, no para prometerlas: no tienen código todavía.
+Las 17 lecturas P1 restantes siguen aquí para que la migración total
+tenga un plan contable, no para prometerlas: no tienen código todavía.
 
 ## P0 — Implementada y con paridad verificada contra el oráculo.
 
