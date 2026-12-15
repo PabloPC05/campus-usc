@@ -93,6 +93,9 @@ fn servir() -> ExitCode {
 }
 
 fn manifiesto() -> ExitCode {
+    let herramientas = campus_protocol::herramientas_por_entorno();
+    let recursos = campus_protocol::recursos::anunciados();
+    let prompts = campus_protocol::prompts::anunciados();
     let documento = json!({
         "server": {
             "name": crate::servidor::NOMBRE,
@@ -100,7 +103,17 @@ fn manifiesto() -> ExitCode {
             "transport": "stdio",
             "source": if acceso::modo_fixtures() { "synthetic" } else { "closed" },
         },
-        "tools": campus_protocol::herramientas_por_entorno(),
+        // El manifiesto dice lo que el binario anuncia, no lo que el oráculo tiene: cuatro
+        // herramientas, dos de sus cuatro recursos y sus cuatro prompts. Las 100 herramientas del
+        // oráculo y los dos recursos que enumeran su inventario no salen de aquí.
+        "counts": {
+            "tools": herramientas.len(),
+            "resources": recursos.len(),
+            "prompts": prompts.len(),
+        },
+        "tools": herramientas,
+        "resources": recursos,
+        "prompts": prompts,
     });
     match serde_json::to_string_pretty(&documento) {
         Ok(texto) => {
