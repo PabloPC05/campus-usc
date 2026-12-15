@@ -15,7 +15,7 @@ No hay ni una llamada a la USC en este trabajo: todo se prueba contra un Moodle 
 | cliente HTTP | `campus-auth/src/http/cliente.rs` | REST con token y AJAX con sesión, tiempos, techo de bytes, un reintento con `Retry-After`, errores del oráculo |
 | adaptador síncrono | `campus-auth/src/http/sincrono.rs` | el trait `TransporteCampus` (síncrono) sobre el cliente async, con su runtime en un hilo |
 | contrato de credencial | `campus-auth/src/credencial.rs`, `redaccion.rs` | de dónde sale la credencial, cómo se mantiene opaca y cómo se redacta |
-| lecturas y registro | `campus-auth/src/lecturas.rs`, `campus-protocol/src/{registro,p1}.rs` | 17 lecturas P1 y la tabla que las despacha |
+| lecturas y registro | `campus-auth/src/{lecturas,calendario,mensajeria,contenidos,busqueda,capacidades}.rs`, `campus-protocol/src/{registro,p1}.rs` | las 33 lecturas P1 portadas y la tabla que las despacha |
 
 ## 2. Los dos motores, sin presuponer REST
 
@@ -90,43 +90,35 @@ let registro = Registro::del_piloto()
   en orden alfabético ni de declaración.
 - Un duplicado es `ErrorRegistro::Duplicada`, no un último-gana silencioso.
 
-Estado actual: el registro despacha **21** herramientas (4 del piloto y 17 lecturas P1). El
+Estado actual: el registro despacha **37** herramientas (4 del piloto y 33 lecturas P1). El
 binario del piloto **anuncia 4** porque su transporte sintético solo conoce seis funciones
 webservice: anunciar el resto sería prometer lo que no puede servir. Un servidor con transporte
 real cambia una línea (`campus_protocol::herramientas_implementadas()` o
 `Registro::del_piloto().herramientas()` en su `tools/list`) y ya las anuncia todas.
 
-## 5. Las 17 lecturas P1 de esta tanda y las 17 que faltan
+## 5. Las 34 lecturas P1: 33 portadas y la que no
 
-Implementadas (`campus-auth::lecturas`), cada una con caso diferencial contra el oráculo:
+Cada una tiene caso diferencial contra el oráculo, generado por su propio script de
+`rust/tools/python-oracle/` y reproducible: regenerarlo deja el árbol limpio.
 
-`auth_status`, `call_student_read`, `get_my_profile`, `get_my_preferences`,
-`list_course_participants`, `list_my_groups`, `get_my_completion`, `list_notifications`,
-`list_my_badges`, `get_private_files_info`, `get_quiz_attempt_review`, `get_quiz_best_grade`,
-`list_conversations` (falla cerrada), `list_discussion_posts` (falla cerrada), `list_assignments`,
-`list_quizzes`, `list_quiz_attempts`.
-
-Pendientes, en el orden en que conviene atacarlas, con lo que ya está averiguado de cada una:
-
-| herramienta | función Moodle | lo que falta |
+| Módulo | Herramientas | Dorado |
 | --- | --- | --- |
-| `list_calendar_events` | `core_calendar_get_calendar_events` | lectura genérica + fusión de eventos de curso, usuario y sitio |
-| `list_upcoming_events` | `core_calendar_get_calendar_upcoming_view` | lectura genérica |
-| `list_messages` | `core_message_get_messages` | `collaboration.py` (`moodle_list_messages`): dirección, tipo, leído |
-| `list_conversation_messages` | `core_message_get_conversation_messages` | `collaboration.py`, con miembros de la conversación |
-| `list_forums` | `mod_forum_get_forums_by_courses` | `collaboration.py`, con paginación propia |
-| `list_forum_discussions` | `mod_forum_get_forum_discussions` | `collaboration.py` |
-| `list_course_contents` | `core_course_get_contents` | `collaboration.py`: secciones, módulos, archivos y enlaces |
-| `list_announcements` | discusiones de foros de novedades | heurística de términos del oráculo (`announcement`, `aviso`, `nova`…) |
-| `get_work_item` | `core_calendar_get_calendar_event_by_id` | normalización de un evento suelto |
-| `search_campus_content` | varias, con `text_search.py` | motor de búsqueda sobre nombres y contenidos |
-| `list_course_resources` | `core_course_get_contents` + `pluginfile` | referencias locales seguras (necesita `campus-files`) |
-| `read_course_resource` | descarga + extracción de texto | depende de PDF/Office: candidato a quedarse en Python |
-| `search_message_contacts` | `core_message_search_contacts` | búsqueda de destinatarios por nombre, con sus IDs; no envía nada |
-| `describe_mcp_usc` | ninguna | texto de `project_info.py`, sin red |
-| `list_student_capabilities` | `site_info` + catálogo | la tabla ya está en `campus-core::capacidades`; falta el catálogo filtrado |
-| `get_submission_status` | `mod_assign_get_submission_status` | `assignments.py`, con estado de borrador y permisos |
-| `get_quiz_attempt_summary` | bloqueada por el oráculo | falla cerrada, como `list_conversations` |
+| `campus-auth::lecturas` | `auth_status`, `call_student_read`, `get_my_profile`, `get_my_preferences`, `list_course_participants`, `list_my_groups`, `get_my_completion`, `list_notifications`, `list_my_badges`, `get_private_files_info`, `get_quiz_attempt_review`, `get_quiz_best_grade`, `list_conversations` (falla cerrada), `list_discussion_posts` (falla cerrada), `list_assignments`, `list_quizzes`, `list_quiz_attempts` | `p1_cases.json` (35 casos) |
+| `campus-auth::calendario` | `list_calendar_events`, `list_upcoming_events`, `get_work_item`, `get_quiz_attempt_summary` (falla cerrada) | `p1_calendario_cases.json` (22) |
+| `campus-auth::mensajeria` | `list_messages`, `list_conversation_messages`, `list_forums`, `list_forum_discussions`, `list_announcements`, `search_message_contacts` | `p1_mensajeria_cases.json` (33, con los argumentos de cada llamada) |
+| `campus-auth::contenidos` | `list_course_contents`, `list_course_resources`, `get_submission_status` (+ `read_course_resource`, sin registrar) | `p1_contenidos_cases.json` (26) |
+| `campus-auth::busqueda` | `search_campus_content` | `p1_busqueda_cases.json` (26) |
+| `campus-core::proyecto` + `campus-auth::capacidades` | `describe_mcp_usc`, `list_student_capabilities` | `recursos_cases.json` |
+
+La única P1 sin registrar es **`read_course_resource`**. La función está escrita y probada con los
+bytes ya descargados (`contenidos::leer_recurso`), pero `TransporteCampus` no tiene forma de pedir un
+fichero y el cliente HTTP de esta fase tampoco: falta la descarga con techo de bytes, que es línea
+propia. Anunciarla ahora sería prometer una herramienta que solo sabe contestar un error.
+
+Las referencias firmadas de `list_course_resources` (HMAC-SHA-256 sobre el sobre, con la clave de
+`MCP_USC_STATE_SECRET` o la efímera del proceso) están escritas a mano, sin dependencias. Se
+comprueban dos veces: contra los tokens del dorado —que firma el `hmac` de Python— y con los
+vectores de la norma en el caso del SHA-1 de las instantáneas.
 
 `list_quiz_attempts` con `course_module_id` en vez de `quiz_id` queda fuera de esta tanda: el
 oráculo lo resuelve por `invoke_course_module`, que el transporte REST no implementa, y aquí se
