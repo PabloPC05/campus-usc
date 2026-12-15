@@ -1,18 +1,39 @@
-//! La frontera entre el dominio y el Campus, y el transporte que existe en el piloto.
+//! La frontera entre el dominio y el Campus: el transporte, la sesión y sus credenciales.
 //!
-//! **Este crate no autentica nada.** El piloto no habla con la USC, no abre un navegador, no
-//! lee llaveros y no guarda credenciales: lo único que trae es [`sintetico::Sintetico`], un
-//! transporte que responde con payloads de Moodle escritos a mano. La autenticación real —el
-//! inicio de sesión en el navegador del alumno, el token REST de mínimo privilegio y el estado
-//! de sesión en disco— es la fase 2 y **no** entra aquí hasta que tenga su propio contrato.
-//!
-//! [`TransporteCampus`] es la costura: el dominio pide `core_…`, el transporte decide de dónde
-//! sale. Cambiar el sintético por el real no toca ni `campus-core` ni `campus-protocol`, y
+//! [`TransporteCampus`] es la costura de datos: el dominio pide `core_…`, el transporte decide de
+//! dónde sale. Cambiar el sintético por el real no toca ni `campus-core` ni `campus-protocol`, y
 //! —esto es lo importante— no hay ninguna ruta en la que el servidor Rust llame a Python.
+//!
+//! La **sesión** vive en su propio conjunto de módulos, separada del transporte HTTP a propósito:
+//!
+//! * [`almacen`] — dónde va la credencial: el llavero del sistema (inyectable) o, si no hay, un
+//!   archivo privado 0600 en una carpeta 0700. Dos almacenes, un valor, y una regla para cuando no
+//!   coinciden.
+//! * [`generacion`] — la generación de la sesión: contador durable más `nonce`, para distinguir la
+//!   sesión con la que empezó una petición de la que hay ahora, también entre procesos.
+//! * [`sesion`] — el estado, el consentimiento local explícito y el contrato opaco con el
+//!   transporte y con la ventana: identidad, generación y vencimiento, sin secretos.
+//! * [`cerrojo`] — un cerrojo entre procesos, portable, para los dos archivos que se reescriben.
+//! * [`contrato`] — el JSON de #40 (`capacities`, `session`, `connections`, `error`), reutilizado.
+//!
+//! Lo que este crate **no** hace, todavía y a propósito: no habla con la USC, no abre un navegador,
+//! no lee el llavero de esta plataforma y no tiene ningún flujo de acceso real. El adaptador del
+//! llavero ([`almacen::LlaveroBloqueado`]) y el del acceso ([`sesion::FlujoBloqueado`]) están
+//! bloqueados con un error explícito, y el resto está probado con un llavero y un flujo inyectados.
+//! `rust/docs/AUTH-SESION.md` dice qué hay que decidir para enchufar los de verdad.
 
 #![forbid(unsafe_code)]
 
+pub mod almacen;
+mod archivo;
+mod azar;
+pub mod cerrojo;
+pub mod contrato;
+pub mod generacion;
+pub mod reloj;
+pub mod secreto;
 pub mod servicio;
+pub mod sesion;
 pub mod sintetico;
 
 use serde_json::Value;
