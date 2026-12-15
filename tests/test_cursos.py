@@ -382,6 +382,28 @@ def test_json_output_is_one_lean_line(capsys, monkeypatch, tmp_path):
     assert payload["skipped"] == []
 
 
+def test_descargar_json_keeps_the_uniform_meta_envelope(capsys, monkeypatch, tmp_path):
+    """`descargar --json --meta`: mismo `datos` y el sobre que el resto de comandos.
+
+    Esta pantalla escribe, así que no puede pasar por la tabla de `test_meta_contract.py`
+    (necesita un servicio falso y ejecutarse dos veces). Se comprueba aquí, con el suyo.
+    """
+
+    service = _FakeService(tmp_path / "Redes")
+    monkeypatch.setattr(curso_view, "_new_service", lambda: service)
+
+    code_plain, plain, _ = _run(capsys, "descargar", "redes", "--si", "--json")
+    code_meta, wrapped, _ = _run(capsys, "descargar", "redes", "--si", "--json", "--meta")
+
+    assert code_meta == code_plain
+    answer = json.loads(wrapped)
+    assert sorted(answer) == ["datos", "meta"]
+    assert answer["datos"] == json.loads(plain)
+    assert answer["meta"]["ok"] is True and answer["meta"]["error"] is None
+    # el código de salida sigue saliendo de `failed`, no de tener JSON
+    assert code_meta == 0
+
+
 def test_open_course_or_campus_page(capsys, monkeypatch):
     opened: list[str] = []
     monkeypatch.setattr("webbrowser.open", lambda url: opened.append(url) or True)

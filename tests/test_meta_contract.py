@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import inspect
 import json
+import re
+from typing import Any
 
 import pytest
 
@@ -81,10 +83,13 @@ CASES = [
     ["entregar"],
 ]
 
-# Commands whose answer depends on what earlier runs left behind. `cambios` writes a snapshot,
-# so two runs in a row do not see the same state and cannot be compared here; its envelope is
-# checked in `tests/test_cambios.py`, where a first run serves as the baseline.
-STATEFUL = {"cambios"}
+# Commands this table cannot run twice unattended, checked in their own files instead, where
+# their state or their service is already faked. Their envelope is part of the contract too:
+# - `cambios` writes the snapshot it then compares, so two runs in a row differ by design;
+# - `upgrade` asks the GitHub API, which no test may reach;
+# - `descargar`, `retirar` and `escribir` need a session and would attempt a real write
+#   (`tests/test_cursos.py` covers the first one's envelope).
+OWN_FILE = {"cambios", "upgrade", "descargar", "retirar", "escribir"}
 
 
 @pytest.fixture(autouse=True)
@@ -119,6 +124,39 @@ def _without_seconds(text: str) -> str:
     return "\n".join(line.split(" · ")[0] if " s" in line else line for line in text.splitlines())
 
 
+_CALLED = re.compile(r"\b([_A-Za-z][_A-Za-z0-9]*)\s*\(")
+_JSON_WRITERS = ("emit_json(", "show(")
+
+
+def _prints_json(function: Any) -> bool:
+    """Whether ``function`` prints JSON itself or hands the work to one that does.
+
+    ``descargar`` is a thin wrapper that ends in ``_download``, which is the screen that
+    actually writes the answer: looking only at the wrapper would let it escape the contract.
+    """
+
+    try:
+        text = inspect.getsource(function)  # the screen itself, not its neighbours
+    except (OSError, TypeError):
+        return False
+    if any(writer in text for writer in _JSON_WRITERS):
+        return True
+    module = inspect.getmodule(function)
+    if module is None:
+        return False
+    for name in set(_CALLED.findall(text)):  # one hop, by name, inside the same view
+        target = getattr(module, name, None)
+        if target is None or target is function or not inspect.isfunction(target):
+            continue
+        try:
+            inner = inspect.getsource(target)
+        except (OSError, TypeError):
+            continue
+        if any(writer in inner for writer in _JSON_WRITERS):
+            return True
+    return False
+
+
 def _json_capable_commands() -> set[str]:
     """Commands whose view prints JSON (it calls ``show`` or ``emit_json``)."""
 
@@ -126,16 +164,11 @@ def _json_capable_commands() -> set[str]:
 
     names: set[str] = set()
     for command in app._commands():  # noqa: SLF001 - the CLI's own registry
-        module = inspect.getmodule(command.run)
-        if module is None:
+        if inspect.getmodule(command.run) is None:
             continue
         if any(item.name == command.name for item in modulos.commands()):  # its own tests
             continue
-        try:
-            text = inspect.getsource(command.run)  # the screen itself, not its neighbours
-        except (OSError, TypeError):
-            continue
-        if "emit_json(" in text or "show(" in text:
+        if _prints_json(command.run):
             names.add(command.name)
     return names
 
@@ -143,7 +176,7 @@ def _json_capable_commands() -> set[str]:
 def test_the_table_covers_every_json_command():
     """A new JSON screen has to be registered here, or the contract is not checked for it."""
 
-    covered = {case[0] for case in CASES} | STATEFUL
+    covered = {case[0] for case in CASES} | OWN_FILE
     assert _json_capable_commands() - covered == set()
 
 

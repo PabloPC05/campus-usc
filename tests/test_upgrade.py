@@ -419,6 +419,32 @@ def test_json_after_updating_says_so(uv, monkeypatch, capsys):
     assert code == 0 and payload["actualizado"] is True and payload["version"] == "0.2.0"
 
 
+def test_meta_wraps_the_payload_and_never_changes_it(uv, monkeypatch, capsys):
+    """`upgrade --json --meta` lleva el mismo sobre que el resto de comandos con JSON."""
+
+    serve(monkeypatch, [release("v0.2.0")])
+    code_plain, plain, _ = _run(capsys, "upgrade", "--comprobar", "--json")
+    code_meta, wrapped, _ = _run(capsys, "upgrade", "--comprobar", "--json", "--meta")
+
+    assert code_meta == code_plain
+    answer = json.loads(wrapped)
+    assert sorted(answer) == ["datos", "meta"]
+    assert answer["datos"] == json.loads(plain)
+    assert answer["meta"]["ok"] is True
+    assert answer["meta"]["identity_error"] is None
+
+
+def test_meta_says_ok_false_when_there_is_no_answer(uv, monkeypatch, capsys):
+    """Sin red no hay respuesta que dar: el sobre lo dice en vez de callarse."""
+
+    serve(monkeypatch, [], offline="sin internet")
+    code, wrapped, _ = _run(capsys, "upgrade", "--comprobar", "--json", "--meta")
+    answer = json.loads(wrapped)
+    assert code == 1
+    assert answer["meta"]["ok"] is False
+    assert answer["datos"]["instalado"] == "0.1.0"
+
+
 def test_json_offline_still_says_what_you_have(uv, monkeypatch, capsys):
     serve(monkeypatch, [], offline="No pude consultar si hay una versión nueva (¿sin internet?).")
     code, output, errors = _run(capsys, "upgrade", "--comprobar", "--json")

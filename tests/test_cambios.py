@@ -348,6 +348,25 @@ def test_the_history_is_not_written_into_another_accounts_folder(monkeypatch):
     assert changes.history("u2") == []
 
 
+def test_a_refused_write_is_not_announced_as_saved(monkeypatch, capsys):
+    """Si el almacén se niega, no se dice «historial privado» sobre una carpeta vacía.
+
+    `store.write` se traga el fallo (la respuesta se enseña, no se guarda). Aquí se publica con
+    la operación congelada, así que `remember` devuelve 0 y la pantalla no anuncia nada.
+    """
+
+    _seed()
+    monkeypatch.setattr(store, "operation", lambda: None)  # el almacén ya no sabe de quién es
+
+    assert changes.remember(_snapshot(1_700_000_000), "u1") == 0
+    assert changes.history("u1") == []
+
+    code, output, _ = _run(capsys, "cambios", "--json")
+    payload = json.loads(output)
+    assert payload["guardado"] == 0
+    assert "Historial privado" not in " ".join(output.split())
+
+
 def test_without_an_account_nothing_is_written():
     assert changes.remember(_snapshot(1_700_000_000), "") == 0
     assert not _history_path().exists()

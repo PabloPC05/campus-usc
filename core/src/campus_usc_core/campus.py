@@ -1011,7 +1011,7 @@ class HttpSessionMoodleGateway(CampusGateway):
         self,
         response: httpx.Response,
         previous: str,
-        generation: tuple[int, int] | None = None,
+        generation: session_state.Generation | None = None,
     ) -> None:
         if generation is not None:
             self._discard_if_replaced(generation)
@@ -1026,7 +1026,7 @@ class HttpSessionMoodleGateway(CampusGateway):
             with suppress(Exception):
                 self.store.set(SESSION_CREDENTIAL_NAME, current)
 
-    def _discard_if_replaced(self, generation: tuple[int, int]) -> None:
+    def _discard_if_replaced(self, generation: session_state.Generation) -> None:
         """Throw away an answer whose session is already gone.
 
         ``campus salir`` (or a login with another account) can land while a request is in

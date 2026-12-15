@@ -410,7 +410,10 @@ def store_scope() -> str:
 
 
 def remember(snapshot: dict[str, Any], scope: str, *, keep: int = RETENCION) -> int:
-    """Keep ``snapshot`` as the newest of that account's history; returns how many remain.
+    """Keep ``snapshot`` as the newest of that account's history; returns how many were kept.
+
+    ``0`` means nothing was written (no account, the account moved under us, or the store
+    refused it), which is what the screen reads to decide whether to say «guardado».
 
     Nothing is stored without an account, and nothing is stored for an account the store
     does not agree with *now*: the scope was verified a moment ago, but a log-in, a
@@ -430,8 +433,13 @@ def remember(snapshot: dict[str, Any], scope: str, *, keep: int = RETENCION) -> 
     else:
         kept.append(snapshot)
     kept = kept[-keep:]
-    store.write(KEY, {"v": FORMAT, "cuenta": scope, "instantaneas": kept})
-    return len(kept)
+    # `store.write` would drop the answer and say nothing when the account, the credential or
+    # the session moved in between; `publish` with the operation frozen above tells us whether
+    # it was really kept, so a screen never claims «guardado» over an empty folder.
+    stored = store.publish(
+        store.operation(), KEY, {"v": FORMAT, "cuenta": scope, "instantaneas": kept}
+    )
+    return len(kept) if stored else 0
 
 
 def forget() -> None:

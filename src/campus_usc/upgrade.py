@@ -725,7 +725,7 @@ def _failed(answer: subprocess.CompletedProcess[str], back: str | None) -> int:
 def run(args: Any) -> int:
     """`campus upgrade`: look, say (and, if asked and possible, install)."""
     from . import plano
-    from .views import fail
+    from .views import emit_json, fail
 
     check_only = bool(getattr(args, "comprobar", False))
     assume_yes = bool(getattr(args, "si", False))
@@ -753,7 +753,9 @@ def run(args: Any) -> int:
 
     def report(code: int) -> int:
         if as_json:
-            plano.printable(payload, args)
+            # Same envelope as every other JSON command (`--meta`): a program that asked for
+            # JSON must not have to know which command answered.
+            emit_json(args, payload, ok=code == 0)
         elif for_agents:
             _lines_out([plano.UNTRUSTED, *_rows(found, plan, motive, deps)])
         else:
@@ -785,7 +787,7 @@ def run(args: Any) -> int:
     if as_json:
         payload["actualizado"] = True
         payload["version"] = plan.version
-        plano.printable(payload, args)
+        emit_json(args, payload, ok=True)
     elif for_agents:
         _lines_out(
             [
