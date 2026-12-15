@@ -67,6 +67,11 @@ transacción del servicio. Un proveedor que no lo declara (o declara otro) se si
 así y el reintento responde `do_not_retry`. Ese camino es honesto, y estas son sus consecuencias,
 que conviene leer juntas:
 
+- `unknown` es para lo que de verdad no se sabe: un proveedor que no contesta. Una negativa que el
+  proveedor **declara** (`Conflict` por una versión que se movió, `Forbidden`, `PayloadInvalid`…)
+  no es un resultado incierto, es un no-write cierto, y sale como el código que es —igual que en
+  el modo atómico— liberando la clave de idempotencia y retirando la aprobación ya gastada. La
+  revisión 6 lo encontró al revés y lo dejó así;
 - no hay reconciliación automática: `unknown` es terminal hasta que caduca el TTL, y sólo una
   comprobación contra el proveedor podría moverlo;
 - volver a aprobar con **clave nueva** sí vuelve a aplicar, porque es una escritura nueva: por eso
@@ -121,6 +126,7 @@ ASGI en proceso: `initialize`, `tools/list` y `tools/call` de verdad, sin abrir 
 | `test_writes_reconciliation.py` | resultado incierto de un proveedor remoto (`unknown`, no reintento), atomicidad del simulado **y de quién la declara**, topes por principal en auditoría e idempotencia, historia por principal |
 | `test_error_surface.py` | lo que ve el cliente del SDK cuando el proveedor falla, miente, no dice qué versión escribió, o la auditoría está llena: `writes_not_available` o `internal_error`, sin mensaje interno y sin escritura a medias; `/healthz` responde 503 cuando el almacén falla |
 | `test_state.py` | commit/rollback, anidamiento, expiración en lectura, barrido, persistencia real de SQLite, `instancias: 1` |
+| `test_revision_independiente.py` | la sexta revisión, escrita desde fuera del paquete: 25 negativas que contrastan las afirmaciones de arriba, no la suite del autor —transporte, identidad, OAuth, revocación, consentimiento por otra persona, CSRF, adjuntos, límites, redacción, digest con clave, dos procesos sobre un fichero, y el «no» que no puede confundirse con un «no sé»—; cuatro de ellas fallan en `73e459e` (ver `REVISION-6.md`) |
 | `test_no_engine.py` | los cuatro niveles de rechazo del motor y de un host con credenciales |
 | `test_oauth_flow.py`, `test_audience.py`, `test_expiration.py`, `test_revocation.py`, `test_isolation.py`, `test_concurrency.py`, `test_sensitive_logs.py`, `test_config.py`, `test_contract.py` | el contrato OAuth de #24, con el sujeto ahora `proveedor/principal` |
 

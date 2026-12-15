@@ -395,7 +395,15 @@ class AuthStore:
             return self._revoke_family(transaction, family_id)
 
     def revoke_principal(self, subject: str) -> int:
-        """Kill every token of one student: what a "sign out everywhere" asks for."""
+        """Kill every token of one student: what a "sign out everywhere" asks for.
+
+        The authorization codes still in flight go with the tokens. A code is not a token, but
+        exchanging one *mints* a token family, so leaving it alive would mean the principal is
+        signed out and can be signed back in with something already handed out — measured
+        against 73e459e: the live access token answered 401 and the outstanding code answered
+        200. A pending consent request cannot be swept here because it names nobody until it is
+        answered; that one is documented in ``REMOTO.md`` rather than silently kept.
+        """
 
         removed = 0
         with self._state.transaction() as transaction:
@@ -408,6 +416,9 @@ class AuthStore:
                     families.add(str(row["family_id"]))
                     transaction.delete(bucket, key)
                     removed += 1
+            for key, row in transaction.items(CODES):
+                if row.get("subject") == subject:
+                    transaction.delete(CODES, key)
             for family in families:
                 transaction.put(
                     REVOKED,

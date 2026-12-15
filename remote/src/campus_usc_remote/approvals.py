@@ -285,6 +285,16 @@ class ApprovalRegistry:
         if not transaction.delete(APPROVALS, claims.ticket_id):
             raise TicketInvalid("la aprobación ya se consumió")
 
+    def discard(self, transaction: Transaction, claims: TicketClaims) -> None:
+        """Drop the approval behind these claims without insisting that it is there.
+
+        Its nonce is spent by the time this is called, so the approval can never be used
+        again, whatever happens next. Leaving it listed is worse than dropping it: the human
+        surface shows "Aprobadas, esperando al conector" about something nobody can confirm.
+        """
+
+        transaction.delete(APPROVALS, claims.ticket_id)
+
     def revoke(self, *, principal_key: str, ticket_id: str) -> bool:
         """Cancel an unspent approval of one principal. Called from the human surface only."""
 
