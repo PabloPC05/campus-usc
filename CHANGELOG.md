@@ -135,6 +135,13 @@ se publican juntas y se piden entre sí con `==0.11.0`.
   al arrancar. Esa línea se construye ahora al decirla, y la carpeta de artefactos tiene un
   respaldo si el sistema no sabe cuál es el directorio personal.
 - **`ROADMAP.md` con la fase 1 y la prioridad móvil (iPhone/iPad primero).**
+- **Objetivo remoto y registro de interfaces.** `ROADMAP.md` incorpora la decisión de producto
+  «objetivo remoto completo» (paridad con el MCP local, escrituras con confirmación humana,
+  presupuesto objetivo de 5 EUR/mes) y [`REMOTO.md`](REMOTO.md) registra lo que cada una de las
+  ocho líneas consume del motor, de qué depende y qué le falta para integrarse, con los PR de
+  diseño que hay hoy. Los prototipos remotos no entran hasta la auditoría independiente, y los
+  borradores de paridad MCP y autenticación única siguen fuera: les falta rebase, CI verde y
+  revisión.
 
 ### Novedades
 
