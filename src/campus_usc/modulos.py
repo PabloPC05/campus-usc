@@ -17,6 +17,8 @@ each command). Every hook is optional:
     calendar_keys(today) -> list[str]
     calendar_entries(results) -> list[calendario.Entry]            marks in the calendar
     calendar_json(results, year, month) -> dict                    for `campus cal --json`
+    calendar_ics_keys(pieces, start, end) -> list[str]              data for `campus cal --ics`
+    calendar_ics_events(results, pieces, start, end) -> list[ics.Event]   its events
 """
 
 from __future__ import annotations
