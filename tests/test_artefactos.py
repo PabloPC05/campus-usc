@@ -77,12 +77,14 @@ def test_the_requirement_is_the_exact_version():
 
 
 def test_the_command_pins_the_version_the_constraints_and_the_folder():
-    argumentos = artefactos.argv("uv", VERSION, ["horarios"], carpeta_=Path("/artefactos"))
+    carpeta = Path("/artefactos")
+    argumentos = artefactos.argv("uv", VERSION, ["horarios"], carpeta_=carpeta)
     assert argumentos[:4] == ["uv", "tool", "install", "--reinstall"]
     assert "--no-config" in argumentos  # a uv.toml in the way cannot add indexes
     assert "--constraint" in argumentos
-    assert "/artefactos/constraints.txt" in argumentos
+    assert str(carpeta / "constraints.txt") in argumentos  # the separator is the platform's
     assert "--find-links" in argumentos
+    assert str(carpeta) in argumentos
     assert argumentos[-1] == f"campus-usc[horarios]=={VERSION}"
 
 
