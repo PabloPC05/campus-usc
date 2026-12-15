@@ -22,6 +22,13 @@ from campus_usc_core.settings import Settings
 
 from .diagnostics import build_diagnostic
 
+# The HTTP transport already gates writes with MCP_USC_ALLOW_WRITES; honouring both in the same
+# process would leave nobody able to say which of the two decided.
+READ_ONLY_HTTP_ERROR = (
+    "El modo de solo lectura solo vale con --transport stdio: en HTTP las escrituras ya las "
+    "limita MCP_USC_ALLOW_WRITES. Quita --solo-lectura (o MCP_USC_READ_ONLY) para servir HTTP."
+)
+
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="MCP local para el Campus Virtual de la USC")
@@ -45,6 +52,12 @@ def _parser() -> argparse.ArgumentParser:
         type=int,
         default=int(os.getenv("MCP_USC_PORT", "8000")),
         help="Puerto HTTP (por defecto 8000)",
+    )
+    serve.add_argument(
+        "--solo-lectura",
+        action="store_true",
+        help="Retira las herramientas que escriben y no solo leen (solo con stdio; "
+        "MCP_USC_READ_ONLY=1 pide lo mismo)",
     )
     subparsers.add_parser(
         "setup",
@@ -220,14 +233,39 @@ def _print_json(value: object, *, compact: bool = False) -> None:
     print(json.dumps(value, ensure_ascii=False, indent=2))
 
 
-def main() -> None:
-    args = _parser().parse_args()
-    if args.command is None or (args.command == "serve" and args.transport == "stdio"):
+def _env_flag(name: str) -> bool:
+    """Only a missing or negative value means "no": a typo keeps the safer mode."""
+
+    return os.getenv(name, "").strip().casefold() not in {"", "0", "false", "no", "off"}
+
+
+def _serve_stdio(*, read_only: bool) -> None:
+    """Serve over stdio; read-only takes the writing tools out before the first request."""
+
+    if not read_only:
         from .server import run
 
         run()
         return
+    from .read_only import apply_read_only
+    from .server import mcp, run
+
+    removed = asyncio.run(apply_read_only(mcp))
+    # stdout carries the protocol: the notice goes to stderr, once, without the tool names.
+    print(f"Servidor en solo lectura: {len(removed)} herramientas retiradas.", file=sys.stderr)
+    run()
+
+
+def main() -> None:
+    args = _parser().parse_args()
+    read_only = bool(getattr(args, "solo_lectura", False)) or _env_flag("MCP_USC_READ_ONLY")
+    if args.command is None or (args.command == "serve" and args.transport == "stdio"):
+        _serve_stdio(read_only=read_only)
+        return
     if args.command == "serve":
+        if read_only:
+            print(READ_ONLY_HTTP_ERROR, file=sys.stderr)
+            raise SystemExit(2)
         from .http_app import HttpConfigError, run_http
 
         try:
