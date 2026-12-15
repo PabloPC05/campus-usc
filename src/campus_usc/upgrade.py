@@ -47,7 +47,7 @@ from typing import Any
 
 REPO = "PabloPC05/campus-usc"
 REPO_URL = f"https://github.com/{REPO}"
-ARCHIVE = REPO_URL + "/archive/{ref}.zip"  # a commit (fixed), a tag, or refs/heads/main
+ASSETS = REPO_URL + "/releases/download/"  # where the files of a published version live
 RELEASES = f"https://api.github.com/repos/{REPO}/releases?per_page=10"
 TAG_REF = f"https://api.github.com/repos/{REPO}/git/ref/tags/{{tag}}"
 TAG_OBJECT = f"https://api.github.com/repos/{REPO}/git/tags/{{sha}}"
@@ -58,14 +58,14 @@ TIMEOUT_CHECK = 6.0
 TIMEOUT_UV = 10.0
 TIMEOUT_INSTALL = 900.0  # the bundled browser is ~160 MB on a slow line
 _MAX_BYTES = 1_000_000
+_MAX_ASSET = 64_000_000  # one wheel; the bundled browser is not downloaded here
 
 # A version tag, a commit, the main branch. Anything else is refused before reaching a URL.
 _TAG = re.compile(r"^v?(\d+\.\d+\.\d+)(-[0-9A-Za-z][0-9A-Za-z.-]*)?$")
 _SHA = re.compile(r"^[0-9a-f]{40}$")
 _VERSION = re.compile(r"(\d+)\.(\d+)\.(\d+)")
-_REF = re.compile(
-    r"^(?:refs/heads/main|[0-9a-f]{40}|v?\d+\.\d+\.\d+(?:-[0-9A-Za-z][0-9A-Za-z.-]*)?)$"
-)
+# What can appear after `==`: the same shape `artefactos` accepts as a version.
+_EXACT = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+[0-9A-Za-z.+-]*\Z")
 
 # What each optional part leaves behind, so it can be asked for again in the same install.
 _EXTRAS = {"horarios": "campus_usc_horarios", "navegador": "playwright"}
@@ -83,11 +83,13 @@ class UpgradeError(Exception):
 
 @dataclass(frozen=True, slots=True)
 class Release:
-    version: str  # 0.2.0, without the «v»
-    tag: str  # v0.2.0, as published
-    ref: str = ""  # the commit it points at, or the tag itself
-    pinned: bool = False  # ref is a commit, so it cannot move
+    version: str  # 0.11.0, without the «v»
+    tag: str  # v0.11.0, as published
+    ref: str = ""  # the commit the tag points at
+    pinned: bool = False  # the manifest agrees with that commit and names every piece
     preliminary: bool = False
+    manifest: dict[str, Any] | None = None  # artefactos.json, validated
+    assets: tuple[tuple[str, str], ...] = ()  # (file name, download URL under our releases)
 
 
 @dataclass(frozen=True, slots=True)
@@ -112,11 +114,12 @@ class Plan:
     version: str = ""
     pinned: bool = False
     why: str = ""
+    manifest: dict[str, Any] | None = None  # artefactos.json: what gets installed and its hashes
 
     @property
     def installs(self) -> bool:
-        """Whether this plan installs something: a published release pinned to a commit, only."""
-        return self.action == "release" and self.pinned and bool(self.ref)
+        """Whether this plan installs something: a complete, hash-verified published version."""
+        return self.action == "release" and self.pinned and self.manifest is not None
 
 
 # --- the machine ----------------------------------------------------------------------------
@@ -211,6 +214,13 @@ def _run(argv: list[str], timeout: float) -> subprocess.CompletedProcess[str]:
             check=False,
             shell=False,
         )
+    except subprocess.TimeoutExpired as exc:
+        # The program was killed midway: the environment may be half installed, so this is
+        # *not* the same as «nothing changed», and the caller has to say so.
+        raise UpgradeError(
+            f"{Path(argv[0]).name} no terminó a tiempo: el entorno puede haber quedado a medias. "
+            "Mira el rollback antes de volver a intentarlo."
+        ) from exc
     except (OSError, subprocess.SubprocessError) as exc:
         raise UpgradeError(f"No pude ejecutar {Path(argv[0]).name}: {exc}") from exc
 
@@ -263,6 +273,26 @@ def _order(version: str) -> tuple[int, int, int]:
     return int(match.group(1)), int(match.group(2)), int(match.group(3))
 
 
+def _assets(item: Any) -> tuple[tuple[str, str], ...]:
+    """``(name, url)`` of the release's files, only from this repository's releases page.
+
+    Nothing that arrives in the JSON is installed from or downloaded from unless it is under
+    our own ``releases/download/`` prefix and the name is a plain file name: a URL from the
+    network never decides where bytes come from.
+    """
+
+    found: list[tuple[str, str]] = []
+    for asset in item.get("assets") or ():
+        if not isinstance(asset, dict):
+            continue
+        name = str(asset.get("name") or "")
+        url = str(asset.get("browser_download_url") or "")
+        if not name or "/" in name or "\\" in name or not url.startswith(ASSETS):
+            continue
+        found.append((name, url))
+    return tuple(sorted(found))
+
+
 def _release(item: Any) -> Release | None:
     """One release of a GitHub answer, or None when its tag is not a version we can use."""
     if not isinstance(item, dict) or item.get("draft"):
@@ -271,7 +301,12 @@ def _release(item: Any) -> Release | None:
     match = _TAG.match(tag)
     if match is None:  # a name like «main» or a joke tag: never becomes a reference
         return None
-    return Release(match.group(1), tag, preliminary=bool(item.get("prerelease") or match.group(2)))
+    return Release(
+        match.group(1),
+        tag,
+        preliminary=bool(item.get("prerelease") or match.group(2)),
+        assets=_assets(item),
+    )
 
 
 def _tag_commit(tag: str, timeout: float) -> str:
@@ -290,6 +325,77 @@ def _tag_commit(tag: str, timeout: float) -> str:
         target = payload.get("object") if isinstance(payload, dict) else None
         sha = str((target or {}).get("sha") or "")
     return sha if _SHA.match(sha) else ""
+
+
+def _complete(manifest: dict[str, Any]) -> bool:
+    """Whether the manifest names a wheel *with a hash* for all four pieces."""
+    from . import artefactos
+
+    ficheros = manifest.get("ficheros") or {}
+    for paquete in ("campus-usc", "campus-usc-core", "mcp-usc", "campus-usc-horarios"):
+        try:
+            wheel = artefactos.wheel(manifest, paquete)
+        except ValueError:
+            return False
+        if wheel not in ficheros:
+            return False
+    return True
+
+
+def _download(url: str, timeout: float, limit: int = _MAX_ASSET) -> bytes:
+    """The bytes at one release asset. Only our releases page, never a URL from elsewhere."""
+    import urllib.error
+    import urllib.request
+
+    if not url.startswith(ASSETS) or not url.split(ASSETS, 1)[1]:
+        raise UpgradeError(f"Solo descargo de {ASSETS}, y no de {url}.")
+    request = urllib.request.Request(url, headers={"User-Agent": f"campus-usc/{_version()}"})
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as answer:  # noqa: S310 (https)
+            body = answer.read(limit + 1)
+    except urllib.error.HTTPError as exc:
+        raise UpgradeError(
+            f"GitHub contestó {exc.code} al descargar un fichero de la versión."
+        ) from exc
+    except OSError as exc:
+        raise UpgradeError(
+            "No pude descargar los ficheros de la versión (¿sin internet?). No he instalado nada."
+        ) from exc
+    if len(body) > limit:
+        raise UpgradeError(
+            "Un fichero de la versión es más grande de lo que espero: no lo instalo."
+        )
+    return body
+
+
+def _version() -> str:
+    from . import __version__
+
+    return __version__
+
+
+def manifest_for(release: Release, timeout: float = TIMEOUT_CHECK) -> Release:
+    """``release`` with its manifest read, validated and tied to the commit of its tag.
+
+    A release without a manifest, with one that does not name every piece and its hash, or
+    built from another commit than the one the tag points at is **not** installable: it keeps
+    being reported, with its reason, and nothing gets installed from it.
+    """
+    from . import artefactos
+
+    url = dict(release.assets).get(artefactos.NOMBRE)
+    if url is None:
+        return replace(release, pinned=False)
+    try:
+        manifest = artefactos.leer(_download(url, timeout))
+    except ValueError as exc:
+        raise UpgradeError(f"{release.tag}: {exc}") from exc
+    agrees = bool(release.ref) and str(manifest.get("commit") or "") == release.ref
+    return replace(
+        release,
+        manifest=manifest,
+        pinned=bool(agrees and _complete(manifest)),
+    )
 
 
 def published(timeout: float = TIMEOUT_CHECK) -> Published:
@@ -317,7 +423,14 @@ def published(timeout: float = TIMEOUT_CHECK) -> Published:
     except UpgradeError:
         # Published, but we could not see which commit it is: it is reported, not installed.
         sha = ""
-    return Published(replace(newest, ref=sha, pinned=bool(sha)))
+    if not sha:
+        return Published(replace(newest, ref="", pinned=False))
+    try:
+        resolved = manifest_for(replace(newest, ref=sha), timeout)
+    except UpgradeError:
+        # Its manifest could not be read: reported with its files, never installed.
+        resolved = replace(newest, ref=sha, pinned=False)
+    return Published(resolved)
 
 
 # --- what to do -----------------------------------------------------------------------------
@@ -326,16 +439,18 @@ def published(timeout: float = TIMEOUT_CHECK) -> Published:
 def plan_for(found: Installation, state: Published) -> Plan:
     """What this copy needs, compared with what is published.
 
-    Only a published version pinned to a commit is installed. Without a release, or with a
-    tag that could not be pinned, there is nothing reproducible to install: the plan says so
-    instead of falling back to a branch that moves.
+    Only a published version whose files are all described and verified is installed. Without
+    a release, or with a manifest that is missing or says another commit, there is nothing
+    reproducible to install: the plan says so instead of falling back to a branch that moves.
     """
     release = state.release
     if release is not None:
         mine = _order(found.version)
         theirs = _order(release.version)
         if theirs > mine:
-            return Plan("release", release.ref or release.tag, release.version, release.pinned)
+            return Plan(
+                "release", release.ref, release.version, release.pinned, manifest=release.manifest
+            )
         if theirs == mine:
             return Plan("none", version=found.version, why="Ya tienes la última versión publicada.")
         return Plan("none", version=found.version, why="Tu versión va por delante de la publicada.")
@@ -344,41 +459,105 @@ def plan_for(found: Installation, state: Published) -> Plan:
     return Plan("main", "", found.version)
 
 
-def target(ref: str, extras: tuple[str, ...]) -> str:
-    """The install target: our archive template plus a reference that has been validated."""
-    if _REF.match(ref) is None:
-        raise UpgradeError(f"Referencia no válida: {ref!r}. No he instalado nada.")
-    name = f"campus-usc[{','.join(extras)}]" if extras else "campus-usc"
-    return f"{name} @ {ARCHIVE.format(ref=ref)}"
+def target(version: str, extras: tuple[str, ...]) -> str:
+    """The exact requirement that gets installed: ``campus-usc[horarios]==0.11.0``."""
+    from . import artefactos
+
+    if _EXACT.match(str(version or "")) is None:
+        raise UpgradeError(f"Versión no válida: {version!r}. No he instalado nada.")
+    return artefactos.requisito(version, extras)
 
 
-def command(uv: str, ref: str, extras: tuple[str, ...]) -> list[str]:
-    """The argv to run: `uv tool install`, as a list, never a shell string.
+def materialize(release: Release, timeout: float = TIMEOUT_CHECK) -> Path:
+    """Download the version's files, check their sha256 and keep them for uv, offline.
 
-    Only a commit is accepted. A branch moves and a tag can be re-pointed, so neither is ever
-    installed automatically; :func:`shown` still prints them for a deliberate manual command.
+    The bytes are checked *here* because uv does not verify a ``file://`` URL at all: this is
+    the only check on the local path (see ``DISTRIBUCION.md``). A file that comes from a
+    previous, already verified attempt is reused; anything that does not match is refused.
     """
-    if _SHA.match(ref) is None:
-        raise UpgradeError(f"Solo instalo una referencia fija (un commit), y no {ref!r}.")
-    return [uv, "tool", "install", "--reinstall", "--quiet", target(ref, extras)]
+    from . import artefactos
+
+    manifest = release.manifest
+    if manifest is None:
+        raise UpgradeError(f"{release.tag} no publicó su manifiesto de artefactos.")
+    folder = artefactos.carpeta(artefactos.version(manifest))
+    urls = dict(release.assets)
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+    except OSError as exc:
+        raise UpgradeError(f"No pude preparar {folder}: {exc}") from exc
+    for name, expected in manifest["ficheros"].items():
+        url = urls.get(name)
+        if url is None:
+            raise UpgradeError(f"La versión no publica «{name}»: no he instalado nada.")
+        destino = folder / name
+        if destino.exists() and _digest(destino) == expected:
+            continue  # already here, from an attempt that verified it
+        body = _download(url, timeout)
+        try:
+            artefactos.comprobar(body, expected)
+        except ValueError as exc:
+            raise UpgradeError(f"{name}: {exc}. No he instalado nada.") from exc
+        try:
+            destino.write_bytes(body)
+        except OSError as exc:
+            raise UpgradeError(f"No pude guardar {name} en {folder}: {exc}") from exc
+    return folder
 
 
-def shown(ref: str, extras: tuple[str, ...]) -> str:
+def _digest(path: Path) -> str:
+    import hashlib
+
+    try:
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+    except OSError:
+        return ""
+
+
+def command(
+    uv: str, version: str, extras: tuple[str, ...], folder: Path | None = None
+) -> list[str]:
+    """The argv that installs that version from its verified files, as a list, never a shell.
+
+    ``--constraint`` fixes the outside world and ``--find-links`` is where the four pieces are:
+    no index for them and no branch, so the exact version and its extras are what gets
+    installed.
+    """
+    from . import artefactos
+
+    return artefactos.argv(uv, version, extras, carpeta_=folder)
+
+
+def shown(version: str, extras: tuple[str, ...], folder: Path | None = None) -> str:
     """The same, as one line to copy and paste."""
-    return f'uv tool install --reinstall "{target(ref, extras)}"'
+    from . import artefactos
+
+    return artefactos.linea(command("uv", version, extras, folder))
 
 
 def rollback(found: Installation, state: Published) -> str | None:
-    """How to go back to what is installed now, when that can be said honestly."""
-    if state.release is None:
-        return None  # from main there is no previous reference to point at
-    tag = f"{'v' if state.release.tag.startswith('v') else ''}{found.version}"
-    if _REF.match(tag) is None:
+    """How to go back to what is installed now, when those bytes are still here.
+
+    A version's files live in ``artefactos/<versión>/``, so going back is installing the same
+    bytes again, offline. When that folder is gone this says nothing, instead of pointing at a
+    branch that moves.
+    """
+    from . import artefactos
+
+    folder = artefactos.carpeta(found.version)
+    if not _kept(folder):
         return None
-    return shown(tag, found.extras)
+    try:
+        return shown(found.version, found.extras, folder)
+    except UpgradeError:
+        return None
 
 
-# --- answering ------------------------------------------------------------------------------
+def _kept(folder: Path) -> bool:
+    """Whether ``folder`` still has what is needed to install that version again, offline."""
+    from . import artefactos
+
+    return folder.is_dir() and (folder / artefactos.CONSTRAINTS).is_file()
 
 
 def _short(path: Path | None) -> str:
@@ -401,12 +580,17 @@ def _available(state: Published) -> str:
     return "no hay ninguna versión estable publicada"
 
 
-def mutable_dependencies() -> tuple[str, ...]:
-    """The pieces declared against a branch instead of a fixed reference, if any.
+# The four pieces, as they are named on the index and in the manifest.
+PIECES = ("campus-usc", "campus-usc-core", "mcp-usc", "campus-usc-horarios")
 
-    `campus-usc-core` and the modules come from ``main.zip`` in pyproject.toml, so even a
-    commit-pinned install is not byte-for-byte reproducible yet. Pinning them is the packaging
-    fix this waits on; here they are only reported, never guessed at.
+
+def mutable_dependencies() -> tuple[str, ...]:
+    """The pieces declared against *any* archive instead of an exact version, if any.
+
+    An archive of a branch moves, and an archive of a tag can be re-pointed: neither is a
+    reference that can be verified afterwards. Since the packaging change, pyproject.toml names
+    exact versions (``campus-usc-core==0.11.0``), so this should be empty; when a wheel still
+    points at an ``…/archive/<ref>``, it is *reported* rather than guessed at.
     """
     from importlib.metadata import PackageNotFoundError, requires
 
@@ -417,9 +601,34 @@ def mutable_dependencies() -> tuple[str, ...]:
     found = {
         re.split(r"[ @<\[]", line, maxsplit=1)[0].strip()
         for line in declared
-        if "/archive/refs/heads/" in line
+        if "/archive/" in line  # refs/heads/main zip *or* archive/<tag>.zip
     }
     return tuple(sorted(name for name in found if name))
+
+
+def misaligned_pieces() -> tuple[str, ...]:
+    """The installed pieces that do not share the CLI's version, if any.
+
+    The four are published together and name each other with exact pins, so an installed set
+    where they disagree is a half-updated environment: it is reported (and the JSON says which)
+    instead of being called healthy.
+    """
+    from importlib.metadata import PackageNotFoundError, version
+
+    mine = ""
+    misaligned: list[str] = []
+    for name in PIECES:
+        try:
+            found = version(name)
+        except PackageNotFoundError:
+            continue
+        if not mine and name == "campus-usc":
+            mine = found
+        else:
+            misaligned.append(f"{name} {found}")
+    if not mine:
+        return ()
+    return tuple(item for item in misaligned if not item.endswith(f" {mine}"))
 
 
 def _wrap(text: str) -> list[str]:
@@ -486,8 +695,8 @@ def _motivo(
         return f"Solo hay una versión preliminar (campus {plan.version}): no la instalo sola."
     if not plan.pinned:
         return (
-            f"campus {plan.version} está publicada, pero no pude verificar a qué commit apunta: "
-            "no la instalo por mi cuenta."
+            f"campus {plan.version} está publicada, pero no pude verificar su manifiesto de "
+            "artefactos (commit, cuatro piezas y sus sha256): no la instalo por mi cuenta."
         )
     if found.kind == "checkout":
         return "campus se ejecuta desde un checkout de desarrollo: no lo actualizo por mi cuenta."
@@ -524,12 +733,12 @@ def _payload(
         "preliminar": state.preliminary.version if state.preliminary else None,
         "canal": "versiones" if state.release else "main",
         "disponible": plan.version if plan.action == "release" else None,
-        "fijada": plan.pinned,  # la referencia publicada es un commit (lo unico que se instala)
+        "fijada": plan.pinned,  # manifiesto completo y sus sha256 verificados
         "actualizable": can,
         "al_dia": plan.action == "none",
         "partes": list(found.extras),
         "piezas_mutables": list(mutable),  # de main hasta que aterrice el empaquetado de #3
-        "objetivo": target(plan.ref, found.extras) if plan.installs else None,
+        "objetivo": target(plan.version, found.extras) if plan.installs else None,
         "motivo": motivo,
         "actualizado": False,
     }
@@ -549,7 +758,7 @@ def _rows(
         plano.row("partes", ",".join(found.extras)),
     ]
     if plan.installs:
-        rows.append(plano.row("objetivo", target(plan.ref, found.extras)))
+        rows.append(plano.row("objetivo", target(plan.version, found.extras)))
     if mutable:
         rows.append(plano.row("piezas_mutables", ",".join(mutable)))
     if motivo:
@@ -635,7 +844,7 @@ def _human(
             + f" La última publicada es preliminar (campus {plan.version})."
         )
         lines.append("  No se instala sin pedirlo. A mano, si la quieres:")
-        lines.append(f"  {shown(plan.ref, found.extras)}")
+        lines.append(f"  {shown(plan.version, found.extras)}")
         return lines
 
     if not plan.pinned:  # published, but we could not pin it to a commit
@@ -650,16 +859,16 @@ def _human(
                 "a mano:"
             )
         )
-        lines.append(f"  {shown(plan.ref, found.extras)}")
+        lines.append(f"  {shown(plan.version, found.extras)}")
         return lines
 
     if asking:
         lines.append(
             f"  Se instalará {bold('campus ' + plan.version)} con las partes que ya tienes, "
-            f"desde el commit {plan.ref[:7]}."
+            f"desde los ficheros publicados y verificados ({plan.ref[:7]})."
         )
         lines.append(muted("  Tarda unos segundos."))
-        lines.append(muted(f"  Por dentro: {shown(plan.ref, found.extras)}"))
+        lines.append(muted(f"  Por dentro: {shown(plan.version, found.extras)}"))
         lines.append("")
         return lines
 
@@ -777,8 +986,12 @@ def run(args: Any) -> int:
         _lines_out(["  Instalando… (unos segundos)", ""])
 
     back = rollback(found, state)
+    assert state.release is not None  # `plan.action == "release"` comes with one
     try:
-        answer = _run(command(found.uv, plan.ref, found.extras), timeout=TIMEOUT_INSTALL)
+        folder = materialize(state.release)
+        answer = _run(
+            command(found.uv, plan.version, found.extras, folder), timeout=TIMEOUT_INSTALL
+        )
     except UpgradeError as exc:
         return fail(f"{exc}  No he cambiado nada.")
     if answer.returncode != 0:

@@ -35,6 +35,8 @@ campus foros redes        # sus foros; «campus foros redes 1» sus debates; «�
 campus mensajes           # mensajes privados por persona; «campus escribir 2 "…"» responde
 campus cuestionarios ia   # sus cuestionarios; «campus cuestionarios ia 1» fechas, intentos y nota
 campus abrir redes        # abre la asignatura en el navegador
+campus abrir redes 11     # una actividad suya, por su id; «abrir redes --lista» da los ids
+campus abrir redes --url  # solo imprime la dirección de lo que abriría; no abre nada
 campus salir              # cierra la sesión y borra lo guardado en este ordenador
 campus upgrade            # pone al día el programa (no los datos: eso es campus actualizar)
 campus estado             # si has entrado y de cuándo es lo guardado · campus ayuda: el resto
@@ -47,6 +49,25 @@ guiones: cada lista numera lo suyo y ese número es lo que escribes después. Lo
 siguen funcionando. Para programas y agentes, todo acepta `--json`, `--fresco` (pregunta al
 Campus en vez de usar lo guardado) y `--sin-color`; para agentes de IA, además, `--plano` (más
 abajo).
+
+### Abrir una actividad concreta
+
+`campus abrir` también lleva a una actividad de la asignatura: por su id (el número que repite su
+enlace) o por su nombre exacto, sin comillas. Si el nombre está repetido no elige por ti: los lista
+con su id.
+
+```sh
+campus abrir redes --lista        # materiales, tareas, foros, cuestionarios y enlaces, con ids
+campus abrir redes 11             # esa actividad, en el navegador
+campus abrir redes "Práctica 3"   # o por su nombre exacto
+campus abrir redes 11 --url       # solo la dirección: ni navegador ni nada, para un script
+```
+
+Abre siempre la página de la actividad en `cv.usc.es`, la misma que abre un clic en la web: nunca un
+enlace de descarga temporal (`pluginfile.php`, que caduca), nunca otro dominio (si la actividad es un
+enlace a otro sitio, abre su página del Campus y el sitio se abre allí, con tu clic) y nunca una
+actividad oculta ni una etiqueta, que no tienen página propia. No usa tu sesión guardada: abre la
+dirección en tu navegador, que es el que ya está dentro.
 
 ### Para agentes de IA: `--plano` y `--json` ligero
 
@@ -589,6 +610,8 @@ página web, y entonces `campus` hace lo mismo que harías tú en el navegador:
 - `descargar` abre cada material nuevo, así que queda registrado como visto. Pregunta antes
   (o `--si`) y no vuelve a abrir lo ya descargado; con `--simular` no abre nada. Nunca sobrescribe
   un archivo que hayas editado: lo deja listado como «sin tocar» hasta que uses `--forzar`.
+- `abrir` una actividad deja en Moodle la misma visita que un clic en la web; no marca nada como
+  leído. Con `--url` no se abre nada y no queda rastro.
 
 Y estos cambian cosas, siempre preguntando antes (o con `--si` si no hay terminal):
 
