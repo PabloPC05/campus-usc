@@ -53,6 +53,7 @@ class Target:
     label: str  # cómo se llama en un informe, en castellano
     distributed: bool = True
     study: bool = False
+    blocked: bool = False
     note: str = ""
 
     @property
@@ -94,6 +95,13 @@ TARGETS: tuple[Target, ...] = (
         uv_platform="aarch64-apple-darwin",
         label="macOS, Apple Silicon (arm64)",
     ),
+    # Bloqueado por una dependencia, no por el motor: `cryptography` (que entra por `pyjwt`)
+    # publica **solo** ruedas macOS arm64. La 51.0.1, que es la última, no trae ninguna para
+    # x86_64 ni universal2, así que en un Mac Intel habría que compilarla con Rust y OpenSSL.
+    # Comprobado contra la API de PyPI el 2026-12-15. El motor sí soporta Intel: el intérprete
+    # existe y el código es Python puro, pero el camino de Python empaquetado no puede
+    # resolverse con ruedas. La vía que sí lo cubre es el binario nativo (`--runtime native`),
+    # donde no hay ruedas de nada. Ver packaging/motor/README.md.
     Target(
         id="darwin-x64",
         platform="darwin",
@@ -101,6 +109,11 @@ TARGETS: tuple[Target, ...] = (
         triple="x86_64-apple-darwin",
         uv_platform="x86_64-apple-darwin",
         label="macOS, Intel (x86_64)",
+        distributed=False,
+        blocked=True,
+        note="`cryptography` no publica rueda para macOS x86_64 (ni la última versión), así que "
+        "habría que compilarla con Rust. Bloqueado para el paquete de Python; el binario "
+        "nativo lo cubre.",
     ),
     Target(
         id="win32-x64",
@@ -155,7 +168,13 @@ def target(target_id: str) -> Target:
 
 
 def distributed() -> tuple[Target, ...]:
-    return tuple(item for item in TARGETS if item.distributed)
+    """Los que se publican: ni en estudio ni bloqueados."""
+
+    return tuple(item for item in TARGETS if item.distributed and not item.blocked)
+
+
+def blocked() -> tuple[Target, ...]:
+    return tuple(item for item in TARGETS if item.blocked)
 
 
 def read_runtime_lock() -> dict:

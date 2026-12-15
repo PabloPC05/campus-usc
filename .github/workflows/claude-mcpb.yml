@@ -120,7 +120,11 @@ jobs:
       fail-fast: false
       matrix:
         # Linux x86_64 y ARM64 son objetivo de distribución del motor, no un extra.
-        target: [darwin-arm64, darwin-x64, win32-x64, linux-x64, linux-arm64]
+        # darwin-x64 no está: `cryptography` no publica rueda para macOS Intel (ni la última
+        # versión), así que el paquete de Python no se puede resolver con `--require-hashes`.
+        # El destino sigue en la lista de `targets.py` marcado como bloqueado, con el motivo,
+        # y la vía que cubre Intel es el binario nativo.
+        target: [darwin-arm64, win32-x64, linux-x64, linux-arm64]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:

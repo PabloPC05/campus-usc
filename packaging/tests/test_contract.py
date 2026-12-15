@@ -145,7 +145,22 @@ def test_linux_is_a_distributed_target_not_an_extra():
     """El requisito es macOS, Windows y Linux; Linux no es opcional."""
 
     ids = {one.id for one in t.distributed()}
-    assert {"darwin-arm64", "darwin-x64", "win32-x64", "linux-x64", "linux-arm64"} <= ids
+    assert {"darwin-arm64", "win32-x64", "linux-x64", "linux-arm64"} <= ids
+
+
+def test_a_blocked_target_is_not_distributed_and_says_why():
+    """Bloquear un destino es una decisión con motivo escrito, no un olvido.
+
+    `darwin-x64` está bloqueado porque `cryptography` no publica rueda para macOS Intel: sin
+    rueda, `--require-hashes` manda compilar con Rust, y eso no es un paquete autocontenido.
+    """
+
+    one = t.target("darwin-x64")
+    assert one.blocked is True
+    assert one.distributed is False
+    assert "cryptography" in one.note
+    assert "darwin-x64" not in {item.id for item in t.distributed()}
+    assert "darwin-x64" in {item.id for item in t.blocked()}
 
 
 def test_study_target_is_not_advertised_as_supported():

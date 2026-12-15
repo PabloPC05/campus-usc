@@ -13,7 +13,7 @@ fabricante soporte.
 | Destino | Sistema | Base del intérprete | Estado |
 | --- | --- | --- | --- |
 | `darwin-arm64` | macOS Apple Silicon | `aarch64-apple-darwin` | se publica |
-| `darwin-x64` | macOS Intel | `x86_64-apple-darwin` | se publica |
+| `darwin-x64` | macOS Intel | `x86_64-apple-darwin` | **bloqueado** (ver abajo) |
 | `win32-x64` | Windows x64 | `x86_64-pc-windows-msvc` | se publica |
 | `linux-x64` | Linux x86_64 | `x86_64-unknown-linux-gnu` | se publica |
 | `linux-arm64` | Linux ARM64 | `aarch64-unknown-linux-gnu` | se publica |
@@ -22,6 +22,27 @@ fabricante soporte.
 Linux no es un extra: es objetivo de distribución, igual que macOS y Windows. `win32-arm64` se
 puede construir y medir, pero no se promete: Claude Desktop sí publica instalador ARM64 nativo
 para Windows 11, pero no está documentado que cargue `.mcpb` en ARM64.
+
+### Por qué macOS Intel está bloqueado
+
+`cryptography` entra en el cierre por `pyjwt`, y **no publica ninguna rueda para macOS x86_64**:
+ni para la versión fijada ni para la última (51.0.1, comprobado contra la API de PyPI el
+2026-12-15; solo hay `macosx_11_0_arm64` y el `.tar.gz`). Sin rueda, `--require-hashes` obliga a
+compilar desde el sdist, y eso significa Rust y OpenSSL en la máquina que construye: deja de ser
+un paquete autocontenido y no es reproducible.
+
+El motor **sí** soporta Intel: el intérprete `x86_64-apple-darwin` existe, se descarga y se
+verifica, y el código es Python puro. Lo que no se puede hoy es resolver el cierre de
+dependencias con ruedas para esa arquitectura. La vía que cubre Intel sin ruedas es el **binario
+nativo** (`packaging/claude/build.py --runtime native`), donde no hay dependencias de Python que
+resolver.
+
+`build.py list` lo enseña como `BLOQUEADO`, y construir sin `--force` se para con el motivo en
+vez de intentar compilar Rust durante varios minutos. `--force` existe para investigar, no para
+publicar.
+
+Que esto aparezca ahora es el resultado de construir los cinco destinos en CI en vez de suponer
+que el que funcionaba en local funcionaría en todas partes.
 
 **El formato `.mcpb` no puede expresar arquitectura.** Ni `compatibility.platforms` ni
 `mcp_config.platform_overrides` tienen un campo de arquitectura; solo entienden `darwin`,

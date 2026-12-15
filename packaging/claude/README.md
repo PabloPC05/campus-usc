@@ -57,7 +57,7 @@ Anthropic documenta que Claude Desktop cargue `.mcpb` ahí.
 | Destino | Claude Desktop | ¿`.mcpb` documentado? | Nivel |
 | --- | --- | --- | --- |
 | macOS arm64 | sí | sí | `documented` |
-| macOS x64 | sí (build universal) | sí | `documented` |
+| macOS x64 | sí (build universal) | sí | `documented`, **sin paquete** (ver abajo) |
 | Windows x64 | sí | sí | `documented` |
 | Linux x64 | sí, **beta** | **no** | `unverified` |
 | Linux arm64 | sí, **beta** | **no** | `unverified` |
@@ -77,7 +77,23 @@ Anthropic documenta que Claude Desktop cargue `.mcpb` ahí.
   Prism, no está documentado para extensiones.
 
 Los paquetes de Linux y Windows ARM64 salen con `"verified": false` en su informe JSON.
-`--documented-only` construye solo los tres documentados.
+`--documented-only` construye solo los documentados.
+
+**macOS Intel no lleva paquete de Python, y no es una decisión de producto.** `cryptography`
+(que entra por `pyjwt`) no publica rueda para macOS x86_64 — ni en la versión fijada ni en la
+última—, así que el cierre de dependencias solo se resuelve compilando Rust desde el sdist. Está
+marcado como bloqueado en `packaging/motor/targets.py`, con el motivo, y `build.py` se para ahí
+en vez de intentarlo. Claude Desktop sí existe en Mac Intel y el motor también; lo que falta es
+la vía de Python empaquetado. Para Intel, el camino es el binario nativo:
+
+```bash
+python3 packaging/claude/build.py build --target darwin-x64 \
+    --runtime native --executable build/campus-usc-mcp --out dist
+```
+
+(ese comando hoy se para porque el destino está bloqueado; se desbloquea marcando
+`blocked=False` cuando haya rueda, o usando el destino `darwin-arm64` para probar el mismo
+mecanismo).
 
 ## Instalar (Claude Desktop)
 

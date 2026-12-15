@@ -186,6 +186,8 @@ def cmd_list(_: argparse.Namespace) -> int:
         flags = []
         if one.distributed:
             flags.append("se publica")
+        if one.blocked:
+            flags.append("BLOQUEADO, no se construye")
         if one.study:
             flags.append("EN ESTUDIO, no se promete")
         print(f"  {one.id:<14} {one.label:<38} {', '.join(flags) or 'no se construye'}")
@@ -218,7 +220,19 @@ def cmd_build(args: argparse.Namespace) -> int:
     cache = Path(args.cache).expanduser()
     epoch = str(args.epoch or _git_commit_date())
 
-    chosen = list(t.TARGETS) if args.all else [t.target(name) for name in args.target]
+    chosen = list(t.distributed()) if args.all else [t.target(name) for name in args.target]
+
+    # Un destino bloqueado no se construye: se explica por qué y se para. Sin esto se pierden
+    # varios minutos compilando Rust para descubrir un problema que ya se conoce.
+    for one in chosen:
+        if one.blocked and not args.force:
+            print(
+                f"  {one.id} está bloqueado: {one.note}",
+                file=sys.stderr,
+            )
+            print("  usa --force si quieres intentarlo igualmente", file=sys.stderr)
+            return 2
+
     if not args.all and not args.include_study:
         skipped = [one.id for one in chosen if one.study]
         if skipped:
@@ -255,6 +269,60 @@ def cmd_build(args: argparse.Namespace) -> int:
         + "\n",
         encoding="utf-8",
     )
+    return 0
+
+
+def cmd_regenerate_locks(args: argparse.Namespace) -> int:
+    """Regenera los locks con las etiquetas correctas de cada destino.
+
+    Hay una trampa que costó un build rojo y que aquí se evita a propósito: `uv pip compile
+    --python-platform` **no basta en macOS**. Si compilas para la otra arquitectura de macOS
+    desde un Mac, uv resuelve con las etiquetas del anfitrión y mete ruedas arm64 en el lock de
+    x86_64; con `--require-hashes` eso acaba en un intento de compilar Rust desde el sdist.
+
+    Por eso, para los destinos de macOS se le pasa a uv un **intérprete real** del destino
+    (`--python`), que es lo que define las etiquetas de verdad. En un Mac arm64 eso funciona
+    para x86_64 si está Rosetta. Para Linux y Windows se usa `--python-platform`, que sí se
+    respeta al no ser la plataforma del anfitrión.
+    """
+
+    lock = t.read_runtime_lock()
+    chosen = list(t.distributed()) if args.all else [t.target(name) for name in args.target]
+    for one in chosen:
+        command = [
+            "uv",
+            "pip",
+            "compile",
+            str(t.REQUIREMENTS_IN),
+            "-c",
+            str(t.ROOT / "constraints.txt"),
+            "--generate-hashes",
+            "--no-cache",
+            "-q",
+            "-o",
+            str(t.lock_path(one).with_suffix(".raw.txt")),
+        ]
+        if one.platform == "darwin":
+            interpreter, _ = payload.fetch_runtime(t.runtime_pin(lock, one), Path(args.cache))
+            resolved = interpreter / one.interpreter(t.python_version(lock)).split("server/")[-1]
+            if not resolved.is_file():
+                print(f"  falta el intérprete de {one.id}: {resolved}", file=sys.stderr)
+                return 1
+            command += ["--python", str(resolved)]
+        else:
+            command += ["--python-platform", one.uv_platform]
+        print(f"· {one.id}", flush=True)
+        payload._run(command, cwd=t.ROOT)
+
+        # `uv pip compile` deja las rutas locales del proyecto en el lock; ahí no pintan nada.
+        raw = t.lock_path(one).with_suffix(".raw.txt")
+        kept = [
+            line
+            for line in raw.read_text(encoding="utf-8").splitlines()
+            if line not in ("./core", "./mcp")
+        ]
+        t.lock_path(one).write_text("\n".join(kept) + "\n", encoding="utf-8")
+        raw.unlink()
     return 0
 
 
@@ -326,9 +394,15 @@ def main(argv: list[str] | None = None) -> int:
     build.add_argument("--target", action="append", default=[])
     build.add_argument("--all", action="store_true", help="Todos los destinos publicables")
     build.add_argument("--include-study", action="store_true", help="Incluye los de estudio")
+    build.add_argument("--force", action="store_true", help="Intenta también los bloqueados")
     build.add_argument("--out", default="dist")
     build.add_argument("--cache", default=str(Path.home() / ".cache" / "campus-usc-motor"))
     build.add_argument("--epoch", default="", help="Fecha fija; por defecto, la del commit")
+
+    locks = sub.add_parser("regenerate-locks", help="Regenera los locks de dependencias")
+    locks.add_argument("--target", action="append", default=[])
+    locks.add_argument("--all", action="store_true")
+    locks.add_argument("--cache", default=str(Path.home() / ".cache" / "campus-usc-motor"))
 
     verify = sub.add_parser("verify", help="Descomprime un artefacto y le habla MCP")
     verify.add_argument("--artifact", required=True)
@@ -339,6 +413,7 @@ def main(argv: list[str] | None = None) -> int:
     handlers = {
         "list": cmd_list,
         "check-runtime": cmd_check_runtime,
+        "regenerate-locks": cmd_regenerate_locks,
         "build": cmd_build,
         "verify": cmd_verify,
     }

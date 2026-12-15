@@ -193,7 +193,12 @@ def cmd_build(args: argparse.Namespace) -> int:
     out.mkdir(parents=True, exist_ok=True)
     cache = Path(args.cache).expanduser()
     epoch = str(args.epoch or EPOCH)
-    chosen = list(t.TARGETS) if args.all else [t.target(name) for name in args.target]
+    chosen = list(t.distributed()) if args.all else [t.target(name) for name in args.target]
+
+    for one in chosen:
+        if one.blocked:
+            print(f"  {one.id} está bloqueado: {one.note}", file=sys.stderr)
+            return 2
 
     if args.documented_only:
         dropped = [one.id for one in chosen if support_tier(one) != "documented"]
