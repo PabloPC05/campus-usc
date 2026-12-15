@@ -7,6 +7,7 @@ members = [
   "crates/campus-ui",
   "crates/campus-cli",
   "crates/campus-mail",
+  "crates/campus-transporte",
 ]
 # The parity harness lives on its own branch and its own workspace. Excluding it here
 # keeps this file from claiming its members: see docs/PARITY-CONTRACT.md.

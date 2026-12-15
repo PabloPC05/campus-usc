@@ -45,7 +45,8 @@ pub enum ImapError {
 
 /// Quien sabe mandar una orden IMAP y devolver la respuesta.
 pub trait CanalImap: Send + Sync {
-    /// Manda la orden (sin la etiqueta: la pone el adaptador) y devuelve la respuesta completa.
+    /// Manda la orden (sin la etiqueta: la pone el canal, que es quien conoce el diálogo) y
+    /// devuelve la respuesta completa, incluida la línea etiquetada.
     ///
     /// # Errors
     ///
