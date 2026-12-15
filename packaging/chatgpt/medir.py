@@ -143,6 +143,12 @@ def procesos() -> list[Proceso]:
     return _ps() or _powershell()
 
 
+def _hay_medidor_de_procesos() -> bool:
+    """`ps` no existe en Windows y `lsof` tampoco: sin ellos se dice `null`, no un cero."""
+
+    return TIENE_PS or TIENE_POWERSHELL
+
+
 def _arbol(raiz: int) -> list[Proceso]:
     todos = {proceso.pid: proceso for proceso in procesos()}
     encontrados: list[Proceso] = []
@@ -264,6 +270,15 @@ def _en_reposo(entorno: dict[str, str]) -> dict[str, object]:
         if sesion.pedir(_inicializar()) is None:
             return {"error": "el proxy no contestó a initialize"}
         pid = sesion.proceso.pid
+        if not _hay_medidor_de_procesos():
+            return {
+                "procesos_hijos": None,
+                "rss_kb": {"proxy": None, "motor": None},
+                "cpu_reposo_segundos": None,
+                "ventana_reposo_segundos": VENTANA_REPOSO,
+                "sockets_en_reposo": None,
+                "medido": "no: esta plataforma no tiene ps ni PowerShell",
+            }
         arbol = _arbol(pid)
         cpu_antes = {p.pid: p.cpu_segundos for p in [*arbol, *_propio(pid)]}
         time.sleep(VENTANA_REPOSO)
@@ -275,9 +290,13 @@ def _en_reposo(entorno: dict[str, str]) -> dict[str, object]:
             for pid_ in cpu_despues
             if cpu_antes.get(pid_) is not None and cpu_despues[pid_] is not None
         }
-        sockets = _sockets(pid) or []
+        sockets: list[str] | None = _sockets(pid)
         for hijo in arbol:
-            sockets.extend(_sockets(hijo.pid) or [])
+            del_hijo = _sockets(hijo.pid)
+            if del_hijo is None:
+                sockets = None
+            elif sockets is not None:
+                sockets.extend(del_hijo)
         return {
             "procesos_hijos": len(arbol),
             "rss_kb": {
@@ -286,7 +305,7 @@ def _en_reposo(entorno: dict[str, str]) -> dict[str, object]:
             },
             "cpu_reposo_segundos": sum(consumido.values()) if consumido else None,
             "ventana_reposo_segundos": VENTANA_REPOSO,
-            "sockets_en_reposo": len(sockets),
+            "sockets_en_reposo": None if sockets is None else len(sockets),
         }
     finally:
         sesion.cerrar()
@@ -396,6 +415,8 @@ def main(argv: list[str] | None = None) -> int:
             f"memoria (RSS)        proxy {_fmt_kb(rss.get('proxy'))}, "
             f"motor {_fmt_kb(rss.get('motor'))}"
         )
+        if reposo.get("medido"):
+            print(f"medido               {reposo['medido']}")
         consumo = reposo.get("cpu_reposo_segundos")
         print(f"CPU en reposo        {_fmt(consumo)} en {VENTANA_REPOSO:.0f}s")
         print(f"sockets en reposo    {reposo.get('sockets_en_reposo')}")
