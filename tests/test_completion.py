@@ -9,10 +9,14 @@ the course list is synthetic.
 
 from __future__ import annotations
 
+import argparse
+import io
+import os
 import shutil
 import subprocess
 import sys
 import types
+from pathlib import Path
 
 import pytest
 
@@ -322,22 +326,101 @@ def test_the_script_says_how_to_activate_and_remove_it() -> None:
         assert "Activar:" in text and "Quitar:" in text
 
 
+def _shell_candidates(name: str, platform: str | None = None) -> list[Path]:
+    """Where a real shell of ``name`` may live, best first.
+
+    On Windows `bash` is usually WSL's launcher (``C:\\Windows\\System32\\bash.exe``), which
+    answers «Windows Subsystem for Linux has no installed distributions» and parses nothing:
+    the bash installed with Git is the one that can check a script, so it goes first.
+    """
+
+    platform = platform or ("nt" if os.name == "nt" else "posix")
+    candidates: list[Path] = []
+    if platform == "nt":
+        program_files = Path(os.environ.get("PROGRAMFILES") or r"C:\Program Files")
+        for folder in ("bin", "usr/bin"):
+            candidates.append(program_files / "Git" / folder / f"{name}.exe")
+    found = shutil.which(name)
+    if found:
+        candidates.append(Path(found))
+    return candidates
+
+
+def _real_shell(name: str, platform: str | None = None) -> str | None:
+    """The first candidate that exists, or None: no shell here, so nothing to check with."""
+
+    for candidate in _shell_candidates(name, platform):
+        if candidate.is_file():
+            return str(candidate)
+    return None
+
+
+def _output(payload: bytes) -> str:
+    """What the interpreter said, whatever encoding it chose (WSL answers in UTF-16)."""
+
+    return payload.decode("utf-8", "replace").replace("\x00", "")
+
+
+def _is_wsl_launcher(output: str) -> bool:
+    """Whether the interpreter is WSL's launcher and not a shell: it parsed nothing."""
+
+    return "Windows Subsystem for Linux" in output
+
+
 @pytest.mark.parametrize(("shell", "binary"), [("bash", "bash"), ("zsh", "zsh"), ("fish", "fish")])
 def test_each_shell_parses_its_script_without_running_it(shell: str, binary: str) -> None:
     """`-n` reads the script and executes nothing: no function defined, no file opened."""
 
-    if shutil.which(binary) is None:
+    interpreter = _real_shell(binary)
+    if interpreter is None:
         pytest.skip(f"{binary} no está instalado aquí")
     checked = subprocess.run(  # noqa: S603 - our own text, parsed by our own shell
-        [binary, "-n"],
-        input=completion.script(shell),
+        [interpreter, "-n"],
+        input=completion.script(shell).encode(),
         capture_output=True,
-        text=True,
-        timeout=30,
+        timeout=60,
         check=False,
     )
-    assert checked.returncode == 0, checked.stderr
-    assert checked.stdout == ""
+    output = _output(checked.stdout + checked.stderr)
+    if _is_wsl_launcher(output):
+        # Not a shell at all: it read nothing, so it says nothing about the script.
+        pytest.skip(f"{interpreter} es el lanzador de WSL, no un shell")
+    assert checked.returncode == 0, output
+    assert checked.stdout == b""
+    assert checked.stderr == b""
+
+
+def test_a_broken_script_is_a_failure_and_never_a_skip() -> None:
+    """Only that launcher's own words excuse a failed parse: a real error never is."""
+
+    real_error = b"script.sh: line 2: syntax error near unexpected token `}'\n"
+    assert _is_wsl_launcher(_output(real_error)) is False
+    assert _is_wsl_launcher(_output(real_error.decode().encode("utf-16-le"))) is False
+
+
+def test_the_wsl_launcher_is_recognized_in_either_encoding() -> None:
+    message = "Windows Subsystem for Linux has no installed distributions.\n"
+    assert _is_wsl_launcher(_output(message.encode())) is True
+    assert _is_wsl_launcher(_output(message.encode("utf-16-le"))) is True
+
+
+def test_git_bash_is_looked_for_before_what_path_calls_bash(tmp_path, monkeypatch) -> None:
+    """The Windows runner's `bash` is WSL's launcher, so Git's bash has to win."""
+
+    stub = tmp_path / "bash"
+    monkeypatch.setattr(shutil, "which", lambda name: str(stub))
+    candidates = _shell_candidates("bash", "nt")
+    assert candidates[0].as_posix().endswith("Git/bin/bash.exe")
+    assert candidates[1].as_posix().endswith("Git/usr/bin/bash.exe")
+    assert candidates[2] == stub  # what PATH says comes last, where it cannot win
+    # not on Windows at all: PATH's bash is the only one there is, or none
+    assert _shell_candidates("bash", "posix") == [stub]
+
+
+def test_no_shell_anywhere_is_none_and_not_a_guess(tmp_path, monkeypatch) -> None:
+    monkeypatch.setattr(shutil, "which", lambda name: None)
+    assert _real_shell("bash", "posix") is None
+    assert _real_shell("bash", "nt") is None  # Git not installed either: nothing to check with
 
 
 def test_the_bash_script_keeps_words_with_spaces_together() -> None:
@@ -354,6 +437,49 @@ def test_the_fish_script_is_the_completion_file_of_the_command() -> None:
     script = completion.script("fish")
     assert "complete -c campus -f" in script
     assert "commandline -cp" in script
+
+
+def test_a_script_is_written_as_utf8_with_lf_endings(monkeypatch) -> None:
+    """Windows turns `\n` into `\r\n` by itself, and bash refuses to source a file with `\r`."""
+
+    written = io.BytesIO()
+
+    class Console:
+        """A console that can only be written as bytes, like a real Windows stdout."""
+
+        buffer = written
+
+        def write(self, text: str) -> None:  # pragma: no cover - the text path is not used
+            raise AssertionError(f"escrito como texto y no como bytes: {text[:20]!r}")
+
+        def flush(self) -> None:
+            pass
+
+    monkeypatch.setattr(sys, "stdout", Console())
+    args = argparse.Namespace(linea=None, shell="bash", escapa="raw")
+    assert completion.run(args) == 0
+    payload = written.getvalue()
+    assert b"\r" not in payload  # LF only, whichever system it runs on
+    assert payload.decode("utf-8") == completion.script("bash") + "\n"
+
+
+def test_a_candidate_line_is_written_the_same_way(monkeypatch) -> None:
+    """The Tab path writes the same bytes: UTF-8, LF, one word per line, nothing else."""
+
+    written = io.BytesIO()
+
+    class Console:
+        buffer = written
+
+        def flush(self) -> None:
+            pass
+
+    monkeypatch.setattr(sys, "stdout", Console())
+    args = argparse.Namespace(linea="campus completar ", shell=None, escapa="bash")
+    assert completion.run(args) == 0
+    payload = written.getvalue()
+    assert b"\r" not in payload
+    assert payload.decode("utf-8").splitlines() == sorted(completion.SHELLS)
 
 
 def test_printing_a_script_touches_no_file(capsys, monkeypatch, tmp_path) -> None:

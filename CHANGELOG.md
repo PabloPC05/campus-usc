@@ -12,7 +12,8 @@ Primera versión, separada de mcp-usc en su propio repositorio.
   `CAMPUS_COMPLETAR_CACHE=1` lo declara mientras la caché sea una por ordenador—. Cada tabulador
   pregunta `campus completar --linea`: unos 0,03 s, sin red, sin sesión y sin cargar el motor. El
   texto que llega del Campus se reduce a `[0-9a-z]` y se entrecomilla para el shell; nunca se
-  evalúa. `campus ayuda` lista la orden nueva.
+  evalúa. Los scripts salen en UTF-8 y con saltos de línea LF aunque sea Windows (bash no acepta
+  un fichero con `\r`). `campus ayuda` lista la orden nueva.
 
 - **Salida compacta para agentes de IA.** Nuevo `--plano` (o `CAMPUS_PLANO=1`; `--no-plano` lo
   quita): una línea por dato con tabuladores, sin colores, rayas ni cabeceras, con los números

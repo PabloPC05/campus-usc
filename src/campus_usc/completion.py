@@ -462,11 +462,23 @@ def run(args: argparse.Namespace) -> int:
 
 
 def _write(lines: list[str]) -> int:
-    """Lines to stdout, one per line; a closed pipe (`campus completar bash | head`) is fine."""
+    """Lines to stdout as UTF-8 with LF, one per line.
 
+    The endings are written by hand because Windows turns ``\\n`` into ``\\r\\n`` on its own,
+    and bash refuses a sourced script that carries ``\\r`` («$'\\r': command not found»):
+    `campus completar bash > ~/.campus.bash` has to be a file bash can read there too.
+    A closed pipe (`campus completar bash | head`) is not an error.
+    """
+
+    text = "".join(line + "\n" for line in lines)
     try:
-        sys.stdout.write("".join(line + "\n" for line in lines))
-        sys.stdout.flush()
+        buffer = getattr(sys.stdout, "buffer", None)
+        if buffer is not None:  # bytes: no newline translation, UTF-8 whichever the console is
+            buffer.write(text.encode("utf-8"))
+            buffer.flush()
+        else:  # a text stream without a buffer under it (tests, an embedded caller)
+            sys.stdout.write(text)
+            sys.stdout.flush()
     except BrokenPipeError:
         with contextlib.suppress(OSError):
             os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())

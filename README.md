@@ -107,7 +107,9 @@ echo 'source ~/.campus.bash' >> ~/.bashrc       # y actívalo (esto lo haces tú
 Los scripts no llevan una lista fija de palabras: en cada tabulador preguntan
 `campus completar --linea`, que lee el registro de órdenes del propio programa (el mismo que
 ejecuta `campus`). Por eso una orden nueva se completa el día que aparece, y por eso un tabulador
-cuesta unos 0,03 s y no usa la red, ni la sesión, ni el motor.
+cuesta unos 0,03 s y no usa la red, ni la sesión, ni el motor. Se imprimen siempre en UTF-8 y con
+saltos de línea LF, también en Windows, donde bash no acepta un fichero con `\r`
+(`$'\r': command not found`).
 
 - **Asignaturas: solo de lo guardado, y solo si se sabe de quién es.** Los alias (`ia`, `soi`,
   `redes`…) salen de la lista de «Os meus cursos» que ya está en la caché local; nunca se pide nada
