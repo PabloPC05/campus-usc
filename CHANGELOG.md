@@ -108,6 +108,15 @@ Primera versión, separada de mcp-usc en su propio repositorio.
   fallidos, con una línea por archivo en `--plano`. Cada archivo se escribe aparte y se mueve a su
   sitio al terminar; nunca se escribe fuera de la carpeta ni a través de un enlace simbólico, y las
   descargas directas van como mucho de cuatro en cuatro. El servidor MCP no cambia.
+- **`campus expediente`: resumen académico, explícitamente NO oficial.** Junta las dos fuentes que
+  ya existían («Os meus cursos» y «Cualificacións» de Moodle) en una lista por materia con su
+  nota tal como la publicó el profesorado, su curso académico, la fuente y la fecha del dato
+  (`--plano` y `--json`). No calcula nota media ni créditos aprobados, y no muestra ECTS: el plan
+  de estudios público no publica los créditos, así que no hay correspondencia fiable. Dice lo que
+  falta (materias sin cualificación, notas de cursos que no están en «Os meus cursos») y avisa
+  cuando no pudo leer una de las dos fuentes. El expediente oficial (actas y créditos) no se
+  automatiza: se pide en la Secretaría. No añade datos privados ni fuentes nuevas: usa la misma
+  caché y las mismas páginas que `campus notas`.
 
 - **Salida compacta para agentes de IA.** Nuevo `--plano` (o `CAMPUS_PLANO=1`; `--no-plano` lo
   quita): una línea por dato con tabuladores, sin colores, rayas ni cabeceras, con los números

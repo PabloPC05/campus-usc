@@ -65,6 +65,7 @@ CASES = [
     ["entregas"],
     ["pendientes"],
     ["notas"],
+    ["expediente"],
     ["avisos"],
     ["foros", "301"],
     ["mensajes"],
