@@ -11,10 +11,17 @@ written one account's snapshot into the next account's folder. The first tests m
 world from inside the history read (no threads, no sleeps); the last one uses two real
 processes and a file barrier, because an identity read in this process cannot prove
 anything about another one.
+
+The world is moved by writing the store's files directly, the way a **different** writer does
+—an older version, or the session bar, which has its own lock— because `remember` now holds
+the store lock across read, append and write: another *current* process has to wait for it
+instead of landing in the middle, which is the point of the lock. What a writer that ignores
+the lock still cannot do is sneak a switch past the revalidation inside it.
 """
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -57,12 +64,38 @@ def _history_in(scope: str) -> Path:
     return store.cache_dir() / scope / "cambios_historial.json"
 
 
+def _as_another_process_switches_to(user_id: int) -> None:
+    """Rewrite the identity record directly: that is what a writer without the lock leaves.
+
+    A current `campus`/MCP process now takes the store lock to switch accounts, so it would wait
+    for `remember` to finish instead of landing in the middle. An older version, or anything
+    that edits the file by hand, does not wait — and has to be caught by revalidating.
+    """
+
+    path = store.cache_dir() / "_identity.json"
+    record = json.loads(path.read_text(encoding="utf-8"))
+    record.update({"scope": f"u{user_id}", "user_id": int(user_id)})
+    record["epoch"] = int(record["epoch"]) + 1
+    temporary = path.with_name("_identity.tmp")
+    temporary.write_text(json.dumps(record), encoding="utf-8")
+    os.replace(temporary, path)  # atomic: the reader never sees half of it
+
+
+def _as_another_process_logs_out() -> None:
+    """The file half of `campus salir`: the identity goes, and the session generation moves."""
+
+    from campus_usc_core import session_state
+
+    session_state.bump("session_ended")  # its own lock: it cannot wait for the store's
+    (store.cache_dir() / "_identity.json").unlink(missing_ok=True)
+
+
 def _after_the_history(monkeypatch, action: Callable[[], None]) -> None:
     """Run ``action`` at the exact point between reading the kept history and writing it.
 
-    ``remember`` reads the history through ``store.read`` (the account in use) or through
-    ``store.read_for`` (the account the operation was frozen for); wrapping both keeps the
-    interleave honest whichever of the two it uses.
+    ``remember`` reads the history inside the store lock through ``store.read_for`` (the account
+    the operation was frozen for); ``store.read`` is wrapped too so a read outside the lock is
+    still interleaved instead of silently skipped.
     """
 
     for name in ("read", "read_for"):
@@ -87,10 +120,7 @@ def test_a_switch_after_the_history_is_read_writes_nothing_into_the_next_account
     store.learn_identity(1)
     assert changes.remember(_snapshot(1_700_000_000), "u1") == 1
 
-    def switch_account() -> None:
-        store.learn_identity(2)  # somebody else logs in on this computer
-
-    _after_the_history(monkeypatch, switch_account)
+    _after_the_history(monkeypatch, lambda: _as_another_process_switches_to(2))
 
     assert changes.remember(_snapshot(1_700_000_100, "Tema 2"), "u1") == 0
     assert not _history_in("u2").exists()  # nothing of u1's in the folder of u2
@@ -100,17 +130,11 @@ def test_a_switch_after_the_history_is_read_writes_nothing_into_the_next_account
 def test_a_logout_after_the_history_is_read_recreates_nothing(monkeypatch):
     """La sesión se cierra en medio: lo que había sigue igual y no se escribe nada nuevo."""
 
-    from campus_usc_core import session_state
-
     store.learn_identity(1)
     assert changes.remember(_snapshot(1_700_000_000), "u1") == 1
     kept = _history_in("u1").read_bytes()
 
-    def logout() -> None:
-        session_state.bump("session_ended")  # `campus salir` in another window
-        store.forget_identity()
-
-    _after_the_history(monkeypatch, logout)
+    _after_the_history(monkeypatch, _as_another_process_logs_out)
 
     assert changes.remember(_snapshot(1_700_000_100, "Tema 2"), "u1") == 0
     assert _history_in("u1").read_bytes() == kept  # the old baseline, untouched
@@ -227,8 +251,10 @@ def test_another_process_switching_accounts_while_the_history_is_written(tmp_pat
         text=True,
     )
     try:
-        _wait_for(ready, child)  # read the history, waiting to write
-        store.learn_identity(2)  # the other person logs in, here and now
+        _wait_for(ready, child)  # read the history, waiting to write, holding the store lock
+        # Another process (an older version, or the session bar) rewrites the identity without
+        # taking the lock: it cannot wait for the child, and the child has to notice it.
+        _as_another_process_switches_to(2)
         go.write_text("go", encoding="utf-8")
         output, error = child.communicate(timeout=60)
     finally:

@@ -10,6 +10,14 @@ un sitio propio. Este es deliberadamente pequeño y muy desconfiado:
   Campus, no una suposición.
 * JSON, escritura atómica con ``os.replace`` y permisos 0600 en una carpeta 0700, como el resto
   de cachés del motor. Es la agenda de una persona.
+* **una lectura, un cambio y una escritura bajo un cerrojo por cuenta**: dos instancias del
+  servidor MCP (Claude Desktop y ChatGPT Desktop hablando con el mismo servidor local) guardan
+  aquí a la vez, y leer el historial y escribirlo en dos pasos hace que la segunda escritura
+  borre la instantánea que la primera acababa de guardar. El cerrojo es
+  ``.<cuenta>.lock``, en esta misma carpeta, y deja de contar como abandonado a los 30 s
+  (:mod:`campus_usc_core.filelock`); si no se consigue, no se escribe nada y ``save`` dice ``0``.
+  ``load`` sigue leyendo sin cerrojo a propósito: ``os.replace`` ya hace que una lectura nunca
+  vea un archivo a medias.
 * una instantánea guardada solo lleva ids, títulos, fechas y notas: nunca cuerpos de mensajes ni
   comentarios.
 
@@ -30,10 +38,14 @@ from typing import Any
 
 from .campus_changes import RETENCION, remembered, usable
 from .disk_cache import disk_cache_root
+from .filelock import exclusive as _exclusive
 
 FORMAT = 1
 NAMESPACE = "cambios"
 MAX_BYTES = 4_000_000
+_LOCK_NAME = ".{scope}.lock"
+_LOCK_STALE_SECONDS = 30.0  # un escritor muerto se aparta pasado este tiempo, y no antes
+_LOCK_TIMEOUT_SECONDS = 5.0  # ...y quien espera deja de esperar aquí (y no escribe)
 _SCOPE = re.compile(r"^u[1-9][0-9]{0,19}$")
 
 
@@ -55,6 +67,14 @@ def path_for(scope: str) -> Path:
     if not _SCOPE.fullmatch(scope or ""):
         raise ValueError("la cuenta no tiene la forma u123")
     return directory() / f"{scope}.json"
+
+
+def lock_for(scope: str) -> Path:
+    """El cerrojo de esa cuenta: uno por cuenta, en la misma carpeta que su archivo."""
+
+    if not _SCOPE.fullmatch(scope or ""):
+        raise ValueError("la cuenta no tiene la forma u123")
+    return directory() / _LOCK_NAME.format(scope=scope)
 
 
 def load(scope: str, *, keep: int = RETENCION) -> list[dict[str, Any]]:
@@ -86,42 +106,57 @@ def load(scope: str, *, keep: int = RETENCION) -> list[dict[str, Any]]:
 def save(scope: str, snapshot: dict[str, Any], *, keep: int = RETENCION) -> int:
     """Guarda ``snapshot`` como la más nueva de esa cuenta y dice cuántas quedan.
 
-    ``0`` significa que no se escribió nada (sin cuenta, formato raro o el disco dijo que no), y
-    es lo que la herramienta lee para no decir «guardado» sobre un archivo que no existe. Una
-    pasada que no cambió nada sustituye la instantánea anterior en vez de amontonar copias
+    ``0`` significa que no se escribió nada (sin cuenta, formato raro, el cerrojo en manos de
+    otro proceso o el disco dijo que no), y es lo que la herramienta lee para no decir «guardado»
+    sobre un archivo que no existe.
+
+    La lectura del historial, la decisión y la escritura van bajo el cerrojo de esa cuenta: si se
+    leyeran fuera, dos instancias del servidor MCP guardando a la vez dejarían solo la
+    instantánea del segundo, que es una actualización perdida. Una pasada que no cambió nada
+    sustituye la instantánea anterior en vez de amontonar copias
     (:func:`campus_changes.remembered`, la misma regla que usa el almacén de la CLI).
     """
 
     if not _SCOPE.fullmatch(scope or "") or not usable(snapshot):
         return 0
-    kept = remembered(load(scope, keep=keep), snapshot, keep=keep)
-    data = json.dumps(
-        {"v": FORMAT, "cuenta": scope, "instantaneas": kept},
-        ensure_ascii=False,
-        separators=(",", ":"),
-    ).encode("utf-8")
-    if len(data) > MAX_BYTES:
-        return 0
-    temporary: str | None = None
-    try:
-        path = path_for(scope)
+    path = path_for(scope)
+    try:  # la carpeta se crea aquí, con 0700, antes del cerrojo: el cerrojo no decide permisos
         path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         with contextlib.suppress(OSError):
             os.chmod(path.parent, 0o700)
-        with tempfile.NamedTemporaryFile(
-            "wb", dir=path.parent, prefix=f".{scope}-", delete=False
-        ) as handle:
-            temporary = handle.name
-            handle.write(data)
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.chmod(temporary, 0o600)
-        os.replace(temporary, path)
     except OSError:
-        if temporary is not None:
-            with contextlib.suppress(OSError):
-                os.unlink(temporary)
         return 0
+    with _exclusive(
+        lock_for(scope),
+        stale_seconds=_LOCK_STALE_SECONDS,
+        timeout_seconds=_LOCK_TIMEOUT_SECONDS,
+    ) as acquired:
+        if not acquired:
+            return 0  # otro proceso está guardando: fallar cerrado es no escribir
+        kept = remembered(load(scope, keep=keep), snapshot, keep=keep)
+        data = json.dumps(
+            {"v": FORMAT, "cuenta": scope, "instantaneas": kept},
+            ensure_ascii=False,
+            separators=(",", ":"),
+        ).encode("utf-8")
+        if len(data) > MAX_BYTES:
+            return 0
+        temporary: str | None = None
+        try:
+            with tempfile.NamedTemporaryFile(
+                "wb", dir=path.parent, prefix=f".{scope}-", delete=False
+            ) as handle:
+                temporary = handle.name
+                handle.write(data)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.chmod(temporary, 0o600)
+            os.replace(temporary, path)
+        except OSError:
+            if temporary is not None:
+                with contextlib.suppress(OSError):
+                    os.unlink(temporary)
+            return 0
     return len(kept)
 
 
@@ -135,4 +170,14 @@ def clear(scope: str) -> bool:
     return True
 
 
-__all__ = ["FORMAT", "NAMESPACE", "clear", "directory", "load", "path_for", "save", "scope_for"]
+__all__ = [
+    "FORMAT",
+    "NAMESPACE",
+    "clear",
+    "directory",
+    "load",
+    "lock_for",
+    "path_for",
+    "save",
+    "scope_for",
+]

@@ -73,14 +73,18 @@ def remember(snapshot: dict[str, Any], account: str, *, keep: int = RETENCION) -
     refused it), which is what the screen reads to decide whether to say «gardado».
 
     The account, the credential digest, the identity counter and the session generation are
-    frozen here —**before anything is read**— into one :class:`store.Operation`, and that same
-    decision is what the history is read with (:func:`store.read_for`) and what the write is
-    checked against. Freezing it later is the leak: reading the history as whoever is logged in
-    now and freezing the operation at the moment of writing means the write is checked against
-    the account that arrived in between, passes, and leaves one student's snapshot in the next
-    one's folder. A log-in, a log-out or a swapped credential lands between the two reads and
-    :func:`store.publish` has the last word: nothing is kept, and nothing is recreated after a
-    log-out. A run that changed nothing replaces the previous snapshot instead of piling up.
+    frozen here —**before anything is read**— into one :class:`store.Operation`, and the read
+    of the history, the append and the write happen inside **one** store lock
+    (:func:`store.update`). Freezing it later is the old leak: reading the history as whoever
+    is logged in now and freezing the operation at the moment of writing means the write is
+    checked against the account that arrived in between, passes, and leaves one student's
+    snapshot in the next one's folder. The lock closes the other half: two live instances —
+    Claude Desktop and ChatGPT Desktop both talking to the local server, or `campus` in
+    another window— appending at the same time used to read the same history and the second
+    write erased the first. A log-in, a log-out or a swapped credential still lands between
+    the reads and :func:`store.update` has the last word: nothing is kept, and nothing is
+    recreated after a log-out. A run that changed nothing replaces the previous snapshot
+    instead of piling up.
     """
 
     if not account:
@@ -88,13 +92,19 @@ def remember(snapshot: dict[str, Any], account: str, *, keep: int = RETENCION) -
     frozen = store.operation()
     if frozen is None or frozen.scope != account:  # nobody, or not who we were told
         return 0
-    cached = store.read_for(frozen, KEY)
-    kept = _snapshots(cached[0], account, keep) if cached is not None else []
-    kept = remembered(kept, snapshot, keep=keep)
-    # `publish` re-checks the frozen operation: if the account, the credential or the session
-    # moved since, nothing is written and the screen is told so.
-    stored = store.publish(frozen, KEY, {"v": FORMAT, "cuenta": account, "instantaneas": kept})
-    return len(kept) if stored else 0
+    written: dict[str, list[dict[str, Any]]] = {}
+
+    def mutate(payload: Any) -> dict[str, Any]:
+        kept = _snapshots(payload, account, keep) if payload is not None else []
+        kept = remembered(kept, snapshot, keep=keep)
+        written["kept"] = kept
+        return {"v": FORMAT, "cuenta": account, "instantaneas": kept}
+
+    # `update` reads and writes under the lock and re-checks the frozen operation: if the
+    # account, the credential or the session moved since, nothing is written and the screen
+    # is told so.
+    stored = store.update(frozen, KEY, mutate)
+    return len(written.get("kept") or ()) if stored else 0
 
 
 def forget() -> None:

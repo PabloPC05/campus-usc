@@ -15,6 +15,16 @@ fallback file records **when** each value was written, and a newer file value is
 migrated into the keyring. A file from before this bookkeeping (no timestamp) never wins:
 the keyring is the primary store, and an unknown age is not evidence of being newer.
 
+Two writers, one file. Reading and rewriting the file (and ``credenciales-estado.json``, which
+only holds timestamps) happens holding a lock file in the same folder
+(:mod:`campus_usc_core.filelock`), so two ``campus entrar`` running at the same time cannot lose
+the second write. The lock is **not** held across a keyring call: unlocking the keyring can wait
+for a person, and blocking the other window for that long would be worse than the race. What the
+lock does not cover, said plainly: the keyring itself (it has no portable compare-and-swap here,
+and there is one entry —the session— so the window is between two log-ins) and, if the lock
+cannot be taken in five seconds, the write happens anyway: failing to save a session you just
+obtained is worse than a lost update, and today's behaviour is exactly that.
+
 Nothing about the value is ever logged, returned in an error, or written outside these two
 places.
 """
@@ -26,6 +36,7 @@ import json
 import os
 import tempfile
 import time
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -33,6 +44,7 @@ import keyring
 from keyring.errors import InitError, KeyringError, KeyringLocked, NoKeyringError
 from platformdirs import user_config_path
 
+from .filelock import exclusive as _exclusive
 from .request_credentials import current_moodle_session
 
 SERVICE_NAME = "mcp-usc"
@@ -40,6 +52,11 @@ FORMAT = 2
 _ENVIRONMENT_CREDENTIALS = {
     "moodle-session": "USC_MOODLE_SESSION",
 }
+# "required" turns the strict policy on for the desktop distribution; anything else (unset,
+# "no", a typo) leaves the behaviour of every other install exactly as it was.
+_KEYRING_ENVIRONMENT = "USC_CREDENTIALS_KEYRING"
+_LOCK_STALE_SECONDS = 30.0
+_LOCK_TIMEOUT_SECONDS = 5.0
 
 # Where a credential came from, for a front end that says so without reading the value.
 KEYRING = "keyring"
@@ -53,9 +70,37 @@ class CredentialStoreError(RuntimeError):
     pass
 
 
+class KeyringUnavailable(CredentialStoreError):
+    """El llavero del sistema hace falta y no se puede usar: no se ha leído ni guardado nada.
+
+    Es la política de la distribución de escritorio: la sesión del Campus va al llavero del
+    sistema o no va a ningún sitio, y el archivo en claro ni se lee ni se escribe. El mensaje
+    dice qué hacer y no lleva el valor de la credencial (ni un trozo, ni su longitud).
+    """
+
+    code = "keyring_unavailable"
+
+    def as_dict(self) -> dict[str, str]:
+        return {"code": self.code, "message": str(self)}
+
+
 # No keyring at all, one that cannot start, or one locked with no screen to unlock it
 # (Ubuntu Server with a leftover GNOME keyring): all mean «use the private file».
 _UNUSABLE = (NoKeyringError, KeyringLocked, InitError)
+
+# What to do when the desktop policy cannot be honoured. No value, no length, no fragment:
+# these strings end up in a terminal, a log and a report.
+_NO_KEYRING_MESSAGE = (
+    "Esta instalación guarda la sesión del Campus solo en el llavero del sistema y el llavero "
+    "no se puede usar en este equipo: no se ha leído nada y no se ha guardado nada. Desbloquea "
+    "el llavero del sistema (en Linux, entra en el escritorio con el llavero abierto) y vuelve "
+    "a entrar con «campus entrar»."
+)
+_ONLY_IN_FILE_MESSAGE = (
+    "La sesión del Campus está en el archivo privado de credenciales y esta instalación solo lee "
+    "el llavero del sistema: no se ha usado esa copia y no se ha guardado nada. Bórrala con "
+    "«campus salir» y vuelve a entrar con «campus entrar» y el llavero disponible."
+)
 
 
 def fallback_path() -> Path:
@@ -71,6 +116,29 @@ def state_path() -> Path:
     """When each value was last written to the keyring (timestamps only, no secrets)."""
 
     return fallback_path().with_name("credenciales-estado.json")
+
+
+def lock_path() -> Path:
+    """The lock of that folder, next to the private file and the timestamps file."""
+
+    path = fallback_path()
+    return path.with_name(f"{path.name}.lock")
+
+
+@contextlib.contextmanager
+def _locked() -> Iterator[bool]:
+    """Serialises the read-modify-write of the private file and of the timestamps file.
+
+    One lock for both: they are two read-modify-writes that never nest, so a single one is
+    enough and two could cross. Yields whether it was taken, and the callers write **anyway**
+    when it was not: not being able to save a session you just obtained is worse than the lost
+    update this replaces, and it is exactly what happened before there was a lock.
+    """
+
+    with _exclusive(
+        lock_path(), stale_seconds=_LOCK_STALE_SECONDS, timeout_seconds=_LOCK_TIMEOUT_SECONDS
+    ) as acquired:
+        yield acquired
 
 
 def _read_fallback() -> dict[str, tuple[str, float]]:
@@ -99,7 +167,15 @@ def _read_fallback() -> dict[str, tuple[str, float]]:
     }
 
 
+def _fallback_names() -> set[str]:
+    """Which names the private file holds. Only the names: no value leaves this function."""
+
+    return set(_read_fallback())
+
+
 def _write_fallback(values: dict[str, tuple[str, float]]) -> None:
+    """Atomic 0600 rewrite of the private file. Presupposes the folder lock is held."""
+
     path = fallback_path()
     if not values:
         with contextlib.suppress(FileNotFoundError):
@@ -128,6 +204,15 @@ def _write_fallback(values: dict[str, tuple[str, float]]) -> None:
         raise
 
 
+def _store_fallback(name: str, value: str) -> None:
+    """Save one value in the private file: read, change and write under the folder lock."""
+
+    with _locked() as _acquired:
+        values = _read_fallback()
+        values[name] = (value, time.time())
+        _write_fallback(values)
+
+
 def _read_state() -> dict[str, float]:
     try:
         document = json.loads(state_path().read_text(encoding="utf-8"))
@@ -144,24 +229,27 @@ def _read_state() -> dict[str, float]:
 
 
 def _write_state(name: str, saved_at: float | None) -> None:
-    values = _read_state()
-    if saved_at is None:
-        values.pop(name, None)
-    else:
-        values[name] = saved_at
-    if not values:
-        with contextlib.suppress(FileNotFoundError):
-            state_path().unlink()
-        return
-    path = state_path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temporary = path.with_name(f".credenciales-estado-{os.getpid()}")
-    try:
-        temporary.write_text(json.dumps({"v": FORMAT, "keyring": values}), encoding="utf-8")
-        os.replace(temporary, path)
-    except OSError:
-        with contextlib.suppress(OSError):
-            temporary.unlink()
+    """When the keyring was last written for ``name``: read, change and write under the lock."""
+
+    with _locked() as _acquired:
+        values = _read_state()
+        if saved_at is None:
+            values.pop(name, None)
+        else:
+            values[name] = saved_at
+        if not values:
+            with contextlib.suppress(FileNotFoundError):
+                state_path().unlink()
+            return
+        path = state_path()
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = path.with_name(f".credenciales-estado-{os.getpid()}")
+        try:
+            temporary.write_text(json.dumps({"v": FORMAT, "keyring": values}), encoding="utf-8")
+            os.replace(temporary, path)
+        except OSError:
+            with contextlib.suppress(OSError):
+                temporary.unlink()
 
 
 @dataclass(slots=True)
@@ -170,9 +258,23 @@ class CredentialStore:
 
     Without a usable OS keyring (headless Linux, a VM reached by SSH) values live in a
     private file (0600, folder 0700) under the user's config directory instead.
+
+    ``require_keyring`` is the desktop distribution's policy: ``True`` means the OS keyring or
+    nothing — the plaintext file is neither read nor written, and an unusable keyring raises
+    :class:`KeyringUnavailable` instead of falling back to it. ``None`` (the default) reads
+    ``USC_CREDENTIALS_KEYRING``: ``required`` turns it on, anything else —including unset—
+    leaves every other install exactly as it was.
     """
 
     service_name: str = SERVICE_NAME
+    require_keyring: bool | None = None
+
+    def __post_init__(self) -> None:
+        if self.require_keyring is None:
+            required = os.getenv(_KEYRING_ENVIRONMENT, "").strip().casefold() == "required"
+            self.require_keyring = required
+        else:
+            self.require_keyring = bool(self.require_keyring)
 
     def get(self, name: str) -> str | None:
         if name == "moodle-session" and (request_value := current_moodle_session()):
@@ -182,6 +284,8 @@ class CredentialStore:
             environment_value = os.getenv(environment_name, "").strip()
             if environment_value:
                 return environment_value
+        if self.require_keyring:
+            return self._keyring_only(name)
         fallback = _read_fallback().get(name)
         try:
             value = keyring.get_password(self.service_name, name)
@@ -213,6 +317,10 @@ class CredentialStore:
         Read-only and secret-free: it is what a front end shows as «guardada en el
         llavero» (or «en un archivo privado», or «en el entorno») so a person knows what
         `campus salir` will remove and what it will not.
+
+        With ``require_keyring`` it never raises for a keyring that does not work: it says
+        where the value really is. A private file this distribution refuses to read is
+        reported as such, not dressed up as a keyring.
         """
 
         if name == "moodle-session" and current_moodle_session():
@@ -220,6 +328,13 @@ class CredentialStore:
         environment_name = _ENVIRONMENT_CREDENTIALS.get(name)
         if environment_name and os.getenv(environment_name, "").strip():
             return ENVIRONMENT
+        if self.require_keyring:
+            try:
+                if keyring.get_password(self.service_name, name) is not None:
+                    return KEYRING
+            except KeyringError:
+                pass
+            return PRIVATE_FILE if name in _fallback_names() else NONE
         try:
             stored = keyring.get_password(self.service_name, name)
         except _UNUSABLE:
@@ -235,13 +350,14 @@ class CredentialStore:
     def set(self, name: str, value: str) -> None:
         if not value:
             raise ValueError("No se puede guardar una credencial vacía")
+        if self.require_keyring:
+            self._write_keyring_only(name, value)
+            return
         try:
             keyring.set_password(self.service_name, name, value)
         except _UNUSABLE:
-            values = _read_fallback()
-            values[name] = (value, time.time())
             try:
-                _write_fallback(values)
+                _store_fallback(name, value)
             except OSError as exc:
                 raise CredentialStoreError(
                     "No hay llavero del sistema y no se pudo guardar el archivo privado."
@@ -257,6 +373,12 @@ class CredentialStore:
             _write_state(name, time.time())
 
     def delete(self, name: str) -> None:
+        """Remove the value from both stores.
+
+        It removes the plaintext copy even with ``require_keyring``: taking plaintext away is
+        always safe, and it is what ``campus salir`` has to do to leave nothing behind.
+        """
+
         self._drop_fallback(name)
         try:
             keyring.delete_password(self.service_name, name)
@@ -266,6 +388,31 @@ class CredentialStore:
             raise CredentialStoreError(
                 "No se pudo borrar la credencial del almacén seguro del sistema."
             ) from None
+
+    # --- the strict policy: the OS keyring, or nothing ---------------------------------
+
+    def _keyring_only(self, name: str) -> str | None:
+        """The value from the OS keyring; the plaintext file is never read for its value."""
+
+        try:
+            value = keyring.get_password(self.service_name, name)
+        except KeyringError:
+            raise KeyringUnavailable(_NO_KEYRING_MESSAGE) from None
+        if value is not None:
+            return value
+        if name in _fallback_names():  # it exists, but only where this build does not look
+            raise KeyringUnavailable(_ONLY_IN_FILE_MESSAGE)
+        return None
+
+    def _write_keyring_only(self, name: str, value: str) -> None:
+        """Store the value in the OS keyring and nowhere else; raise if that is impossible."""
+
+        try:
+            keyring.set_password(self.service_name, name, value)
+        except KeyringError:
+            raise KeyringUnavailable(_NO_KEYRING_MESSAGE) from None
+        # The timestamps file holds no secret and keeps «which copy is newer» coherent.
+        _write_state(name, time.time())
 
     def _file_is_newer(self, name: str, fallback: tuple[str, float]) -> bool:
         saved_at = fallback[1]
@@ -284,9 +431,12 @@ class CredentialStore:
         self._drop_fallback(name)
 
     def _drop_fallback(self, name: str) -> None:
-        values = _read_fallback()
-        if name not in values:
-            return
-        values.pop(name)
-        with contextlib.suppress(OSError):
-            _write_fallback(values)
+        """Remove one name from the private file, under the folder lock."""
+
+        with _locked() as _acquired:
+            values = _read_fallback()
+            if name not in values:
+                return
+            values.pop(name)
+            with contextlib.suppress(OSError):
+                _write_fallback(values)

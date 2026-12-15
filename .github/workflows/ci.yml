@@ -53,8 +53,8 @@ jobs:
 
       - name: Lint
         run: |
-          "$PY" -m ruff check core/src mcp/src mcp/tests src tests modulos instalar.py ci benchmarks
-          "$PY" -m ruff format --check core/src mcp/src mcp/tests src tests modulos instalar.py ci benchmarks
+          "$PY" -m ruff check core/src mcp/src mcp/tests src tests modulos instalar.py ci benchmarks desktop
+          "$PY" -m ruff format --check core/src mcp/src mcp/tests src tests modulos instalar.py ci benchmarks desktop
 
       # The four pieces are published together: one version in all four, and exact pins between
       # them (`campus-usc-core==0.11.0`). A branch or the zip of a commit is an error.
@@ -82,6 +82,104 @@ jobs:
           uv build core
           uv build mcp
           uv build .
+
+  # The onboarding window is one implementation for the three systems, so it is checked on the
+  # three systems without a desktop: offscreen Qt, fictional data, accessibility contract and
+  # one PNG per state. No account, no keychain and no network is touched.
+  interfaz:
+    name: Ventana de acceso (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Install uv and Python
+        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          python-version: "3.13"
+
+      - name: Qt needs its system libraries on Linux
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libegl1 libgl1 libxkbcommon0 libdbus-1-3
+
+      - name: Install the engine and the window
+        run: |
+          uv venv
+          uv pip install -c constraints.txt -e ./core
+          uv pip install "PySide6-Essentials>=6.7,<7"
+          if [ -f .venv/bin/python ]; then PY="$(pwd)/.venv/bin/python"; else PY="$(pwd)/.venv/Scripts/python"; fi
+          echo "PY=$PY" >> "$GITHUB_ENV"
+
+      - name: The window says the same on every system
+        run: |
+          export QT_QPA_PLATFORM=offscreen
+          "$PY" desktop/qt/app.py --self-test
+          "$PY" desktop/qt/app.py --snapshot "$RUNNER_TEMP/capturas"
+          ls "$RUNNER_TEMP/capturas"
+
+      - name: Nothing of the engine is imported by the window test
+        run: |
+          "$PY" - <<'PYCODE'
+          import pathlib
+          text = pathlib.Path("desktop/qt/app.py").read_text(encoding="utf-8")
+          assert "mcp_usc" not in text, "la ventana no debe importar el servidor MCP"
+          assert "fastmcp" not in text.casefold()
+          print("la ventana no importa el servidor MCP")
+          PYCODE
+
+  # The portable contract, from another language: the Rust client asks the Python engine for a
+  # state and gets one. No toolkit, no webview, no account.
+  contrato-rust:
+    name: Contrato de la GUI desde Rust
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Install uv and Python
+        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          python-version: "3.13"
+
+      - name: Rust toolchain
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - name: The contract client compiles and its framing is tested
+        run: |
+          cargo test --manifest-path rust/gui-contract/Cargo.toml
+          cargo build --release --manifest-path rust/gui-contract/Cargo.toml
+
+      - name: Rust asks Python, Python answers
+        run: |
+          uv venv
+          uv pip install -c constraints.txt -e ./core
+          export CAMPUS_USC_PYTHON="$(pwd)/.venv/bin/python"
+          cargo run --quiet --release --manifest-path rust/gui-contract/Cargo.toml -- --once state \
+            | "$CAMPUS_USC_PYTHON" -c "import json,sys; state=json.load(sys.stdin); assert state['campus_state'] in {'disconnected','connecting','connected','expired','reconnecting','error'}, state['campus_state']; assert state['writes_enabled'] is False; rows={row['id']: row for row in state['connections']}; assert set(rows)=={'campus','email'}, rows; assert rows['email']['external'] is True; print('contrato ok:', state['campus_state'])"
 
   # The promises this project makes are «starts in milliseconds» and «renders from the
   # cache instantly». Both are measurable, so they are measured: the hot paths have a

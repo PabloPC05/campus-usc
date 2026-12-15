@@ -23,6 +23,19 @@ Rules, and why each one exists:
 * **Machine state is not private data.** The last failed silent login and the identity
   counter live in ``_state.json`` (not inside any account's folder): they say something
   about this computer, not about a person's Campus.
+* **One lock per cache root.** ``publish``, ``update``, ``learn_identity`` and
+  ``forget_identity`` do their read-modify-write holding ``_store.lock`` in the cache root
+  (:mod:`campus_usc_core.filelock`), and ``publish``/``update`` re-check the identity, the
+  credential digest and the session generation *inside* it. Two live instances —Claude
+  Desktop and ChatGPT Desktop both talking to the local MCP server— can no longer lose each
+  other's snapshot, and a log-out cannot slip in between the last check and the write.
+  What it does **not** cover, deliberately: reads (``os.replace`` already makes them
+  consistent), the session generation itself (its own file, its own lock) and any writer that
+  does not take this lock — an older version, a hand-edited file. Those are caught the way
+  the identity always was: by revalidating inside the lock instead of trusting the check
+  that happened before it. It is also a lock on **one** filesystem: two machines sharing the
+  same cache over a network mount are out of scope, and the ``host`` the lock records is
+  there to say so rather than to pretend otherwise.
 """
 
 from __future__ import annotations
@@ -36,12 +49,13 @@ import socket
 import sys
 import time
 import uuid
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from campus_usc_core import session_state
+from campus_usc_core import filelock, session_state
 
 FORMAT = 3  # 3: entries live under the account's folder, locks record their owner
 _SAFE = re.compile(r"[^0-9A-Za-z_.-]+")
@@ -50,6 +64,9 @@ _TEMPORAL_PREFIXES = (".tmp-", ".stale-", ".credenciales-")
 _TEMPORAL_SECONDS = 3600.0  # leftover temporaries of a crashed run are dropped after this
 _IDENTITY = "_identity.json"
 _STATE = "_state.json"
+_STORE_LOCK = "_store.lock"
+_LOCK_STALE_SECONDS = 30.0  # an owner that died is only taken over after this
+_LOCK_TIMEOUT_SECONDS = 5.0  # ...and we give up (writing nothing) after waiting this long
 _QUARANTINE = "_legacy-quarantine"
 _OWNED: dict[str, str] = {}  # key -> token of the lock this process took
 _SWEPT: set[str] = set()  # folders whose temporaries this process already dropped
@@ -186,48 +203,108 @@ def learn_identity(user_id: int, *, site: str = "") -> bool:
 
     It does not touch what earlier versions left in the cache root: those answers may be
     anybody's, so they are quarantined instead of being handed to whoever is here now.
+
+    The whole read-modify-write —the identity record, the counter in ``_state.json``, the
+    quarantine and dropping the other accounts' folders— happens holding the store lock, so
+    two processes logging in at once cannot leave a record that names one account with the
+    counter of the other. The helpers below stay lock-free on purpose: they are only ever
+    called from inside the holder, and a nested acquisition here would deadlock or time out.
     """
 
     if user_id <= 0:
         return False
     scope = f"u{int(user_id)}"
     credentials = _credential_fingerprint()
-    record = identity()
     root = cache_dir()
-    root.mkdir(parents=True, exist_ok=True)
-    with contextlib.suppress(OSError):
-        os.chmod(root, 0o700)
-    if (
-        record is not None
-        and record.get("scope") == scope
-        and record.get("credentials", "") == credentials
-    ):
+    try:
+        root.mkdir(parents=True, exist_ok=True)
+        with contextlib.suppress(OSError):
+            os.chmod(root, 0o700)
+    except OSError:
         return False
-    quarantine_legacy()  # never guess whose the pre-account files were
-    _drop_other_scopes(scope)
-    payload = {
-        "v": FORMAT,
-        "scope": scope,
-        "user_id": int(user_id),
-        "site": site,
-        "credentials": credentials,
-        "epoch": _bump_identity_epoch(),
-        "learned_at": time.time(),
-    }
-    _atomic_write(root / _IDENTITY, json.dumps(payload, ensure_ascii=False))
+    with _locked() as acquired:
+        if not acquired:
+            return False  # somebody else is writing the identity: no guessing whose it is
+        record = identity()
+        if (
+            record is not None
+            and record.get("scope") == scope
+            and record.get("credentials", "") == credentials
+        ):
+            return False
+        quarantine_legacy()  # never guess whose the pre-account files were
+        _drop_other_scopes(scope)
+        payload = {
+            "v": FORMAT,
+            "scope": scope,
+            "user_id": int(user_id),
+            "site": site,
+            "credentials": credentials,
+            "epoch": _bump_identity_epoch(),
+            "learned_at": time.time(),
+        }
+        _atomic_write(root / _IDENTITY, json.dumps(payload, ensure_ascii=False))
     return True
 
 
 def forget_identity() -> bool:
-    """Forget which account answered; returns whether there was one to forget."""
+    """Forget which account answered; returns whether there was one to forget.
+
+    Held under the same lock as :func:`learn_identity`: a log-out and a log-in crossing each
+    other must not leave the record of one with the counter of the other. If the lock cannot
+    be taken, nothing is deleted and ``False`` is returned: a log-out that did not happen is
+    said out loud, not pretended.
+    """
 
     path = cache_dir() / _IDENTITY
-    existed = path.exists()
-    with contextlib.suppress(OSError):
-        path.unlink(missing_ok=True)
-    if existed:
-        _bump_identity_epoch()  # a later log-in gets a higher number than any in-flight one
+    with _locked() as acquired:
+        if not acquired:
+            return False
+        existed = path.exists()
+        with contextlib.suppress(OSError):
+            path.unlink(missing_ok=True)
+        if existed:
+            _bump_identity_epoch()  # a later log-in gets a higher number than any in-flight one
     return existed
+
+
+@contextlib.contextmanager
+def _locked() -> Iterator[bool]:
+    """The store lock: one per cache root, taken around a whole read-modify-write.
+
+    Never take it inside another acquisition of itself (:func:`_bump_identity_epoch` and the
+    other helpers are lock-free for exactly that reason) and never hold it across a network
+    call: it is there to keep two processes' *writes* apart, not to make them wait for the
+    Campus.
+    """
+
+    with filelock.exclusive(
+        cache_dir() / _STORE_LOCK,
+        stale_seconds=_LOCK_STALE_SECONDS,
+        timeout_seconds=_LOCK_TIMEOUT_SECONDS,
+    ) as acquired:
+        yield acquired
+
+
+def _operation_holds(operation: Operation) -> bool:
+    """Whether ``operation`` still describes the account, the credential and the session now.
+
+    Everything is re-read from disk: the identity is a file and another process may have
+    rewritten it while this one was deciding.
+    """
+
+    record = identity()
+    if record is None:
+        return False
+    if record.get("scope") != operation.scope:
+        return False
+    if record.get("credentials", "") != operation.credentials:
+        return False
+    if int(record.get("epoch") or 0) != operation.epoch:
+        return False
+    if _credential_fingerprint() != operation.credentials:
+        return False
+    return not session_state.changed_since(operation.session)
 
 
 def _read_state() -> dict[str, Any]:
@@ -277,7 +354,7 @@ def quarantine_legacy() -> int:
     pending = [
         path
         for path in root.glob("*.json")
-        if path.name not in {_IDENTITY, _STATE} and not path.is_symlink()
+        if path.name not in {_IDENTITY, _STATE, _STORE_LOCK} and not path.is_symlink()
     ]
     if not pending:
         return 0
@@ -367,24 +444,59 @@ def publish(operation: Operation | None, key: str, data: Any) -> bool:
     request was in flight the account may have changed (another login on this computer or
     another process), the credential may have been swapped, or the session may have been
     closed. Any of those makes the answer useless for the cache — it is shown, not stored.
+
+    The check happens **inside the store lock**, and so does the write: checking first and
+    locking later leaves the very window this closes — a log-out between the last check and
+    the ``os.replace`` that recreates a folder for an account that is gone. If the lock
+    cannot be taken, nothing is written: a silent bypass would be the bug back.
     """
 
     if operation is None:
         return False
-    record = identity()
-    if record is None:
+    with _locked() as acquired:
+        if not acquired:
+            return False
+        if not _operation_holds(operation):
+            return False
+        return _store_under(cache_dir() / operation.scope, key, data)
+
+
+def update(operation: Operation | None, key: str, mutate: Callable[[Any], Any]) -> bool:
+    """Change ``key`` of ``operation``'s account in one lock: read, mutate, write.
+
+    It exists because two instances talking to the same local server —Claude Desktop and
+    ChatGPT Desktop, or a background refresher and the terminal— append to the same history,
+    and a read followed by a separate write loses whichever update landed in between. Here
+    the read, the ``mutate(data)`` call (``data`` is ``None`` when the key is missing) and
+    the write are one critical section, so an update cannot be lost and the file cannot be
+    left half-written by two writers.
+
+    ``False`` —and no write at all— when there is no operation, when the lock cannot be
+    taken, or when the account, the credential digest or the session generation no longer
+    match, both before mutating and after it: a switch or a log-out in the middle is caught
+    by revalidating, never assumed away.
+    """
+
+    if operation is None or not callable(mutate):
         return False
-    if record.get("scope") != operation.scope:
-        return False
-    if record.get("credentials", "") != operation.credentials:
-        return False
-    if int(record.get("epoch") or 0) != operation.epoch:
-        return False
-    if _credential_fingerprint() != operation.credentials:
-        return False
-    if session_state.changed_since(operation.session):
-        return False
-    folder = cache_dir() / operation.scope
+    with _locked() as acquired:
+        if not acquired:
+            return False
+        if not _operation_holds(operation):
+            return False
+        cached = read_for(operation, key)
+        fresh = mutate(cached[0] if cached is not None else None)
+        if not _operation_holds(operation):
+            return False
+        return _store_under(cache_dir() / operation.scope, key, fresh)
+
+
+def _store_under(folder: Path, key: str, data: Any) -> bool:
+    """Write one entry inside ``folder``; False when the disk refused it.
+
+    Presupposes the store lock is held: it does not validate anything, it only stores.
+    """
+
     try:
         folder.mkdir(parents=True, exist_ok=True)
         with contextlib.suppress(OSError):
@@ -463,12 +575,16 @@ def sweep_temporaries(folder: Path | None = None, *, seconds: float = _TEMPORAL_
 
 
 def clear() -> int:
-    """Delete every cached answer (of every account, quarantine included); returns the count."""
+    """Delete every cached answer (of every account, quarantine included); returns the count.
+
+    The identity, the machine state and the store lock stay: the first two are not answers,
+    and deleting the lock under another process's feet would give two owners at once.
+    """
 
     root = cache_dir()
     if not root.is_dir():
         return 0
-    keep = {root / _IDENTITY, root / _STATE}
+    keep = {root / _IDENTITY, root / _STATE, root / _STORE_LOCK}
     removed = 0
     for item in sorted(root.iterdir()):
         if item in keep:

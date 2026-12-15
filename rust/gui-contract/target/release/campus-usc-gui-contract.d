@@ -1,0 +1,1 @@
+/Users/pablo/.t3/worktrees/campus-usc/desktop-local-onboardin-488df3ddbeb4fdec/rust/gui-contract/target/release/campus-usc-gui-contract: /Users/pablo/.t3/worktrees/campus-usc/desktop-local-onboardin-488df3ddbeb4fdec/rust/gui-contract/src/main.rs
