@@ -67,8 +67,10 @@ números, no con esta suposición.
 En **Windows** la cosa era peor y también está medida: sin banderas, dos compilaciones del mismo
 código en el mismo directorio daban binarios distintos (`8a2421f6…` y `0250025d…`), porque el
 enlazador de MSVC incrusta en el ejecutable la firma de un PDB que se genera en cada enlace. CI
-compila Windows con `-C link-arg=/Brepro`, que hace determinista esa firma, y el paso «recalcular»
-sigue siendo estricto: es el que dice si basta, en cada ejecución. Quien compile a mano para Windows
+compila Windows con `-C link-arg=/Brepro`, que hace determinista esa firma. La bandera no es
+redundante: `strings "$(rustc --print sysroot)/bin/rustc" | grep -c Brepro` da 0, o sea que `rustc`
+no la pasa por su cuenta. El paso «recalcular» sigue siendo estricto: es el que dice si basta, en
+cada ejecución. Quien compile a mano para Windows
 y quiera el mismo sha256 necesita la misma bandera.
 
 Las cabeceras del archivo llevan fecha fija (`--epoch`, por defecto `SOURCE_DATE_EPOCH` o 1980-01-01),
