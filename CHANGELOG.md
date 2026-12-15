@@ -12,9 +12,14 @@ Primera versión, separada de mcp-usc en su propio repositorio.
   la caché y la configuración viven fuera del paquete, así que no se tocan. Solo actualiza
   instalaciones hechas con `uv tool`: desde un checkout de desarrollo o con `pip` no hace nada
   por su cuenta y dice qué escribir. La referencia que se instala se construye aquí desde el
-  repositorio (el commit del release cuando se puede resolver), nunca desde una URL que venga
-  en la respuesta de GitHub. Mientras no haya versiones publicadas lo dice tal cual: `main` es
-  el canal, el mismo del instalador. `campus actualizar` sigue siendo lo del Campus.
+  repositorio, nunca desde una URL que venga en la respuesta de GitHub, y **siempre es un
+  commit**: una rama se mueve y una etiqueta se puede mover, así que sin versión estable
+  publicada, o con una etiqueta cuyo commit no se puede resolver, no se instala nada y se
+  enseña el comando para hacerlo a mano. Mientras no haya versiones lo dice tal cual: lo
+  último está en `main`, el canal del instalador. La actualización todavía no es reproducible
+  byte a byte porque las piezas internas (`campus-usc-core`, los módulos) se declaran contra
+  `main.zip`; el comando lo avisa, y se resolverá cuando se fijen esas referencias.
+  `campus actualizar` sigue siendo lo del Campus.
 - **Salida compacta para agentes de IA.** Nuevo `--plano` (o `CAMPUS_PLANO=1`; `--no-plano` lo
   quita): una línea por dato con tabuladores, sin colores, rayas ni cabeceras, con los números
   que usan `entregar`, `notificaciones` y `avisos`. Está en `entregas`, `pendientes`, `inicio`,

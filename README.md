@@ -144,17 +144,30 @@ campus upgrade               # pregunta antes de instalar
 campus upgrade --si          # sin preguntar
 ```
 
+Dos reglas, y son las que importan:
+
+- **solo instala una versión publicada con una referencia fija**, el commit al que apunta su
+  etiqueta. Una rama se mueve y una etiqueta se puede mover: si no se puede resolver el commit,
+  no se instala nada por su cuenta y te enseña el comando para que decidas tú;
+- **nunca ejecuta un `curl | sh`**: llama a `uv` con argumentos, sin shell, y la URL que instala la
+  construye él mismo desde este repositorio. De la respuesta de GitHub solo se leen la etiqueta y
+  el commit, y ambos se validan.
+
 Conserva tus partes (`horarios`, `navegador`). Tu sesión, tus datos guardados y tu configuración
 viven fuera del programa, así que no se tocan. Solo actualiza instalaciones hechas con `uv tool`,
 que es como instala el instalador: desde un checkout de desarrollo o con `pip` no hace nada por su
-cuenta y te dice qué escribir. Nunca ejecuta un `curl | sh`: llama a `uv` con argumentos, sin
-shell, y la referencia que instala la construye él mismo desde este repositorio (el commit del
-release cuando se puede resolver, para que no se mueva). Sale con 0 si ya estabas al día o si
-actualizó, y con 1 si no pudo mirar (sin internet) o no pudo instalar.
+cuenta y te dice qué escribir.
 
-**Todavía no hay versiones publicadas**, así que hoy `campus upgrade` lo dice tal cual: lo último
-está en `main`, el mismo canal que usa el instalador, y no hay versiones que comparar. Cuando haya
-releases versionadas, instalará la última sin cambiar nada más.
+Sale con 0 si ya estabas al día o si actualizó; con 1 si no pudo mirar (sin internet) o si no hay
+nada que instalar con garantías: sin versión estable, con una etiqueta que no se puede fijar, desde
+un checkout, con `pip`, sin `uv` o sin terminal para preguntar.
+
+**Todavía no hay ninguna versión publicada**, así que hoy `campus upgrade` lo dice tal cual y no
+instala nada: lo último está en `main`, que se mueve, y ese es el canal del instalador. Cuando se
+publique la primera versión, instalará su commit y nada más. Mientras tanto, una actualización
+tampoco sería reproducible byte a byte: `campus-usc-core` y los módulos se declaran en
+`pyproject.toml` contra `main.zip`, y eso lo arregla el empaquetado con referencias fijas. El
+comando lo avisa cuando va a instalar algo.
 
 ## Entrar en tu cuenta
 

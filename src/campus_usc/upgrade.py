@@ -14,13 +14,17 @@ How it updates, and why this way:
 * the origin is a constant of this file (``REPO``). From a GitHub answer only the tag and the
   commit are read, and both are validated with regular expressions; the URL that gets installed
   is built here from a template plus that reference, never from a URL that came in the JSON;
-* the reference is the release's commit (immutable) when it can be resolved, and the published
-  tag when it cannot;
+* the only reference it installs is a **commit**: the one a published release's tag points at.
+  A branch moves and a tag can be re-pointed, so without a release, or when its commit cannot be
+  resolved, nothing is installed: the state is reported and the manual command shown for whoever
+  decides to run it. `main` is where the installer gets the latest from, not something to update
+  to on your own;
 * the extras (`horarios`, `navegador`) are rebuilt from what is installed. The session, the cache
   and the configuration live outside the package, so reinstalling does not touch them.
 
-While the project has no versioned releases, `main` is the channel (the same one `instalar.sh`
-installs from) and this says so: there are no versions to compare.
+A commit-pinned install is still not byte-for-byte reproducible: the core and the modules are
+declared against `main.zip` in pyproject.toml. That is the packaging fix, and until it lands this
+reports it (:func:`mutable_dependencies`) instead of pretending otherwise.
 
 Nothing here imports more than the standard library until a screen is actually drawn.
 """
@@ -111,8 +115,8 @@ class Plan:
 
     @property
     def installs(self) -> bool:
-        """Whether this plan means fetching and installing something."""
-        return self.action in {"release", "main"}
+        """Whether this plan installs something: a published release pinned to a commit, only."""
+        return self.action == "release" and self.pinned and bool(self.ref)
 
 
 # --- the machine ----------------------------------------------------------------------------
@@ -270,10 +274,14 @@ def _release(item: Any) -> Release | None:
     return Release(match.group(1), tag, preliminary=bool(item.get("prerelease") or match.group(2)))
 
 
-def _tag_commit(tag: str, timeout: float) -> tuple[str, bool]:
-    """The commit ``tag`` points at and whether it is one; when it cannot be read, the tag."""
+def _tag_commit(tag: str, timeout: float) -> str:
+    """The commit ``tag`` points at, or "" when that cannot be verified.
+
+    Empty means «do not install»: a tag is a name, and a name can be moved. Nothing is
+    installed from a reference we could not pin to a commit.
+    """
     if _TAG.match(tag) is None:  # nothing that is not a version of ours reaches a URL
-        return "", False
+        return ""
     payload = _json(TAG_REF.format(tag=tag), timeout)
     target = payload.get("object") if isinstance(payload, dict) else None
     sha = str((target or {}).get("sha") or "")
@@ -281,7 +289,7 @@ def _tag_commit(tag: str, timeout: float) -> tuple[str, bool]:
         payload = _json(TAG_OBJECT.format(sha=sha), timeout)  # annotated: one hop to the commit
         target = payload.get("object") if isinstance(payload, dict) else None
         sha = str((target or {}).get("sha") or "")
-    return (sha, True) if _SHA.match(sha) else (tag, False)
+    return sha if _SHA.match(sha) else ""
 
 
 def published(timeout: float = TIMEOUT_CHECK) -> Published:
@@ -304,15 +312,24 @@ def published(timeout: float = TIMEOUT_CHECK) -> Published:
             return Published(None, max(preliminary, key=lambda r: _order(r.version)))
         return Published()
     newest = max(stable, key=lambda r: _order(r.version))
-    ref, pinned = _tag_commit(newest.tag, timeout)
-    return Published(replace(newest, ref=ref or newest.tag, pinned=pinned))
+    try:
+        sha = _tag_commit(newest.tag, timeout)
+    except UpgradeError:
+        # Published, but we could not see which commit it is: it is reported, not installed.
+        sha = ""
+    return Published(replace(newest, ref=sha, pinned=bool(sha)))
 
 
 # --- what to do -----------------------------------------------------------------------------
 
 
 def plan_for(found: Installation, state: Published) -> Plan:
-    """What this copy needs, compared with what is published."""
+    """What this copy needs, compared with what is published.
+
+    Only a published version pinned to a commit is installed. Without a release, or with a
+    tag that could not be pinned, there is nothing reproducible to install: the plan says so
+    instead of falling back to a branch that moves.
+    """
     release = state.release
     if release is not None:
         mine = _order(found.version)
@@ -324,7 +341,7 @@ def plan_for(found: Installation, state: Published) -> Plan:
         return Plan("none", version=found.version, why="Tu versión va por delante de la publicada.")
     if state.preliminary is not None:
         return Plan("preliminary", state.preliminary.tag, state.preliminary.version)
-    return Plan("main", MAIN, found.version)
+    return Plan("main", "", found.version)
 
 
 def target(ref: str, extras: tuple[str, ...]) -> str:
@@ -336,7 +353,13 @@ def target(ref: str, extras: tuple[str, ...]) -> str:
 
 
 def command(uv: str, ref: str, extras: tuple[str, ...]) -> list[str]:
-    """The argv to run: the same `uv tool install` the installer uses, never a shell string."""
+    """The argv to run: `uv tool install`, as a list, never a shell string.
+
+    Only a commit is accepted. A branch moves and a tag can be re-pointed, so neither is ever
+    installed automatically; :func:`shown` still prints them for a deliberate manual command.
+    """
+    if _SHA.match(ref) is None:
+        raise UpgradeError(f"Solo instalo una referencia fija (un commit), y no {ref!r}.")
     return [uv, "tool", "install", "--reinstall", "--quiet", target(ref, extras)]
 
 
@@ -370,11 +393,33 @@ def _short(path: Path | None) -> str:
 def _available(state: Published) -> str:
     if state.release is not None:
         release = state.release
-        where = f"commit {release.ref[:7]}" if release.pinned else "etiqueta"
-        return f"campus {release.version}  ·  {release.tag}  ·  {where}"
+        if release.pinned:
+            return f"campus {release.version}  ·  {release.tag}  ·  commit {release.ref[:7]}"
+        return f"campus {release.version}  ·  {release.tag}  ·  sin verificar"
     if state.preliminary is not None:
         return f"campus {state.preliminary.version}  ·  preliminar"
-    return "todavía no hay versiones publicadas"
+    return "no hay ninguna versión estable publicada"
+
+
+def mutable_dependencies() -> tuple[str, ...]:
+    """The pieces declared against a branch instead of a fixed reference, if any.
+
+    `campus-usc-core` and the modules come from ``main.zip`` in pyproject.toml, so even a
+    commit-pinned install is not byte-for-byte reproducible yet. Pinning them is the packaging
+    fix this waits on; here they are only reported, never guessed at.
+    """
+    from importlib.metadata import PackageNotFoundError, requires
+
+    try:
+        declared = requires("campus-usc") or []
+    except PackageNotFoundError:
+        return ()
+    found = {
+        re.split(r"[ @<\[]", line, maxsplit=1)[0].strip()
+        for line in declared
+        if "/archive/refs/heads/" in line
+    }
+    return tuple(sorted(name for name in found if name))
 
 
 def _wrap(text: str) -> list[str]:
@@ -432,8 +477,18 @@ def _motivo(
         return problem
     if check_only or plan.action == "none":
         return None
+    if plan.action == "main":
+        return (
+            "No hay ninguna versión estable publicada: no actualizo desde main, que se mueve. "
+            "Para lo último de main, vuelve a lanzar el instalador."
+        )
     if plan.action == "preliminary":
         return f"Solo hay una versión preliminar (campus {plan.version}): no la instalo sola."
+    if not plan.pinned:
+        return (
+            f"campus {plan.version} está publicada, pero no pude verificar a qué commit apunta: "
+            "no la instalo por mi cuenta."
+        )
     if found.kind == "checkout":
         return "campus se ejecuta desde un checkout de desarrollo: no lo actualizo por mi cuenta."
     if found.kind == "pip":
@@ -448,7 +503,13 @@ def _motivo(
 
 
 def _payload(
-    found: Installation, plan: Plan, state: Published, motivo: str | None, *, blind: bool
+    found: Installation,
+    plan: Plan,
+    state: Published,
+    motivo: str | None,
+    *,
+    blind: bool,
+    mutable: tuple[str, ...] = (),
 ) -> dict[str, Any]:
     """The ``--json`` shape: short, and only what cannot be derived.
 
@@ -463,16 +524,20 @@ def _payload(
         "preliminar": state.preliminary.version if state.preliminary else None,
         "canal": "versiones" if state.release else "main",
         "disponible": plan.version if plan.action == "release" else None,
+        "fijada": plan.pinned,  # la referencia publicada es un commit (lo unico que se instala)
         "actualizable": can,
         "al_dia": plan.action == "none",
         "partes": list(found.extras),
-        "objetivo": target(plan.ref, found.extras) if plan.ref else None,
+        "piezas_mutables": list(mutable),  # de main hasta que aterrice el empaquetado de #3
+        "objetivo": target(plan.ref, found.extras) if plan.installs else None,
         "motivo": motivo,
         "actualizado": False,
     }
 
 
-def _rows(found: Installation, plan: Plan, motivo: str | None) -> list[str]:
+def _rows(
+    found: Installation, plan: Plan, motivo: str | None, mutable: tuple[str, ...] = ()
+) -> list[str]:
     """``--plano``: one tab-separated line per fact, nothing else."""
     from . import plano
 
@@ -480,10 +545,13 @@ def _rows(found: Installation, plan: Plan, motivo: str | None) -> list[str]:
         plano.row("instalado", found.version, found.kind),
         plano.row("canal", "versiones" if plan.action != "main" else "main"),
         plano.row("disponible", plan.version if plan.action == "release" else ""),
+        plano.row("fijada", "1" if plan.pinned else "0"),
         plano.row("partes", ",".join(found.extras)),
     ]
-    if plan.ref and plan.installs:
+    if plan.installs:
         rows.append(plano.row("objetivo", target(plan.ref, found.extras)))
+    if mutable:
+        rows.append(plano.row("piezas_mutables", ",".join(mutable)))
     if motivo:
         rows.append(plano.note(motivo))
     return rows
@@ -495,6 +563,7 @@ def _human(
     state: Published,
     *,
     asking: bool,
+    mutable: tuple[str, ...] = (),
     done: tuple[str, str | None] | None = None,
 ) -> list[str]:
     from .style import AMBER, GREEN, bold, muted, paint
@@ -509,14 +578,13 @@ def _human(
     detail = f"campus {found.version}  ·  {KINDS.get(found.kind, found.kind)}"
     lines.append(row("Programa", detail))
     lines.append(row("Publicada", _available(state)))
-    if plan.action == "main":
-        lines.append(row("Canal", "main (el mismo del que instala el instalador)"))
     if found.extras:
         parts = " y ".join(sorted(found.extras))
         lines.append(row("Partes", parts + muted("  (se conservan)")))
     lines.append("")
 
-    if found.kind == "uv-tool":
+    installs = plan.installs or done is not None
+    if found.kind == "uv-tool" and installs:
         lines.extend(
             [
                 "  Tu sesión, tus datos guardados y tu configuración no dependen del programa:",
@@ -524,6 +592,15 @@ def _human(
                 "",
             ]
         )
+    if mutable and installs:
+        lines.extend(
+            _wrap(
+                "Las piezas internas (" + ", ".join(mutable) + ") todavía se declaran contra "
+                "main, así que la instalación no es reproducible byte a byte hasta que se "
+                "fijen (es el arreglo de empaquetado pendiente)."
+            )
+        )
+        lines.append("")
 
     lines.extend(_notes(found))
 
@@ -540,6 +617,17 @@ def _human(
         lines.append("  " + paint("✓", GREEN, bold=True) + " " + plan.why)
         return lines
 
+    if plan.action == "main":
+        lines.append("  " + paint("!", AMBER, bold=True) + " Nada que instalar todavía.")
+        lines.extend(
+            _wrap(
+                "campus upgrade solo instala una versión publicada con una referencia fija (un "
+                "commit). No lo hace desde main, que se mueve, así que ahora mismo no hay nada "
+                "que instalar: para lo último de main, vuelve a lanzar el instalador."
+            )
+        )
+        return lines
+
     if plan.action == "preliminary":
         lines.append(
             "  "
@@ -550,9 +638,26 @@ def _human(
         lines.append(f"  {shown(plan.ref, found.extras)}")
         return lines
 
+    if not plan.pinned:  # published, but we could not pin it to a commit
+        lines.append(
+            "  "
+            + paint("!", AMBER, bold=True)
+            + f" campus {plan.version} está publicada, pero no pude verificar su commit."
+        )
+        lines.extend(
+            _wrap(
+                "No la instalo por mi cuenta: una etiqueta puede moverse. Si te fías de ella, "
+                "a mano:"
+            )
+        )
+        lines.append(f"  {shown(plan.ref, found.extras)}")
+        return lines
+
     if asking:
-        what = f"campus {plan.version}" if plan.action == "release" else "lo último de main"
-        lines.append(f"  Se instalará {bold(what)} con las partes que ya tienes.")
+        lines.append(
+            f"  Se instalará {bold('campus ' + plan.version)} con las partes que ya tienes, "
+            f"desde el commit {plan.ref[:7]}."
+        )
         lines.append(muted("  Tarda unos segundos."))
         lines.append(muted(f"  Por dentro: {shown(plan.ref, found.extras)}"))
         lines.append("")
@@ -643,15 +748,16 @@ def run(args: Any) -> int:
     motive = _motivo(
         found, plan, problem, check_only=check_only, allowed=allowed, terminal=terminal
     )
-    payload = _payload(found, plan, state, motive, blind=problem is not None)
+    deps = mutable_dependencies()
+    payload = _payload(found, plan, state, motive, blind=problem is not None, mutable=deps)
 
     def report(code: int) -> int:
         if as_json:
             plano.printable(payload, args)
         elif for_agents:
-            _lines_out([plano.UNTRUSTED, *_rows(found, plan, motive)])
+            _lines_out([plano.UNTRUSTED, *_rows(found, plan, motive, deps)])
         else:
-            _lines_out(_human(found, plan, state, asking=False))
+            _lines_out(_human(found, plan, state, asking=False, mutable=deps))
         _warnings(motive)
         return code
 
@@ -662,7 +768,7 @@ def run(args: Any) -> int:
 
     assert found.uv is not None  # _motivo guarantees it
     if not for_agents:  # with --json or --plano only the data goes to stdout
-        _lines_out(_human(found, plan, state, asking=True))
+        _lines_out(_human(found, plan, state, asking=True, mutable=deps))
         if asking and not _confirm("¿Actualizo?"):
             _lines_out(["", "  No he cambiado nada."])
             return 0
@@ -682,10 +788,16 @@ def run(args: Any) -> int:
         plano.printable(payload, args)
     elif for_agents:
         _lines_out(
-            [plano.UNTRUSTED, plano.row("actualizado", plan.version), *_rows(found, plan, None)]
+            [
+                plano.UNTRUSTED,
+                plano.row("actualizado", plan.version),
+                *_rows(found, plan, None, deps),
+            ]
         )
     else:
-        _lines_out(_human(found, plan, state, asking=False, done=(plan.version, back)))
+        _lines_out(
+            _human(found, plan, state, asking=False, mutable=deps, done=(plan.version, back))
+        )
     return 0
 
 

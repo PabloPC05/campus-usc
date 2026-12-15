@@ -99,6 +99,7 @@ def uv(monkeypatch, tmp_path):
     monkeypatch.setattr(upgrade, "checkout_root", lambda: None)
     monkeypatch.setattr(upgrade, "extras_installed", lambda: ())
     monkeypatch.setattr(upgrade, "interactive", lambda: False)
+    monkeypatch.setattr(upgrade, "mutable_dependencies", lambda: ())
     monkeypatch.setattr(sys, "prefix", str(tmp_path / "uv-tools" / "campus-usc"))
     return fake
 
@@ -129,11 +130,12 @@ def test_without_internet_it_says_so_and_does_not_guess(uv, monkeypatch, capsys)
 
 
 def test_there_are_no_published_versions_yet_and_it_says_that(uv, monkeypatch, capsys):
-    """Today's state of the repo: main is the channel, and nothing is pretended."""
+    """Today's state of the repo: no stable release, and no branch to fall back to."""
     serve(monkeypatch, [])
     code, output, _ = _run(capsys, "upgrade", "--comprobar")
     assert code == 0 and uv.installs == []
-    assert "todavía no hay versiones publicadas" in output and "main" in output
+    assert "no hay ninguna versión estable publicada" in output
+    assert "Nada que instalar todavía" in output and "instalador" in output
 
 
 def test_a_version_that_is_not_ours_never_becomes_a_reference(uv, monkeypatch, capsys):
@@ -141,7 +143,7 @@ def test_a_version_that_is_not_ours_never_becomes_a_reference(uv, monkeypatch, c
     serve(monkeypatch, [release("main; rm -rf ~"), release("$(curl evil.example)")])
     code, output, _ = _run(capsys, "upgrade", "--comprobar")
     assert code == 0 and uv.installs == []
-    assert "todavía no hay versiones publicadas" in output
+    assert "no hay ninguna versión estable publicada" in output
 
 
 def test_the_url_is_built_here_and_never_read_from_the_answer(uv, monkeypatch, capsys, extras):
@@ -178,7 +180,9 @@ def test_an_annotated_tag_is_followed_to_its_commit(monkeypatch):
     assert release_found.ref == SHA and release_found.pinned is True
 
 
-def test_when_the_commit_cannot_be_read_the_published_tag_is_used(monkeypatch):
+def test_when_the_commit_cannot_be_read_there_is_no_reference(monkeypatch):
+    """A tag is a name and a name can move: without its commit it is not a reference."""
+
     def _json(url: str, timeout: float):
         if "/releases" in url:
             return [release("v0.2.0")]
@@ -187,7 +191,21 @@ def test_when_the_commit_cannot_be_read_the_published_tag_is_used(monkeypatch):
     monkeypatch.setattr(upgrade, "_json", _json)
     release_found = upgrade.published().release
     assert release_found is not None
-    assert release_found.ref == "v0.2.0" and release_found.pinned is False
+    assert release_found.ref == "" and release_found.pinned is False
+
+
+def test_a_failure_reading_the_tag_is_not_a_reason_to_install(uv, monkeypatch, capsys):
+    """The release list arrives but the tag cannot be verified: report it, install nothing."""
+
+    def _json(url: str, timeout: float):
+        if "/releases" in url:
+            return [release("v0.2.0")]
+        raise upgrade.UpgradeError("GitHub no contestó al mirar la etiqueta.")
+
+    monkeypatch.setattr(upgrade, "_json", _json)
+    code, output, errors = _run(capsys, "upgrade", "--si")
+    assert code == 1 and uv.installs == []
+    assert "no pude verificar su commit" in output and "no la instalo" in errors
 
 
 # --- what it refuses to do --------------------------------------------------------------------
@@ -315,31 +333,32 @@ def test_an_older_published_version_does_not_downgrade(uv, monkeypatch, capsys):
     assert "va por delante" in output
 
 
-def test_no_versions_yet_updates_from_main_and_says_it_is_main(uv, monkeypatch, capsys, extras):
-    serve(monkeypatch, [])
-    code, output, _ = _run(capsys, "upgrade", "--si")
-    assert code == 0
-    assert uv.installs == [
-        [
-            "/usr/bin/uv",
-            "tool",
-            "install",
-            "--reinstall",
-            "--quiet",
-            f"campus-usc[horarios,navegador] @ {upgrade.ARCHIVE.format(ref=upgrade.MAIN)}",
-        ]
-    ]
-    assert "todavía no hay versiones publicadas" in output
-
-
-def test_from_main_it_never_promises_a_version_number(uv, monkeypatch, capsys):
-    """From main there is no version to show: saying «campus 0.1.0» would be a guess."""
+def test_without_a_stable_release_nothing_is_installed(uv, monkeypatch, capsys, extras):
+    """The review's rule: no branch, no mutable reference, nothing installed on its own."""
     monkeypatch.setattr(upgrade, "interactive", lambda: True)
-    monkeypatch.setattr("builtins.input", lambda prompt: "s")
+    monkeypatch.setattr("builtins.input", lambda prompt: pytest.fail("preguntó"))
     serve(monkeypatch, [])
-    code, output, _ = _run(capsys, "upgrade")
-    assert code == 0 and len(uv.installs) == 1
-    assert "lo último de main" in output and "Se instalará campus 0.1.0" not in output
+    code, output, errors = _run(capsys, "upgrade", "--si")
+    assert code == 1 and uv.installs == []
+    assert "Nada que instalar todavía" in output and "main, que se mueve" in errors
+    assert upgrade.ARCHIVE.format(ref=upgrade.MAIN) not in output  # not even offered
+
+
+def test_a_release_without_a_commit_is_only_offered_by_hand(uv, monkeypatch, capsys):
+    """Published but unpinnable: reported with the command, never run."""
+
+    def _json(url: str, timeout: float):
+        if "/releases" in url:
+            return [release("v0.2.0")]
+        return None
+
+    monkeypatch.setattr(upgrade, "_json", _json)
+    code, output, errors = _run(capsys, "upgrade", "--si")
+    assert code == 1 and uv.installs == []
+    assert "sin verificar" in output and "puede moverse" in output
+    assert upgrade.ARCHIVE.format(ref="v0.2.0") in output  # the manual command, as text
+    assert upgrade.ARCHIVE.format(ref="v0.2.0") not in errors
+    assert "no pude verificar" in errors
 
 
 # --- when uv fails ---------------------------------------------------------------------------
@@ -357,12 +376,13 @@ def test_a_failed_install_says_what_uv_said_and_how_to_go_back(uv, monkeypatch, 
     assert upgrade.ARCHIVE.format(ref="v0.1.0") in errors  # back to what was installed
 
 
-def test_from_main_there_is_no_version_to_go_back_to(uv, monkeypatch, capsys):
+def test_a_failure_with_a_pinned_release_still_says_how_to_go_back(uv, monkeypatch, capsys):
     uv.install_rc = 2
     monkeypatch.setattr(upgrade, "interactive", lambda: False)
-    serve(monkeypatch, [])
+    serve(monkeypatch, [release("v0.2.0")])
     code, _, errors = _run(capsys, "upgrade", "--si")
-    assert code == 1 and "vuelve a lanzar el instalador" in errors
+    assert code == 1 and "reinstala lo que tenías" in errors
+    assert upgrade.ARCHIVE.format(ref="v0.1.0") in errors
 
 
 # --- the shapes for programs -------------------------------------------------------------------
@@ -376,6 +396,7 @@ def test_plano_is_one_line_per_fact(uv, monkeypatch, capsys):
     rows = [line.split("\t") for line in lines[1:]]
     assert rows[0] == ["instalado", "0.1.0", "uv-tool"]
     assert ["disponible", "0.2.0"] in [row[:2] for row in rows]
+    assert ["fijada", "1"] in [row[:2] for row in rows]
     assert "\x1b" not in output
 
 
@@ -385,6 +406,7 @@ def test_json_is_lean_and_says_what_would_be_installed(uv, monkeypatch, capsys):
     payload = json.loads(output)
     assert code == 0
     assert payload["objetivo"] == f"campus-usc @ {upgrade.ARCHIVE.format(ref=SHA)}"
+    assert payload["fijada"] is True and payload["actualizable"] is True
     assert payload["actualizado"] is False and payload["al_dia"] is False
     assert "\n" not in output.strip()  # one line, as the other --json
 
@@ -407,6 +429,33 @@ def test_json_offline_still_says_what_you_have(uv, monkeypatch, capsys):
 
 
 # --- the reference is never built from untrusted text -------------------------------------------
+
+
+def test_only_a_commit_is_ever_executed():
+    """A branch moves and a tag can be re-pointed: neither reaches `uv tool install`."""
+    for mutable in (upgrade.MAIN, "v0.2.0", "v0.2.0-rc1"):
+        assert upgrade.target(mutable, ())  # can be shown as a manual command...
+        with pytest.raises(upgrade.UpgradeError):
+            upgrade.command("/usr/bin/uv", mutable, ())  # ...but never run
+    assert upgrade.command("/usr/bin/uv", SHA, ())[-1].endswith(f"/archive/{SHA}.zip")
+
+
+def test_the_internal_pieces_that_still_come_from_main_are_reported(uv, monkeypatch, capsys):
+    """Packaging debt: reported, so nobody believes the install is reproducible yet."""
+    monkeypatch.setattr(
+        upgrade, "mutable_dependencies", lambda: ("campus-usc-core", "campus-usc-horarios")
+    )
+    serve(monkeypatch, [release("v0.2.0")])
+    _, output, _ = _run(capsys, "upgrade", "--comprobar")
+    assert "campus-usc-core" in output and "byte a byte" in output
+    _, output, _ = _run(capsys, "upgrade", "--comprobar", "--json")
+    assert json.loads(output)["piezas_mutables"] == ["campus-usc-core", "campus-usc-horarios"]
+
+
+def test_with_fixed_dependencies_nothing_is_said_about_them(uv, monkeypatch, capsys):
+    serve(monkeypatch, [release("v0.2.0")])
+    _, output, _ = _run(capsys, "upgrade", "--comprobar")
+    assert "byte a byte" not in output
 
 
 def test_only_our_references_are_accepted():
@@ -484,12 +533,21 @@ def test_the_plan_compares_versions_numerically(mine, theirs, action):
     assert upgrade.plan_for(found, published).action == action
 
 
-def test_without_versions_the_plan_is_main():
+def test_without_versions_there_is_no_plan_to_install():
     found = upgrade.Installation("uv-tool", "0.1.0", (), "/usr/bin/uv")
     plan = upgrade.plan_for(found, upgrade.Published())
-    assert plan.action == "main" and plan.ref == upgrade.MAIN
+    assert plan.action == "main" and plan.ref == "" and plan.installs is False
     preliminary = upgrade.Published(None, upgrade.Release("0.2.0", "v0.2.0-rc1"))
     assert upgrade.plan_for(found, preliminary).action == "preliminary"
+
+
+def test_a_release_without_a_commit_is_not_installable():
+    found = upgrade.Installation("uv-tool", "0.1.0", (), "/usr/bin/uv")
+    unpinned = upgrade.Published(upgrade.Release("0.2.0", "v0.2.0", "", False))
+    plan = upgrade.plan_for(found, unpinned)
+    assert plan.action == "release" and plan.pinned is False and plan.installs is False
+    pinned = upgrade.Published(upgrade.Release("0.2.0", "v0.2.0", SHA, True))
+    assert upgrade.plan_for(found, pinned).installs is True
 
 
 def test_a_dev_version_is_compared_by_its_numbers():
