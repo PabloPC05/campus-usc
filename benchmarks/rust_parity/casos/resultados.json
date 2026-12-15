@@ -1,0 +1,161 @@
+{
+  "descripcion": "Resultados con datos inventados: lo que un cliente lee cuando todo va bien. Aquí entran fechas en los dos cambios de hora, UTF-8 de verdad y nulos; por eso estas comparaciones son exactas y no se enmascara ninguna fecha.",
+  "casos": [
+    {
+      "id": "auth-status",
+      "grupo": "resultados",
+      "categoria": "resultados",
+      "tier": 3,
+      "titulo": "Estado de la sesión con un token de fixture",
+      "fixture": "sesion_ada.json",
+      "entorno": {"USC_MOODLE_TOKEN": "fixture-token-ada-0001"},
+      "llamadas": [{"herramienta": "auth_status", "argumentos": {}}],
+      "espera": [{"clase": "resultado"}],
+      "comparacion": {"severidad_por_defecto": "grave", "efectos": "exactos"}
+    },
+    {
+      "id": "list-courses-bordes",
+      "grupo": "resultados",
+      "categoria": "fechas",
+      "tier": 3,
+      "titulo": "Cursos con entidades HTML, acentos, CJK, nulos, epoch 0, 29 de febrero y los dos cambios de hora de 2026",
+      "fixture": "sesion_ada.json",
+      "entorno": {"USC_MOODLE_TOKEN": "fixture-token-ada-0001"},
+      "llamadas": [{"herramienta": "list_courses", "argumentos": {}}],
+      "espera": [{"clase": "resultado"}],
+      "comparacion": {"severidad_por_defecto": "grave", "efectos": "exactos"},
+      "notas": "start_at y end_at salen en Europe/Madrid: una conversión distinta en Rust se ve aquí."
+    },
+    {
+      "id": "list-course-contents",
+      "grupo": "resultados",
+      "categoria": "resultados",
+      "tier": 3,
+      "titulo": "Contenido de un curso: secciones, módulos y ficheros",
+      "fixture": "sesion_ada.json",
+      "entorno": {"USC_MOODLE_TOKEN": "fixture-token-ada-0001"},
+      "llamadas": [{"herramienta": "list_course_contents", "argumentos": {"course_id": 201}}],
+      "espera": [{"clase": "resultado"}],
+      "comparacion": {"severidad_por_defecto": "grave", "efectos": "exactos"}
+    },
+    {
+      "id": "get-my-grades",
+      "grupo": "resultados",
+      "categoria": "nulos",
+      "tier": 3,
+      "titulo": "Notas con un elemento sin calificar (null) y otro con acentos",
+      "fixture": "sesion_ada.json",
+      "entorno": {"USC_MOODLE_TOKEN": "fixture-token-ada-0001"},
+      "llamadas": [{"herramienta": "get_my_grades", "argumentos": {"course_id": 201}}],
+      "espera": [{"clase": "resultado"}],
+      "comparacion": {"severidad_por_defecto": "grave", "efectos": "exactos"}
+    },
+    {
+      "id": "list-pending-work",
+      "grupo": "resultados",
+      "categoria": "resultados",
+      "tier": 3,
+      "titulo": "Trabajo pendiente desde eventos de calendario sintéticos",
+      "fixture": "sesion_ada.json",
+      "entorno": {"USC_MOODLE_TOKEN": "fixture-token-ada-0001"},
+      "llamadas": [{"herramienta": "list_pending_work", "argumentos": {"days": 30}}],
+      "espera": [{"clase": "resultado"}],
+      "comparacion": {"severidad_por_defecto": "grave", "efectos": "exactos"}
+    },
+    {
+      "id": "list-calendar-events",
+      "grupo": "resultados",
+      "categoria": "resultados",
+      "tier": 3,
+      "titulo": "Eventos de calendario entre dos instantes fijos",
+      "fixture": "sesion_ada.json",
+      "entorno": {"USC_MOODLE_TOKEN": "fixture-token-ada-0001"},
+      "llamadas": [
+        {
+          "herramienta": "list_calendar_events",
+          "argumentos": {"start": 1788213600, "end": 1790892000}
+        }
+      ],
+      "espera": [{"clase": "resultado"}],
+      "comparacion": {"severidad_por_defecto": "grave", "efectos": "exactos"}
+    },
+    {
+      "id": "private-files",
+      "grupo": "resultados",
+      "categoria": "resultados",
+      "tier": 3,
+      "titulo": "Ficheros privados: recuento y tamaño",
+      "fixture": "sesion_ada.json",
+      "entorno": {"USC_MOODLE_TOKEN": "fixture-token-ada-0001"},
+      "llamadas": [{"herramienta": "get_private_files_info", "argumentos": {}}],
+      "espera": [{"clase": "resultado"}],
+      "comparacion": {"severidad_por_defecto": "grave", "efectos": "exactos"}
+    },
+    {
+      "id": "simulate-grade",
+      "grupo": "resultados",
+      "categoria": "resultados",
+      "tier": 3,
+      "titulo": "Simulación de nota sin red: pesos porcentuales y objetivo",
+      "fixture": null,
+      "llamadas": [
+        {
+          "herramienta": "simulate_grade",
+          "argumentos": {
+            "parts": [
+              {"name": "Parcial 1", "grade": 7.5, "weight": 40},
+              {"name": "Examen", "grade": 5, "weight": 60}
+            ],
+            "target": 9
+          }
+        }
+      ],
+      "espera": [{"clase": "resultado"}],
+      "comparacion": {"severidad_por_defecto": "grave", "efectos": "exactos"}
+    },
+    {
+      "id": "describe",
+      "grupo": "resultados",
+      "categoria": "resultados",
+      "tier": 3,
+      "titulo": "Descripción del servidor: alcance, límites y ejemplos",
+      "fixture": null,
+      "llamadas": [{"herramienta": "describe_mcp_usc", "argumentos": {}}],
+      "espera": [{"clase": "resultado"}],
+      "comparacion": {"severidad_por_defecto": "grave", "efectos": "exactos"}
+    },
+    {
+      "id": "search-utf8",
+      "grupo": "resultados",
+      "categoria": "utf8",
+      "tier": 3,
+      "titulo": "Búsqueda con acentos y sin ellos sobre material inventado",
+      "fixture": "sesion_ada.json",
+      "entorno": {"USC_MOODLE_TOKEN": "fixture-token-ada-0001"},
+      "llamadas": [
+        {"herramienta": "search_campus_content", "argumentos": {"query": "unidade", "limit": 5}}
+      ],
+      "espera": [{"clase": "resultado"}],
+      "comparacion": {"severidad_por_defecto": "grave", "efectos": "exactos"}
+    },
+    {
+      "id": "search-cjk",
+      "grupo": "resultados",
+      "categoria": "utf8",
+      "tier": 2,
+      "titulo": "Búsqueda con caracteres CJK: el oráculo exige al menos una letra o un número latinos",
+      "fixture": "sesion_ada.json",
+      "entorno": {"USC_MOODLE_TOKEN": "fixture-token-ada-0001"},
+      "llamadas": [
+        {"herramienta": "search_campus_content", "argumentos": {"query": "日本語", "limit": 5}}
+      ],
+      "espera": [{"clase": "error_herramienta"}],
+      "comparacion": {
+        "severidad_por_defecto": "grave",
+        "severidad_por_ruta": {"\\$\\.llamadas\\[0\\]\\.texto": "informativo"},
+        "efectos": "exactos"
+      },
+      "notas": "Comprobado contra #34: la búsqueda rechaza una consulta sin letras o números latinos. Un porte que use clasificación Unicode de palabras aceptaría «日本語» y cambiaría el contrato; por eso el caso se queda como error y no como resultado."
+    }
+  ]
+}

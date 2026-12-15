@@ -1,0 +1,299 @@
+{
+  "descripcion": "Sesión de una alumna inventada (ada, userid 101) con cursos que fuerzan los bordes que importan: entidades HTML, acentos gallegos, CJK, marcas combinantes, nulos, epoch 0 y los dos cambios de hora de 2026 en Europe/Madrid.",
+  "tokens": {
+    "fixture-token-ada-0001": {
+      "userid": 101,
+      "username": "ada",
+      "fullname": "Ada Fixture"
+    }
+  },
+  "funciones": {
+    "core_webservice_get_site_info": {
+      "sitename": "Campus Virtual de proba",
+      "username": "ada",
+      "firstname": "Ada",
+      "lastname": "Fixture",
+      "fullname": "Ada Fixture",
+      "userid": 101,
+      "userpictureurl": "",
+      "siteurl": "https://cv.usc.es",
+      "release": "4.5 (fixture)",
+      "version": "2024100700.00",
+      "functions": [
+        {
+          "name": "core_calendar_get_action_events_by_timesort",
+          "version": "2024100700"
+        },
+        {
+          "name": "core_calendar_get_calendar_events",
+          "version": "2024100700"
+        },
+        {
+          "name": "core_completion_mark_course_self_completed",
+          "version": "2024100700"
+        },
+        {
+          "name": "core_course_get_contents",
+          "version": "2024100700"
+        },
+        {
+          "name": "core_course_get_course_module",
+          "version": "2024100700"
+        },
+        {
+          "name": "core_course_get_enrolled_courses_by_timeline_classification",
+          "version": "2024100700"
+        },
+        {
+          "name": "core_message_get_conversation_messages",
+          "version": "2024100700"
+        },
+        {
+          "name": "core_message_get_conversations",
+          "version": "2024100700"
+        },
+        {
+          "name": "core_message_search_contacts",
+          "version": "2024100700"
+        },
+        {
+          "name": "core_user_get_private_files_info",
+          "version": "2024100700"
+        },
+        {
+          "name": "core_user_get_users_by_field",
+          "version": "2024100700"
+        },
+        {
+          "name": "core_webservice_get_site_info",
+          "version": "2024100700"
+        },
+        {
+          "name": "gradereport_user_get_grade_items",
+          "version": "2024100700"
+        },
+        {
+          "name": "mod_forum_get_forums_by_courses",
+          "version": "2024100700"
+        }
+      ],
+      "uploadfiles": true,
+      "usercanmanageownfiles": true
+    },
+    "core_course_get_enrolled_courses_by_timeline_classification": {
+      "courses": [
+        {
+          "id": 201,
+          "fullname": "Redes &amp; Protocolos [G4012224] [2026/2027]",
+          "shortname": "RP",
+          "idnumber": "G4012224",
+          "viewurl": "https://cv.usc.es/course/view.php?id=201",
+          "startdate": 1788213600,
+          "enddate": 1835438400,
+          "visible": true,
+          "hidden": false
+        },
+        {
+          "id": 202,
+          "fullname": "Intelixencia Artificial [G4012223] [2026/2027]",
+          "shortname": "IA",
+          "viewurl": "https://cv.usc.es/course/view.php?id=202",
+          "startdate": 1774744200,
+          "enddate": 1774747800,
+          "visible": true
+        },
+        {
+          "id": 203,
+          "fullname": "Curso con acentos: áéíóú ñ ü ç 日本語 مرحبا combining á",
+          "shortname": "UTF8",
+          "viewurl": null,
+          "startdate": 1792891800,
+          "enddate": 1792888200
+        },
+        {
+          "id": 204,
+          "fullname": "",
+          "shortname": null,
+          "viewurl": "https://cv.usc.es/course/view.php?id=204",
+          "startdate": 0,
+          "enddate": null,
+          "visible": false,
+          "hidden": true
+        },
+        {
+          "id": 205,
+          "fullname": "Curso del borde 2038",
+          "shortname": "BORDE",
+          "viewurl": "https://cv.usc.es/course/view.php?id=205",
+          "startdate": 2147483647,
+          "enddate": "no-numero"
+        }
+      ],
+      "nextoffset": null
+    },
+    "core_course_get_contents": [
+      [
+        {
+          "id": 1,
+          "name": "Xeral",
+          "section": 0,
+          "summary": "<p>Presentación del curso &amp; normas</p>",
+          "modules": [
+            {
+              "id": 11,
+              "name": "Anuncios",
+              "modname": "forum",
+              "modplural": "Foros",
+              "url": "https://cv.usc.es/mod/forum/view.php?id=11",
+              "description": "<p>Avisos oficiales</p>",
+              "visible": 1,
+              "contents": []
+            },
+            {
+              "id": 12,
+              "name": "Apuntes da unidade 1 (fixture)",
+              "modname": "resource",
+              "modplural": "Ficheiros",
+              "url": "https://cv.usc.es/mod/resource/view.php?id=12",
+              "description": "",
+              "visible": 1,
+              "contents": [
+                {
+                  "type": "file",
+                  "filename": "apuntes-unidade-1.txt",
+                  "filepath": "/",
+                  "filesize": 68,
+                  "fileurl": "https://cv.usc.es/pluginfile.php/201/mod_resource/content/0/apuntes-unidade-1.txt",
+                  "timemodified": 1788213600
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    ],
+    "core_calendar_get_action_events_by_timesort": {
+      "events": [
+        {
+          "id": 501,
+          "name": "Entrega 1 (fixture)",
+          "description": "<p>Subir o informe en PDF.</p>",
+          "eventtype": "due",
+          "modulename": "assign",
+          "instance": 77,
+          "courseid": 201,
+          "timestart": 1788213600,
+          "timesort": 1788213600,
+          "timeduration": 0,
+          "url": "https://cv.usc.es/mod/assign/view.php?id=77",
+          "formattedtime": "1 de septiembre de 2026",
+          "action": {
+            "name": "Añadir entrega",
+            "url": "https://cv.usc.es/mod/assign/view.php?id=77&action=editsubmission",
+            "actionable": true,
+            "itemcount": 0
+          },
+          "course": {
+            "id": 201,
+            "fullname": "Redes &amp; Protocolos [G4012224] [2026/2027]"
+          }
+        },
+        {
+          "id": 502,
+          "name": "Examen final de proba — 日本語",
+          "description": "",
+          "eventtype": "open",
+          "modulename": "quiz",
+          "courseid": 203,
+          "timestart": 1792891800,
+          "timesort": 1792891800,
+          "timeduration": 3600,
+          "url": null,
+          "action": {},
+          "course": {
+            "id": 203,
+            "fullname": "Curso con acentos: áéíóú ñ ü ç"
+          }
+        }
+      ],
+      "lastid": null
+    },
+    "core_calendar_get_calendar_events": {
+      "events": [
+        {
+          "id": 601,
+          "name": "Evento de calendario (fixture)",
+          "description": "Sin HTML",
+          "format": "1",
+          "eventtype": "course",
+          "courseid": 202,
+          "timestart": 1774744200,
+          "timeduration": 0,
+          "url": "https://cv.usc.es/calendar/view.php?view=day",
+          "course": {
+            "id": 202,
+            "fullname": "Intelixencia Artificial [G4012223] [2026/2027]"
+          }
+        }
+      ]
+    },
+    "gradereport_user_get_grade_items": {
+      "usergrades": [
+        {
+          "courseid": 201,
+          "userid": 101,
+          "userfullname": "Ada Fixture",
+          "gradeitems": [
+            {
+              "id": 1,
+              "itemname": "Parcial 1",
+              "itemtype": "manual",
+              "graderaw": 7.5,
+              "grademin": 0,
+              "grademax": 10,
+              "percentageformatted": "75,00 %",
+              "gradedategraded": 1788213600
+            },
+            {
+              "id": 2,
+              "itemname": "Examen oficial",
+              "itemtype": "manual",
+              "graderaw": null,
+              "grademin": 0,
+              "grademax": 10,
+              "percentageformatted": "-"
+            },
+            {
+              "id": 3,
+              "itemname": "Nota con acentos: áéí",
+              "itemtype": "manual",
+              "graderaw": 9.25,
+              "grademin": 0,
+              "grademax": 10
+            }
+          ]
+        }
+      ]
+    },
+    "core_user_get_private_files_info": {
+      "filecount": 2,
+      "filesize": 4096,
+      "filesizefrommoodleroot": 4096
+    }
+  },
+  "archivos": {
+    "/pluginfile.php/201/mod_resource/content/0/apuntes-unidade-1.txt": {
+      "tipo": "text/plain; charset=utf-8",
+      "texto": "Unidade 1 (material ficticio)\n\nA célula é a unidade básica.\n"
+    }
+  },
+  "subida": [
+    {
+      "component": "user",
+      "filearea": "draft",
+      "itemid": 9,
+      "filename": "entrega-fixture.txt",
+      "fileurl": "https://cv.usc.es/webservice/pluginfile.php/9/user/draft/1/entrega-fixture.txt"
+    }
+  ]
+}
