@@ -779,6 +779,20 @@ mod pruebas {
         .expect("la política de prueba se construye")
     }
 
+    /// Un directorio temporal único con un nombre que valga en los tres sistemas.
+    ///
+    /// El nombre se compone de ASCII, dígitos y guiones a propósito: `{:?}` de un `SystemTime`
+    /// produce `SystemTime { tv_sec: … }`, y en Windows un `:` en un nombre de fichero es
+    /// «The directory name is invalid» (error 267). Se vio en la matriz de CI, no en macOS.
+    fn directorio_temporal(nombre: &str) -> std::path::PathBuf {
+        static CONTADOR: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+        let turno = CONTADOR.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        std::env::temp_dir().join(format!(
+            "campus-correo-{nombre}-{}-{turno}",
+            std::process::id()
+        ))
+    }
+
     fn mensaje() -> Mensaje {
         Mensaje::nuevo(PROPIA, vec![PROPIA.to_owned()], "Prueba", "Hola.")
     }
@@ -902,11 +916,7 @@ mod pruebas {
 
     #[test]
     fn el_registro_reserva_una_vez_y_no_reintenta_lo_ambiguo() {
-        let directorio = std::env::temp_dir().join(format!(
-            "campus-correo-{}-{:?}",
-            std::process::id(),
-            std::time::SystemTime::now()
-        ));
+        let directorio = directorio_temporal("registro");
         let registro =
             RegistroEnvios::abrir(directorio.join("envios.jsonl")).expect("el registro se crea");
         let huella = "huella-de-prueba";
@@ -930,11 +940,7 @@ mod pruebas {
 
     #[test]
     fn una_linea_a_medias_no_rompe_el_registro() {
-        let directorio = std::env::temp_dir().join(format!(
-            "campus-correo-corte-{}-{:?}",
-            std::process::id(),
-            std::time::SystemTime::now()
-        ));
+        let directorio = directorio_temporal("corte");
         let ruta = directorio.join("envios.jsonl");
         std::fs::create_dir_all(&directorio).expect("directorio temporal");
         std::fs::write(
