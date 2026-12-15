@@ -63,10 +63,11 @@ PUBLIC_ENV = "MCP_USC_CONNECTOR_PUBLIC"
 # Claude registra exactamente esta URL para claude.ai, Desktop, la app móvil y Cowork.
 CLAUDE_CALLBACK = "https://claude.ai/api/mcp/auth_callback"
 LOOPBACK_HOSTS = frozenset({"localhost", "127.0.0.1", "::1"})
-# El código de autorización vive cinco minutos; el acceso, una hora. Son cifras de ejemplo,
-# no una recomendación: lo que importa es que caduquen y que el refresh rote.
+# El código de autorización vive cinco minutos, el acceso una hora y el refresh treinta días.
+# Son cifras de ejemplo, no una recomendación: lo que importa es que caduquen y que rote.
 CODE_TTL_SECONDS = 300
 ACCESS_TTL_SECONDS = 3600
+REFRESH_TTL_SECONDS = 30 * 24 * 3600
 DEMO_SUBJECT = "alumno-ficticio"
 DEMO_INSTRUCTIONS = (
     "Conector remoto de EJEMPLO del proyecto campus-usc. Todo lo que devuelve es ficticio: "
@@ -240,7 +241,7 @@ class SyntheticOAuthProvider(
             token=refresh_value,
             client_id=client_id,
             scopes=scopes,
-            expires_at=None,
+            expires_at=int(time.time()) + REFRESH_TTL_SECONDS,
             resource=resource or self._resource_url,
             subject=DEMO_SUBJECT,
         )
