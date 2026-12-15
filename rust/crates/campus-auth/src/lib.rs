@@ -31,15 +31,26 @@
 //!   transporte y con la ventana: identidad, generación y vencimiento, sin secretos.
 //! * [`cerrojo`] — un cerrojo entre procesos, portable, para los dos archivos que se reescriben.
 //! * [`contrato`] — el JSON de #40 (`capacities`, `session`, `connections`, `error`), reutilizado.
+//! * [`llavero`] — el llavero de verdad de cada sistema operativo, a través de `keyring`: Keychain,
+//!   Administrador de credenciales y Secret Service, sin `unsafe` propio y con la política estricta
+//!   por defecto (el llavero o nada: esta distribución no escribe credenciales en claro).
+//! * [`permisos`] — `0600`/`0700` en Unix y el cierre de la ACL en Windows, con `icacls`.
+//! * [`flujo`] — el acceso oficial interactivo: la persona entra en la web de la USC, en su equipo y
+//!   en un perfil dedicado. Sin capturar contraseñas, sin leer el navegador personal y sin
+//!   automatizar MFA; donde no hay vía legítima, el flujo lo dice y no inventa una.
+//! * [`motor`] — el motor por líneas JSON que conduce la ventana nativa, y [`fuente`], la fuente de
+//!   credencial que pide el transporte HTTP.
 //!
 //! Y el contrato de credencial del transporte: [`credencial`] dice de dónde sale, [`secreto`] la
 //! mantiene opaca y [`redaccion`] la borra de cualquier mensaje antes de que llegue a una persona.
 //!
-//! Lo que este crate **no** hace, todavía y a propósito: no habla con la USC, no abre un navegador,
-//! no lee el llavero de esta plataforma y no tiene ningún flujo de acceso real. El adaptador del
-//! llavero ([`almacen::LlaveroBloqueado`]) y el del acceso ([`sesion::FlujoBloqueado`]) están
-//! bloqueados con un error explícito, y el resto está probado con un llavero y un flujo inyectados.
-//! `rust/docs/AUTH-SESION.md` dice qué hay que decidir para enchufar los de verdad.
+//! Lo que este crate **no** hace, a propósito: no habla con la USC por su cuenta, no lee el
+//! navegador personal de nadie, no captura contraseñas, no automatiza MFA y no abre ninguna ventana
+//! de navegador: la abre el adaptador inyectado, en un perfil dedicado y con la persona delante. El
+//! proveedor oficial real ([`flujo::ProveedorBloqueado`]) sigue bloqueado con su motivo escrito, y
+//! todo lo demás está probado con un llavero, un flujo y un proveedor de identidad inyectados:
+//! `rust/docs/AUTH-SESION.md` y `rust/docs/LOGIN-OFICIAL.md` dicen qué hay que decidir para enchufar
+//! el de verdad.
 
 #![forbid(unsafe_code)]
 
@@ -49,9 +60,14 @@ mod azar;
 pub mod cerrojo;
 pub mod contrato;
 pub mod credencial;
+pub mod flujo;
+pub mod fuente;
 pub mod generacion;
 pub mod http;
 pub mod lecturas;
+pub mod llavero;
+pub mod motor;
+pub mod permisos;
 pub mod redaccion;
 pub mod reloj;
 pub mod secreto;

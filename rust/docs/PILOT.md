@@ -22,11 +22,19 @@ con su prioridad y su crate destino.
 
 Tampoco hay:
 
-- autenticación real: ni inicio de sesión en el navegador, ni token REST, ni llavero, ni cookies;
+- autenticación real: ni inicio de sesión en el navegador, ni token REST. El llavero del sistema
+  **sí** está implementado (`keyring`, con un backend por plataforma) y la cookie y su `sesskey`
+  tienen su sitio en él, pero ningún binario de esta distribución obtiene una sesión que guardar: el
+  adaptador de acceso está bloqueado a propósito y contesta `no_flow`. Los detalles, en
+  `docs/AUTH-SESION.md` y `docs/LOGIN-OFICIAL.md`;
 - red: ni `reqwest`, ni `hyper`, ni cliente HTTP de ninguna clase, ni DNS. El transporte es un
-  fixture compilado dentro del binario;
-- escrituras: ni mensajes, ni entregas, ni cuestionarios, ni finalizaciones;
-- interfaz gráfica: hay modelos de vista en `campus-ui` y nada que pinte todavía.
+  fixture compilado dentro del binario. La biblioteca no abre ningún socket; las pruebas de
+  `campus-auth` levantan un «Moodle» de juguete en `127.0.0.1`, y eso es loopback, sin TLS y sin salir
+  del equipo;
+- escrituras: ni mensajes, ni entregas, ni cuestionarios, ni finalizaciones. `writes.enabled` va en
+  `false` porque las escrituras son de otra fase, no porque falte encender un interruptor;
+- interfaz gráfica: hay modelos de vista en `campus-ui` y un motor de sesión en `campus-motor`, y
+  nada que pinte todavía.
 
 ## Cómo se arranca
 
@@ -96,12 +104,15 @@ El piloto merece la pena si, y solo si:
    protocolo con las que hablan los clientes actuales.
 3. **Coste medido**: arranque, latencia, memoria y tamaño, comparados con el Python.
    Ver `docs/BENCHMARKS.md`: 2,29 ms frente a 257 ms de arranque, 4 MiB frente a 91 MiB de memoria.
-4. **Riesgo acotado**: `#![forbid(unsafe_code)]` en los seis crates, dependencias fijadas y
-   contadas, sin red y sin credenciales. Ver `docs/CRATE-BOUNDARIES.md`.
-
-Lo que el piloto **no** puede demostrar todavía: que la autenticación real, las sesiones y las
-escrituras con confirmación se porten sin perder garantías. Eso es la fase 2 y se decide después de
-leer estos números.
+4. **Riesgo acotado**: `#![forbid(unsafe_code)]` en los diez crates, dependencias fijadas y
+   contadas (doce directas externas distintas, todas con versión exacta, `Cargo.lock` commiteado),
+   sin credenciales reales en el binario y sin que ningún crate abra un socket salvo el transporte
+   HTTP, que va con `rustls` y su política de destinos. Ver `docs/CRATE-BOUNDARIES.md` y
+   `docs/SECURITY.md`.
+Lo que el piloto **no** puede demostrar todavía: que el acceso oficial real funcione, porque el
+proveedor está bloqueado y ninguna pieza habla con un navegador; ni que las escrituras con
+confirmación se porten sin perder garantías. Las sesiones y el llavero ya están portados, y lo que se
+ha probado de ellos —y lo que no— está en `docs/AUTH-SESION.md`.
 
 ## Divergencias conocidas con el oráculo
 
@@ -123,4 +134,7 @@ Están anotadas también en `docs/PARITY-LEDGER.md`. Ninguna afecta a los casos 
 - `MIGRATION-PRIORITIES.md` — por dónde seguir si el piloto se aprueba.
 - `BENCHMARKS.md` — los números y cómo repetirlos.
 - `SECURITY.md` — lo que este piloto no toca y por qué.
+- `AUTH-SESION.md` — sesión y credenciales: el llavero, el acceso oficial y lo que sigue bloqueado.
+- `LOGIN-OFICIAL.md` — qué hace la aplicación al entrar, qué haces tú y qué no hace nadie.
+- `AUDIT-AUTH.md` — la ejecución real de la suite y los hallazgos de la auditoría de `campus-auth`.
 - `REFERENCES.md` — las referencias externas, con licencia y revisión fijada.

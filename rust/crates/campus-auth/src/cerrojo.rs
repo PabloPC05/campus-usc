@@ -17,7 +17,10 @@
 //!   alguien que está trabajando, aunque su `pid` ya no exista (otro contenedor, otra máquina, un
 //!   `pid` reciclado). Solo pasado ese tiempo —o, si el archivo no se puede leer, cuando su fecha
 //!   de modificación es igual de vieja— se aparta con `rename`, que es atómico: solo un proceso
-//!   puede llevárselo y el resto vuelve a intentar crear el suyo.
+//!   puede llevárselo y el resto vuelve a intentar crear el suyo. Y lo apartado se **confirma**:
+//!   si el archivo que el `rename` movió no es el que se juzgó —porque en medio otro proceso apartó
+//!   el abandonado y creó el suyo— se devuelve a su sitio y no se borra ([`confirmar_apartado`]).
+//!   Sin esa comprobación, el `rename` se llevaba el cerrojo *nuevo* y esta regla era mentira.
 //! * **Se suelta solo si sigue siendo nuestro.** Quien tomó por encima un cerrojo abandonado es
 //!   ahora el dueño, y borrarlo dejaría dos dueños a la vez.
 //! * **Falla cerrado y no lanza.** Si no se consigue dentro de [`ESPERA`] segundos, `tomar` da un
@@ -140,6 +143,10 @@ impl Cerrojo {
     /// Para saber la edad se prefiere lo que el propio cerrojo dice (`created_at`); un archivo que
     /// no se puede leer se juzga por su fecha de modificación. Si no hay forma de saber la edad, no
     /// se toca: un cerrojo que no se puede leer no es una invitación.
+    ///
+    /// El movimiento **no** basta por sí solo: entre el juicio y el `rename` cabe que otro proceso
+    /// aparte el abandonado y cree el suyo, y entonces el `rename` se llevaría el nuevo. Lo decide
+    /// [`confirmar_apartado`], ya sobre el archivo apartado.
     fn apartar_si_abandonado(&self, token: &str) -> bool {
         let abandonado = duenio(&self.ruta);
         let Some(edad) = edad(&self.ruta, abandonado.as_ref()) else {
@@ -160,9 +167,49 @@ impl Cerrojo {
         if fs::rename(&self.ruta, &apartado).is_err() {
             return false;
         }
-        let _ = fs::remove_file(&apartado);
-        true
+        confirmar_apartado(abandonado.as_ref(), &apartado, &self.ruta)
     }
+}
+
+/// Cierra un apartado: decide si lo que el `rename` movió era lo que se juzgó abandonado.
+///
+/// Es el segundo tiempo de [`Cerrojo::tomar`], separado para poder ejercerlo sin carreras. Recibe
+/// el registro que se juzgó (`esperado`), la ruta a la que fue a parar (`apartado`) y el sitio del
+/// que salió (`sitio`), y dice si el cerrojo apartado se puede dar por bueno —y por tanto borrar—
+/// o hay que devolverlo.
+///
+/// Si el token del apartado no es el esperado, el `rename` se llevó un cerrojo ajeno y vivo: se
+/// intenta devolver a su sitio y se devuelve `false` **sin borrarlo** (borrarlo sería liberar el
+/// cerrojo de otro proceso). La devolución usa un enlace duro, no un `rename`, porque un `rename`
+/// pisa el nombre si alguien lo ocupó mientras tanto; si el hueco está ocupado o el sistema de
+/// archivos no admite enlaces duros, el apartado se queda donde está —el barrido de la caché
+/// recoge los `.stale-`— y el fallo se informa por el valor de retorno, nunca con un pánico.
+///
+/// Un cerrojo que no se pudo leer al juzgarlo llega aquí con `esperado` a `None`; si tampoco se
+/// puede leer apartado, las dos lecturas coinciden y se da por bueno como siempre: si no, un
+/// archivo ilegible bloquearía el programa para siempre.
+#[must_use]
+pub fn confirmar_apartado(
+    esperado: Option<&Map<String, Value>>,
+    apartado: &Path,
+    sitio: &Path,
+) -> bool {
+    let movido = duenio(apartado);
+    if token_de(movido.as_ref()) != token_de(esperado) {
+        if fs::hard_link(apartado, sitio).is_ok() {
+            let _ = fs::remove_file(apartado);
+        }
+        return false;
+    }
+    let _ = fs::remove_file(apartado);
+    true
+}
+
+/// El token de un registro de cerrojo, si lo lleva.
+fn token_de(registro: Option<&Map<String, Value>>) -> Option<&str> {
+    registro
+        .and_then(|registro| registro.get("token"))
+        .and_then(Value::as_str)
 }
 
 /// Un cerrojo tomado (o no): lo suelta al salir del ámbito si de verdad era suyo.
