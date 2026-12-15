@@ -4,6 +4,17 @@
 
 Primera versión, separada de mcp-usc en su propio repositorio.
 
+- **`campus upgrade`: poner al día el programa, no los datos.** Nuevo comando (alias
+  `actualizar-programa`) que mira la última versión publicada, dice qué tienes y qué hay, y
+  solo instala si se lo confirmas: `--comprobar` solo mira y no escribe nada, `--si` no
+  pregunta. Reutiliza el mismo `uv tool install` del instalador, con argumentos y sin shell
+  nunca un `curl | sh`, y conserva las partes instaladas (`horarios`, `navegador`); la sesión,
+  la caché y la configuración viven fuera del paquete, así que no se tocan. Solo actualiza
+  instalaciones hechas con `uv tool`: desde un checkout de desarrollo o con `pip` no hace nada
+  por su cuenta y dice qué escribir. La referencia que se instala se construye aquí desde el
+  repositorio (el commit del release cuando se puede resolver), nunca desde una URL que venga
+  en la respuesta de GitHub. Mientras no haya versiones publicadas lo dice tal cual: `main` es
+  el canal, el mismo del instalador. `campus actualizar` sigue siendo lo del Campus.
 - **Salida compacta para agentes de IA.** Nuevo `--plano` (o `CAMPUS_PLANO=1`; `--no-plano` lo
   quita): una línea por dato con tabuladores, sin colores, rayas ni cabeceras, con los números
   que usan `entregar`, `notificaciones` y `avisos`. Está en `entregas`, `pendientes`, `inicio`,

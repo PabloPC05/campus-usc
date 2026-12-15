@@ -1,0 +1,711 @@
+"""`campus upgrade`: put the program up to date, not the Campus data.
+
+`campus actualizar` brings your pending work, grades and notices from the Campus. This is the
+other thing: it updates `campus` itself. It asks GitHub for the last published version, says what
+you have and what there is, and installs only when you confirm it (`--si` skips the question,
+`--comprobar` only looks and writes nothing).
+
+How it updates, and why this way:
+
+* only installs made with `uv tool`, which is how the installer installs. From a development
+  checkout or with `pip` nothing is touched: it says what to type instead;
+* the command is an argument list (`subprocess.run`, no ``shell=True``) and never a
+  ``curl | sh``: nothing that arrives over the network is ever executed;
+* the origin is a constant of this file (``REPO``). From a GitHub answer only the tag and the
+  commit are read, and both are validated with regular expressions; the URL that gets installed
+  is built here from a template plus that reference, never from a URL that came in the JSON;
+* the reference is the release's commit (immutable) when it can be resolved, and the published
+  tag when it cannot;
+* the extras (`horarios`, `navegador`) are rebuilt from what is installed. The session, the cache
+  and the configuration live outside the package, so reinstalling does not touch them.
+
+While the project has no versioned releases, `main` is the channel (the same one `instalar.sh`
+installs from) and this says so: there are no versions to compare.
+
+Nothing here imports more than the standard library until a screen is actually drawn.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import importlib.util
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+from dataclasses import dataclass, replace
+from pathlib import Path
+from typing import Any
+
+# --- the only origin accepted ---------------------------------------------------------------
+
+REPO = "PabloPC05/campus-usc"
+REPO_URL = f"https://github.com/{REPO}"
+ARCHIVE = REPO_URL + "/archive/{ref}.zip"  # a commit (fixed), a tag, or refs/heads/main
+RELEASES = f"https://api.github.com/repos/{REPO}/releases?per_page=10"
+TAG_REF = f"https://api.github.com/repos/{REPO}/git/ref/tags/{{tag}}"
+TAG_OBJECT = f"https://api.github.com/repos/{REPO}/git/tags/{{sha}}"
+MAIN = "refs/heads/main"  # the channel while there are no published versions
+CONFIG = "https://docs.astral.sh/uv/"
+
+TIMEOUT_CHECK = 6.0
+TIMEOUT_UV = 10.0
+TIMEOUT_INSTALL = 900.0  # the bundled browser is ~160 MB on a slow line
+_MAX_BYTES = 1_000_000
+
+# A version tag, a commit, the main branch. Anything else is refused before reaching a URL.
+_TAG = re.compile(r"^v?(\d+\.\d+\.\d+)(-[0-9A-Za-z][0-9A-Za-z.-]*)?$")
+_SHA = re.compile(r"^[0-9a-f]{40}$")
+_VERSION = re.compile(r"(\d+)\.(\d+)\.(\d+)")
+_REF = re.compile(
+    r"^(?:refs/heads/main|[0-9a-f]{40}|v?\d+\.\d+\.\d+(?:-[0-9A-Za-z][0-9A-Za-z.-]*)?)$"
+)
+
+# What each optional part leaves behind, so it can be asked for again in the same install.
+_EXTRAS = {"horarios": "campus_usc_horarios", "navegador": "playwright"}
+
+KINDS = {
+    "uv-tool": "instalado con uv",
+    "checkout": "checkout de desarrollo",
+    "pip": "instalado con pip",
+}
+
+
+class UpgradeError(Exception):
+    """Something to say in a line: no connection, no uv, an answer that cannot be read."""
+
+
+@dataclass(frozen=True, slots=True)
+class Release:
+    version: str  # 0.2.0, without the «v»
+    tag: str  # v0.2.0, as published
+    ref: str = ""  # the commit it points at, or the tag itself
+    pinned: bool = False  # ref is a commit, so it cannot move
+    preliminary: bool = False
+
+
+@dataclass(frozen=True, slots=True)
+class Published:
+    release: Release | None = None  # the newest stable one
+    preliminary: Release | None = None  # the newest preliminary, when there is no stable one
+
+
+@dataclass(frozen=True, slots=True)
+class Installation:
+    kind: str  # "uv-tool" | "checkout" | "pip"
+    version: str
+    extras: tuple[str, ...] = ()
+    uv: str | None = None
+    path: Path | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class Plan:
+    action: str  # "none" | "release" | "preliminary" | "main"
+    ref: str = ""
+    version: str = ""
+    pinned: bool = False
+    why: str = ""
+
+    @property
+    def installs(self) -> bool:
+        """Whether this plan means fetching and installing something."""
+        return self.action in {"release", "main"}
+
+
+# --- the machine ----------------------------------------------------------------------------
+
+
+def uv_path() -> str | None:
+    """The `uv` binary, or None when this computer does not have it."""
+    return shutil.which("uv")
+
+
+def _default_tools_dir() -> Path:
+    if os.name == "nt":
+        base = Path(os.environ.get("APPDATA") or Path.home() / "AppData" / "Roaming")
+        return base / "uv" / "tools"
+    return Path.home() / ".local" / "share" / "uv" / "tools"
+
+
+def tools_dir(uv: str | None = None) -> Path:
+    """Where `uv tool` keeps its environments (asked to uv itself when it is there)."""
+    override = os.environ.get("UV_TOOL_DIR", "").strip()
+    if override:
+        return Path(override).expanduser()
+    uv = uv or uv_path()
+    if uv:
+        with contextlib.suppress(UpgradeError):
+            answer = _run([uv, "tool", "dir"], timeout=TIMEOUT_UV)
+            where = (answer.stdout or "").strip()
+            if answer.returncode == 0 and where and Path(where).expanduser().is_absolute():
+                return Path(where).expanduser()
+    return _default_tools_dir()
+
+
+def checkout_root() -> Path | None:
+    """The development checkout this copy runs from, if any (then it is not ours to update)."""
+    for folder in Path(__file__).resolve().parents:
+        if (folder / "pyproject.toml").is_file() and (folder / "src" / "campus_usc").is_dir():
+            return folder
+    return None
+
+
+def extras_installed() -> tuple[str, ...]:
+    """The optional parts already there, by the package each one leaves."""
+    return tuple(sorted(extra for extra, package in _EXTRAS.items() if _has(package)))
+
+
+def _has(package: str) -> bool:
+    with contextlib.suppress(Exception):  # a half-installed module must not break the check
+        return importlib.util.find_spec(package) is not None
+    return False
+
+
+def _inside(path: Path, folder: Path) -> bool:
+    try:
+        path.relative_to(folder)
+    except ValueError:
+        return False
+    return True
+
+
+def installation() -> Installation:
+    """How this copy of `campus` was installed, and what it carries."""
+    from . import __version__
+
+    uv = uv_path()
+    extras = extras_installed()
+    checkout = checkout_root()
+    if checkout is not None:
+        return Installation("checkout", __version__, extras, uv, checkout)
+    prefix = Path(sys.prefix).resolve()
+    if _inside(prefix, tools_dir(uv).resolve()):
+        return Installation("uv-tool", __version__, extras, uv, prefix)
+    return Installation("pip", __version__, extras, uv, prefix)
+
+
+def interactive() -> bool:
+    """Whether there is someone there to answer a question."""
+    try:
+        return sys.stdin.isatty()
+    except (AttributeError, ValueError, OSError):
+        return False
+
+
+def _run(argv: list[str], timeout: float) -> subprocess.CompletedProcess[str]:
+    """Run one program: an argument list, no shell, no stdin, never a pipe from the network."""
+    try:
+        return subprocess.run(
+            argv,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+            shell=False,
+        )
+    except (OSError, subprocess.SubprocessError) as exc:
+        raise UpgradeError(f"No pude ejecutar {Path(argv[0]).name}: {exc}") from exc
+
+
+# --- what has been published ----------------------------------------------------------------
+
+
+def _json(url: str, timeout: float) -> Any:
+    """The JSON at ``url``, None when GitHub answers 404, or UpgradeError when it cannot be read."""
+    import urllib.error
+    import urllib.request
+
+    from . import __version__
+
+    if not url.startswith(f"https://api.github.com/repos/{REPO}/"):
+        raise UpgradeError(f"Solo consulto la API de {REPO}, y no {url}.")
+
+    request = urllib.request.Request(
+        url,
+        headers={
+            "Accept": "application/vnd.github+json",
+            "User-Agent": f"campus-usc/{__version__}",
+        },
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as answer:  # noqa: S310 (https)
+            body = answer.read(_MAX_BYTES)
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:  # no releases at all: not an error, a state
+            return None
+        raise UpgradeError(
+            f"GitHub contestó {exc.code} al mirar las versiones publicadas."
+        ) from exc
+    except OSError as exc:  # URLError, TimeoutError, a cut connection: all mean «no answer»
+        raise UpgradeError(
+            "No pude consultar si hay una versión nueva (¿sin internet?). "
+            "Lo que tienes sigue funcionando."
+        ) from exc
+    try:
+        return json.loads(body or b"null")
+    except ValueError as exc:
+        raise UpgradeError("GitHub devolvió algo que no sé leer.") from exc
+
+
+def _order(version: str) -> tuple[int, int, int]:
+    """The numbers that order two versions. A dev build («0.2.0.dev1») counts as 0.2.0."""
+    match = _VERSION.search(str(version or ""))
+    if match is None:
+        return (0, 0, 0)
+    return int(match.group(1)), int(match.group(2)), int(match.group(3))
+
+
+def _release(item: Any) -> Release | None:
+    """One release of a GitHub answer, or None when its tag is not a version we can use."""
+    if not isinstance(item, dict) or item.get("draft"):
+        return None
+    tag = str(item.get("tag_name") or "")
+    match = _TAG.match(tag)
+    if match is None:  # a name like «main» or a joke tag: never becomes a reference
+        return None
+    return Release(match.group(1), tag, preliminary=bool(item.get("prerelease") or match.group(2)))
+
+
+def _tag_commit(tag: str, timeout: float) -> tuple[str, bool]:
+    """The commit ``tag`` points at and whether it is one; when it cannot be read, the tag."""
+    if _TAG.match(tag) is None:  # nothing that is not a version of ours reaches a URL
+        return "", False
+    payload = _json(TAG_REF.format(tag=tag), timeout)
+    target = payload.get("object") if isinstance(payload, dict) else None
+    sha = str((target or {}).get("sha") or "")
+    if (target or {}).get("type") == "tag" and _SHA.match(sha):
+        payload = _json(TAG_OBJECT.format(sha=sha), timeout)  # annotated: one hop to the commit
+        target = payload.get("object") if isinstance(payload, dict) else None
+        sha = str((target or {}).get("sha") or "")
+    return (sha, True) if _SHA.match(sha) else (tag, False)
+
+
+def published(timeout: float = TIMEOUT_CHECK) -> Published:
+    """The newest published versions: the stable one, or only a preliminary one, or nothing."""
+    payload = _json(RELEASES, timeout)
+    if payload is None:
+        return Published()
+    if not isinstance(payload, list):
+        raise UpgradeError("GitHub devolvió una lista de versiones que no sé leer.")
+    stable: list[Release] = []
+    preliminary: list[Release] = []
+    for item in payload:
+        found = _release(item)
+        if found is None:
+            continue
+        (preliminary if found.preliminary else stable).append(found)
+    if not stable:
+        # A preliminary is published, but nobody gets it without asking: it is only reported.
+        if preliminary:
+            return Published(None, max(preliminary, key=lambda r: _order(r.version)))
+        return Published()
+    newest = max(stable, key=lambda r: _order(r.version))
+    ref, pinned = _tag_commit(newest.tag, timeout)
+    return Published(replace(newest, ref=ref or newest.tag, pinned=pinned))
+
+
+# --- what to do -----------------------------------------------------------------------------
+
+
+def plan_for(found: Installation, state: Published) -> Plan:
+    """What this copy needs, compared with what is published."""
+    release = state.release
+    if release is not None:
+        mine = _order(found.version)
+        theirs = _order(release.version)
+        if theirs > mine:
+            return Plan("release", release.ref or release.tag, release.version, release.pinned)
+        if theirs == mine:
+            return Plan("none", version=found.version, why="Ya tienes la última versión publicada.")
+        return Plan("none", version=found.version, why="Tu versión va por delante de la publicada.")
+    if state.preliminary is not None:
+        return Plan("preliminary", state.preliminary.tag, state.preliminary.version)
+    return Plan("main", MAIN, found.version)
+
+
+def target(ref: str, extras: tuple[str, ...]) -> str:
+    """The install target: our archive template plus a reference that has been validated."""
+    if _REF.match(ref) is None:
+        raise UpgradeError(f"Referencia no válida: {ref!r}. No he instalado nada.")
+    name = f"campus-usc[{','.join(extras)}]" if extras else "campus-usc"
+    return f"{name} @ {ARCHIVE.format(ref=ref)}"
+
+
+def command(uv: str, ref: str, extras: tuple[str, ...]) -> list[str]:
+    """The argv to run: the same `uv tool install` the installer uses, never a shell string."""
+    return [uv, "tool", "install", "--reinstall", "--quiet", target(ref, extras)]
+
+
+def shown(ref: str, extras: tuple[str, ...]) -> str:
+    """The same, as one line to copy and paste."""
+    return f'uv tool install --reinstall "{target(ref, extras)}"'
+
+
+def rollback(found: Installation, state: Published) -> str | None:
+    """How to go back to what is installed now, when that can be said honestly."""
+    if state.release is None:
+        return None  # from main there is no previous reference to point at
+    tag = f"{'v' if state.release.tag.startswith('v') else ''}{found.version}"
+    if _REF.match(tag) is None:
+        return None
+    return shown(tag, found.extras)
+
+
+# --- answering ------------------------------------------------------------------------------
+
+
+def _short(path: Path | None) -> str:
+    if path is None:
+        return ""
+    try:
+        return "~/" + str(path.relative_to(Path.home()))
+    except ValueError:
+        return str(path)
+
+
+def _available(state: Published) -> str:
+    if state.release is not None:
+        release = state.release
+        where = f"commit {release.ref[:7]}" if release.pinned else "etiqueta"
+        return f"campus {release.version}  ·  {release.tag}  ·  {where}"
+    if state.preliminary is not None:
+        return f"campus {state.preliminary.version}  ·  preliminar"
+    return "todavía no hay versiones publicadas"
+
+
+def _wrap(text: str) -> list[str]:
+    """A paragraph for the person, indented and cut to this terminal."""
+    import textwrap
+
+    from .style import term_width
+
+    return textwrap.wrap(
+        text, max(40, term_width() - 2), initial_indent="  ", subsequent_indent="  "
+    )
+
+
+def _notes(found: Installation) -> list[str]:
+    """Why it will not be updated from here, when that is the case."""
+    if found.kind == "checkout":
+        how = "git pull" if (found.path or Path()).joinpath(".git").exists() else "el instalador"
+        return [
+            *_wrap(
+                "No lo actualizo por mi cuenta: campus se ejecuta desde un checkout de "
+                f"desarrollo ({_short(found.path)}). Ponte al día tú con {how}."
+            ),
+            "",
+        ]
+    if found.kind == "pip":
+        return [
+            *_wrap(
+                "No lo actualizo por mi cuenta: lo instaló pip, no uv tool. Vuelve a lanzar el "
+                "instalador para pasar a una instalación con uv."
+            ),
+            "",
+        ]
+    if not found.uv:
+        return [
+            *_wrap(
+                "No lo actualizo por mi cuenta: no encuentro uv, que es quien instala campus "
+                f"({CONFIG})."
+            ),
+            "",
+        ]
+    return []
+
+
+def _motivo(
+    found: Installation,
+    plan: Plan,
+    problem: str | None,
+    *,
+    check_only: bool,
+    allowed: bool,
+    terminal: bool,
+) -> str | None:
+    """One line saying why it cannot (or will not) be updated now; None when it can."""
+    if problem is not None:
+        return problem
+    if check_only or plan.action == "none":
+        return None
+    if plan.action == "preliminary":
+        return f"Solo hay una versión preliminar (campus {plan.version}): no la instalo sola."
+    if found.kind == "checkout":
+        return "campus se ejecuta desde un checkout de desarrollo: no lo actualizo por mi cuenta."
+    if found.kind == "pip":
+        return "campus está instalado con pip, no con uv tool: no lo actualizo por mi cuenta."
+    if not found.uv:
+        return "No encuentro uv, que es quien instala campus."
+    if not allowed:
+        if terminal:  # `campus upgrade --json` in a terminal: a report, not an install
+            return "Para actualizar hace falta --si: pedir el estado no instala nada."
+        return "No hay terminal para preguntar, así que no he cambiado nada."
+    return None
+
+
+def _payload(
+    found: Installation, plan: Plan, state: Published, motivo: str | None, *, blind: bool
+) -> dict[str, Any]:
+    """The ``--json`` shape: short, and only what cannot be derived.
+
+    ``blind``: the published versions could not be read, so there is nothing to compare and
+    nothing can be called «available» without guessing.
+    """
+    can = found.kind == "uv-tool" and bool(found.uv) and plan.installs and not blind
+    return {
+        "instalado": found.version,
+        "instalacion": found.kind,
+        "publicado": state.release.version if state.release else None,
+        "preliminar": state.preliminary.version if state.preliminary else None,
+        "canal": "versiones" if state.release else "main",
+        "disponible": plan.version if plan.action == "release" else None,
+        "actualizable": can,
+        "al_dia": plan.action == "none",
+        "partes": list(found.extras),
+        "objetivo": target(plan.ref, found.extras) if plan.ref else None,
+        "motivo": motivo,
+        "actualizado": False,
+    }
+
+
+def _rows(found: Installation, plan: Plan, motivo: str | None) -> list[str]:
+    """``--plano``: one tab-separated line per fact, nothing else."""
+    from . import plano
+
+    rows = [
+        plano.row("instalado", found.version, found.kind),
+        plano.row("canal", "versiones" if plan.action != "main" else "main"),
+        plano.row("disponible", plan.version if plan.action == "release" else ""),
+        plano.row("partes", ",".join(found.extras)),
+    ]
+    if plan.ref and plan.installs:
+        rows.append(plano.row("objetivo", target(plan.ref, found.extras)))
+    if motivo:
+        rows.append(plano.note(motivo))
+    return rows
+
+
+def _human(
+    found: Installation,
+    plan: Plan,
+    state: Published,
+    *,
+    asking: bool,
+    done: tuple[str, str | None] | None = None,
+) -> list[str]:
+    from .style import AMBER, GREEN, bold, muted, paint
+    from .ui import navbar
+
+    label = 9
+    lines = [navbar(["Actualizar programa"]), ""]
+
+    def row(name: str, value: str) -> str:
+        return f"  {bold(name.ljust(label))}  {value}"
+
+    detail = f"campus {found.version}  ·  {KINDS.get(found.kind, found.kind)}"
+    lines.append(row("Programa", detail))
+    lines.append(row("Publicada", _available(state)))
+    if plan.action == "main":
+        lines.append(row("Canal", "main (el mismo del que instala el instalador)"))
+    if found.extras:
+        parts = " y ".join(sorted(found.extras))
+        lines.append(row("Partes", parts + muted("  (se conservan)")))
+    lines.append("")
+
+    if found.kind == "uv-tool":
+        lines.extend(
+            [
+                "  Tu sesión, tus datos guardados y tu configuración no dependen del programa:",
+                muted("  se quedan donde están y una reinstalación no los toca."),
+                "",
+            ]
+        )
+
+    lines.extend(_notes(found))
+
+    if done is not None:
+        version, back = done
+        lines.append("  " + paint("✓", GREEN, bold=True) + f" Actualizado a campus {version}.")
+        lines.append(muted("  campus ya es esa versión."))
+        if back:
+            lines.append(muted(f"  Si algo va mal, para volver a {found.version}:"))
+            lines.append(f"  {back}")
+        return lines
+
+    if plan.action == "none":
+        lines.append("  " + paint("✓", GREEN, bold=True) + " " + plan.why)
+        return lines
+
+    if plan.action == "preliminary":
+        lines.append(
+            "  "
+            + paint("!", AMBER, bold=True)
+            + f" La última publicada es preliminar (campus {plan.version})."
+        )
+        lines.append("  No se instala sin pedirlo. A mano, si la quieres:")
+        lines.append(f"  {shown(plan.ref, found.extras)}")
+        return lines
+
+    if asking:
+        what = f"campus {plan.version}" if plan.action == "release" else "lo último de main"
+        lines.append(f"  Se instalará {bold(what)} con las partes que ya tienes.")
+        lines.append(muted("  Tarda unos segundos."))
+        lines.append(muted(f"  Por dentro: {shown(plan.ref, found.extras)}"))
+        lines.append("")
+        return lines
+
+    if found.kind != "uv-tool" or not found.uv:  # _notes already said why
+        return lines
+    lines.append("  Para actualizar, sin preguntas:")
+    lines.append(f"  {bold('campus upgrade --si')}")
+    return lines
+
+
+def _lines_out(lines: list[str]) -> None:
+    from .ui import out
+
+    while lines and not lines[-1].strip():  # no blank line at the end
+        lines = lines[:-1]
+    out(lines)
+
+
+def _warnings(motive: str | None) -> None:
+    if motive:
+        from .views import fail
+
+        fail(motive)
+
+
+def _confirm(question: str, default: bool = True) -> bool:
+    hint = "[S/n]" if default else "[s/N]"
+    try:
+        answer = input(f"  {question} {hint} ").strip().casefold()
+    except EOFError:
+        return False
+    if not answer:
+        return default
+    return answer in {"s", "si", "sí", "y", "yes"}
+
+
+def _detail(answer: subprocess.CompletedProcess[str]) -> str:
+    """The last thing uv said, made safe to print (it is other people's text)."""
+    from .text import scrub
+
+    text = (answer.stderr or "") + "\n" + (answer.stdout or "")
+    lines = [line.strip() for line in scrub(text).splitlines() if line.strip()]
+    return lines[-1][:200] if lines else ""
+
+
+def _failed(answer: subprocess.CompletedProcess[str], back: str | None) -> int:
+    from .views import fail
+
+    message = f"No se pudo actualizar (uv terminó con {answer.returncode})."
+    detail = _detail(answer)
+    if detail:
+        message += f"\n     uv dijo: {detail}"
+    if back:
+        message += f"\n     Si campus no arranca, reinstala lo que tenías: {back}"
+    else:
+        message += "\n     Si campus no arranca, vuelve a lanzar el instalador."
+    return fail(message)
+
+
+# --- the command ----------------------------------------------------------------------------
+
+
+def run(args: Any) -> int:
+    """`campus upgrade`: look, say (and, if asked and possible, install)."""
+    from . import plano
+    from .views import fail
+
+    check_only = bool(getattr(args, "comprobar", False))
+    assume_yes = bool(getattr(args, "si", False))
+    as_json = bool(getattr(args, "json", False))
+    for_agents = as_json or plano.wanted(args)
+    terminal = interactive()
+    # Asking needs a terminal; --si is the answer. Asking for the state (--json, --plano, or a
+    # dry run) never installs on its own.
+    asking = terminal and not (check_only or for_agents or assume_yes)
+    allowed = assume_yes or asking
+
+    found = installation()
+    problem: str | None = None
+    state = Published()
+    try:
+        state = published()
+    except UpgradeError as exc:
+        problem = str(exc)
+    plan = plan_for(found, state)
+    motive = _motivo(
+        found, plan, problem, check_only=check_only, allowed=allowed, terminal=terminal
+    )
+    payload = _payload(found, plan, state, motive, blind=problem is not None)
+
+    def report(code: int) -> int:
+        if as_json:
+            plano.printable(payload, args)
+        elif for_agents:
+            _lines_out([plano.UNTRUSTED, *_rows(found, plan, motive)])
+        else:
+            _lines_out(_human(found, plan, state, asking=False))
+        _warnings(motive)
+        return code
+
+    # Without a network answer there is nothing to compare: what is installed still works, and
+    # deciding «then there is no release» would install from main behind your back.
+    if problem is not None or check_only or plan.action == "none" or motive is not None:
+        return report(1 if motive and plan.action != "none" else 0)
+
+    assert found.uv is not None  # _motivo guarantees it
+    if not for_agents:  # with --json or --plano only the data goes to stdout
+        _lines_out(_human(found, plan, state, asking=True))
+        if asking and not _confirm("¿Actualizo?"):
+            _lines_out(["", "  No he cambiado nada."])
+            return 0
+        _lines_out(["  Instalando… (unos segundos)", ""])
+
+    back = rollback(found, state)
+    try:
+        answer = _run(command(found.uv, plan.ref, found.extras), timeout=TIMEOUT_INSTALL)
+    except UpgradeError as exc:
+        return fail(f"{exc}  No he cambiado nada.")
+    if answer.returncode != 0:
+        return _failed(answer, back)
+
+    if as_json:
+        payload["actualizado"] = True
+        payload["version"] = plan.version
+        plano.printable(payload, args)
+    elif for_agents:
+        _lines_out(
+            [plano.UNTRUSTED, plano.row("actualizado", plan.version), *_rows(found, plan, None)]
+        )
+    else:
+        _lines_out(_human(found, plan, state, asking=False, done=(plan.version, back)))
+    return 0
+
+
+__all__ = [
+    "Installation",
+    "Plan",
+    "Published",
+    "Release",
+    "UpgradeError",
+    "checkout_root",
+    "command",
+    "extras_installed",
+    "installation",
+    "interactive",
+    "plan_for",
+    "published",
+    "rollback",
+    "run",
+    "shown",
+    "target",
+    "tools_dir",
+    "uv_path",
+]

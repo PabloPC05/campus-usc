@@ -32,6 +32,7 @@ campus mensajes           # mensajes privados por persona; «campus escribir 2 "
 campus cuestionarios ia   # sus cuestionarios; «campus cuestionarios ia 1» fechas, intentos y nota
 campus abrir redes        # abre la asignatura en el navegador
 campus salir              # cierra la sesión y borra lo guardado en este ordenador
+campus upgrade            # pone al día el programa (no los datos: eso es campus actualizar)
 campus estado             # si has entrado y de cuándo es lo guardado · campus ayuda: el resto
 ```
 
@@ -131,6 +132,29 @@ programas de Python.
 A mano, sin menú: `uv tool install "campus-usc @ https://github.com/PabloPC05/campus-usc/archive/refs/heads/main.zip"`,
 con `campus-usc[horarios]`, `campus-usc[navegador]` o `campus-usc[horarios,navegador]` para
 añadir partes.
+
+### Poner al día el programa
+
+`campus upgrade` actualiza el **programa**, no los datos del Campus (eso es `campus actualizar`).
+Mira la última versión publicada, te dice qué tienes y qué hay, y solo instala si se lo confirmas.
+
+```sh
+campus upgrade --comprobar   # qué tengo y qué hay; no instala nada
+campus upgrade               # pregunta antes de instalar
+campus upgrade --si          # sin preguntar
+```
+
+Conserva tus partes (`horarios`, `navegador`). Tu sesión, tus datos guardados y tu configuración
+viven fuera del programa, así que no se tocan. Solo actualiza instalaciones hechas con `uv tool`,
+que es como instala el instalador: desde un checkout de desarrollo o con `pip` no hace nada por su
+cuenta y te dice qué escribir. Nunca ejecuta un `curl | sh`: llama a `uv` con argumentos, sin
+shell, y la referencia que instala la construye él mismo desde este repositorio (el commit del
+release cuando se puede resolver, para que no se mueva). Sale con 0 si ya estabas al día o si
+actualizó, y con 1 si no pudo mirar (sin internet) o no pudo instalar.
+
+**Todavía no hay versiones publicadas**, así que hoy `campus upgrade` lo dice tal cual: lo último
+está en `main`, el mismo canal que usa el instalador, y no hay versiones que comparar. Cuando haya
+releases versionadas, instalará la última sin cambiar nada más.
 
 ## Entrar en tu cuenta
 
