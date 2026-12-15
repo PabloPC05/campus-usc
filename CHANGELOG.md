@@ -153,6 +153,24 @@ Primera versión, separada de mcp-usc en su propio repositorio.
   `CAMPUS_SIN_SAFARI=1` lo desactiva. Motor: `safari_cookies` (cliente del exportador) y
   `safari_session`; el bucle que recoge la `MoodleSession` pasa a ser común a todos los logins.
 
+- **`campus cambios`.** Dice qué cambió desde la última vez que miraste, sin preguntar nada
+  nuevo al Campus: lee lo mismo que `entregas`, `notas`, `avisos` y las páginas de tus
+  asignaturas, y lo compara con la instantánea que guardó la vez anterior. La primera
+  ejecución solo establece la línea base (y lo dice): no inventa cambios. Cada elemento se
+  reconoce por su `id` de Moodle, así que un listado que cambia de orden no son cambios; sí lo
+  son las altas, las bajas y las diferencias reales (fecha de entrega, nota, archivos de un
+  tema). Una fuente que falla o contesta una lista a medias no se compara: su silencio nunca
+  se marca como «eliminado». `--desde` elige una instantánea anterior (fecha, `7d`, `12h`,
+  «onte», «mes», «todas»), `--no-guardar` compara sin mover la base y `--olvidar` borra el
+  historial. Es privado (0600) y de una sola cuenta: no se guarda nada hasta que el Campus
+  confirma con qué cuenta estás entrado, y solo se compara lo que se puede atribuir a esa
+  cuenta —lo leído en esa misma ejecución—, porque mientras la caché no vaya por cuenta
+  (trabajo de seguridad de #3) un fichero de ahí puede ser de otra persona: si no se puede
+  demostrar, no compara ni guarda y sale con error. `campus salir`/`campus limpiar` lo borran
+  con el resto de la caché. Se guardan 5 instantáneas con títulos, fechas, notas y un resumen de
+  archivos, nunca cuerpos de mensajes ni comentarios. Sin demonio ni sondeos. `--plano` y
+  `--json` incluidos, como en el resto de pantallas.
+
 - **Un solo repositorio para todo el proyecto, con los nombres ordenados.** El motor (la
   biblioteca que habla con el Campus) deja de llamarse `mcp-usc` y pasa a ser `campus-usc-core`,
   en `core/`. `mcp-usc` queda solo para el servidor MCP, en `mcp/`. El CLI `campus` (raíz) y el

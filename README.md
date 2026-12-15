@@ -16,6 +16,7 @@ campus                    # el Taboleiro: hoy, el calendario, lo pendiente y tus
 campus entrar             # entra en el Campus (la primera vez lo hace solo)
 campus entregas           # tus próximas entregas, numeradas: «campus entregar 3 practica.pdf»
 campus pendientes         # todo lo que vence pronto; «campus pendientes atrasadas» con lo atrasado
+campus cambios            # qué cambió desde la última vez: entregas, notas, avisos, contenidos
 campus calendario         # el mes, con tus entregas marcadas
 campus calendario --ics   # el calendario en un .ics, para tu agenda o tu móvil
 campus cursos             # «Os meus cursos» en tarjetas, con su alias para los demás comandos
@@ -68,8 +69,8 @@ campus entregas --plano
   no es un dato (un «hay 2 más», un aviso) va en una línea que empieza por `# `, y los problemas
   (sesión caducada…) por stderr en una línea. Lo hay en `entregas`, `pendientes`, `inicio`,
   `cursos`, `avisos`, `notificaciones` (y `notificaciones N`), `calendario`, `cuestionarios`
-  (lista y detalle), `notas` (todas y una asignatura) y `expediente`. En el resto de pantallas,
-  `--plano` quita al menos los colores y la barra de arriba.
+  (lista y detalle), `notas` (todas y una asignatura), `expediente` y `cambios`. En el resto de
+  pantallas, `--plano` quita al menos los colores y la barra de arriba.
 - **`--meta`** (o `CAMPUS_JSON_META=1`; `--metadatos` también vale): con `--json`, envuelve la
   respuesta en un contrato igual para *todos* los comandos,
   `{"meta": {…}, "datos": …}`, donde `meta` dice `ok`, `strict`, `generated_at`, `error` (el
@@ -455,14 +456,52 @@ Si la tarea pide el paso final, «Enviar para cualificar», te pregunta si la en
 después normalmente ya no se puede cambiar. Si dices que no, queda como borrador y
 `campus entregar aed 2` te lo vuelve a preguntar. Los agentes, sin terminal, usan `--enviar`.
 
+## Cambios: qué ha cambiado desde la última vez
+
+```sh
+campus cambios                     # qué hay de nuevo desde la última vez que miraste
+campus cambios --desde 7d          # comparando con la instantánea de la última semana
+campus cambios --desde 2026-11-01  # desde esa fecha («onte», «mes», «todas»… también valen)
+campus cambios --no-guardar        # compara sin mover la línea base
+campus cambios --olvidar           # borra el historial guardado en este ordenador
+```
+
+No inventa consultas nuevas —las mismas que `entregas`, `notas`, `avisos` y las páginas de tus
+asignaturas—, pero las pide en el momento (ver el segundo punto) y compara el resultado con la
+instantánea que guardó la última vez. La primera vez
+solo establece la línea base —y lo dice—, sin inventar cambios. Después, cada cosa se reconoce
+por su `id` de Moodle: un listado que cambia de orden no son cambios, y sí lo son un alta, una
+baja y lo que de verdad cambió (la fecha de una entrega, una nota, los archivos de un tema).
+
+- **Una fuente que falla no es una baja.** Si Moodle no contesta, o contesta una lista a medias,
+  esa fuente no se compara y se avisa del error: nunca se marca como eliminado lo que no llegó.
+- **Es de tu cuenta, y solo compara lo que puede demostrarlo.** No se guarda nada hasta que el
+  Campus confirma con qué cuenta estás entrado (una lectura, sin dejar rastro), y el historial
+  queda atado a ella: si la cuenta cambia o la sesión se cierra a mitad, no se compara ni se
+  guarda nada y sale con error. `campus salir` y `campus limpiar` lo borran con el resto de la
+  caché. Se guardan 5 instantáneas con títulos, fechas, notas y un resumen de los ficheros; nunca
+  cuerpos de mensajes, descripciones ni comentarios del profesorado.
+- **Por eso pregunta al Campus en vez de leer lo guardado.** Mientras la caché no esté separada
+  por cuenta (eso llega con el trabajo de seguridad de #3), un fichero de la caché puede ser de
+  quien usara antes este ordenador, así que no prueba de quién son los datos: `campus cambios`
+  solo se fía de lo que acaba de recibir. Cuando la caché vaya por cuenta, podrá leer de disco.
+  `--json` lo dice en `origen` (`fresco` o `cuenta`) y en `sin_atribuir`.
+- **Sin nada en segundo plano.** Compara cuando lo ejecutas, y `--json`/`--plano` salen como en
+  el resto de pantallas (hay un ejemplo de las tres formas en `tests/test_cambios.py`).
+
+Lo que no puede saber: las notas se comparan por el total de cada materia (ítem a ítem abriría
+una página por materia); el Cronograma solo lista lo que aún te pide algo, así que una entrega
+que desaparece no distingue «la enviaste» de «la cerró el profesorado»; y una materia nueva
+empieza su propia línea base, sin altas inventadas.
+
 ## Qué deja huella en el Campus
 
 Mirar casi todo no deja rastro: tareas, cursos, materiales, notificaciones, mensajes y la lista
 de cuestionarios se leen sin que Moodle registre nada. Algunas cosas la USC solo las enseña en su
 página web, y entonces `campus` hace lo mismo que harías tú en el navegador:
 
-- `notas`, `avisos`, `foros` y el detalle de un cuestionario abren su página una vez, y Moodle
-  apunta la visita igual que cuando entras desde la web. No marcan nada como leído.
+- `notas`, `avisos`, `cambios`, `foros` y el detalle de un cuestionario abren su página una vez,
+  y Moodle apunta la visita igual que cuando entras desde la web. No marcan nada como leído.
 - Leer un aviso o un debate (`campus avisos 2`, `campus foros redes 1 4`) lo abre, así que
   Moodle marca sus mensajes como leídos, como en la web.
 - `descargar` abre cada material nuevo, así que queda registrado como visto. Pregunta antes

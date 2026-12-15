@@ -81,6 +81,11 @@ CASES = [
     ["entregar"],
 ]
 
+# Commands whose answer depends on what earlier runs left behind. `cambios` writes a snapshot,
+# so two runs in a row do not see the same state and cannot be compared here; its envelope is
+# checked in `tests/test_cambios.py`, where a first run serves as the baseline.
+STATEFUL = {"cambios"}
+
 
 @pytest.fixture(autouse=True)
 def _offline(monkeypatch):
@@ -138,7 +143,7 @@ def _json_capable_commands() -> set[str]:
 def test_the_table_covers_every_json_command():
     """A new JSON screen has to be registered here, or the contract is not checked for it."""
 
-    covered = {case[0] for case in CASES}
+    covered = {case[0] for case in CASES} | STATEFUL
     assert _json_capable_commands() - covered == set()
 
 
