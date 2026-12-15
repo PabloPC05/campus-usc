@@ -1,0 +1,23 @@
+[package]
+name = "egui-probe"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Sonda mínima de egui/eframe para medir arranque, memoria y tamaño"
+
+# Sonda de evaluación: workspace propio para no reclamar miembros del piloto.
+[workspace]
+
+[dependencies]
+# `glow` en vez de `wgpu`: se mide la variante ligera, que es la candidata.
+eframe = { version = "=0.38.1", default-features = false, features = [
+  "accesskit",
+  "default_fonts",
+  "glow",
+  "wayland",
+  "x11",
+] }
+
+[[bin]]
+name = "egui-probe"
+path = "src/main.rs"

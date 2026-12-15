@@ -8,7 +8,8 @@ Campus **sintético**: sin red, sin credenciales y sin tocar la USC.
 cargo build --release
 ./target/release/campus-mcp-rs          # servidor MCP por stdio
 ./target/release/campus-mcp-rs doctor   # qué transporte, qué reloj, qué herramientas
-cargo test                              # 124 pruebas: paridad, stdio, dominio y correo
+cargo test                              # paridad, stdio, dominio, correo y la ventana sin abrirla
+./target/release/campus-usc-ui --demostracion   # la ventana nativa, con datos inventados
 ```
 
 | Documento | Qué cuenta |
@@ -24,23 +25,27 @@ cargo test                              # 124 pruebas: paridad, stdio, dominio y
 | [`docs/CORREO-MOTOR.md`](docs/CORREO-MOTOR.md) | el motor de correo: contrato portado, adaptadores IMAP/Graph, saneado y lo que está bloqueado |
 | [`docs/CORREO-INTEGRACION.md`](docs/CORREO-INTEGRACION.md) | cómo encaja el correo: el interruptor opt-in, las dos costuras y el delta del workspace |
 | [`docs/CORREO-LICENCIA.md`](docs/CORREO-LICENCIA.md) | qué se reutiliza del motor privado y qué no, verificado con la API |
+| [`docs/UI-NATIVA.md`](docs/UI-NATIVA.md) | la ventana nativa: decisión medida, contrato y límites |
 | [`docs/REFERENCES.md`](docs/REFERENCES.md) | referencias externas, licencias y revisiones fijadas |
 
-## Los seis crates
+## Los nueve crates
 
 ```
-campus-core      dominio puro: texto, fechas, cursos, eventos, notas, saneado
-campus-auth      transporte inyectable, transporte sintético y la capa que sabe cómo se pide
-campus-mail      el motor de correo: contrato portado, adaptadores IMAP/Graph sobre costuras, saneado
-campus-protocol  contrato MCP: esquemas copiados del oráculo y despacho
-campus-ui        modelos de vista (sin toolkit) para la futura ventana
-campus-cli       el binario: adaptador rmcp, órdenes y reloj inyectable
-campus-writes    modelo de confirmación, aprobación humana, idempotencia y el lote 1 de P2; no
-                 está conectado al servidor y solo corre contra el proveedor simulado
+campus-core        dominio puro: texto, fechas, cursos, eventos, notas, saneado
+campus-auth        transporte inyectable, transporte sintético y el transporte HTTP con su política
+campus-mail        el motor de correo: contrato portado, adaptadores IMAP/Graph sobre costuras, saneado
+campus-protocol    contrato MCP: registro de herramientas, esquemas copiados del oráculo y despacho
+campus-ui          modelos de vista (sin toolkit) para la terminal
+campus-ui-state    estados, textos, permisos, aprobación, teclado y contraste (sin toolkit)
+campus-ui-desktop  la ventana nativa (egui/eframe): se abre a demanda y no deja procesos
+campus-cli         el binario MCP: adaptador rmcp, órdenes y reloj inyectable
+campus-writes      modelo de confirmación, aprobación humana, idempotencia y el lote 1 de P2; no
+                   está conectado al servidor y solo corre contra el proveedor simulado
 ```
 
-`#![forbid(unsafe_code)]` en los siete. Diez dependencias directas, todas fijadas, con
-`Cargo.lock` commiteado; `campus-mail` no añade ninguna nueva.
+`#![forbid(unsafe_code)]` en los nueve. Las dependencias directas van fijadas por versión exacta,
+con `Cargo.lock` commiteado, y `cargo tree` no tiene la pila TLS del sistema: el único cliente HTTP
+es `reqwest` con `rustls` y las raíces dentro del binario.
 
 ## El correo, apagado por defecto
 

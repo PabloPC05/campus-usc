@@ -1,0 +1,57 @@
+{
+  "egui": {
+    "arranque_ms": 110,
+    "arranque_pared_s": 0.115,
+    "binario_mb": 7.4,
+    "cierra_al_pedirlo": true,
+    "cierre_s": 0.009,
+    "hijos_despues_de_cerrar": 0,
+    "hijos_en_reposo": 0,
+    "rss_pico_mb": 109.3,
+    "rss_reposo_mb": 109.3
+  },
+  "iced": {
+    "arranque_ms": 199,
+    "arranque_pared_s": 0.206,
+    "binario_mb": 4.9,
+    "cierra_al_pedirlo": true,
+    "cierre_s": 0.002,
+    "hijos_despues_de_cerrar": 0,
+    "hijos_en_reposo": 0,
+    "rss_pico_mb": 98.6,
+    "rss_reposo_mb": 96.7
+  },
+  "producto": {
+    "binario_mb": 5.0,
+    "cierre_s": 0.009,
+    "hijos_despues_de_cerrar": 0,
+    "hijos_en_reposo": 0,
+    "resumen_codigo": 0,
+    "resumen_lineas": 13,
+    "resumen_s": 0.373,
+    "rss_pico_mb": 118.4,
+    "rss_reposo_mb": 118.4
+  },
+  "slint": {
+    "arranque_ms": 50,
+    "arranque_pared_s": 0.056,
+    "binario_mb": 13.5,
+    "cierra_al_pedirlo": true,
+    "cierre_s": 0.005,
+    "hijos_despues_de_cerrar": 0,
+    "hijos_en_reposo": 0,
+    "rss_pico_mb": 96.3,
+    "rss_reposo_mb": 96.3
+  },
+  "tauri": {
+    "arranque_ms": null,
+    "arranque_pared_s": 30.021,
+    "binario_mb": 9.9,
+    "cierra_al_pedirlo": true,
+    "cierre_s": 0.005,
+    "hijos_despues_de_cerrar": 0,
+    "hijos_en_reposo": 0,
+    "rss_pico_mb": 99.7,
+    "rss_reposo_mb": 99.7
+  }
+}
