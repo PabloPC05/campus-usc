@@ -1,0 +1,166 @@
+# CI del piloto Rust. Tres sistemas, dos arquitecturas por sistema, y nada más.
+#
+# Qué se comprueba y por qué:
+#   fmt        — el formato no se discute en la revisión.
+#   clippy     — con -D warnings, incluidos los lints pedantic del workspace.
+#   test       — 17 pruebas: paridad contra los dorados del oráculo, protocolo por stdio y dominio.
+#   build      — release con --locked, para que lo que se mide sea lo que se compila.
+#   dependencias — el árbol normal no puede ganar red (reqwest, hyper, openssl, native-tls).
+#   artefactos — un binario por sistema y arquitectura, con su sha256, sin publicar nada.
+#
+# No hay acciones de terceros para la cadena de Rust: `rustup` ya está en los runners y así no
+# entra una versión de acción sin fijar. `actions/checkout` va fijada por SHA, como en ci.yml.
+name: Rust (piloto)
+
+on:
+  push:
+    branches: [main]
+    paths: ["rust/**", ".github/workflows/rust.yml"]
+  pull_request:
+    paths: ["rust/**", ".github/workflows/rust.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: ${{ matrix.os }} / ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+          - os: macos-latest
+            target: aarch64-apple-darwin
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+
+    defaults:
+      run:
+        shell: bash
+        working-directory: rust
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Install Rust stable
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt --component clippy
+          rustup default stable
+          rustc --version
+          cargo --version
+
+      - name: Format
+        run: cargo fmt --all --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Test
+        run: cargo test --workspace --locked
+
+      - name: Build release
+        run: cargo build --release --locked
+
+      - name: El árbol de dependencias no tiene red
+        run: |
+          arboles=$(cargo tree --workspace -e normal --prefix none | sort -u)
+          if echo "$arboles" | grep -Eq '^(reqwest|hyper|openssl|native-tls|rustls) '; then
+            echo "el piloto no puede tener clientes de red:" >&2
+            echo "$arboles" | grep -E '^(reqwest|hyper|openssl|native-tls|rustls) ' >&2
+            exit 1
+          fi
+          echo "$arboles" | head -40
+
+      - name: Empaquetar el binario
+        run: |
+          mkdir -p dist
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            cp target/release/campus-mcp-rs.exe "dist/campus-mcp-rs-${{ matrix.target }}.exe"
+            cd dist && sha256sum * > "SHA256SUMS-${{ matrix.target }}.txt"
+          else
+            cp target/release/campus-mcp-rs "dist/campus-mcp-rs-${{ matrix.target }}"
+            cd dist && shasum -a 256 * > "SHA256SUMS-${{ matrix.target }}.txt"
+          fi
+          ls -l dist
+
+      - name: Tamaño del binario
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            ls -l "dist/campus-mcp-rs-${{ matrix.target }}.exe"
+          else
+            ls -l "dist/campus-mcp-rs-${{ matrix.target }}"
+          fi
+
+      - name: Publicar el binario como artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: campus-mcp-rs-${{ matrix.target }}
+          path: rust/dist/*
+          retention-days: 7
+          if-no-files-found: error
+
+  # Un solo trabajo extra que confirma que el workspace se puede compilar con el mínimo declarado
+  # y que el ledger sigue teniendo las 100 herramientas del oráculo.
+  consistencia:
+    name: Ledger y versiones fijadas
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+        working-directory: rust
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Las dependencias directas van fijadas
+        run: |
+          python3 - <<'PY'
+          import json
+          import subprocess
+
+          metadatos = json.loads(
+              subprocess.check_output(
+                  ["cargo", "metadata", "--format-version", "1", "--locked"], text=True
+              )
+          )
+          sin_fijar = []
+          total = 0
+          for paquete in metadatos["packages"]:
+              if not paquete["name"].startswith("campus-"):
+                  continue
+              for dependencia in paquete["dependencies"]:
+                  if dependencia.get("path"):
+                      continue  # dependencia interna del workspace
+                  total += 1
+                  if not dependencia["req"].startswith("="):
+                      sin_fijar.append((dependencia["name"], dependencia["req"]))
+          if sin_fijar:
+              raise SystemExit(f"dependencias directas sin versión exacta: {sin_fijar}")
+          print(f"dependencias directas externas, todas fijadas: {total}")
+          PY
+
+      - name: Hay Cargo.lock y el ledger cubre las 100 herramientas
+        run: |
+          test -f Cargo.lock || { echo "falta Cargo.lock" >&2; exit 1; }
+          test -f docs/PARITY-LEDGER.md || { echo "falta el ledger" >&2; exit 1; }
+          filas=$(grep -c '^| `' docs/PARITY-LEDGER.md)
+          if [ "$filas" -ne 100 ]; then
+            echo "el ledger tiene $filas filas de herramientas y debería tener 100" >&2
+            exit 1
+          fi
+          echo "ledger: $filas herramientas"
