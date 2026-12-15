@@ -6,6 +6,25 @@ Primera versión, separada de mcp-usc en su propio repositorio. Las cuatro pieza
 (`campus-usc-core`), el servidor MCP (`mcp-usc`) y el módulo de horarios— comparten esta versión:
 se publican juntas y se piden entre sí con `==0.11.0`.
 
+### Revisión de seguridad del MCP remoto (arnés sintético)
+
+- **Un arnés que ejecuta el servidor real con dos alumnos inventados.** `mcp/tests/seguridad/`
+  monta un proveedor Moodle sintético (REST y `pluginfile.php`, dos cuentas, revocación,
+  registro de peticiones) sobre un `MockTransport` que rechaza cualquier host que no sea el
+  Campus configurado, y llama a las herramientas por JSON-RPC contra `mcp_usc.http_app`, sin
+  reimplementar el motor. 74 pruebas cubren multiusuario, autorización, cachés, inyección de
+  instrucciones en material académico, confirmaciones, revocación, replay, adjuntos, límites y
+  protección de datos.
+- **Modelo de amenazas y criterios de bloqueo escritos.** `docs/SEGURIDAD-MCP-REMOTO.md` fija
+  qué se protege, las fronteras de confianza, 19 amenazas con su control y su prueba, las
+  concesiones aceptadas y doce criterios que bloquean la publicación de un endpoint remoto.
+- **Informe por PR de #13 y #16–#21.** `docs/REVISION-PR-13-16-21.md` recoge gravedad y
+  reproducción: el prototipo remoto publica toda la superficie de lectura con una sesión por
+  cuenta en el servidor (alto, de diseño), ni el endpoint ni el prototipo limitan peticiones
+  sin token (medio), y la web publica una instalación `curl … | sh` desde `main` (medio).
+- **Nada de certificar sin pruebas integradas.** El arnés no sustituye a una revisión externa:
+  no hay Campus real, ni MFA, ni Vercel/Workers en estas pruebas, y el documento lo dice.
+
 ### Corregido tras la auditoría (seguridad, compatibilidad y velocidad)
 
 - **La caché es de una cuenta, no del ordenador.** Cada respuesta se guarda bajo el
