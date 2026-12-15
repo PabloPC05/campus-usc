@@ -29,6 +29,7 @@ Uso:
 
 Variables de entorno:
   CAMPUS_USC_RS_AHORA=<segundos>  congela el reloj (pruebas y arnés de paridad)
+  CAMPUS_USC_RS_CORREO=1          enciende la herramienta de estado del correo
 
 No hace red, no abre ventanas y no lee credenciales: el transporte es sintético y los datos
 salen de fixtures compilados dentro del binario.";
@@ -164,6 +165,9 @@ fn bloques(nombre: &str, valor: &Value) -> Vec<campus_ui::Bloque> {
         "list_pending_work" => campus_ui::pendientes(valor),
         "get_my_grades" => campus_ui::notas(valor),
         "simulate_grade" => campus_ui::simulacion(valor),
+        // La herramienta del correo solo existe con el módulo encendido, pero cuando llega aquí
+        // llega como cualquier otra: el binario no sabe nada del motor, solo pinta sus bloques.
+        "correo_motor_estado" => campus_ui::correo::correo_estado(valor),
         _ => Vec::new(),
     }
 }
