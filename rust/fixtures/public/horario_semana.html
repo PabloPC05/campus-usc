@@ -1,0 +1,87 @@
+<!--
+  Fixture SINTÉTICO: una semana lectiva tal y como la devuelve el AJAX del horario (el
+  fragmento que `extract_timetable_insert` saca de la respuesta y que lee
+  `parse_timetable_html`). Materias, aulas y grupos inventados.
+
+  Trae a propósito:
+    - cuatro días, uno de ellos (`Venres`) sin ninguna sesión: la fila vacía;
+    - un rango de horas partido en tres trozos (`16:00`, `-`, `17:30`), que solo casa
+      cuando el texto se une con espacios;
+    - un grupo con letra y barra (`Grupo /CLE_01`), que se normaliza a `/CLE_01`;
+    - un grupo escrito en minúsculas (`grupo b`), que se normaliza a `/B`;
+    - una celda de especificaciones vacía, que produce una sesión sin grupo ni aula;
+    - un tipo de actividad conocido (`laboratory-group`), uno desconocido (`clinical-group`),
+      uno ausente (`is-group-tutorship` a secas) y dos a la vez (expository + seminar).
+-->
+<div id="course-detail-controller" class="course-detail-controller">
+  <h2 class="at-title">Horario semanal · fixture sintético</h2>
+
+  <article class="calendar-day">
+    <header class="calendar-day-header">
+      <h3 class="at-title">Luns</h3>
+    </header>
+    <ul class="academic-subject-list">
+      <li class="is-group-laboratory laboratory-group">
+        <article class="ml-academic-subject">
+          <h3 class="at-title"><a href="/gl/plan/614/course/1/subject/redes-sinteticas">Redes Sintéticas</a></h3>
+          <ul class="academic-subject-specs-list">
+            <li>09:00 - 10:30</li>
+            <li><span class="spec-group">Grupo A</span><span class="spec-room">Aula 2.4</span></li>
+          </ul>
+        </article>
+      </li>
+      <li class="is-group-clinical clinical-group">
+        <article class="ml-academic-subject">
+          <h3 class="at-title">Prácticas Clínicas</h3>
+          <ul class="academic-subject-specs-list">
+            <li>11:00 - 12:30</li>
+            <li><span class="spec-group">grupo b</span><span class="spec-room">Laboratorio 3</span></li>
+          </ul>
+        </article>
+      </li>
+    </ul>
+  </article>
+
+  <article class="calendar-day">
+    <header class="calendar-day-header">
+      <h3 class="at-title">Martes</h3>
+    </header>
+    <ul class="academic-subject-list">
+      <li class="is-group-tutorship">
+        <article class="ml-academic-subject">
+          <h3 class="at-title"><a href="/gl/plan/614/course/1/subject/estatistica-sintetica">Estatística Sintética</a></h3>
+          <ul class="academic-subject-specs-list">
+            <li><span>16:00</span> <span>-</span> <span>17:30</span></li>
+            <li>Grupo /CLE_01</li>
+            <li> </li>
+          </ul>
+        </article>
+      </li>
+    </ul>
+  </article>
+
+  <article class="calendar-day">
+    <header class="calendar-day-header">
+      <h3 class="at-title">Mércores</h3>
+    </header>
+    <ul class="academic-subject-list">
+      <li class="is-group-expository expository-group seminar-group">
+        <article class="ml-academic-subject">
+          <h3 class="at-title"><a href="/gl/plan/614/course/2/subject/analise-sintetica">Análise Sintética II</a></h3>
+          <ul class="academic-subject-specs-list">
+            <li>Grupo A1</li>
+            <li>10:30 - 12:00</li>
+            <li><span class="spec-room">Aula 0.2</span></li>
+          </ul>
+        </article>
+      </li>
+    </ul>
+  </article>
+
+  <article class="calendar-day">
+    <header class="calendar-day-header">
+      <h3 class="at-title">Venres</h3>
+    </header>
+    <p class="calendar-day-empty">Sen docencia esta xornada.</p>
+  </article>
+</div>

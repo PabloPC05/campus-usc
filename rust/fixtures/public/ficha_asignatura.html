@@ -1,0 +1,47 @@
+<!--
+  Ficha sintética de una asignatura de la USC.
+
+  Escrita a mano para el port de `exam_calendar.parse_subject_sheet_html`: no sale de la web
+  real y no demuestra compatibilidad con usc.gal. Tiene lo que el oráculo mira: un `<h1>`, una
+  etiqueta de curso (`at-tag`), el código en una lista de datos (`dt`/`dd`), la convocatoria en
+  un `<b>` dentro de un párrafo y la tabla de exámenes dentro de la plantilla de Vue de una
+  pestaña, con dos franjas de las que una trae hora de fin.
+-->
+<!doctype html>
+<html lang="gl">
+  <head>
+    <meta charset="utf-8">
+    <title>Álxebra Linear | Universidade de Santiago de Compostela</title>
+  </head>
+  <body>
+    <main class="org-main">
+      <h1 class="at-title">Álxebra   Linear</h1>
+      <div class="at-tags">
+        <span class="at-tag is-primary">2025/2026</span>
+        <span class="at-tag is-secondary">Grao en Matemáticas</span>
+      </div>
+      <dl class="ml-data-list">
+        <dt>Código</dt>
+        <dd>G1012106</dd>
+        <dt>Curso</dt>
+        <dd>1º</dd>
+      </dl>
+      <p><b>Convocatoria:</b><br>Primeiro semestre</p>
+      <usc-tabs-body-item name="tab04">
+        <template v-slot:default>
+          <table class="ml-table is-primary">
+            <caption>Exames</caption>
+            <thead>
+              <tr><th>Data</th><th>Grupo</th><th>Aula</th></tr>
+            </thead>
+            <tbody>
+              <tr><td>15.12.2025 09:30-12:30</td><td>Grupo A</td><td>Aula 2.1</td></tr>
+              <tr><td>15.12.2025 09:30-12:30</td><td>Grupo B</td><td>Aula 2.1</td></tr>
+              <tr><td>13.01.2026 16:00</td><td>Grupo A</td><td>Aula 2.1</td></tr>
+            </tbody>
+          </table>
+        </template>
+      </usc-tabs-body-item>
+    </main>
+  </body>
+</html>
