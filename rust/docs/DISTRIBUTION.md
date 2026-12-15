@@ -340,7 +340,7 @@ Se probó `-C link-arg=-Wl,-no_uuid` para quitarlo: **no sirve**. El binario res
 máquina, mismo directorio de trabajo, misma invocación de `cargo` con los dos `-p`, mismas banderas— y
 no donde no lo es. Cualquier persona que reconstruya en su propio directorio obtendrá el mismo tamaño y
 los mismos contenidos, y un sha256 distinto en macOS; en Linux y Windows el flujo de trabajo lo mide por
-destino y lo dirá con sus números, no con esta suposición.
+destino, y sus números están en «Los seis destinos, medidos en CI».
 
 En **Windows** hay un segundo motivo, y también está medido: sin banderas, dos compilaciones del mismo
 código en el mismo directorio daban binarios distintos, porque el enlazador de MSVC incrusta en el
@@ -358,8 +358,8 @@ no cambia el binario: solo la fecha de los ficheros del archivo.
 
 Medido por la revisión independiente (`rust/validation-audit`) sobre este artefacto de dos componentes,
 en **macOS 26.7.3, arm64**, con `rustc 1.100.1 (20ddd0171 2026-11-25)` y `cargo 1.100.1`, y con las
-banderas del CI. Es lo único medido de esta versión: los otros cinco destinos sólo se miden allí, y
-hasta que corran no hay números suyos que copiar.
+banderas del CI. Es la medida local, en una máquina; los seis destinos se midieron además en la matriz,
+y sus números están en la sección siguiente.
 
 | Componente | Bytes | sha256 | Arquitectura |
 | --- | --- | --- | --- |
@@ -408,6 +408,44 @@ acto.
 La instalación deja `<raíz>/0.1.0/macos-arm64/bin/campus-usc-mcp` y `campus-usc-ui`, y un recibo con
 las dos rutas; una versión vecina `0.0.9`, escrita a mano al lado, sigue intacta; después de
 desinstalar no queda ni un fichero ni una carpeta vacía.
+
+### Los seis destinos, medidos en CI
+
+La matriz de `.github/workflows/rust-dist.yml` corrió entera en el **run 49619755541** del PR #65, sobre
+el commit **`8631437`**: un runner por destino, **los seis en verde** y el trabajo de resumen conjunto
+también. Cada trabajo hizo su cadena completa —compilar los dos binarios, empaquetar, comprobar las sumas
+con la herramienta del sistema, descomprimir con `tar` o `Expand-Archive`, verificar, la ventana sin
+pantalla, instalar y desinstalar con una versión vecina al lado, y recompilar para comparar con el
+manifiesto— y cada uno informó **26 comprobaciones, 0 fallos** y «4 de 100 del inventario del oráculo».
+
+| Destino | `bin/campus-usc-mcp` | `bin/campus-usc-ui` | Archivo |
+| --- | --- | --- | --- |
+| `macos-arm64` | 2.161.280 · `0dbf68fe040b22a3d75af127c88e21380324561c55675642e85ecf0e81d04210` | 4.926.416 · `f699ced224adc57e498c2a0772c1bfcc777bd75bcc55aafeeae0269f834bcb24` | `.tar` `2301edde9ae6992c37a17f5cc038b0fd99496f7b2f472c6abca3d3ce1ad867fd` |
+| `macos-x64` | 2.358.176 · `8e44334c6aa1075b8f438803ddd3c21f3047c5e259a6d519305fcfe4723c7fb0` | 5.841.896 · `ba42a9b75c20eb789e8134d7286ac239322e83ecf98a4ccc8dc7f662346afbc6` | `.tar` `8bfc74cebe8888728c6b954efde5114164b1f8998ffcc5bc82d18e8efa4429f1` |
+| `windows-x64` | 2.218.496 · `ccc18471a3b8c9d3ec2d1a1460036a6809e16f95521ec9a69746d844b183e8ca` | 5.830.656 · `bb33ff137ac1126752b63dd58f9ebabdb1804ae638c55ff83122abf745abef27` | `.zip` `4209f300d48187141f1ece660b860fcdf0a7934ede0a22d1b1a5ea78160fa0d1` |
+| `windows-arm64` | 1.995.776 · `74e73134292dab37a365a23cdc8cf8f9c9ffa320141e32fb1195f521f280613c` | 4.797.952 · `3dbac8420c3ea50fea856a4fa55d2d1f0917c5b92853c15f5ea64fe190b10b46` | `.zip` `bd8b4688e8c703982005b5c6eb9625652f8c1bbd34edf8404f730eaeaeeb69d4` |
+| `linux-x64` | 2.588.624 · `e1590a869344764cb91fbee058df4623fc48724f50ae6aecf4731d268b20d6d8` | 10.144.664 · `dab4fe837e97db64a5e88aaf2f0daca1f1d484849cf7118669a2c611eb765d50` | `.tar` `d45a85e971d54adfb3059ade1197a6c23552e4e05571325ae415ae5a06a93b6b` |
+| `linux-arm64` | 2.300.064 · `b9e56455539f27c639ecc48106184241eeb41d09e3ef50a9448c828711b31aae` | 8.607.144 · `b2d58157b0917773f97006f452456ae3c91045a8c150446b2310c38c51ebbe21` | `.tar` `b3bd1cb3cfe157c0308af763c5268236f8209a047242f0e53028469c137375c5` |
+
+En las columnas de componente, los bytes y el sha256 de cada binario; en la del archivo, el sha256 del
+`.tar` o del `.zip`. Las dos primeras son las que declara `componentes` en el manifiesto de cada destino;
+la del archivo es el `sha256_archivo` del manifiesto de fuera.
+
+Y cuatro cosas que la tabla deja ver, porque son medidas y no adornos:
+
+1. **Los runners ARM64 e Intel existen y arrancan.** `macos-15-intel`, `windows-11-arm` y
+   `ubuntu-24.04-arm` hicieron su trabajo en este run. La advertencia de la cabecera del flujo —«pueden
+   no arrancar»— ya no es una duda: arrancaron los tres.
+2. **El binario que más cambia de tamaño entre sistemas es el de la ventana**: 4,8 MB en `windows-arm64`,
+   4,9 MB en `macos-arm64`, 5,8 MB en `windows-x64`, 5,8 MB en `macos-x64`, 8,6 MB en `linux-arm64` y
+   10,1 MB en `linux-x64`. Es el coste de `glow` y de las bibliotecas de ventana de cada sistema; el MCP
+   se mueve entre 2,0 y 2,6 MB.
+3. **El mismo destino no da el mismo sha256 en dos máquinas.** En `macos-arm64`, el MCP local mide
+   2.161.296 bytes y el de CI 2.161.280: son los 16 bytes del `LC_UUID` que ya están descritos. La
+   ventana cambia de sha con el mismo tamaño, por lo mismo. Las dos tablas no se contradicen: miden
+   compilaciones distintas del mismo código.
+4. **Nada de esto se publicó.** Son artefactos del run, con siete días de vida: ni *release*, ni
+   directorio, ni firma.
 
 ## Higiene del binario: las rutas que se quedan dentro
 
@@ -720,10 +758,11 @@ ejecuta (`--resumen`). El flujo de trabajo no usa credenciales ni secretos.
    se ha tocado la configuración de nadie. Es el único paso que convierte «contrato de stdio y de
    formato» en «compatibilidad con el cliente», y no se puede dar por hecho desde aquí.
 2. **Firma y notarización.** No hay certificado y no se finge: ver «Firma y notarización».
-3. **Los runners ARM64 e Intel** (`macos-15-intel`, `windows-11-arm`, `ubuntu-24.04-arm`) son las
-   etiquetas que ya usa #38. Si no están disponibles para el repositorio, ese trabajo de la matriz no
-   arranca y lo dice con un error de runner; no se finge que el destino existe. Los de ARM64 son los
-   que pueden no arrancar.
+3. **Las etiquetas de los runners ARM64 e Intel** (`macos-15-intel`, `windows-11-arm`,
+   `ubuntu-24.04-arm`) **existen y arrancaron**: hicieron su trabajo en el run 49619755541. Lo que
+   queda abierto no es si arrancan, sino que son etiquetas de GitHub y pueden cambiar: si un día
+   desaparecen, ese trabajo de la matriz no arranca y lo dice con un error de runner; no se finge que el
+   destino existe.
 4. **La glibc de Linux.** El binario enlaza contra la glibc de Ubuntu 24.04; en una distribución más
    antigua puede faltar una versión. No se publica una variante estática.
 5. **musl, si hiciera falta.** Sería otro destino `linux-*-musl`, con su propio runner y su propia fila
