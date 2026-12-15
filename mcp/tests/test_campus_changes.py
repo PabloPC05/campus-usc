@@ -7,6 +7,7 @@ carpeta temporal que prepara ``conftest``, nunca en la caché de quien ejecute l
 from __future__ import annotations
 
 import json
+import os
 import time
 
 import pytest
@@ -210,11 +211,25 @@ def test_the_store_keeps_the_last_five_and_replaces_an_identical_run() -> None:
 
 
 def test_the_file_is_readable_only_by_its_owner() -> None:
+    """0700 la carpeta y 0600 el archivo donde eso significa algo; en Windows, lo comprobable.
+
+    CI lo dijo en windows-latest: ``os.chmod`` allí solo mueve el bit de solo lectura y ``stat``
+    devuelve 0o666, así que exigir 0o600 es exigir una propiedad que la plataforma no tiene (el
+    resto lo decide la ACL de NTFS). En POSIX se exige exacto; en Windows se exige lo que el
+    código sí puede garantizar: que el archivo quede escribible por su dueño —el motor tiene que
+    poder reescribir el historial— y que la carpeta sea la de su espacio de nombres.
+    """
+
     change_history.save("u123", _snapshot(pendientes=_answer([_event(9, "Práctica 4")])))
+    path = change_history.path_for("u123")
+    mode = path.stat().st_mode & 0o777
 
-    mode = change_history.path_for("u123").stat().st_mode & 0o777
-
-    assert mode == 0o600
+    if os.name == "nt":
+        assert mode & 0o200, "un archivo de solo lectura no se podría reescribir"
+        assert path.parent.name == change_history.NAMESPACE
+    else:
+        assert mode == 0o600
+        assert path.parent.stat().st_mode & 0o777 == 0o700
 
 
 def test_garbage_on_disk_is_no_history_instead_of_an_error() -> None:
