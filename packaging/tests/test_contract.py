@@ -148,6 +148,32 @@ def test_linux_is_a_distributed_target_not_an_extra():
     assert {"darwin-arm64", "win32-x64", "linux-x64", "linux-arm64"} <= ids
 
 
+def test_launchers_point_at_the_interpreter_without_doubling_the_folder(tmp_path):
+    """Los lanzadores viven en `server/`, así que la ruta no puede repetir `server/`.
+
+    Con la ruta de la raíz del paquete tal cual, Windows acababa pidiendo
+    `server\\server\\python\\python.exe` y el paquete no arrancaba. Se mira el texto.
+    """
+
+    import payload
+
+    python = t.python_version(t.read_runtime_lock())
+    for name, expected in (
+        ("darwin-arm64", 'exec "$DIR/python/bin/python3.12" "$DIR/entry.py"'),
+        ("win32-x64", '"%DIR%python\\python.exe" "%DIR%entry.py"'),
+    ):
+        server = tmp_path / name
+        server.mkdir()
+        payload.write_launchers(server, t.target(name), python)
+        launcher = (server / ("run.cmd" if name.startswith("win32") else "run.sh")).read_text(
+            encoding="utf-8"
+        )
+        assert expected in launcher, launcher
+        assert "server\\server" not in launcher
+        assert "DIR/server" not in launcher
+        assert "PYTHONHOME" in launcher
+
+
 def test_a_blocked_target_is_not_distributed_and_says_why():
     """Bloquear un destino es una decisión con motivo escrito, no un olvido.
 

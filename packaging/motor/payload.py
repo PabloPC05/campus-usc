@@ -382,7 +382,11 @@ def write_launchers(server: Path, one: t.Target, python: str) -> None:
     sin Claude Desktop no obligue a componer rutas a mano.
     """
 
-    interpreter = one.interpreter(python)
+    # `Target.interpreter` devuelve la ruta relativa a la RAÍZ del paquete
+    # ("server/python/bin/python3.12"). Los lanzadores viven dentro de `server/`, así que hay
+    # que quitar ese primer tramo: si no, Windows acaba pidiendo `server\server\python\...`,
+    # que no existe. Pasó, y por eso hay una prueba que mira el texto generado.
+    inside = one.interpreter(python).split("server/", 1)[1]
     if one.is_windows:
         (server / "run.cmd").write_text(
             "@echo off\r\n"
@@ -392,7 +396,7 @@ def write_launchers(server: Path, one: t.Target, python: str) -> None:
             'set "PYTHONPATH=%DIR%site"\r\n'
             'set "PYTHONNOUSERSITE=1"\r\n'
             'set "PYTHONDONTWRITEBYTECODE=1"\r\n'
-            f'"%DIR%{interpreter.replace("/", chr(92))}" "%DIR%entry.py" %*\r\n',
+            f'"%DIR%{inside.replace("/", chr(92))}" "%DIR%entry.py" %*\r\n',
             encoding="utf-8",
             newline="",
         )
@@ -412,7 +416,7 @@ def write_launchers(server: Path, one: t.Target, python: str) -> None:
             "PYTHONNOUSERSITE=1\n"
             "PYTHONDONTWRITEBYTECODE=1\n"
             "export PYTHONHOME PYTHONPATH PYTHONNOUSERSITE PYTHONDONTWRITEBYTECODE\n"
-            f'exec "$DIR/{interpreter.split("server/", 1)[1]}" "$DIR/entry.py" "$@"\n',
+            f'exec "$DIR/{inside}" "$DIR/entry.py" "$@"\n',
             encoding="utf-8",
             newline="",
         )

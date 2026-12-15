@@ -186,6 +186,11 @@ jobs:
   # 4. Instalación limpia de verdad: se descomprime el artefacto de cada sistema en su runner
   #    nativo y se le habla MCP con un entorno hostil (PYTHONHOME basura). Si el paquete no
   #    fuera autocontenido, no arrancaría.
+  #
+  #    El Python del runner se usa solo para orquestar la prueba; el servidor arranca con el
+  #    intérprete que lleva dentro. Y se arranca por el **lanzador**, que es lo que se entrega:
+  #    en Windows es un .cmd (no se puede ejecutar con `sh`) y el artefacto es un ZIP, no un
+  #    tar.gz; de ahí que este paso no dé por hecho ni el formato ni el shell.
   instalacion-limpia:
     name: Instalación limpia (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
@@ -212,37 +217,80 @@ jobs:
         with:
           name: mcpb-${{ matrix.target }}
           path: artefactos
+      - name: Localizar el Python que orquesta la prueba
+        shell: bash
+        run: |
+          PY="$(command -v python3 || command -v python)"
+          echo "PY=$PY" >> "$GITHUB_ENV"
+          "$PY" --version
       - name: Extraer en una carpeta vacía
         shell: bash
         run: |
           mkdir -p limpio
-          for archive in artefactos/*.tar.gz; do tar -xzf "$archive" -C limpio; done
-          ls -la limpio limpio/server
-      - name: Arrancar con entorno hostil y hablar MCP
+          if ls artefactos/*.zip >/dev/null 2>&1; then
+            # Windows: el artefacto es un ZIP. Se extrae con zipfile para no depender de unzip.
+            echo "extrayendo ZIP"
+            "$PY" - <<'PY'
+          import glob
+          import zipfile
+
+          for archive in sorted(glob.glob("artefactos/*.zip")):
+              print(f"  {archive}")
+              with zipfile.ZipFile(archive) as bundle:
+                  bundle.extractall("limpio")
+          PY
+          else
+            for archive in artefactos/*.tar.gz; do
+              echo "extrayendo $archive"
+              tar -xzf "$archive" -C limpio
+            done
+          fi
+          ls -la limpio
+          ls -la limpio/server
+      - name: Arrancar el lanzador con entorno hostil y hablar MCP
         shell: bash
         timeout-minutes: 5
         run: |
-          set -eu
-          RUNNER="limpio/server/run.sh"
-          [ -f "$RUNNER" ] || RUNNER="limpio/server/run.cmd"
-          echo "lanzador: $RUNNER"
-          {
-            printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"ci","version":"1"}}}'
-            printf '%s\n' '{"jsonrpc":"2.0","method":"notifications/initialized"}'
-            printf '%s\n' '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}'
-          } | env -i PATH="$PATH" HOME="$HOME" PYTHONHOME=/basura PYTHONPATH=/basura sh "$RUNNER" \
-              > respuestas.txt 2> errores.txt || true
-          echo "--- respuestas (primeras 3) ---"; head -3 respuestas.txt || true
-          echo "--- errores (últimas 20) ---"; tail -20 errores.txt || true
-          grep -q '"protocolVersion"' respuestas.txt || { echo "no hubo initialize"; exit 1; }
-          grep -q '"tools"' respuestas.txt || { echo "no hubo tools/list"; exit 1; }
-          # Todo stdout tiene que ser JSON-RPC: una línea suelta rompe el protocolo.
-          python3 - <<'PY'
-          import json
-          lines = [line for line in open("respuestas.txt", encoding="utf-8") if line.strip()]
-          assert lines, "sin salida"
-          for line in lines:
-              message = json.loads(line)
-              assert message.get("jsonrpc") == "2.0", line
-          print(f"stdout limpio: {len(lines)} mensajes JSON-RPC")
+          "$PY" - <<'PY'
+          import pathlib
+          import sys
+
+          sys.path.insert(0, "packaging/motor")
+
+          import protocol
+
+          root = pathlib.Path("limpio").resolve()
+          server = root / "server"
+          if (server / "run.sh").is_file():
+              launcher = server / "run.sh"
+              command, args = "sh", [str(launcher)]
+          elif (server / "run.cmd").is_file():
+              launcher = server / "run.cmd"
+              # Un .cmd no se ejecuta con CreateProcess: hace falta cmd.exe /c.
+              command, args = "cmd", ["/c", str(launcher)]
+          else:
+              raise SystemExit(f"no hay lanzador en {server}: {sorted(p.name for p in server.iterdir())}")
+
+          text = launcher.read_text(encoding="utf-8", errors="replace")
+          assert "PYTHONHOME" in text, f"{launcher.name} no fija PYTHONHOME"
+          print(f"lanzador: {launcher.name} (fija PYTHONHOME)")
+
+          manifest = {"server": {"mcp_config": {"command": command, "args": args, "env": {}}}}
+          probe = protocol.run_probe(
+              root,
+              manifest,
+              timeout=180.0,
+              idle_seconds=2.0,
+              extra_env={"PYTHONHOME": "/basura", "PYTHONPATH": "/basura"},
+          )
+          print(f"protocolo: {probe.protocol_version}")
+          print(f"herramientas: {len(probe.tools)}")
+          print(f"stdout limpio: {probe.clean}")
+          print(f"tiempos: {probe.timings}")
+          if probe.metrics:
+              print(f"proceso: {probe.metrics}")
+          assert probe.clean, f"ruido en stdout: {probe.non_protocol_lines[:3]}"
+          assert len(probe.tools) > 0, "tools/list volvió vacío"
+          assert probe.metrics.get("idle_cpu_seconds") in (0.0, None), "el servidor no está quieto"
+          print("instalación limpia: el paquete arranca solo, con un entorno hostil")
           PY
