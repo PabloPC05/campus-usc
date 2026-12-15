@@ -93,7 +93,7 @@ fn colores(rol: RolBoton, paleta: Paleta) -> (Color32, Color32) {
             a_egui(paleta.color(Rol::Primario)),
             a_egui(paleta.color(Rol::SobrePrimario)),
         ),
-        RolBoton::Secundaria | RolBoton::Rechazar | RolBoton::Tema => (
+        RolBoton::Secundaria | RolBoton::Rechazar | RolBoton::Tema | RolBoton::Navegacion => (
             a_egui(paleta.color(Rol::Superficie)),
             a_egui(paleta.color(Rol::Texto)),
         ),

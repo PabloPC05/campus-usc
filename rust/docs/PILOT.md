@@ -26,7 +26,9 @@ Tampoco hay:
 - red: ni `reqwest`, ni `hyper`, ni cliente HTTP de ninguna clase, ni DNS. El transporte es un
   fixture compilado dentro del binario;
 - escrituras: ni mensajes, ni entregas, ni cuestionarios, ni finalizaciones;
-- interfaz gráfica: hay modelos de vista en `campus-ui` y nada que pinte todavía.
+- interfaz gráfica de cliente: la ventana del piloto (`campus-usc-ui`, en `crates/campus-ui-desktop`)
+  es **acceso y configuración** y nada más, documentada en `docs/UI-NATIVA.md`. No lista cursos, ni
+  notas, ni tareas: nace en modo cerrado y en ese modo no ofrece ni un botón que necesite una sesión.
 
 ## Cómo se arranca
 
@@ -56,6 +58,9 @@ contestara el Campus de mentira sin que nadie lo pida, un cliente no tendría fo
 esos cursos de los suyos, y un «no hay sesión» se convertiría en una respuesta con datos. Las cuatro
 herramientas se siguen anunciando —el oráculo también las anuncia sin sesión— pero ninguna contesta
 nada hasta que hay credencial o hasta que alguien enciende el modo fixtures a propósito.
+
+La ventana (`campus-usc-ui`) usa los mismos dos modos, les añade el de motor externo y también nace
+cerrada: `--demostracion` para las fixtures, `--motor PROGRAMA` para el contrato de #40.
 
 `campus-mcp-rs doctor` dice cuál está puesto, `campus-mcp-rs manifest` lo publica en
 `server.source` (`closed` o `synthetic`), y las instrucciones del servidor cambian con el modo: en
