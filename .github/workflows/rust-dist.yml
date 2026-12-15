@@ -100,25 +100,37 @@ jobs:
           - destino: macos-arm64
             runner: macos-latest
             triple: aarch64-apple-darwin
+            rustflags: ""
           - destino: macos-x64
             runner: macos-15-intel
             triple: x86_64-apple-darwin
+            rustflags: ""
           - destino: windows-x64
             runner: windows-latest
             triple: x86_64-pc-windows-msvc
+            rustflags: -C link-arg=/Brepro
           - destino: windows-arm64
             runner: windows-11-arm
             triple: aarch64-pc-windows-msvc
+            rustflags: -C link-arg=/Brepro
           - destino: linux-x64
             runner: ubuntu-latest
             triple: x86_64-unknown-linux-gnu
+            rustflags: ""
           - destino: linux-arm64
             runner: ubuntu-24.04-arm
             triple: aarch64-unknown-linux-gnu
+            rustflags: ""
 
     defaults:
       run:
         shell: bash
+
+    env:
+      # En Windows, el enlazador de MSVC no es reproducible por defecto: dos enlaces del mismo código
+      # incrustan firmas distintas del PDB. `/Brepro` las hace deterministas. Está medido en
+      # docs/DISTRIBUTION.md: sin esta bandera, recompilar cambiaba el binario.
+      RUSTFLAGS: ${{ matrix.rustflags }}
 
     steps:
       - name: Check out repository
@@ -131,6 +143,7 @@ jobs:
           rustup toolchain install stable --profile minimal
           rustup default stable
           rustc --version
+          echo "RUSTFLAGS=${RUSTFLAGS:-(ninguna)}"
 
       # El destino se comprueba antes de compilar nada: si el runner no es el de su nombre, todo lo
       # que salga de aquí llevaría el nombre de otra arquitectura.
@@ -272,9 +285,10 @@ jobs:
           cargo build --release --locked --manifest-path rust/Cargo.toml
           despues=$(hash_de "$BINARIO")
           declarado=$(jq -r .sha256 rust/target/artefactos/*.json)
-          echo "primera compilación:  $antes"
-          echo "segunda compilación:  $despues"
+          echo "primera compilación:        $antes"
+          echo "segunda compilación:        $despues"
           echo "declarado en el manifiesto: $declarado"
+          echo "banderas de enlace:        ${RUSTFLAGS:-(ninguna)}"
           [ "$antes" = "$despues" ] || { echo "recompilar cambió el binario" >&2; exit 1; }
           [ "$antes" = "$declarado" ] || { echo "el manifiesto no corresponde al binario recompilado" >&2; exit 1; }
 

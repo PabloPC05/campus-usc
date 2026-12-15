@@ -39,7 +39,8 @@ En macOS arm64 (Apple Silicon, `rustc 1.100.1`) con el binario del piloto `0.1.0
 | Cosa | Resultado | Cómo se comprobó |
 | --- | --- | --- |
 | Empaquetado reproducible | **Sí**: dos ejecuciones dan el mismo sha256 del archivo | `empaquetar` dos veces, misma fecha → mismo `.sha256` |
-| Recompilación reproducible | **Sí, en el mismo directorio**: borrar `campus-cli`, recompilar → mismo sha256 | `cargo clean -p campus-cli` y volver a construir |
+| Recompilación reproducible | **Sí, en el mismo directorio**: borrar `campus-cli`, recompilar → mismo sha256. Confirmado en CI en macOS arm64, Linux x64 y Linux ARM64 | `cargo clean -p campus-cli` y volver a construir |
+| Windows | **No sin banderas**: el enlazador de MSVC incrusta firmas del PDB que cambian en cada enlace. CI compila con `-C link-arg=/Brepro` | Dos compilaciones en el runner de Windows, medidas |
 | Extracción con `tar` | **Sí**: `tar -xf` deja el binario con `0755` | `tar -tf`, `tar -xf`, `ls -l` |
 | Extracción con `unzip` | **Sí**: `unzip -t` no encuentra errores y lista los cinco ficheros con su fecha fija | `unzip -t`, `unzip -l` del `.zip` de Windows |
 | sha256 propio frente al del sistema | **Coinciden** | `shasum -a 256 -c` sobre el `.sha256` y sobre `SHA256SUMS` |
@@ -62,6 +63,13 @@ máquina, mismo directorio de trabajo, misma orden— y no donde no lo es. Cualq
 reconstruya en su propio directorio obtendrá el mismo tamaño y los mismos contenidos, y un sha256
 distinto en macOS; en Linux y Windows el flujo de trabajo lo mide por destino y lo dirá con sus
 números, no con esta suposición.
+
+En **Windows** la cosa era peor y también está medida: sin banderas, dos compilaciones del mismo
+código en el mismo directorio daban binarios distintos (`8a2421f6…` y `0250025d…`), porque el
+enlazador de MSVC incrusta en el ejecutable la firma de un PDB que se genera en cada enlace. CI
+compila Windows con `-C link-arg=/Brepro`, que hace determinista esa firma, y el paso «recalcular»
+sigue siendo estricto: es el que dice si basta, en cada ejecución. Quien compile a mano para Windows
+y quiera el mismo sha256 necesita la misma bandera.
 
 Las cabeceras del archivo llevan fecha fija (`--epoch`, por defecto `SOURCE_DATE_EPOCH` o 1980-01-01),
 de modo que el contenido del `.tar`/`.zip` no depende del reloj. Se comprobó que `SOURCE_DATE_EPOCH`
