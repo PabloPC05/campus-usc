@@ -217,8 +217,14 @@ fn la_procedencia_de_las_fixtures_se_puede_comprobar_sin_la_rama() {
     // Windows (`core.autocrlf`) convierte los finales de línea al sacar los ficheros, y entonces el
     // hash de los mismos datos cambiaría según cómo esté configurado el clon. Se prueba con las dos
     // formas para no dejar el caso de Windows sin cubrir en una máquina que no lo es.
-    let con_crlf = copia.replace('\n', "\r\n");
-    for (finales, bytes) in [("LF", copia.as_bytes()), ("CRLF", con_crlf.as_bytes())] {
+    //
+    // Las dos formas se construyen **desde el texto normalizado a LF**. Construir la variante CRLF
+    // con `replace("\n", "\r\n")` sobre el texto tal cual llegó daba `\r\r\n` en un checkout que
+    // ya venía con CRLF, y entonces el digest de esa variante no cuadraba en Windows aunque el
+    // fichero fuera el mismo. El caso se veía solo en la matriz de CI, no en macOS.
+    let a_lf_texto = String::from_utf8(a_lf(copia.as_bytes())).expect("las fixtures son UTF-8");
+    let con_crlf = a_lf_texto.replace('\n', "\r\n");
+    for (finales, bytes) in [("LF", a_lf_texto.as_bytes()), ("CRLF", con_crlf.as_bytes())] {
         assert_eq!(
             campus_mail::huella::sha1_hex(&a_lf(bytes)),
             esperado,

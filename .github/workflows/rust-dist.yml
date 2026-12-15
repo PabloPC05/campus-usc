@@ -176,13 +176,25 @@ jobs:
       - name: Compilar el piloto
         run: cargo build --release --locked --manifest-path rust/Cargo.toml
 
-      - name: El árbol de dependencias del piloto sigue sin red
+      # La misma regla que `rust.yml`, y por el mismo motivo: el producto tiene un cliente HTTP
+      # (`reqwest` con `rustls` y las raíces dentro del binario) y lo que no puede llevar es la pila
+      # TLS del sistema, que ataría el artefacto a lo que tenga instalado cada máquina. Esta
+      # comprobación vivía aquí con la regla vieja —«ningún cliente de red»— y por eso los destinos
+      # de Linux y Windows fallaban cuando el producto ganó el transporte HTTP: la regla se cambió
+      # en un fichero y no en el otro.
+      - name: El árbol de dependencias no lleva la pila TLS del sistema
         run: |
           arboles=$(cd rust && cargo tree --workspace -e normal --prefix none | sort -u)
-          if echo "$arboles" | grep -Eq '^(reqwest|hyper|openssl|native-tls|rustls) '; then
-            echo "el piloto no puede tener clientes de red:" >&2
+          if echo "$arboles" | grep -Eq '^(openssl|openssl-sys|native-tls|hyper-tls|schannel|security-framework) '; then
+            echo "el artefacto no puede depender de la pila TLS del sistema:" >&2
+            echo "$arboles" | grep -E '^(openssl|openssl-sys|native-tls|hyper-tls|schannel|security-framework) ' >&2
             exit 1
           fi
+          for esperada in reqwest rustls webpki-roots; do
+            echo "$arboles" | grep -Eq "^$esperada " \
+              || { echo "falta $esperada en el árbol normal" >&2; exit 1; }
+          done
+          echo "$arboles" | grep -E '^(reqwest|rustls|webpki-roots|hyper) '
 
       - name: Empaquetar
         run: |
