@@ -1,0 +1,94 @@
+name: Plugin ChatGPT Desktop
+
+on:
+  pull_request:
+    paths:
+      - "packaging/chatgpt/**"
+      - "docs/CHATGPT-DESKTOP.md"
+      - ".github/workflows/plugin-chatgpt.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: plugin-chatgpt-${{ github.ref }}
+  cancel-in-progress: true
+
+# Dos sistemas, dos versiones de Python: el paquete se instala en macOS y en Windows, y el
+# runtime es solo biblioteca estándar, así que el intérprete más viejo que se promete (3.11) se
+# prueba de verdad. No hay paso de publicación, ni etiqueta, ni artefacto que se suba.
+jobs:
+  paquete:
+    name: ${{ matrix.os }} / Python ${{ matrix.python-version }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+        python-version: ["3.11", "3.13"]
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Install uv and Python
+        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Which interpreter is being tested
+        run: python -VV
+
+      # 29 comprobaciones: manifiesto portable, entrada stdio con ${PLUGIN_ROOT}, skills con
+      # frontmatter, runtime solo con biblioteca estándar, sin red, sin secretos y sin
+      # dependencias mutables. Sale 1 si algo no cuadra.
+      - name: Validate the package against the documented shape
+        run: python packaging/chatgpt/validar.py
+
+      # El paquete es código del repositorio: se lintea con la misma configuración de `pyproject.toml`
+      # y una versión de ruff fijada, para que el formato no dependa de lo que haya en el runner.
+      - name: Lint and format, pinned ruff
+        run: |
+          uvx --from ruff==0.17.7 ruff check packaging/chatgpt
+          uvx --from ruff==0.17.7 ruff format --check packaging/chatgpt
+
+      # Las 38 pruebas sintéticas: se lanza `runtime/arranque.py` como lo lanzaría la app, con y
+      # sin motor delante (el motor es un paquete de juguete), y se mira el protocolo por stdio.
+      # No hay red, ni cuenta, ni USC.
+      - name: Synthetic stdio tests (no engine)
+        run: python -m unittest discover -s packaging/chatgpt/pruebas -t packaging/chatgpt/pruebas -v
+
+      - name: The ZIP is the same bytes twice
+        run: python packaging/chatgpt/empaquetar.py --verificar --json
+
+      # El build verificable de #34, desde este mismo árbol: el motor de verdad, editable y con
+      # las versiones fijadas de constraints.txt. No se instala nada de una rama ni de un zip.
+      - name: Install the local engine from this checkout
+        run: |
+          uv venv .venv
+          uv pip install -c constraints.txt -e ./core -e ./mcp
+          if [ -f .venv/bin/python ]; then PY="$(pwd)/.venv/bin/python"; else PY="$(pwd)/.venv/Scripts/python"; fi
+          echo "CAMPUS_USC_MOTOR=$PY" >> "$GITHUB_ENV"
+
+      # Las 5 de paridad: 100 herramientas del motor más las 2 propias, initialize contestado por
+      # el motor (no por el paquete) y una herramienta del motor que se resuelve sin red. Aquí un
+      # salto no vale: si el motor no está, la suite se saltaría en silencio y el paso falla.
+      - name: Parity against the real engine (needs the local install above)
+        run: |
+          salida=$(python -m unittest discover -s packaging/chatgpt/pruebas -t packaging/chatgpt/pruebas -v 2>&1) || {
+            echo "$salida"
+            exit 1
+          }
+          echo "$salida" | tail -6
+          if echo "$salida" | grep -q "skipped"; then
+            echo "::error::el motor no estaba disponible y las pruebas de paridad se saltaron"
+            exit 1
+          fi

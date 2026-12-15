@@ -40,6 +40,29 @@ se publican juntas y se piden entre sí con `==0.11.0`.
   `websockets.exceptions` sin importarlo: en websockets 15 cualquier fallo del navegador se
   convertía en `AttributeError` en vez de en su mensaje. Y `CAMPUS_NO_LOGIN=1` ahora también
   impide que `campus entrar` abra nada, no solo el refresco automático de datos.
+
+### Paquete local para ChatGPT Desktop (instalación privada, sin publicar)
+
+- **El paquete vive en `packaging/chatgpt/`**, con manifiesto portable (`plugin.json`, esquema
+  Agent Plugins 1.0.0), entrada MCP `stdio` en `mcp.json` (`python3 ${PLUGIN_ROOT}/runtime/arranque.py`)
+  y una variante `mcp.windows.json` que solo cambia `command` y `args` (`py -3`).
+- **No reimplementa la superficie del servidor.** El runtime es un proxy de stdio, solo con
+  biblioteca estándar: arranca el motor local (`mcp-usc`) que ya está instalado y reenvía sus
+  mensajes; con el motor del árbol, `tools/list` devuelve sus 100 herramientas más dos propias
+  (`campus_plugin_estado`, `campus_plugin_instrucciones`). Sin motor, el paquete sigue cargando y
+  la llamada devuelve un error estructurado con el motivo, no una traza.
+- **Nunca pide credenciales.** Ni contraseña, ni MFA, ni cookies: el acceso es la ventana oficial
+  del proyecto (`campus login`).
+- **Validador y ZIP reproducible.** `validar.py` hace 29 comprobaciones (manifiesto, rutas
+  `${PLUGIN_ROOT}`, frontmatter de skills, runtime sin red ni dependencias de terceros, sin
+  secretos, sin ramas ni zips mutables) y `empaquetar.py --verificar` exige el mismo sha256 en dos
+  builds. 43 pruebas `unittest`: 38 sintéticas con un motor de juguete y 5 de paridad contra el
+  motor real.
+- **Instalación privada, no publicación.** La app no instala carpetas ni ZIP: el camino
+  documentado es el catálogo (repo o personal) y el botón **+**. Publicar un plugin con MCP local
+  exige ser partner aprobado de OpenAI, así que no se ha publicado nada. Los límites y lo no
+  verificado están en `docs/CHATGPT-DESKTOP.md`.
+
 ### Revisión de seguridad del MCP remoto (arnés sintético)
 
 - **Un arnés que ejecuta el servidor real con dos alumnos inventados.** `mcp/tests/seguridad/`
