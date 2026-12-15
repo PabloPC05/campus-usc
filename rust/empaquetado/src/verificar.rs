@@ -1963,10 +1963,12 @@ fn llamar(sesion: &mut Sesion, caso: &Value, limite: Duration) -> Result<String,
                     .ok_or_else(|| format!("el dorado trae un bloque que no es texto: {bloque}"))
             })
             .collect::<Result<_, _>>()?,
-        None => vec![caso["texto"]
-            .as_str()
-            .ok_or_else(|| "el dorado no trae ni «bloques» ni «texto» del caso".to_owned())?
-            .to_owned()],
+        None => vec![
+            caso["texto"]
+                .as_str()
+                .ok_or_else(|| "el dorado no trae ni «bloques» ni «texto» del caso".to_owned())?
+                .to_owned(),
+        ],
     };
     let devueltos: Vec<String> = llamada["result"]["content"]
         .as_array()
