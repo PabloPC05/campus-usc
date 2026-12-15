@@ -31,6 +31,7 @@
 
 pub mod busqueda;
 pub mod calendario;
+pub mod capacidades;
 pub mod contenidos;
 pub mod credencial;
 pub mod ficheros;
