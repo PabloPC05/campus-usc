@@ -21,11 +21,42 @@ def _isolate_caches(tmp_path_factory: pytest.TempPathFactory, monkeypatch) -> No
 
 
 @pytest.fixture(autouse=True)
+def _account(_isolate_caches) -> None:
+    """The tests run as one invented account, like a real run after `campus entrar`.
+
+    Without an account the cache refuses to read or write private data on purpose, so the
+    fixture has to say whose answers these are (the id is invented, never a real one).
+    """
+
+    from campus_usc import store
+
+    store.learn_identity(4242)
+    yield
+
+
+@pytest.fixture(autouse=True)
 def _no_personal_profile(tmp_path_factory: pytest.TempPathFactory, monkeypatch) -> None:
     """Never let a developer's own `mcp-usc setup` profile leak into the tests."""
 
     missing = tmp_path_factory.mktemp("profile") / "perfil.json"
     monkeypatch.setattr(academic_profile, "default_profile_path", lambda: missing)
+
+
+@pytest.fixture(autouse=True)
+def _never_a_real_browser(monkeypatch) -> None:
+    """`campus abrir` (and `entrar pegar`) hand an address to the system browser.
+
+    In a test that is never the real browser: a URL invented in a fixture, opened on
+    cv.usc.es, is a request against the Campus with the person's own session. Tests that
+    need the address set `webbrowser.open` themselves; that patch is applied after this
+    fixture, so it wins.
+    """
+
+    def refused(*args: object, **kwargs: object) -> bool:
+        raise AssertionError("un test no puede abrir el navegador de verdad: simúlalo")
+
+    monkeypatch.setattr("webbrowser.open", refused)
+    monkeypatch.setattr("webbrowser.open_new_tab", refused)
 
 
 @pytest.fixture(autouse=True)

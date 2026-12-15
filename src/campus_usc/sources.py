@@ -8,7 +8,12 @@
 * missing, too old or ``force`` → fetched now, every key concurrently over a single
   Campus session (one login handshake for the whole screen).
 
-Keys are ``name`` or ``name/param`` (``horario/2026-11-16``, ``contenidos/64462``).
+``force`` (``--fresco``) is strict: nothing read from disk is served as an answer, so a
+screen either shows what the Campus said just now or says why it could not ask.
+
+Keys are ``name`` or ``name/param`` (``horario/2026-11-16``, ``contenidos/64462``). Every
+list that Moodle pages is followed until it is exhausted; a list that cannot be finished
+is an error, never a shorter answer pretending to be complete.
 """
 
 from __future__ import annotations
@@ -25,6 +30,18 @@ from typing import Any
 from . import store
 
 MINUTE, HOUR, DAY = 60, 3600, 86400
+
+# Moodle pages every list. Walking a whole course is normal; walking hundreds of pages
+# means the paging is broken, and saying so beats showing half a course as if it were all.
+MAX_PAGES = 100
+CONTENTS_PAGE = 100
+NOTIFICATIONS_PAGE = 30
+MESSAGES_PAGE = 50
+EVENT_LIMIT = 200  # the Cronograma's ceiling (Moodle's own); asking for more is an error
+
+
+class PaginationIncomplete(ValueError):
+    """A list could not be walked to its end; the screen must show this, not a prefix."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -44,6 +61,9 @@ class Result:
     refreshing: bool = False  # a background refresh was started
     error: str | None = None  # why fresh data could not be fetched
     login_needed: bool = False
+    truncated: bool = False  # the list stopped at the source's own ceiling
+    persisted: bool = False  # the answer is (now) on disk, for this account only
+    identity: str | None = None  # why the account could not be told (None: it was)
 
     @property
     def ok(self) -> bool:
@@ -54,7 +74,9 @@ class Result:
 
 
 async def _pendientes(service: Any, _param: str) -> Any:
-    return await service.list_events(days=60, include_overdue=True, course_ids=None, limit=200)
+    return await service.list_events(
+        days=60, include_overdue=True, course_ids=None, limit=EVENT_LIMIT
+    )
 
 
 async def _cursos(service: Any, _param: str) -> Any:
@@ -62,23 +84,26 @@ async def _cursos(service: Any, _param: str) -> Any:
 
 
 async def _contenidos(service: Any, course_id: str) -> Any:
-    """Every activity of the course: Moodle hands them out 100 at a time."""
+    """Every activity of the course, following Moodle's pages to the last one."""
 
     items: list[Any] = []
     offset, page = 0, {}
-    for _ in range(50):  # 5000 activities is more than any course has
-        page = await service.list_course_contents(int(course_id), None, offset, 100)
+    for _ in range(MAX_PAGES):
+        page = await service.list_course_contents(int(course_id), None, offset, CONTENTS_PAGE)
         batch = page.get("items") or []
         items.extend(batch)
         if not page.get("has_more") or not batch:
-            break
+            return {**page, "items": items, "offset": 0, "returned": len(items), "has_more": False}
         offset = int(page.get("next_offset") or offset + len(batch))
-    return {**page, "items": items, "offset": 0, "returned": len(items), "has_more": False}
+    raise PaginationIncomplete(
+        f"Moodle no terminó de listar las actividades del curso tras "
+        f"{MAX_PAGES * CONTENTS_PAGE} elementos: no se muestra una lista incompleta."
+    )
 
 
 async def _notificaciones(service: Any, _param: str) -> Any:
-    result = await service.list_notifications("all", 0, 30)
-    payload = result.get("result") or {}
+    """Every notification, page by page (Moodle hands them out 30 at a time)."""
+
     keep = (
         "id",
         "subject",
@@ -93,12 +118,27 @@ async def _notificaciones(service: Any, _param: str) -> Any:
     from .text import html_to_text
 
     items = []
-    for item in payload.get("notifications") or []:
-        entry = {name: item.get(name) for name in keep}
-        # The whole message, as text, so `campus notificaciones N` reads it offline.
-        entry["text"] = html_to_text(item.get("fullmessagehtml") or item.get("fullmessage"))
-        items.append(entry)
-    return {"unread": payload.get("unreadcount", 0), "items": items}
+    unread = 0
+    offset = 0
+    for _ in range(MAX_PAGES):
+        # "all" and the read/unread filter below: Moodle filters one page at a time, so a
+        # filtered page is shorter than the page asked for and would end the walk early.
+        result = await service.list_notifications("all", offset, NOTIFICATIONS_PAGE)
+        payload = result.get("result") or {}
+        unread = int(payload.get("unreadcount") or unread or 0)
+        batch = [item for item in payload.get("notifications") or [] if isinstance(item, dict)]
+        for item in batch:
+            entry = {name: item.get(name) for name in keep}
+            # The whole message, as text, so `campus notificaciones N` reads it offline.
+            entry["text"] = html_to_text(item.get("fullmessagehtml") or item.get("fullmessage"))
+            items.append(entry)
+        if len(batch) < NOTIFICATIONS_PAGE:
+            return {"unread": unread, "items": items}
+        offset += len(batch)
+    raise PaginationIncomplete(
+        f"Moodle no terminó de listar las notificaciones tras "
+        f"{MAX_PAGES * NOTIFICATIONS_PAGE}: no se muestra una lista incompleta."
+    )
 
 
 async def _perfil(service: Any, _param: str) -> Any:
@@ -136,11 +176,29 @@ async def _debate(service: Any, discussion_id: str) -> Any:
     )
 
 
+async def _message_page(service: Any, direction: str, sent: bool) -> list[dict[str, Any]]:
+    """Every conversation of one direction, page by page."""
+
+    items: list[dict[str, Any]] = []
+    offset = 0
+    for _ in range(MAX_PAGES):
+        page = await service.list_messages(
+            direction, "conversations", "all", offset, MESSAGES_PAGE, True
+        )
+        batch = page.get("items") or []
+        items.extend({**item, "sent": sent} for item in batch)
+        if len(batch) < MESSAGES_PAGE:
+            return items
+        offset += len(batch)
+    raise PaginationIncomplete(
+        f"Moodle no terminó de listar los mensajes ({direction}) tras "
+        f"{MAX_PAGES * MESSAGES_PAGE}: no se muestra una lista incompleta."
+    )
+
+
 async def _mensajes(service: Any, _param: str) -> Any:
-    received = await service.list_messages("received", "conversations", "all", 0, 50, True)
-    sent = await service.list_messages("sent", "conversations", "all", 0, 50, True)
-    items = [{**item, "sent": False} for item in received.get("items") or []]
-    items += [{**item, "sent": True} for item in sent.get("items") or []]
+    items = await _message_page(service, "received", sent=False)
+    items += await _message_page(service, "sent", sent=True)
     people = {int(item["user_id_to" if item["sent"] else "user_id_from"] or 0) for item in items}
     names = await service.message_member_names(sorted(people - {0}))
     return {"items": items, "names": {str(key): value for key, value in names.items()}}
@@ -226,10 +284,10 @@ def load(
         if cached is not None:
             data, age = cached
             if age < spec.ttl:
-                results[key] = Result(key, data, age)
+                results[key] = Result(key, data, age, persisted=True)
                 continue
             if age < spec.max_stale:
-                results[key] = Result(key, data, age)
+                results[key] = Result(key, data, age, persisted=True)
                 to_refresh.append(key)
                 continue
         if defer_slow and spec.slow and not force:
@@ -241,16 +299,50 @@ def load(
         fetched = fetch_now(to_fetch, quiet=quiet)
         for key in to_fetch:
             result = fetched[key]
-            if not result.ok:
+            if not result.ok and not force:
                 # Offline or logged out: old data with a warning beats an empty screen.
+                # `--fresco` is strict, so it never does this: it reports the failure.
                 stale = store.read(key)
                 if stale is not None:
                     result.data, result.age = stale
+                    result.persisted = True
             results[key] = result
     if to_refresh and background and refresh_in_background(to_refresh):
-        for key in to_refresh:
-            results[key].refreshing = True
+        for result in (results[key] for key in to_refresh):
+            result.refreshing = True
+    for result in results.values():
+        _flag_truncation(result)
     return results
+
+
+def _flag_truncation(result: Result) -> None:
+    """Mark a list that stopped at the ceiling of its source, so the screen can say so."""
+
+    if result.key.split("/", 1)[0] == "pendientes" and isinstance(result.data, list):
+        result.truncated = len(result.data) >= EVENT_LIMIT
+
+
+def identity_note(results: dict[str, Result]) -> str | None:
+    """Why nothing was stored this time, when the account could not be told."""
+
+    reason = next((result.identity for result in results.values() if result.identity), None)
+    if reason is None:
+        return None
+    return (
+        "no se pudo saber con qué cuenta has entrado "
+        f"({reason}): se muestra, pero no se guarda nada"
+    )
+
+
+def truncation_note(result: Result) -> str | None:
+    """What to tell the person when a list stopped at its ceiling (never silently)."""
+
+    if not result.truncated:
+        return None
+    return (
+        f"Moodle entrega como mucho {EVENT_LIMIT} tareas a la vez y hay más: "
+        "acota con --dias para verlas todas"
+    )
 
 
 def fetch_now(keys: list[str], *, quiet: bool = False) -> dict[str, Result]:
@@ -283,7 +375,7 @@ def fetch_now(keys: list[str], *, quiet: bool = False) -> dict[str, Result]:
     return results
 
 
-async def _fetch_all(keys: list[str]) -> dict[str, Result]:
+async def _fetch_all(keys: list[str], service: Any = None) -> dict[str, Result]:
     import asyncio
 
     from campus_usc_core.academic_profile import AcademicProfileError
@@ -292,9 +384,11 @@ async def _fetch_all(keys: list[str]) -> dict[str, Result]:
 
     from .text import scrub
 
-    service = UscService()
+    # `service` is injectable so the tests can interleave a logout or an account switch
+    # between the request and the answer, which is exactly the case that must not leak.
+    service = service if service is not None else UscService()
 
-    async def one(key: str) -> Result:
+    async def one(key: str, *, operation: Any, identity: str | None) -> Result:
         name, param = split(key)
         try:
             data = await SOURCES[name].fetch(service, param)
@@ -305,9 +399,11 @@ async def _fetch_all(keys: list[str]) -> dict[str, Result]:
         except Exception as exc:  # noqa: BLE001 - one broken block must not sink the screen
             return Result(key, error=f"{type(exc).__name__}: {exc}")
         data = scrub(data)  # text from the Campus can never drive the terminal
-        with contextlib.suppress(OSError):
-            store.write(key, data)
-        return Result(key, data, 0.0)
+        # Only stored if the account, the credential and the session are still the ones this
+        # fetch started with (see `store.publish`): a logout or a switch in between makes the
+        # answer worthless for the cache, and it is shown without being kept.
+        persisted = store.publish(operation, key, data)
+        return Result(key, data, 0.0, persisted=persisted, identity=identity)
 
     # Warm the session (sesskey, user id) once: it is cached per process, so the
     # concurrent calls below share it instead of each loading the preferences page.
@@ -316,7 +412,26 @@ async def _fetch_all(keys: list[str]) -> dict[str, Result]:
         # Errors here are reported by each fetch below.
         with contextlib.suppress(Exception):
             await warmup()
-    done = await asyncio.gather(*(one(key) for key in keys))
+    # Whose answers these are: learned *before* storing anything. If it cannot be told, the
+    # screen still shows what the Campus said but **nothing is stored** — guessing would put
+    # somebody's grades in the next account's folder. The reason travels with the result so
+    # the footer and the `--json` metadata can say it instead of hiding it.
+    identity_error: str | None = None
+    try:
+        user_id = int(await service.account_identity())
+    except AuthenticationRequired:
+        user_id = 0  # each fetch below reports the login problem
+    except Exception as exc:  # noqa: BLE001 - reported, never swallowed
+        user_id = 0
+        identity_error = f"{type(exc).__name__}: {exc}"
+    if user_id > 0:
+        store.learn_identity(user_id)
+        operation = store.operation()
+    else:
+        operation = None
+        identity_error = identity_error or "el Campus no dijo con qué cuenta se ha entrado"
+    calls = [one(key, operation=operation, identity=identity_error) for key in keys]
+    done = await asyncio.gather(*calls)
     return {result.key: result for result in done}
 
 
@@ -362,6 +477,56 @@ def refresh_main(keys: list[str]) -> int:
         for key in keys:
             store.release_refresh(key)
     return 0
+
+
+# --- metadata (the uniform `meta` of every `--json` answer) --------------------------
+
+
+def metadata(results: dict[str, Result], *, strict: bool = False) -> dict[str, Any]:
+    """How each answer was obtained: age, staleness, errors, and whether it is complete.
+
+    It is the same object for every command, so a program reading ``campus --json``
+    never has to guess: ``meta.ok``, ``meta.strict`` and one entry per source key.
+    """
+
+    sources: dict[str, Any] = {}
+    for key, result in results.items():
+        spec = SOURCES.get(split(key)[0])
+        sources[key] = {
+            "ok": result.ok,
+            "age_seconds": None if result.age is None else round(float(result.age), 1),
+            "stale": bool(spec and result.age is not None and result.age >= spec.ttl),
+            "refreshing": result.refreshing,
+            "truncated": result.truncated,
+            "login_needed": result.login_needed,
+            "persisted": result.persisted,
+            "error": result.error,
+        }
+    identity_error = next((result.identity for result in results.values() if result.identity), None)
+    return {
+        "ok": all(entry["ok"] for entry in sources.values()),
+        "strict": strict,
+        "generated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+        "error": None,  # a command-level failure; per-source ones live in `sources`
+        "identity_error": identity_error,
+        "sources": sources,
+    }
+
+
+def write_metadata(
+    *, ok: bool, strict: bool, extra: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    """The same shape for the commands that answer with the result of a write."""
+
+    return {
+        "ok": ok,
+        "strict": strict,
+        "generated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+        "error": None,
+        "identity_error": None,  # the same keys as `metadata`: one contract, two shapes
+        "sources": {},
+        **(extra or {}),
+    }
 
 
 # --- spinner ----------------------------------------------------------------------

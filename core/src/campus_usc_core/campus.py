@@ -24,10 +24,10 @@ from urllib.parse import parse_qs, unquote, urlencode, urljoin, urlparse, urlunp
 import httpx
 from bs4 import BeautifulSoup, Tag
 
-from . import USER_AGENT
+from . import USER_AGENT, session_state
 from .credentials import CredentialStore
 from .security import html_to_text, validate_usc_url
-from .session_auth import SESSION_CREDENTIAL_NAME
+from .session_auth import SESSION_CREDENTIAL_NAME, start_session
 from .session_forms import FormResponse, FormUpload, MoodleSessionForms
 from .settings import Settings
 
@@ -133,6 +133,18 @@ class CampusGateway(ABC):
     async def verify_status(self) -> dict[str, Any]:
         """Like status(), but always proves the credential against Moodle (no cache)."""
         return await self.status()
+
+    async def account_identity(self) -> int:
+        """Moodle's user id behind the configured credential (0 when it cannot be told).
+
+        Callers use it to keep each account's local data apart; it costs nothing extra
+        because it rides on the identity both transports already cache per process.
+        """
+
+        try:
+            return int((await self.status()).get("user_id") or 0)
+        except (CampusError, TypeError, ValueError):
+            return 0
 
     async def open_activity_file(
         self, course_module_id: int, module_type: str, max_bytes: int
@@ -995,7 +1007,14 @@ class HttpSessionMoodleGateway(CampusGateway):
             },
         )
 
-    def _remember_rotated_cookie(self, response: httpx.Response, previous: str) -> None:
+    def _remember_rotated_cookie(
+        self,
+        response: httpx.Response,
+        previous: str,
+        generation: session_state.Generation | None = None,
+    ) -> None:
+        if generation is not None:
+            self._discard_if_replaced(generation)
         try:
             current = response.cookies.get("MoodleSession")
         except httpx.CookieConflict:
@@ -1006,6 +1025,34 @@ class HttpSessionMoodleGateway(CampusGateway):
             # failure after a Moodle mutation must never surface as a retryable error.
             with suppress(Exception):
                 self.store.set(SESSION_CREDENTIAL_NAME, current)
+
+    def _discard_if_replaced(self, generation: session_state.Generation) -> None:
+        """Throw away an answer whose session is already gone.
+
+        ``campus salir`` (or a login with another account) can land while a request is in
+        flight. The answer then belongs to a session nobody has anymore, so it is neither
+        returned nor allowed to write its rotated cookie back — which would revive
+        locally the session that was just closed.
+        """
+
+        if not session_state.changed_since(generation):
+            return
+        self.invalidate()
+        raise AuthenticationRequired(
+            "La sesión del Campus cambió mientras esta petición estaba en curso: su "
+            "resultado se descartó. Repite la operación con la sesión actual.",
+            code="session_replaced",
+            action="retry_after_relogin",
+        )
+
+    def invalidate(self) -> None:
+        """Forget everything this process knew about the session (logout or account swap)."""
+
+        cookie = self._cookie_value
+        self._cookie_value = None
+        self._context = None
+        if cookie:
+            _SESSION_CONTEXT_CACHE.pop(_identity_cache_key(self.base_url, cookie), None)
 
     @staticmethod
     def _is_auth_failure_response(response: httpx.Response) -> bool:
@@ -1060,13 +1107,14 @@ class HttpSessionMoodleGateway(CampusGateway):
 
     async def _get(self, path: str, query: Mapping[str, Any] | None = None) -> httpx.Response:
         cookie = self._session_cookie()
+        generation = session_state.generation()
         try:
             async with self._client(cookie) as client:
                 response = await client.get(self._url(path, query))
         except httpx.HTTPError:
             raise CampusError("No se pudo conectar por HTTP con el Campus Virtual.") from None
         self._ensure_authenticated_response(response)
-        self._remember_rotated_cookie(response, cookie)
+        self._remember_rotated_cookie(response, cookie, generation)
         return response
 
     def _forget_session_context(self, cookie: str) -> None:
@@ -1143,6 +1191,7 @@ class HttpSessionMoodleGateway(CampusGateway):
     async def _ajax_batch(self, function: str, arguments: Sequence[Mapping[str, Any]]) -> list[Any]:
         context = await self._session_context()
         cookie = self._session_cookie()
+        generation = session_state.generation()
         request_payload = [
             {"index": index, "methodname": function, "args": dict(args)}
             for index, args in enumerate(arguments)
@@ -1164,7 +1213,7 @@ class HttpSessionMoodleGateway(CampusGateway):
                 ) as response,
             ):
                 self._ensure_authenticated_response(response)
-                self._remember_rotated_cookie(response, cookie)
+                self._remember_rotated_cookie(response, cookie, generation)
                 content = await _read_limited_response(response, _MAX_JSON_RESPONSE_BYTES)
                 self._ensure_authenticated_response(response, content)
         except CampusError:
@@ -1195,6 +1244,7 @@ class HttpSessionMoodleGateway(CampusGateway):
     async def _ajax_once(self, function: str, arguments: Mapping[str, Any]) -> Any:
         context = await self._session_context()
         cookie = self._session_cookie()
+        generation = session_state.generation()
         request_payload = [{"index": 0, "methodname": function, "args": dict(arguments)}]
         try:
             async with (
@@ -1213,7 +1263,7 @@ class HttpSessionMoodleGateway(CampusGateway):
                 ) as response,
             ):
                 self._ensure_authenticated_response(response)
-                self._remember_rotated_cookie(response, cookie)
+                self._remember_rotated_cookie(response, cookie, generation)
                 content = await _read_limited_response(response, _MAX_JSON_RESPONSE_BYTES)
                 self._ensure_authenticated_response(response, content)
         except CampusError:
@@ -1254,6 +1304,7 @@ class HttpSessionMoodleGateway(CampusGateway):
                 "view.php puede registrar una vista o cambiar la finalización; usa REST."
             ) from exc
         cookie = self._session_cookie()
+        generation = session_state.generation()
         content: bytes | None = None
         media_type = ""
         final_url = safe_url
@@ -1266,7 +1317,7 @@ class HttpSessionMoodleGateway(CampusGateway):
                     try:
                         if self._is_auth_failure_response(response):
                             self._ensure_authenticated_response(response)
-                        self._remember_rotated_cookie(response, cookie)
+                        self._remember_rotated_cookie(response, cookie, generation)
                         if response.is_redirect:
                             location = response.headers.get("location", "")
                             if not location:
@@ -1326,6 +1377,7 @@ class HttpSessionMoodleGateway(CampusGateway):
                 f"Solo se descargan archivos y carpetas; «{module_type}» no es un archivo."
             )
         cookie = self._session_cookie()
+        generation = session_state.generation()
         try:
             async with self._client(cookie) as client:
                 for _ in range(6):
@@ -1333,7 +1385,7 @@ class HttpSessionMoodleGateway(CampusGateway):
                     try:
                         if self._is_auth_failure_response(response):
                             self._ensure_authenticated_response(response)
-                        self._remember_rotated_cookie(response, cookie)
+                        self._remember_rotated_cookie(response, cookie, generation)
                         if response.is_redirect:
                             location = response.headers.get("location", "")
                             try:
@@ -1424,6 +1476,7 @@ class HttpSessionMoodleGateway(CampusGateway):
     ) -> FormResponse:
         target = self._safe_form_url(url, query)
         cookie = self._session_cookie()
+        generation = session_state.generation()
         request_method = method.upper()
         request_data = data
         request_files = files
@@ -1448,7 +1501,7 @@ class HttpSessionMoodleGateway(CampusGateway):
                     )
                     if self._is_auth_failure_response(response):
                         self._ensure_authenticated_response(response)
-                    self._remember_rotated_cookie(response, cookie)
+                    self._remember_rotated_cookie(response, cookie, generation)
                     if not response.is_redirect:
                         break
                     if is_mutation:
@@ -2359,7 +2412,7 @@ async def interactive_login(settings: Settings, timeout: int = 900) -> dict[str,
         raise TimeoutError(
             "No se completó el acceso al Campus Virtual dentro del tiempo disponible."
         )
-    CredentialStore().set(SESSION_CREDENTIAL_NAME, session_cookie)
+    start_session(session_cookie, credential_store=CredentialStore())
     return {"authenticated": True, "method": "moodle_http_session"}
 
 
@@ -2375,5 +2428,5 @@ async def renew_session_silently(settings: Settings, timeout: int = 45) -> bool:
     )
     if not session_cookie:
         return False
-    CredentialStore().set(SESSION_CREDENTIAL_NAME, session_cookie)
+    start_session(session_cookie, credential_store=CredentialStore())
     return True

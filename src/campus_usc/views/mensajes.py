@@ -11,7 +11,6 @@ Reading marks nothing as read. Sending goes through mcp-usc's preview and one-ti
 from __future__ import annotations
 
 import argparse
-import json
 import sys
 import textwrap
 from datetime import datetime
@@ -20,7 +19,7 @@ from typing import Any
 from .. import sources, store
 from ..style import AMBER, BLUE, GREEN, WHITE, bold, muted, paint, term_width, truncate, width
 from ..ui import block, empty, long_day, navbar, out, parse_moment
-from . import Command, fail, show
+from . import Command, emit_json, fail, show
 from .notificaciones import relative_time
 
 _YES = {"s", "si", "sí", "y", "yes"}
@@ -202,7 +201,7 @@ async def _write(args: argparse.Namespace) -> int:
         return fail(f"No se pudo enviar: {exc}")
     sources.refresh_in_background(["mensajes", f"conversa/{person['user_id']}"])
     if args.json:
-        print(json.dumps(result, ensure_ascii=False, indent=2, default=str))
+        emit_json(args, result, ok=True)
         return 0
     out("  " + paint("✓ Enviada.", GREEN, bold=True) + muted("  campus mensajes para vela"))
     return 0

@@ -159,6 +159,7 @@ async def capture_session(
     """
 
     import websockets
+    from websockets.exceptions import WebSocketException
 
     from .campus import LoginBrowserUnavailable, _cookie_is_authenticated
 
@@ -221,7 +222,7 @@ async def capture_session(
                     return ""
                 await asyncio.sleep(1)
             return ""
-    except (OSError, websockets.exceptions.WebSocketException) as exc:
+    except (OSError, WebSocketException) as exc:
         if process.returncode is not None and not headless:
             raise SystemBrowserError("Cerraste la ventana antes de entrar.") from exc
         raise SystemBrowserError("No se pudo hablar con el navegador.") from exc
