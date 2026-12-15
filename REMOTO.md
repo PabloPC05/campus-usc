@@ -157,7 +157,7 @@ el cuerpo: este documento es el contrato, y cambiarlo sin decirlo rompe a quien 
 
 ## 8. Estado de la consolidación remota (rama `stabilize/remote-unified`)
 
-Lo que hay, comprobado en local con `pytest remote/tests` (**238 pruebas**) y `ruff` limpio:
+Lo que hay, comprobado en local con `pytest remote/tests` (**241 pruebas**) y `ruff` limpio:
 
 | Propiedad | Cómo se sostiene |
 |---|---|
@@ -169,8 +169,8 @@ Lo que hay, comprobado en local con `pytest remote/tests` (**238 pruebas**) y `r
 | Sin TOCTOU | `provider.apply(expected_version=…)` compara e incrementa en la misma transacción |
 | Idempotencia que no miente | La clave cubre payload **y** adjuntos; un rechazo previo al proveedor la deja usable |
 | Atomicidad sólo donde se demuestra | El modo atómico exige que el proveedor declare el almacén por el que muta (`state_store`); si no, se sirve por `unknown` con `do_not_retry`, y forzarlo es un `ValueError` |
-| Fallos con código y sin fuga | Un proveedor que se cae o una auditoría llena responden `writes_not_available`, nunca con el mensaje interno; la fila de auditoría entra en la misma transacción que la escritura |
-| Límites que no se vuelven contra quien aprueba | Bloqueo por intentos acotado a un minuto; topes de auditoría **e** idempotencia por principal; la página de entrada no enumera identidades |
+| Fallos con código y sin fuga | Un proveedor que se cae o una auditoría llena responden `writes_not_available`; lo que escape al despacho responde `internal_error`; nunca viaja el mensaje interno, y la fila de auditoría entra en la misma transacción que la escritura |
+| Límites que no se vuelven contra quien aprueba | **Sin bloqueo de intentos** (medido: los dos intentos de límite negaban la aprobación al dueño 357 de 360 veces), topes de auditoría **e** idempotencia por principal, página de entrada sin directorio |
 | Estado honesto | Una interfaz transaccional con expiración; memoria o SQLite de un nodo; `instancias: 1` |
 
 Lo que **no** está hecho, y no se finge: no hay despliegue, no hay dominio, no hay acceso real

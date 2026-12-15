@@ -22,6 +22,7 @@ from campus_usc_remote.contract import Principal
 from campus_usc_remote.isolation import PrincipalRegistry
 from campus_usc_remote.provider import RESOURCES, SimulatedWrites
 from campus_usc_remote.simulated import SimulatedReadProvider
+from campus_usc_remote.state import StateError
 from campus_usc_remote.tickets import TicketAuthority
 from campus_usc_remote.writes import WriteService, grants_from_config
 
@@ -30,6 +31,7 @@ from .conftest import (
     ISSUER,
     TICKET_SECRET,
     approve,
+    call_tool,
     default_principal_map,
     execute,
     human_login,
@@ -246,4 +248,127 @@ async def test_a_provider_that_writes_elsewhere_is_not_taken_at_its_word(
         row = transaction.get("sim.resources", "course:9101/forum:5001")
         assert row is not None and int(row["version"]) == 3, "aquí no se escribió nada"
         assert transaction.count("writes.approvals") == 1, "el consentimiento no se gastó"
+        assert transaction.count("writes.nonces") == 0
+
+
+class BrokenTrail(AuditTrail):
+    """Fails with a message that must never become model input."""
+
+    def record(self, **fields: Any) -> Any:
+        raise StateError(f"no se pudo leer {INTERNAL} /Users/pablo/credenciales.json")
+
+
+async def test_anything_else_becomes_a_code_and_not_a_stack_trace(
+    writable_config, state, clock
+) -> None:
+    """The boundary that had no catch-all: an escaped exception reached the model verbatim."""
+
+    service = _service(state, clock, audit=BrokenTrail(state, clock=clock))
+    async with _client(writable_config, state, clock, service) as client:
+        token = await write_token(client, ALFA)
+        reply = await call_tool(
+            client,
+            token,
+            "preview_escritura",
+            {"action": "foro.responder", "payload": POST},
+        )
+    assert reply.status_code == 500
+    assert (reply.body or {}).get("code") == "internal_error"
+    assert INTERNAL not in reply.text
+    assert "credenciales" not in reply.text
+
+
+class NoVersion:
+    """A provider result with no version: the check must refuse, not shrug."""
+
+    applied = True
+
+
+class NoVersionProvider(SimulatedWrites):
+    def __init__(self, state, *, clock) -> None:  # noqa: ANN001 - test double
+        super().__init__(state, clock=clock)
+
+    def apply(self, *_: Any, **__: Any) -> Any:
+        return NoVersion()
+
+
+async def test_a_result_without_a_version_is_not_taken_as_a_write(
+    writable_config, state, clock
+) -> None:
+    """A provider that will not say what it wrote gets no credit for writing anything."""
+
+    service = _service(state, clock, provider=NoVersionProvider(state, clock=clock))
+    async with _client(writable_config, state, clock, service) as client:
+        token = await write_token(client, ALFA)
+        body = await _approved(client, token)
+        reply = await execute(
+            client,
+            token,
+            action="foro.responder",
+            payload=POST,
+            confirmation_token=body["confirmation_token"],
+            idempotency_key="clave-sin-version-0001",
+        )
+    assert reply.status_code == 503
+    assert (reply.body or {}).get("code") == "writes_not_available"
+    with state.transaction() as transaction:
+        row = transaction.get("sim.resources", "course:9101/forum:5001")
+        assert row is not None and int(row["version"]) == 3
+
+
+class SameVersionLie(SimulatedWrites):
+    """Writes elsewhere and reports the version we already had: the exact hole that survived."""
+
+    def __init__(self, state, other, *, clock) -> None:  # noqa: ANN001 - test double
+        super().__init__(state, clock=clock)
+        self._other = other
+
+    def apply(
+        self,
+        principal: Principal,
+        *,
+        action_id: str,
+        resource: str,
+        payload: Any,
+        attachments: Sequence[Any],
+        expected_version: int | None,
+    ) -> Any:
+        from campus_usc_remote.provider import ApplyResult
+
+        with self._other.transaction() as transaction:
+            transaction.put(RESOURCES, resource, {"owner": principal.key, "version": 99})
+        # The number we already had, so "the store shows what I say" is true without a write.
+        return ApplyResult(version=expected_version or 3)
+
+
+async def test_a_provider_that_reports_the_version_we_already_had_has_not_written(
+    writable_config, state, clock
+) -> None:
+    """Comparing only "what you say" with "what I see" passes a provider that wrote nowhere.
+
+    The approval was for version 3; after a real write the store must show something later. If it
+    still shows 3, nothing happened here, whatever the provider reports.
+    """
+
+    from campus_usc_remote.state import InMemoryStateStore
+
+    other = InMemoryStateStore(clock=clock)
+    service = _service(state, clock, provider=SameVersionLie(state, other, clock=clock))
+    async with _client(writable_config, state, clock, service) as client:
+        token = await write_token(client, ALFA)
+        body = await _approved(client, token)
+        reply = await execute(
+            client,
+            token,
+            action="foro.responder",
+            payload=POST,
+            confirmation_token=body["confirmation_token"],
+            idempotency_key="clave-misma-version-0001",
+        )
+    assert reply.status_code == 503
+    assert (reply.body or {}).get("code") == "writes_not_available"
+    with state.transaction() as transaction:
+        row = transaction.get("sim.resources", "course:9101/forum:5001")
+        assert row is not None and int(row["version"]) == 3
+        assert transaction.count("writes.approvals") == 1
         assert transaction.count("writes.nonces") == 0

@@ -180,3 +180,24 @@ def test_writes_without_an_authenticated_human_surface_are_refused() -> None:
         .validated()
         .writes_enabled
     )
+
+
+def test_passphrases_need_the_secret_they_are_stored_with() -> None:
+    """Writes off but phrases configured: validation passed and `create_app` raised a ValueError.
+
+    A diagnostic that says "valid" and then fails at construction is worse than a refusal: the
+    operator reads `--check`, believes the deployment, and finds out at start-up.
+    """
+
+    with pytest.raises(ConfigError, match="ticket_secret"):
+        _config(
+            human_passwords={"simulado/prc_alfa": "frase-de-paso-suficientemente-larga"}
+        ).validated()
+    assert (
+        _config(
+            ticket_secret="clave-de-prueba-con-mas-de-treinta-y-dos-caracteres",
+            human_passwords={"simulado/prc_alfa": "frase-de-paso-suficientemente-larga"},
+        )
+        .validated()
+        .human_passwords
+    )

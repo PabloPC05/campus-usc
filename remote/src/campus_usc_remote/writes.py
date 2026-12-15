@@ -369,7 +369,7 @@ class WriteService:
                 attachments=files,
                 expected_version=claims.resource_version,
             )
-            self._verify_mutation(transaction, principal, resource, result)
+            self._verify_mutation(transaction, resource, result, claims.resource_version)
             self.approvals.consume(transaction, claims)
             self.previews.drop(transaction, claims.ticket_id)
             detail = self._detail(principal, action, resource, result, request_id, idempotency_key)
@@ -482,9 +482,9 @@ class WriteService:
     def _verify_mutation(
         self,
         transaction: Transaction,
-        principal: Principal,
         resource: str,
         result: Any,
+        approved_version: int | None,
     ) -> None:
         """Check that the provider mutated **this** store, as it declared it would.
 
@@ -495,11 +495,14 @@ class WriteService:
         """
 
         claimed = getattr(result, "version", None)
-        if claimed is None:
-            return
         row = transaction.get(_resource_bucket(self._provider), resource)
         seen = None if row is None else int(row.get("version", 0))
-        if seen != int(claimed):
+        # Three conditions, and each was a hole on its own: the provider has to report a version,
+        # the store has to show that same version, and it has to be *later* than the one a person
+        # approved. Without the last one, a provider that reports the version the store already
+        # had — because it wrote somewhere else — passes as if it had written here.
+        unchanged = approved_version is None or seen is None or seen <= int(approved_version)
+        if claimed is None or unchanged or seen != int(claimed):
             raise Unavailable(
                 "el proveedor no escribió en el almacén que declaró: "
                 "la escritura no se da por hecha"

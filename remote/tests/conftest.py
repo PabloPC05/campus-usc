@@ -330,6 +330,7 @@ _CODE_STATUS = {
     "resource_conflict": 409,
     "idempotency_key_reused": 409,
     "writes_not_available": 503,
+    "internal_error": 500,
     "real_writes_disabled": 503,
 }
 

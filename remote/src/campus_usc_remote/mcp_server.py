@@ -111,6 +111,11 @@ def build_server(gateway: Gateway, directory: Any) -> Server:
             payload = gateway.call(principal, scopes, name, arguments or {})
         except GatewayError as exc:
             return _refusal(exc)
+        except Exception:
+            # The boundary, and the last place a stack trace could become model input: whatever
+            # escaped carries a path, a row or a host in its message. It becomes a stable code
+            # with our own words, and the details stay in the process.
+            return _refusal(GatewayError("internal_error", "la herramienta no pudo completarse"))
         return CallToolResult(
             content=[TextContent(type="text", text=json.dumps(payload, ensure_ascii=False))],
             structuredContent=payload,

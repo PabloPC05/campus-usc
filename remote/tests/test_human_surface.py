@@ -17,6 +17,8 @@ channel* rather than a second door:
 
 from __future__ import annotations
 
+from contextlib import suppress
+
 import pytest
 
 from campus_usc_remote.human import AuthenticationRefused, HumanSessions
@@ -106,30 +108,43 @@ async def test_a_human_cookie_cannot_call_tools(writes_client) -> None:
     assert "invalid_token" in response.text
 
 
-async def test_repeated_failures_throttle_the_principal(writes_client, state, clock) -> None:
+def test_the_form_never_locks_the_owner_out(state, clock) -> None:
+    """No lockout, by decision.
+
+    Two attempts at a limit were measured and both were a denial of the approval rather than a
+    defence: per principal, five requests every window kept the real student out; shared, a poll
+    every second left the bucket empty and refused the owner 357 times out of 360. So there is
+    none here: a request whose phrase is right is always answered, and the counting stays for the
+    record and for whoever watches the surface.
+    """
+
     sessions = HumanSessions(
         state,
         passwords={subject_of(ALFA): PASSPHRASE},
         pepper=TICKET_SECRET,
         clock=clock,
-        max_failures=3,
-        failure_window=600,
     )
-    for _ in range(3):
-        with pytest.raises(AuthenticationRefused):
+    # A flood of wrong phrases, none of which opens anything.
+    for _ in range(400):
+        with suppress(AuthenticationRefused):
             sessions.authenticate(
                 principal_key=subject_of(ALFA), passphrase="mal", same_origin=True
             )
-    # Even the right phrase is refused now: the throttle is on the principal, not the guess.
-    with pytest.raises(AuthenticationRefused):
-        sessions.authenticate(
+    # Counted, so whoever watches the surface can see the flood.
+    with state.transaction() as transaction:
+        row = transaction.get("human.failures", subject_of(ALFA))
+    assert row is not None and int(row["count"]) >= 400
+
+    # And the right phrase still works, immediately, however long the flood has lasted.
+    successes = 0
+    for _ in range(50):
+        cookie = sessions.authenticate(
             principal_key=subject_of(ALFA), passphrase=PASSPHRASE, same_origin=True
         )
-    clock.advance(601)
-    cookie = sessions.authenticate(
-        principal_key=subject_of(ALFA), passphrase=PASSPHRASE, same_origin=True
-    )
-    assert sessions.resolve(cookie) is not None
+        if sessions.resolve(cookie) is not None:
+            successes += 1
+        sessions.stop(cookie)
+    assert successes == 50, "una frase correcta no puede quedar fuera nunca"
 
 
 async def test_a_cross_site_login_is_refused(writes_client, state) -> None:
@@ -192,51 +207,6 @@ async def test_the_login_page_does_not_list_who_can_approve(writes_client) -> No
     assert "Frase de" not in page.text
 
 
-def test_the_throttle_locks_the_owner_out_for_a_minute_at_most(state, clock) -> None:
-    """The other side of the throttle: it must not hand an attacker a free denial of approvals.
-
-    With a 15-minute lock, five unauthenticated POSTs every window kept the person who can
-    approve from approving. The pause is now bounded: it grows, and stops at a minute.
-    """
-
-    from campus_usc_remote.human import MAX_BACKOFF
-
-    sessions = HumanSessions(
-        state,
-        passwords={subject_of(ALFA): PASSPHRASE},
-        pepper=TICKET_SECRET,
-        clock=clock,
-        max_failures=2,
-        failure_window=600,
-    )
-
-    def wrong() -> None:
-        with pytest.raises(AuthenticationRefused):
-            sessions.authenticate(
-                principal_key=subject_of(ALFA), passphrase="mal", same_origin=True
-            )
-
-    wrong()
-    wrong()
-    with pytest.raises(AuthenticationRefused):
-        sessions.authenticate(
-            principal_key=subject_of(ALFA), passphrase=PASSPHRASE, same_origin=True
-        )
-    # After the first pause, the owner is back: one wait, not a quarter of an hour.
-    clock.advance(2)
-    cookie = sessions.authenticate(
-        principal_key=subject_of(ALFA), passphrase=PASSPHRASE, same_origin=True
-    )
-    assert sessions.resolve(cookie) is not None
-
-    # Keep failing and the pause never grows past the ceiling, whatever the attacker spends.
-    for _ in range(12):
-        wrong()
-        clock.advance(MAX_BACKOFF)
-    clock.advance(MAX_BACKOFF)
-    sessions.authenticate(principal_key=subject_of(ALFA), passphrase=PASSPHRASE, same_origin=True)
-
-
 def test_rotating_the_passphrase_ends_the_sessions_the_old_one_opened(state, clock) -> None:
     """Otherwise "change the phrase" only stops new logins and leaves every cookie approving."""
 
@@ -273,7 +243,6 @@ def test_the_failure_counter_is_bounded(state, clock) -> None:
         passwords={subject_of(ALFA): PASSPHRASE},
         pepper=TICKET_SECRET,
         clock=clock,
-        max_failures=1,
     )
     for index in range(MAX_FAILURE_KEYS + 50):
         with pytest.raises(AuthenticationRefused):
@@ -298,14 +267,12 @@ def test_without_passphrases_there_is_no_human_surface(state, clock) -> None:
         sessions.start(subject_of(ALFA))
 
 
-def test_filling_the_counter_with_invented_names_does_not_switch_the_throttle_off(
-    state, clock
-) -> None:
-    """The bypass the bounded counter introduced, and why the key is not the form's string.
+def test_filling_the_counter_with_invented_names_buys_nothing(state, clock) -> None:
+    """The bypass, and why counting cannot be switched off by naming.
 
-    Failures used to be keyed by whatever name the form sent, and a full bucket made the counter
-    stop counting: 256 invented names bought 200 free attempts on a real principal, with no pause
-    at all. Names that cannot approve now share one bucket, so there is nothing to fill.
+    Failures used to be keyed by whatever the form sent and a full bucket stopped counting: 256
+    invented names bought 200 free attempts on a real principal. Names that cannot approve share
+    one bucket, so the store cannot be filled and no counter is ever missing.
     """
 
     from campus_usc_remote.human import FAILURES, MAX_FAILURE_KEYS
@@ -315,27 +282,18 @@ def test_filling_the_counter_with_invented_names_does_not_switch_the_throttle_of
         passwords={subject_of(ALFA): PASSPHRASE},
         pepper=TICKET_SECRET,
         clock=clock,
-        max_failures=2,
-        failure_window=600,
     )
     for index in range(MAX_FAILURE_KEYS + 50):
-        with pytest.raises(AuthenticationRefused):
+        with suppress(AuthenticationRefused):
             sessions.authenticate(
                 principal_key=f"simulado/inventado-{index}", passphrase="mal", same_origin=True
             )
+        clock.advance(1.0)
     with state.transaction() as transaction:
-        # One configured principal, one shared bucket: the store cannot be filled by naming.
-        assert transaction.count(FAILURES) <= 2
-
-    for _ in range(2):
-        with pytest.raises(AuthenticationRefused):
-            sessions.authenticate(
-                principal_key=subject_of(ALFA), passphrase="mal", same_origin=True
-            )
-    with pytest.raises(AuthenticationRefused):
-        sessions.authenticate(
-            principal_key=subject_of(ALFA), passphrase=PASSPHRASE, same_origin=True
-        )
+        # One bucket for the invented names, one for the rate, and never a row per name.
+        assert transaction.count(FAILURES) <= 3
+    with state.transaction() as transaction:
+        assert transaction.get(FAILURES, "simulado/inventado-0") is None
 
 
 def test_the_state_does_not_hold_anything_that_lets_a_phrase_be_guessed(state, clock) -> None:

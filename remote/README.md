@@ -40,8 +40,10 @@ su interruptor se rechaza en el arranque (ver «Lo que se rechaza»).
    constante, con límite de intentos). El token del conector no la lleva y no sirve aquí: sin la
    frase no hay sesión, y sin sesión no hay aprobación. La página de entrada **no enumera** quién
    puede aprobar (la identidad se escribe), la sesión queda ligada al digest de la frase con la que
-   se abrió —rotarla cierra las sesiones vivas— y el bloqueo por intentos **caduca en un minuto**:
-   crece, pero no deja a la persona que aprueba fuera de juego durante quince.
+   se abrió —rotarla cierra las sesiones vivas— y **no hay bloqueo por intentos**: cualquier límite
+   que se dispare sin autenticar es un botón para negarle la aprobación a la única persona que
+   puede darla. Los intentos fallidos se cuentan, para quien mire la superficie y para el
+   despliegue que ponga el límite por origen en su proxy.
 3. `POST /humano/aprobar` (cookie propia, CSRF) muestra esa vista previa con el **texto completo**
    y su digest; si la persona pulsa aprobar, se escribe una aprobación que repite principal,
    acción, payload, adjuntos, recurso, versión y huella de permisos.
@@ -97,7 +99,7 @@ encontró la revisión independiente y está cerrado con las pruebas de
 ## Pruebas
 
 ```bash
-.venv/bin/python -m pytest remote/tests          # 238 pruebas
+.venv/bin/python -m pytest remote/tests          # 241 pruebas
 .venv/bin/python -m ruff check remote/src remote/tests
 .venv/bin/python -m ruff format --check remote/src remote/tests
 ```
@@ -111,9 +113,9 @@ ASGI en proceso: `initialize`, `tools/list` y `tools/call` de verdad, sin abrir 
 | `test_writes_approval.py` | que el modelo pueda aprobar; aprobación de otro principal, de otro payload, de otros adjuntos, de otro recurso; un solo uso; caducidad; CSRF; texto completo en la página |
 | `test_writes_toctou.py` | escritura ajena entre vista previa y ejecución; dos ejecuciones simultáneas del mismo ticket; liberación del nonce tras conflicto |
 | `test_writes_idempotency.py` | reuso de clave con otros adjuntos u otro payload; clave liberada tras rechazo; espacio de claves por principal |
-| `test_human_surface.py` | frase obligatoria, mismo mensaje para todos los fallos, frase de otro principal, límite de intentos **acotado**, rotación que cierra sesiones, página sin directorio, caducidad, bearer rechazado, cookie sin acceso a `/mcp` |
+| `test_human_surface.py` | frase obligatoria, mismo mensaje para todos los fallos, frase de otro principal, **ningún bloqueo que excluya al dueño**, rotación que cierra sesiones, página sin directorio, caducidad, bearer rechazado, cookie sin acceso a `/mcp` |
 | `test_writes_reconciliation.py` | resultado incierto de un proveedor remoto (`unknown`, no reintento), atomicidad del simulado **y de quién la declara**, topes por principal en auditoría e idempotencia, historia por principal |
-| `test_error_surface.py` | lo que ve el cliente del SDK cuando el proveedor falla o la auditoría está llena: `writes_not_available`, sin mensaje interno y sin escritura a medias |
+| `test_error_surface.py` | lo que ve el cliente del SDK cuando el proveedor falla, miente, no dice qué versión escribió, o la auditoría está llena: `writes_not_available` o `internal_error`, sin mensaje interno y sin escritura a medias |
 | `test_state.py` | commit/rollback, anidamiento, expiración en lectura, barrido, persistencia real de SQLite, `instancias: 1` |
 | `test_no_engine.py` | los cuatro niveles de rechazo del motor y de un host con credenciales |
 | `test_oauth_flow.py`, `test_audience.py`, `test_expiration.py`, `test_revocation.py`, `test_isolation.py`, `test_concurrency.py`, `test_sensitive_logs.py`, `test_config.py`, `test_contract.py` | el contrato OAuth de #24, con el sujeto ahora `proveedor/principal` |

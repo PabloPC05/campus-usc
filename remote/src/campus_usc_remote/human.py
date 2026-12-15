@@ -40,13 +40,16 @@ FAILURES = "human.failures"
 SESSION_COOKIE = "campus_sesion_humana"
 SESSION_TTL = 30 * 60
 MAX_SESSIONS = 200
-MAX_FAILURES = 5
 FAILURE_WINDOW = 15 * 60
-# A lock that outlasts an attacker's effort is a lock on the person who can approve. After
-# ``max_failures`` the surface pauses, and the pause grows but stops at MAX_BACKOFF: the owner
-# waits at most a minute, while guessing has to keep spending requests forever.
-MAX_BACKOFF = 60
-BACKOFF_BASE = 2
+# **No hay límite de intentos en proceso, y es una decisión, no un olvido.** Cualquier límite que
+# se dispare sin autenticar es un botón para negarle la aprobación a la única persona que puede
+# darla: un sondeo cada pocos segundos mantiene la superficie cerrada todo el rato que quiera el
+# atacante. Y un límite compartido tampoco sirve —medido: 357 negativas de 360 al dueño, porque el
+# atacante gasta el turno en cada refresco—. Adivinar la frase se limita donde se puede limitar sin
+# daño: longitud mínima, comparación en tiempo constante y entrega fuera de banda (ver README); un
+# despliegue real pone además el límite por origen en su proxy, que sí distingue a quien pregunta.
+# Kept as the documented threshold for whoever watches the counter; nothing closes on it.
+MAX_FAILURES = 5
 # Failures are keyed by principal, but the form names the principal and nothing is authenticated
 # yet. So a name that is not configured is counted in **one shared bucket**: an attacker cannot
 # create rows without limit, and cannot push a real principal's counter out of the way either —
@@ -97,7 +100,6 @@ class HumanSessions:
         pepper: bytes | str = b"",
         clock: Callable[[], float] = time.time,
         ttl_seconds: int = SESSION_TTL,
-        max_failures: int = MAX_FAILURES,
         failure_window: float = FAILURE_WINDOW,
     ) -> None:
         if ttl_seconds <= 0:
@@ -105,9 +107,7 @@ class HumanSessions:
         self._state = state
         self._clock = clock
         self.ttl_seconds = ttl_seconds
-        self._max_failures = max_failures
         self._failure_window = failure_window
-        self._max_backoff = MAX_BACKOFF
         # Only keyed digests are kept: this object can be repr'd in a traceback without leaking a
         # passphrase, and a copy of the state does not allow guessing one offline.
         self._pepper = pepper.encode("utf-8") if isinstance(pepper, str) else bytes(pepper)
@@ -141,10 +141,12 @@ class HumanSessions:
     ) -> str:
         """Check the passphrase and open the session; return the cookie value.
 
-        Failures are indistinguishable on purpose: an unknown principal, a wrong passphrase and
-        a throttled principal all raise the same error, and the caller renders one message. What
-        this does **not** do is accept a request that did not come from a browser form of this
-        origin — the same check the OAuth consent step makes.
+        Failures are indistinguishable on purpose: an unknown principal and a wrong passphrase
+        raise the same error, and the caller renders one message. There is **no lockout**: a
+        request that is right is always answered, because closing the door on an unauthenticated
+        trigger is a way to deny the approval to the person who can give it. What this does
+        **not** do is accept a request that did not come from a browser form of this origin — the
+        same check the OAuth consent step makes.
         """
 
         if not same_origin:
@@ -153,10 +155,6 @@ class HumanSessions:
             raise AuthenticationRefused("no hay ninguna identidad configurada para aprobar")
         refused = ""
         with self._state.transaction() as transaction:
-            if self._lock_remaining(transaction, principal_key) > 0:
-                # Raising inside the block would roll it back; the failure count has to survive
-                # the failure, or the throttle would never fill.
-                raise AuthenticationRefused("demasiados intentos")
             expected = self._passwords.get(principal_key)
             given = self._credential(passphrase or "")
             # Constant-time even when the principal is unknown: compare against a digest of the
@@ -164,10 +162,12 @@ class HumanSessions:
             reference = expected or self._credential(secrets.token_hex(32))
             matched = secrets.compare_digest(reference, given)
             if expected is None or not matched:
+                # Counted for the record (one bucket per principal that can approve, one shared
+                # for the rest), but a count never closes the door: that was the denial.
                 self._record_failure(transaction, principal_key)
                 refused = "no se pudo acreditar la identidad"
             else:
-                transaction.delete(FAILURES, principal_key)
+                transaction.delete(FAILURES, self._failure_key(principal_key))
         if refused:
             raise AuthenticationRefused(refused)
         return self.start(principal_key)[0]
@@ -259,25 +259,6 @@ class HumanSessions:
         """The counter a name belongs to: its own if it can approve, one shared bucket if not."""
 
         return principal_key if principal_key in self._passwords else OTHERS
-
-    def _lock_remaining(self, transaction: Transaction, principal_key: str) -> float:
-        """Seconds the surface is still paused for this principal. Zero means "try now".
-
-        The pause starts at ``max_failures`` and doubles with every further failure, capped at
-        :data:`MAX_BACKOFF`. A lock tied to a 15-minute window would let anybody deny approvals
-        to the one person who can give them with five requests; a bounded one cannot, and the
-        owner only ever waits a minute.
-        """
-
-        row = transaction.get(FAILURES, self._failure_key(principal_key))
-        if row is None:
-            return 0.0
-        count = int(row.get("count", 0))
-        if count < self._max_failures:
-            return 0.0
-        last = float(row.get("at", 0.0))
-        delay = min(self._max_backoff, BACKOFF_BASE ** (count - self._max_failures + 1))
-        return max(0.0, last + delay - self._clock())
 
     def _record_failure(self, transaction: Transaction, principal_key: str) -> None:
         """Count a failure. **Always**: a counter that can be switched off is not a throttle.
