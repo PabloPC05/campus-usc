@@ -19,9 +19,10 @@ y lo usan el instalador y ``campus upgrade``. Lo que se comprueba y se escribe a
 
 * toda referencia interna es ``nombre[extras]==<versión>``, con la versión de las cuatro;
 * ninguna referencia interna es una URL (rama, commit o ruta);
-* ``instalar.py`` nombra el zip del repositorio **solo** como canal de desarrollo: mientras no
-  haya ninguna release, instalar desde ``main`` es lo honesto y va dicho en voz alta; el camino
-  de una versión publicada no lo usa.
+* los tres ficheros que deciden qué se instala (``instalar.py`` y los dos bootstrap) nombran una
+  rama **solo** en la línea de ``CANAL_DESARROLLO``, y solo cuando el canal de desarrollo se pide
+  con ``--desarrollo``. El camino de una versión publicada no nombra ninguna rama: la plantilla
+  va fijada a la etiqueta y al sha256 del ``instalar.py`` que ejecuta.
 """
 
 from __future__ import annotations
@@ -37,12 +38,16 @@ from ci import distribucion
 # Los tres ficheros que declaran piezas internas.
 SOURCES = ("pyproject.toml", "mcp/pyproject.toml", "modulos/horarios/pyproject.toml")
 INSTALADOR = "instalar.py"
+# Los dos bootstrap leen el instalador; una rama solo puede aparecer ahí como canal de desarrollo.
+BOOTSTRAPS = ("instalar.sh", "instalar.ps1")
+CANALES = (INSTALADOR, *BOOTSTRAPS)
 # La única línea que puede nombrar el zip del repositorio: el canal de desarrollo.
 CANAL = "CANAL_DESARROLLO"
 INTERNAS = distribucion.INTERNAS
 _NOMBRE = re.compile(r"^(?P<nombre>[A-Za-z0-9][A-Za-z0-9._-]*)(?P<extras>\[[^\]]*\])?")
 _URL = re.compile(r"https?://")
 _ZIP = re.compile(r"github\.com/PabloPC05/campus-usc/archive/[^\"'\s]+")
+_RAMA = re.compile(r"refs/heads/[A-Za-z0-9._/-]+")
 
 
 @dataclass(frozen=True, slots=True)
@@ -151,27 +156,33 @@ def check(root: Path, *, tags: Iterable[str] | None = None) -> list[str]:
                 "con la misma versión; fíjala con `python3 ci/fijar_dependencias_internas.py "
                 f"--version {version} --apply`)"
             )
-    problems += _check_instalador(root)
+    problems += _check_canales(root)
     return problems
 
 
-def _check_instalador(root: Path) -> list[str]:
-    """El instalador solo puede nombrar el zip del repositorio como canal de desarrollo."""
+def _check_canales(root: Path) -> list[str]:
+    """El instalador solo puede nombrar una rama en la línea del canal de desarrollo.
 
-    path = root / INSTALADOR
-    try:
-        text = path.read_text(encoding="utf-8")
-    except OSError:
-        return []
+    Vale para el `instalar.py` (el zip de ``main``) y para los dos bootstrap (la rama de la que
+    leen el `instalar.py`). Sin esta comprobación, una rama podría volver a colarse por el único
+    sitio que decide qué se instala, que es justo el que se quería fijar.
+    """
+
     problems = []
-    for number, line in enumerate(text.splitlines(), start=1):
-        if not _ZIP.search(line):
+    for name in CANALES:
+        path = root / name
+        try:
+            text = path.read_text(encoding="utf-8")
+        except OSError:
             continue
-        if not line.lstrip().startswith(CANAL):
-            problems.append(
-                f"{INSTALADOR}:{number}: nombra el zip del repositorio fuera de `{CANAL}`: una "
-                "versión publicada se instala desde sus wheels, no desde una rama"
-            )
+        for number, line in enumerate(text.splitlines(), start=1):
+            if not (_ZIP.search(line) or _RAMA.search(line)):
+                continue
+            if not line.lstrip().lstrip("$").startswith(CANAL):
+                problems.append(
+                    f"{name}:{number}: nombra una rama fuera de `{CANAL}`: una versión publicada "
+                    "se instala desde sus wheels, no desde una rama"
+                )
     return problems
 
 

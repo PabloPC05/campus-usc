@@ -22,8 +22,12 @@ release is the set of files, and this script is the only thing that builds it::
     python3 ci/distribucion.py verificar --dist dist
 
 ``build`` leaves in ``--out``: the four wheels, the four sdists, ``constraints.txt``,
-``artefactos.json`` (the manifest: version, tag, commit, extras, and the sha256 of every file)
-and ``SHA256SUMS``. The manifest carries no timestamps, so two builds of the same commit give
+``artefactos.json`` (the manifest: version, tag, commit, extras, and the sha256 of every file),
+``SHA256SUMS``, the notes — and the installer of that version: ``instalar.py`` with the two
+bootstrap templates (``instalar.sh``, ``instalar.ps1``) pinned to the tag and to the sha256 of
+that ``instalar.py``. The installer verifies the release, so the release has to carry the
+installer it was verified with; otherwise the one piece nobody checks is the one that decides
+what to install. The manifest carries no timestamps, so two builds of the same commit give
 the same manifest and a release can be re-checked years later — which is what makes the rollback
 honest: going back to a version is installing *those* bytes again, not asking the network for
 whatever a moving ref says today.
@@ -48,6 +52,19 @@ MANIFIESTO = "artefactos.json"
 CHECKSUMS = "SHA256SUMS"
 NOTAS = "NOTAS.md"
 CONSTRAINTS = "constraints.txt"
+# El instalador viaja con la versión: el `instalar.py` que comprueba los hashes y las dos
+# plantillas que lo leen, fijadas a la etiqueta y a su sha256 (ver `escribir_bootstrap`).
+INSTALADOR = "instalar.py"
+BOOTSTRAPS = ("instalar.sh", "instalar.ps1")
+# La marca de «sin fijar» y lo que la sustituye. Se cambia una sola vez por fichero: si apareciera
+# dos veces, el fichero no diría una única versión y es mejor parar que publicarlo.
+_MARCAS = (
+    ("VERSION=''", "VERSION='{version}'"),
+    ("INSTALAR_PY_SHA256=''", "INSTALAR_PY_SHA256='{sha256}'"),
+    ("$VERSION = ''", "$VERSION = '{version}'"),
+    ("$INSTALAR_PY_SHA256 = ''", "$INSTALAR_PY_SHA256 = '{sha256}'"),
+)
+
 # A build that is stamped with the same date twice gives the same bytes; without an explicit
 # epoch the release uses the commit's own date (see `--epoch`), never «now».
 EPOCH_POR_DEFECTO = "1700000000"
@@ -290,6 +307,82 @@ def construir(root: Path, out: Path, epoch: str = EPOCH_POR_DEFECTO) -> list[Pat
     return built
 
 
+def escribir_bootstrap(root: Path, out: Path, ref: str) -> list[Path]:
+    """El instalador de esta versión: el `instalar.py` y las dos plantillas, fijadas.
+
+    El `instalar.py` de una release no lo comprueba nadie: es el que comprueba. Por eso viaja con
+    la versión y por eso la plantilla que lo lee viene fijada dos veces, en el mismo fichero que
+    se descarga: de qué etiqueta se lee (una etiqueta no se mueve) y qué sha256 tiene que dar antes
+    de ejecutar una sola línea suya. Sin etiqueta no hay versión a la que fijarse y las plantillas
+    van tal cual: eso es una carpeta de desarrollo, no una release, y `verificar` lo dice.
+    """
+
+    out = out.resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    source = root / INSTALADOR
+    if not source.exists():
+        raise SystemExit(f"falta {INSTALADOR} en {root}: sin él no hay instalador que fijar")
+    installed = out / INSTALADOR
+    installed.write_bytes(source.read_bytes())
+    written = [installed]
+    sha256 = digests(installed)
+
+    if ref and not _TAG.match(ref):
+        raise SystemExit(f"«{ref}» no es una etiqueta de versión (vX.Y.Z): no sé a qué fijarme")
+    version = ref[1:] if ref else ""
+
+    for name in BOOTSTRAPS:
+        template = root / name
+        if not template.exists():
+            raise SystemExit(f"falta {name} en {root}: una release publica su propio instalador")
+        text = template.read_text(encoding="utf-8")
+        for mark, replacement in _MARCAS:
+            times = text.count(mark)
+            if times == 0:
+                continue
+            if times > 1:
+                raise SystemExit(f"{name}: «{mark}» aparece {times} veces; solo puede haber una")
+            text = text.replace(mark, replacement.format(version=version, sha256=sha256))
+        if version and any(mark in text for mark, _ in _MARCAS):
+            raise SystemExit(f"{name}: se quedó sin fijar (¿cambió la marca sin cambiar esto?)")
+        target = out / name
+        target.write_text(text, encoding="utf-8")
+        written.append(target)
+    return written
+
+
+def _check_bootstrap(dist: Path, ref: str) -> list[str]:
+    """Lo que se publica como instalador tiene que estar fijado a la etiqueta de la release."""
+
+    if not _TAG.match(ref):
+        return []
+    version = ref[1:]
+    if not any((dist / name).exists() for name in (INSTALADOR, *BOOTSTRAPS)):
+        return []
+    problems: list[str] = []
+    instalador = dist / INSTALADOR
+    if not instalador.exists():
+        return [f"falta {INSTALADOR} en {dist}: el instalador no va con la versión"]
+    sha256 = digests(instalador)
+    for name in BOOTSTRAPS:
+        path = dist / name
+        if not path.exists():
+            problems.append(f"falta {name} en {dist}: la release no publica su instalador")
+            continue
+        text = path.read_text(encoding="utf-8")
+        if version not in text:
+            problems.append(f"{name}: no nombra la versión {version} de esta release")
+        if sha256 not in text:
+            problems.append(
+                f"{name}: no lleva el sha256 del {INSTALADOR} de esta release "
+                f"({sha256[:16]}): no comprueba lo que ejecuta"
+            )
+        for mark, _ in _MARCAS:
+            if mark in text:
+                problems.append(f"{name}: sigue sin fijar («{mark}»)")
+    return problems
+
+
 def _fichero_de(dist: Path, nombre: str, version: str) -> dict[str, str]:
     """The wheel and the sdist of one package, as they are named in the folder."""
 
@@ -380,8 +473,19 @@ def escribir_notas(manifiesto_: dict, dist: Path) -> Path:
         "",
         "Comprobación de los bytes: `sha256sum -c SHA256SUMS` dentro de la carpeta de descarga.",
         "Para volver a una versión anterior, instala su manifiesto: ver `DISTRIBUCION.md`.",
-        "",
     ]
+    if manifiesto_["ref"]:
+        lines += [
+            "",
+            "Instalar esta versión. El enlace es un asset de esta release y el `instalar.sh` viene",
+            "fijado a la etiqueta y al sha256 de este `instalar.py`: no lee ninguna rama.",
+            "",
+            "    curl -LsSf https://github.com/PabloPC05/campus-usc/releases/download/"
+            f"{manifiesto_['ref']}/instalar.sh | sh",
+            "",
+            "En Windows, el `instalar.ps1` de la misma carpeta, con el mismo nombre.",
+        ]
+    lines += [""]
     path = dist / NOTAS
     path.write_text("\n".join(lines), encoding="utf-8")
     return path
@@ -412,10 +516,13 @@ def verificar(dist: Path) -> list[str]:
             f"{MANIFIESTO}: esquema {manifiesto_.get('esquema')!r}, se esperaba {ESQUEMA}"
         )
 
+    # `NOTAS.md` se publica y va en `SHA256SUMS`, pero no es un fichero que se instale: como el
+    # manifiesto y su lista de hashes, no forma parte de `ficheros`. Sin excluirlo aquí, una
+    # release con notas no podía verificarse a sí misma (ni `--dist` sobre una descargada).
     present = {
         path.name: digests(path)
         for path in sorted(dist.iterdir())
-        if path.is_file() and path.name not in (MANIFIESTO, CHECKSUMS)
+        if path.is_file() and path.name not in (MANIFIESTO, CHECKSUMS, NOTAS)
     }
     for name, expected in sorted(declared.items()):
         if not isinstance(expected, str) or not _SHA256.match(expected):
@@ -444,8 +551,11 @@ def verificar(dist: Path) -> list[str]:
         problems.append(f"{CHECKSUMS}: falta el propio {MANIFIESTO}")
     elif sums[MANIFIESTO] != digests(manifiesto_path):
         problems.append(f"{CHECKSUMS}: el sha256 de {MANIFIESTO} no es el de este fichero")
-    for name in sorted(set(sums) - set(declared) - {MANIFIESTO}):
+    for name in sorted(set(sums) - set(declared) - {MANIFIESTO, NOTAS}):
         problems.append(f"{CHECKSUMS}: {name} no está en el manifiesto")
+    if (dist / NOTAS).exists() and NOTAS not in sums:
+        problems.append(f"{CHECKSUMS}: falta {NOTAS}")
+    problems += _check_bootstrap(dist, str(manifiesto_.get("ref") or ""))
     return problems
 
 
@@ -463,6 +573,9 @@ def _build(root: Path, args: argparse.Namespace) -> int:
             print(f"  MAL  {problem}", file=sys.stderr)
         return 1
     construir(root, out, epoch)
+    # El instalador va con la versión y fijado a ella: primero los ficheros, luego el manifiesto
+    # que los describe (así los tres entran en `ficheros` sin una lista aparte que se olvide).
+    escribir_bootstrap(root, out, ref=args.ref or "")
     manifiesto_ = manifiesto(root, out, ref=args.ref or "", commit=args.commit or "")
     escribir_manifiesto(manifiesto_, out)
     escribir_notas(manifiesto_, out)
@@ -491,6 +604,10 @@ def _version(root: Path, args: argparse.Namespace) -> int:
             print(f"  MAL  {problem}", file=sys.stderr)
         return 1
     version = version_unica(root)
+    if args.quiet:
+        # Sólo el número: lo que necesita un flujo para nombrar la etiqueta sin interpretar prosa.
+        print(version)
+        return 0
     print(
         f"  Bien: las cuatro piezas son {version}"
         + (f" y la etiqueta es {args.ref}." if args.ref else ".")
@@ -524,6 +641,9 @@ def main(argv: list[str] | None = None) -> int:
     version.add_argument("--ref", default=None, help="La etiqueta que se va a publicar (v0.11.0)")
     version.add_argument("--commit", default=None, help="El commit comprobado (40 hex)")
     version.add_argument("--tags", default=None, help="Etiquetas existentes (coma), para pruebas")
+    version.add_argument(
+        "--quiet", action="store_true", help="Sólo la versión, sin explicación (para un flujo)"
+    )
     version.set_defaults(func=_version)
 
     build = sub.add_parser("build", help="Construye los ocho ficheros, el manifiesto y los hashes")
