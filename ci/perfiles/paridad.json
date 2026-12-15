@@ -1,0 +1,23 @@
+{
+  "nota": "Perfil de paridad: las consultas que se ejercitan en los dos lados, para que la comparación sea entre lo mismo y no entre cuatro herramientas y cien.",
+  "herramientas": [
+    {
+      "nombre": "describe_mcp_usc",
+      "argumentos": {}
+    },
+    {
+      "nombre": "auth_status",
+      "argumentos": {}
+    },
+    {
+      "nombre": "list_courses",
+      "argumentos": {}
+    },
+    {
+      "nombre": "list_course_contents",
+      "argumentos": {
+        "course_id": 101
+      }
+    }
+  ]
+}
