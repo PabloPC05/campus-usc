@@ -1,0 +1,66 @@
+{
+  "events": [
+    {
+      "id": 21,
+      "name": "Hoja 3 <b>pendiente</b>",
+      "description": "<p>Entrega</p>xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "eventtype": "due",
+      "modulename": "assign",
+      "courseid": 9,
+      "course": {
+        "id": 9,
+        "fullname": "Cálculo <i>I</i>",
+        "fullnamedisplay": "Cálculo I"
+      },
+      "timestart": 1769000000,
+      "timesort": 1769000000,
+      "timeduration": 0,
+      "url": "https://campus.example/mod/assign/view.php?id=44",
+      "action": {
+        "name": "Entregar",
+        "url": "https://campus.example/mod/assign/view.php?id=44",
+        "actionable": true
+      },
+      "formattedtime": "En 6 días"
+    },
+    {
+      "id": 22,
+      "name": "Cuestionario <b>2</b>",
+      "description": "<p>Cierra</p>",
+      "eventtype": "close",
+      "modulename": "quiz",
+      "courseid": 3,
+      "course": {
+        "id": 3,
+        "fullname": "Álgebra"
+      },
+      "timestart": 1769100000,
+      "timesort": 1769100000,
+      "timeduration": 0,
+      "formattedtime": "En 7 días"
+    },
+    {
+      "id": 23,
+      "name": "Laboratorio",
+      "description": "",
+      "eventtype": "open",
+      "modulename": "quiz",
+      "course": {
+        "id": 12,
+        "fullname": "Física <b>II</b>",
+        "fullnamedisplay": "Física II"
+      },
+      "timestart": 0,
+      "timeduration": 1800,
+      "formattedtime": "Sin fecha"
+    }
+  ],
+  "warnings": [
+    {
+      "item": "event",
+      "itemid": 21,
+      "warningcode": "x",
+      "message": "<b>ojo</b>"
+    }
+  ]
+}

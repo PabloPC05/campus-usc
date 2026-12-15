@@ -8,7 +8,7 @@ ni acceder a su cuenta.**
 
 | Prohibido | Cómo se garantiza |
 | --- | --- |
-| Hablar con la USC | no hay `reqwest`, ni `hyper`, ni `tokio/net` en el árbol de dependencias; `cargo tree` lo muestra |
+| Hablar con la USC por su cuenta | desde la fase 2 el crate tiene transporte HTTP, pero el binario arranca con el sintético y **no hay ninguna fuente de credencial**: sin sesión autorizada, toda lectura privada devuelve el error del oráculo |
 | Leer cookies del navegador | no hay lector de perfiles ni de almacenes de cookies |
 | Usar el llavero del sistema | no hay `keyring`, ni acceso a Keychain/Credential Manager/Secret Service |
 | Guardar credenciales | no hay fichero de configuración, ni `.env`, ni caché en disco |
@@ -18,9 +18,11 @@ ni acceder a su cuenta.**
 | Tocar correo real | `campus-mail` trae el contrato y los adaptadores, pero **no** un cliente de red: solo los traits `ConexionHttp` y `CanalImap`; sin token real, sin OAuth y sin ruta a un buzón |
 
 Verificación estructural, no promesa: el perfil release del workspace fija `panic = "abort"` y
-`strip = "symbols"`, y las dependencias directas del binario MCP son `rmcp`, `tokio`, `serde_json`,
-`rust_decimal`, `unicode-normalization`, `caseless` y `thiserror`. La CI falla si ese árbol gana
-`reqwest`, `hyper`, `openssl`, `native-tls` o `rustls`, y no hay ninguna otra ruta de red.
+`strip = "symbols"`, y las dependencias directas del binario son `rmcp`, `tokio`, `serde_json`,
+`rust_decimal`, `unicode-normalization`, `caseless`, `thiserror` y `reqwest` con `rustls`. La CI
+exige que `reqwest`, `rustls` y `webpki-roots` estén en el árbol **y falla si aparece** `openssl`,
+`openssl-sys`, `native-tls`, `hyper-tls` o `schannel`: TLS con las raíces dentro del binario y sin
+la pila del sistema, que es lo que mantiene «cero infraestructura» en macOS, Windows y Linux.
 
 El crate de correo merece una línea aparte porque su nombre engaña: `campus-mail` **no lee correo**.
 Lo que hay es el contrato de datos de `#39` portado, dos adaptadores que hablan con un buzón sintético
@@ -75,8 +77,13 @@ proveedor simulado, su modo por defecto es solo lectura y sin aprobador humano n
   `sha2` para el digesto del token y `getrandom` para la entropía. Ninguna usa red.
 - `serde_json` con `preserve_order` es deliberado: el orden de las claves es parte del contrato con
   el oráculo, no un detalle de presentación.
-- Sin `chrono` (la base de datos de husos horarios se sustituye por la regla europea con ventana
-  declarada) y sin `reqwest` (no hay red en el piloto).
+- Sin `chrono`: la base de datos de husos horarios se sustituye por la regla europea con ventana
+  declarada, y esa regla tiene dorados del oráculo **al segundo** en los cambios de hora de 2024,
+  2025 y 2026. Hasta la fase 3 esa regla estaba mal: restaba el índice del día como si el domingo
+  fuera 0, y el cambio de hora caía hasta seis días antes. Ver `docs/PARITY-LEDGER.md`.
+- `reqwest` entra en la fase 2 con `default-features = false` y `rustls-tls-webpki-roots`: sin
+  `native-tls` (OpenSSL del sistema), sin `json` (se parsea con `serde_json`) y sin `gzip` ni
+  `http2`, que el Campus no usa y son decodificadores de más que auditar.
 
 ## Manejo de errores
 
@@ -111,6 +118,7 @@ proveedor simulado, su modo por defecto es solo lectura y sin aprobador humano n
   para eso.
 - **Lo que pinta no lleva secretos.** Una prueba recorre el texto de la pantalla y falla si
   aparece `MoodleSession`, `wstoken`, `password`, `cookie` o una ruta del sistema.
+
 
 ## Qué revisar antes de aprobar la fase 2
 

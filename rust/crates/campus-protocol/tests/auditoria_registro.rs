@@ -61,6 +61,7 @@ fn lo_anunciado_es_subconjunto_de_lo_despachable() {
                 &Contexto {
                     transporte: &transporte,
                     ahora: 0,
+                    alcance: None,
                 },
             )
             .err()
@@ -190,6 +191,7 @@ fn un_nombre_desconocido_da_exactamente_el_texto_del_oraculo() {
                 &Contexto {
                     transporte: &transporte,
                     ahora: 0,
+                    alcance: None,
                 },
             )
             .err()
@@ -217,6 +219,7 @@ fn un_nombre_conocido_nunca_contesta_el_texto_de_desconocido() {
             &Contexto {
                 transporte: &transporte,
                 ahora: 0,
+                alcance: None,
             },
         );
         if let Err(error) = resultado {

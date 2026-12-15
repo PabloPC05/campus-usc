@@ -154,7 +154,7 @@ fn lo_que_se_anuncia_es_lo_que_el_binario_sabe_contestar() {
         .iter()
         .filter_map(|entrada| entrada["name"].as_str())
         .collect();
-    assert_eq!(implementadas.len(), 21);
+    assert_eq!(implementadas.len(), 37);
     for anunciada in anunciadas {
         assert!(implementadas.contains(&anunciada));
     }

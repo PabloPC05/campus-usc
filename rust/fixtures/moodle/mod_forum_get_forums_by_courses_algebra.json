@@ -1,0 +1,14 @@
+{
+  "forums": [
+    {
+      "id": 13,
+      "courseid": 10,
+      "cmid": 79,
+      "type": "general",
+      "name": "Avisos de <i>Álgebra</i>",
+      "intro": null,
+      "cancreatediscussions": 1
+    }
+  ],
+  "warnings": []
+}

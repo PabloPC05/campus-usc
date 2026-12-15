@@ -16,9 +16,11 @@ Implementadas, con los mismos nombres, esquemas, resultados y mensajes de error 
 | `get_my_grades` | Calificaciones propias (globales o de una materia), saneadas. |
 | `simulate_grade` | Media ponderada con los pesos que escribas tú; no lee nada. |
 
-**No implementadas** y por tanto **no anunciadas**: las otras 96. Un cliente que hable con este
-servidor ve cuatro herramientas y nada más. `docs/PARITY-LEDGER.md` lleva la cuenta de las 100
-con su prioridad y su crate destino.
+**No anunciadas** y por tanto invisibles en el cable: las otras 96. Un cliente que hable con este
+servidor ve cuatro herramientas y nada más. El **registro**, en cambio, despacha ya 37: las cuatro
+del piloto y 33 de las 34 lecturas P1 —falta `read_course_resource`, que espera la descarga de
+ficheros—. `docs/PARITY-LEDGER.md` lleva la cuenta de las 100 con su prioridad y su crate destino,
+y `crates/campus-protocol/tests/ledger.rs` falla si el documento y el registro se separan.
 
 Además de herramientas, el servidor anuncia las otras dos capacidades MCP del oráculo:
 
@@ -147,3 +149,5 @@ Están anotadas también en `docs/PARITY-LEDGER.md`. Ninguna afecta a los casos 
 - `BENCHMARKS.md` — los números y cómo repetirlos.
 - `SECURITY.md` — lo que este piloto no toca y por qué.
 - `REFERENCES.md` — las referencias externas, con licencia y revisión fijada.
+- `VALIDACION.md` — el procedimiento mínimo de lectura segura para el agente de validación.
+- `INTEGRACION-50.md` — qué junta la línea de fuentes públicas y esta, y el fallo DST de #50.

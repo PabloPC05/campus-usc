@@ -1,0 +1,53 @@
+{
+  "items": [
+    {
+      "module_id": 301,
+      "name": "Tema 1 <i>Límites</i>",
+      "visible": true,
+      "files": [
+        {
+          "file_name": "tema1.pdf",
+          "file_size": 1024,
+          "modified_at": 1765000000
+        },
+        {
+          "file_name": "tema1-2.pdf",
+          "file_size": 2048,
+          "modified_at": 1765000100
+        }
+      ]
+    },
+    {
+      "module_id": "302",
+      "name": "Tema   2",
+      "files": [
+        {
+          "file_name": "t2.pdf"
+        }
+      ]
+    },
+    {
+      "module_id": 303,
+      "name": "Carpeta vacía",
+      "visible": false,
+      "files": []
+    },
+    {
+      "module_id": 304,
+      "name": "Solo ruido",
+      "visible": 1,
+      "files": [
+        {
+          "file_name": "ruido.pdf"
+        },
+        "no-soy-fichero"
+      ]
+    },
+    {
+      "module_id": 0,
+      "name": "Módulo sin id",
+      "files": []
+    },
+    "no soy un objeto"
+  ]
+}

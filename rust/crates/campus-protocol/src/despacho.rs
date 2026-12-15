@@ -128,7 +128,11 @@ pub fn invocar(
     // siempre y su nombre no existe para el cliente.
     static REGISTRO: std::sync::LazyLock<crate::registro::Registro> =
         std::sync::LazyLock::new(crate::registro::Registro::por_entorno);
-    let contexto = crate::registro::Contexto { transporte, ahora };
+    let contexto = crate::registro::Contexto {
+        transporte,
+        ahora,
+        alcance: None,
+    };
     REGISTRO.invocar(pedido, &contexto)
 }
 

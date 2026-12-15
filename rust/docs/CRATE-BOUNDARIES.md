@@ -80,12 +80,18 @@ La columna «oráculo» es el fichero de `core/src/campus_usc_core/` que se est�
 | `campus.py` (`list_courses`, `action_events`) | `campus-auth` | `servicio` | portado sobre el transporte sintético |
 | `service.py` (`list_events`, `get_my_grades`) | `campus-auth` | `servicio` | portado |
 | `campus.py` (cliente REST y AJAX real) | `campus-auth` | `http` | portado: política de destinos, REST con token, AJAX con sesión, techo de bytes y redacción |
-| `service.py` (lecturas P1) | `campus-auth` | `lecturas` | 17 de las 34; el resto en `docs/HTTP-TRANSPORT.md` |
+| `service.py` (lecturas P1) | `campus-auth` | `lecturas` | 17 de las 34 (las de la tanda 1) |
+| `service.py`, `collaboration.py`, `text_search.py` (tanda 2) | `campus-auth` | `calendario`, `mensajeria`, `contenidos`, `busqueda` | las 16 restantes, menos `read_course_resource`, que espera la descarga de ficheros |
+| `resource_references.py`, `resource_text.py` | `campus-auth` | `ficheros` | referencias firmadas y extracción de texto, sin descargar |
+| `student_capabilities.py` | `campus-auth` | `capacidades` | catálogo filtrado por categoría, acceso y disponibilidad |
+| `project_info.py`, `experience.py` | `campus-core` | `proyecto`, `experiencia` | textos de recursos y prompts, sin red |
+| `campus_changes.py` | `campus-core` | `cambios` | el diff de dos instantáneas, por identidad y sin disco |
+| `change_history.py` (parte pura) | `campus-auth` | `historial` | identidad, ruta y contenido; la escritura no está |
 | `session_state.py`, `credentials.py` (contrato) | `campus-auth` | `credencial` | **solo el contrato**: la fuente de credencial la implementa la fase 2 de autenticación |
 | `session_auth.py`, `auth_flow.py`, `credentials.py`, `safari_*`, `system_browser.py` | `campus-auth` | — | **fase 2**: navegador, llavero y cookies |
 | `session_state.py`, `disk_cache.py`, `private_file.py`, `settings.py` | `campus-auth` | — | **fase 2**: estado en disco |
-| `mcp_usc/server.py` (esquemas y despacho) | `campus-protocol` | `herramientas`, `despacho`, `registro`, `p1` | despacho por registro; 21 herramientas registradas, 4 anunciadas por el binario sintético |
-| `mcp_usc/server.py` (`resources/list`, `resources/read`) | `campus-protocol` | `recursos` | 2 de los 4 recursos del oráculo, copiados; los otros 2, excluidos con motivo en `docs/RECURSOS-PROMPTS.md` |
+| `mcp_usc/server.py` (esquemas y despacho) | `campus-protocol` | `herramientas`, `despacho`, `registro`, `p1` | despacho por registro; el inventario integrado de lecturas y escrituras portadas, y 4 anunciadas por el binario sintético |
+| `mcp_usc/server.py` (`resources/list`, `resources/read`) | `campus-protocol` | `recursos` | 2 de los 4 recursos del oráculo, copiados de las fixtures; los otros 2, excluidos con motivo en `docs/RECURSOS-PROMPTS.md` |
 | `mcp_usc/server.py` (`prompts/list`, `prompts/get`) | `campus-protocol` | `prompts` | los 4 prompts, con sus argumentos, sus defectos y sus validaciones |
 | `mcp_usc/server.py` (resto de herramientas) | `campus-protocol` | — | ver `PARITY-LEDGER.md` |
 | `mcp_usc/cli.py`, `diagnostics.py` | `campus-cli` | `ordenes` | parcial: `serve`, `manifest`, `call`, `doctor` |

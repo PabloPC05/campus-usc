@@ -1,0 +1,16 @@
+{
+  "nota": "Autorización ficticia para el modo de validación del piloto Rust. Los identificadores y las etiquetas son inventados: no describen ninguna asignatura real de la USC ni se han leído de ningún curso.",
+  "curso_maximo_autorizado": "2025/2026",
+  "cursos": [
+    {
+      "course_id": 91001,
+      "curso_academico": "2025/2026",
+      "etiqueta": "asignatura A del curso pasado (ficticia)"
+    },
+    {
+      "course_id": 91002,
+      "curso_academico": "2025/2026",
+      "etiqueta": "asignatura B del curso pasado (ficticia)"
+    }
+  ]
+}

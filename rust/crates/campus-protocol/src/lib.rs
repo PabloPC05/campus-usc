@@ -16,6 +16,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod alcance;
 pub mod despacho;
 pub mod herramientas;
 pub mod p1;
@@ -23,6 +24,7 @@ pub mod prompts;
 pub mod recursos;
 pub mod registro;
 
+pub use alcance::FueraDeAlcanceLlamada;
 pub use despacho::{ErrorInvocacion, Pedido, Respuesta, invocar};
 pub use herramientas::{
     HERRAMIENTAS_ANUNCIADAS, HERRAMIENTAS_IMPLEMENTADAS, herramienta, herramientas,
