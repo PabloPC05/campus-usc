@@ -14,11 +14,10 @@ The file lives inside :mod:`campus_usc.store`, so ``campus salir`` and ``campus 
 delete it with the rest of the cache, it is readable only by its owner, and it is kept apart
 from any other account's history.
 
-Two rules keep it honest, and both fail closed. Nothing is written before the Campus confirms
-which account is in use, and only answers that can be *attributed* to that account take part:
-what this very operation read from the Campus. Until the cache itself keeps each account's
-answers apart — the security work of #3 — a file read from it may be another student's, so
-its age is what separates the two (see :func:`attributable`).
+One rule keeps it honest, and it fails closed: nothing is compared or written before the store
+says which account the cache belongs to, and nothing is kept once that account moves or the
+credential goes away. Every answer takes part: the cache is kept per account, so what is on
+disk is this account's (see :func:`scope`).
 """
 
 from __future__ import annotations
@@ -198,44 +197,23 @@ _BUILDERS = {
 }
 
 
-def attributable(result: Any, *, per_account: bool) -> bool:
-    """Whether these bytes may be attributed to the account in use.
-
-    With the per-account cache of #3 they may, whatever their age: the store never mixes
-    accounts. Without it, only what **this** operation read from the Campus counts —
-    ``sources`` marks an answer fetched now with an age of exactly ``0.0`` and a file read
-    from disk with its real age — because a file in the shared folder may well be another
-    student's. A source that failed or answered half a list is never attributable.
-    """
-
-    if not getattr(result, "ok", False) or getattr(result, "truncated", False):
-        return False
-    if per_account:
-        return True
-    return getattr(result, "age", None) == 0.0
-
-
 def build(
     results: dict[str, Any],
     *,
     cursos: dict[str, str] | None = None,
     now: float | None = None,
-    per_account: bool = False,
 ) -> dict[str, Any]:
     """A snapshot from the answers a screen already has.
 
-    Three lists come out of it, and only the first one is ever compared or stored:
-    ``fuentes`` (answers that are complete *and* attributable to the account in use),
-    ``fallidas`` (they failed or came back short) and ``non_atribuibles`` (they arrived,
-    but nothing proves they are this account's). Nothing is read as a deletion because a
-    source is silent, and nothing is stored under an account it cannot be shown to belong
-    to.
+    Two lists come out of it, and only the first one is ever compared or stored: ``fuentes``
+    (answers that are complete) and ``fallidas`` (they failed or came back short). Nothing is
+    read as a deletion because a source is silent. Every answer here comes from this account's
+    own cache or from this very run, so nothing has to be told apart by its age.
     """
 
     cursos = cursos or {}
     fuentes: list[str] = []
     fallidas: list[str] = []
-    non_atribuibles: list[str] = []
     registros: dict[str, dict[str, list[Any]]] = {}
     for key, result in results.items():
         make = builder(key)
@@ -244,17 +222,12 @@ def build(
         if not getattr(result, "ok", False) or getattr(result, "truncated", False):
             fallidas.append(key)
             continue
-        if not attributable(result, per_account=per_account):
-            non_atribuibles.append(key)
-            continue
         fuentes.append(key)
         registros[key] = make(result.data, cursos.get(key, ""))
     return {
         "tomado_en": time.time() if now is None else float(now),
         "fuentes": sorted(fuentes),
         "fallidas": sorted(fallidas),
-        "non_atribuibles": sorted(non_atribuibles),
-        "orixe": "conta" if per_account else "fresco",
         "registros": registros,
     }
 
@@ -397,19 +370,7 @@ def history(scope: str, *, keep: int = RETENCION) -> list[dict[str, Any]]:
     return snapped[-keep:]
 
 
-def store_scope() -> str:
-    """The account the store would write to right now (``""`` on a flat cache)."""
-
-    current = getattr(store, "current_scope", None)
-    if not callable(current):
-        return ""
-    try:
-        return str(current() or "")
-    except Exception:  # noqa: BLE001 - an unreadable identity is no identity
-        return ""
-
-
-def remember(snapshot: dict[str, Any], scope: str, *, keep: int = RETENCION) -> int:
+def remember(snapshot: dict[str, Any], account: str, *, keep: int = RETENCION) -> int:
     """Keep ``snapshot`` as the newest of that account's history; returns how many were kept.
 
     ``0`` means nothing was written (no account, the account moved under us, or the store
@@ -422,12 +383,12 @@ def remember(snapshot: dict[str, Any], scope: str, *, keep: int = RETENCION) -> 
     snapshot instead of piling up.
     """
 
-    if not scope:
+    if not account:
         return 0
-    current = store_scope()
-    if current and current != scope:  # the account moved under us: write nothing
+    current = scope()
+    if current and current != account:  # the account moved under us: write nothing
         return 0
-    kept = history(scope, keep=keep)
+    kept = history(account, keep=keep)
     if kept and kept[-1].get("registros") == snapshot.get("registros"):
         kept[-1] = snapshot
     else:
@@ -437,7 +398,7 @@ def remember(snapshot: dict[str, Any], scope: str, *, keep: int = RETENCION) -> 
     # the session moved in between; `publish` with the operation frozen above tells us whether
     # it was really kept, so a screen never claims «guardado» over an empty folder.
     stored = store.publish(
-        store.operation(), KEY, {"v": FORMAT, "cuenta": scope, "instantaneas": kept}
+        store.operation(), KEY, {"v": FORMAT, "cuenta": account, "instantaneas": kept}
     )
     return len(kept) if stored else 0
 
@@ -520,52 +481,21 @@ def parse_since(
 # --- whose answers are these? --------------------------------------------------------
 
 
-def per_account_cache() -> bool:
-    """Whether the local cache already belongs to one account (the security work of #3).
-
-    Until #3 lands there is one cache folder for whoever used this computer, so a file
-    read from it says nothing about *whose* answers it holds: only what this run fetched
-    from the Campus can be attributed. This is the one place the dependency is decided.
-    """
-
-    return callable(getattr(store, "current_scope", None))
-
-
 def scope() -> str:
-    """``u123``: the account these answers belong to; ``""`` while it cannot be proven.
+    """``u123``: the account the per-account cache belongs to; ``""`` while unknown.
 
-    Nothing is written and nothing is compared without it: another student's snapshot
-    must never be read as this one's. The account comes from the store when it already
-    namespaces the cache per account (the security work of #3); otherwise the Campus is
-    asked once, with a read-only call, and only the id is kept.
+    Nothing is written and nothing is compared without it: another student's snapshot must
+    never be read as this one's. The identity is what the store already namespaces the cache
+    with, so nothing is asked of the Campus here.
     """
 
     current = getattr(store, "current_scope", None)
-    if callable(current):
-        found = current()
-        if found:
-            return str(found)
-    return ask_the_campus()
-
-
-def ask_the_campus() -> str:
-    """Moodle's user id behind the credential in use, as ``u123`` (``""`` if unknown).
-
-    One read-only call: ``status()`` is the gateway ``sources`` warms up, it is cached per
-    process, and on the HTTP-session transport it reads the preferences page, which leaves
-    no trace on the Campus. Any failure (no session, expired, offline) means no identity.
-    """
-
-    try:
-        import asyncio
-
-        from campus_usc_core.service import UscService
-
-        status = asyncio.run(UscService()._campus().status())  # noqa: SLF001 - as sources
-        user_id = _int(status.get("user_id"))
-    except Exception:  # noqa: BLE001 - no session, expired or offline: no identity, no history
+    if not callable(current):
         return ""
-    return f"u{user_id}" if user_id > 0 else ""
+    try:
+        return str(current() or "")
+    except Exception:  # noqa: BLE001 - an unreadable identity is no identity
+        return ""
 
 
 __all__ = [
@@ -576,8 +506,6 @@ __all__ = [
     "KEY",
     "RETENCION",
     "SECCIONES",
-    "ask_the_campus",
-    "attributable",
     "build",
     "builder",
     "check_since",
@@ -586,11 +514,9 @@ __all__ = [
     "history",
     "moment_text",
     "parse_since",
-    "per_account_cache",
     "remember",
     "scope",
     "section",
     "sort_changes",
-    "store_scope",
     "summary",
 ]

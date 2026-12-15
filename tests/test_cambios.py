@@ -343,7 +343,7 @@ def test_the_history_belongs_to_one_account():
 def test_the_history_is_not_written_into_another_accounts_folder(monkeypatch):
     """La cuenta se verificó hace un momento; el «store» dice otra cosa ahora."""
 
-    monkeypatch.setattr(changes, "store_scope", lambda: "u2")
+    monkeypatch.setattr(changes, "scope", lambda: "u2")
     assert changes.remember(_snapshot(1_700_000_000), "u1") == 0
     assert changes.history("u2") == []
 
@@ -405,16 +405,17 @@ def test_no_guardar_does_not_move_the_baseline(capsys):
 # --- whose answers are these? --------------------------------------------------------
 
 
-def test_the_store_namespace_wins_when_it_exists(monkeypatch):
+def test_the_account_is_the_one_the_store_namespaces(monkeypatch):
     monkeypatch.setattr(store, "current_scope", lambda: "u7", raising=False)
-    monkeypatch.setattr(changes, "ask_the_campus", lambda: pytest.fail("no hace falta preguntar"))
     assert changes.scope() == "u7"
 
 
-def test_without_the_store_namespace_the_campus_is_asked_once(monkeypatch):
+def test_without_an_identity_nothing_is_asked_of_the_campus(monkeypatch):
+    """Sin identidad no hay cuenta, y esta pantalla no pregunta al Campus para averiguarla."""
+
     monkeypatch.setattr(store, "current_scope", lambda: None, raising=False)
-    monkeypatch.setattr(changes, "ask_the_campus", lambda: "u3")
-    assert changes.scope() == "u3"
+    monkeypatch.setattr(sources, "fetch_now", lambda keys, quiet=False: pytest.fail("sen rede"))
+    assert changes.scope() == ""
 
 
 def test_an_unverified_account_compares_and_stores_nothing(capsys, monkeypatch):
@@ -426,15 +427,12 @@ def test_an_unverified_account_compares_and_stores_nothing(capsys, monkeypatch):
     assert not _history_path().exists()
 
 
-def test_no_identity_is_not_an_exception(monkeypatch):
-    class Broken:
-        def _campus(self):
-            raise RuntimeError("sen sesión")
+def test_a_broken_identity_is_no_identity(monkeypatch):
+    def boom() -> str:
+        raise OSError("non se puido ler")
 
-    monkeypatch.setattr(store, "current_scope", lambda: None, raising=False)
-    fake = type("M", (), {"UscService": Broken})
-    monkeypatch.setitem(sys.modules, "campus_usc_core.service", fake)
-    assert changes.ask_the_campus() == ""
+    monkeypatch.setattr(store, "current_scope", boom, raising=False)
+    assert changes.scope() == ""
 
 
 # --- snapshots keep ids, not bodies --------------------------------------------------
@@ -639,10 +637,8 @@ def test_a_refreshing_result_is_no_error():
 
     from_disk = sources.Result("pendientes", [], 120.0)
     from_disk.refreshing = True
-    per_account = changes.build({"pendientes": from_disk}, per_account=True)
-    assert per_account["fuentes"] == ["pendientes"] and per_account["fallidas"] == []
-    flat = changes.build({"pendientes": from_disk})
-    assert flat["non_atribuibles"] == ["pendientes"] and flat["fallidas"] == []
+    snapshot = changes.build({"pendientes": from_disk})
+    assert snapshot["fuentes"] == ["pendientes"] and snapshot["fallidas"] == []
 
 
 def test_the_cache_entry_is_private_and_json():
@@ -686,21 +682,6 @@ def test_the_screen_module_imports_nothing_heavy():
 # se puede demostrar, no se compara ni se guarda nada (falla cerrado).
 
 
-@pytest.fixture
-def flat_cache(monkeypatch):
-    """Un almacén que no puede atribuir: lo que hay en disco no prueba de quién es.
-
-    Ya no se simula borrando `store.current_scope`: con la caché por cuenta ese símbolo es el
-    que usa el propio almacén, así que borrarlo rompe el almacén en vez de simular nada. Se
-    parchean las costuras de `changes`, que son las que deciden si se puede atribuir.
-    """
-
-    monkeypatch.setattr(changes, "per_account_cache", lambda: False)
-    monkeypatch.setattr(changes, "store_scope", lambda: "")
-    monkeypatch.setattr(changes, "scope", lambda: "u1")
-    return monkeypatch
-
-
 def _answers(**overrides) -> dict:
     """Respuestas recién leídas del Campus (edad exactamente 0)."""
 
@@ -738,57 +719,34 @@ def _campus(monkeypatch, answers: dict) -> None:
     )
 
 
-def test_a_file_read_from_the_shared_cache_is_not_attributable():
-    fresh = sources.Result("pendientes", [], 0.0)
-    from_disk = sources.Result("pendientes", [], 90.0)
-    assert changes.attributable(fresh, per_account=False) is True
-    assert changes.attributable(from_disk, per_account=False) is False
-    assert changes.attributable(from_disk, per_account=True) is True
-    assert changes.per_account_cache() is True  # el fixture simula #3
+def test_what_is_read_from_disk_is_compared_whatever_its_age():
+    """La caché va por cuenta, así que un fichero suyo es suyo: la edad no decide nada."""
 
-
-def test_only_what_can_be_attributed_is_compared():
     snapshot = changes.build(
         {
             "pendientes": sources.Result("pendientes", [_event(1001, "Nova", TUESDAY)], 0.0),
             "notas": sources.Result("notas", {"courses": []}, 3600.0),
         }
     )
-    assert snapshot["fuentes"] == ["pendientes"]
-    assert snapshot["non_atribuibles"] == ["notas"]
-    assert snapshot["orixe"] == "fresco"
-    assert "notas" not in snapshot["registros"]
-    # una fuente no atribuible no produce ni altas ni bajas
+    assert snapshot["fuentes"] == ["notas", "pendientes"] and snapshot["fallidas"] == []
     assert changes.difference(snapshot, snapshot) == []
 
 
-def test_on_a_flat_cache_the_comparison_comes_from_the_campus(capsys, flat_cache):
-    assert changes.per_account_cache() is False
-    _campus(flat_cache, _answers())
-    code, output, _ = _run(capsys, "cambios")
-    assert code == 0 and "Primeira instantánea" in output
-    entry = json.loads(_history_path().read_text(encoding="utf-8"))["data"]
-    assert entry["cuenta"] == "u1"
-    assert entry["instantaneas"][0]["orixe"] == "fresco"
+def test_only_a_complete_answer_takes_part():
+    """Lo que falló o llegó a medias no se compara: su silencio no es una baja."""
 
-
-def test_a_flat_cache_never_feeds_the_comparison(capsys, flat_cache):
-    """Otra cuenta dejó sus respuestas en el disco: no son de quien está ahora."""
-
-    store.write("cursos", COURSES)
-    store.write("contenidos/301", _contents([NEWS_FORUM, _module(7001, "Tema 1")]))
-    store.write("contenidos/302", _contents([_module(7003, "Tema 1")]))
-    store.write("foro/9001", {"discussions": []})
-    store.write("notas", {"courses": [{"course_id": 999, "course_name": "Alleas", "grade": "9"}]})
-    store.write("pendientes", [_event(9999, "Entrega allea", TUESDAY)])
-    _campus(flat_cache, _answers())
-    code, output, _ = _run(capsys, "cambios", "--json")
-    payload = json.loads(output)
-    assert code == 0 and payload["origen"] == "fresco"
-    entry = json.loads(_history_path().read_text(encoding="utf-8"))["data"]
-    written = json.dumps(entry, ensure_ascii=False)
-    assert "Entrega allea" not in written and "Alleas" not in written
-    assert "Práctica 3" in written and "Benvenida" in written
+    half = sources.Result("notas", {"courses": []}, 30.0)
+    half.truncated = True  # llegó media lista
+    snapshot = changes.build(
+        {
+            "pendientes": sources.Result("pendientes", [_event(1001, "Nova", TUESDAY)], 0.0),
+            "notas": half,
+            "contenidos/301": sources.Result("contenidos/301", error="sen rede"),
+        }
+    )
+    assert snapshot["fuentes"] == ["pendientes"]
+    assert snapshot["fallidas"] == ["contenidos/301", "notas"]
+    assert "notas" not in snapshot["registros"]
 
 
 def test_a_changed_account_stops_the_comparison(capsys, monkeypatch):
@@ -811,12 +769,14 @@ def test_a_logout_mid_run_stores_nothing(capsys, monkeypatch):
     assert not _history_path().exists()
 
 
-def test_nothing_attributable_is_reported_and_stored_nowhere(capsys, flat_cache):
-    _seed()  # lo que hay en disco puede ser de otra cuenta, y el Campus no contesta
+def test_nothing_readable_is_reported_and_stored_nowhere(capsys, monkeypatch):
+    """Sin una sola respuesta completa no hay línea base: error, y ni un fichero escrito."""
+
+    _campus(monkeypatch, {})
     code, output, _ = _run(capsys, "cambios", "--json")
     payload = json.loads(output)
     assert code == 1
-    assert "Non puiden ler ningunha fonte que poida atribuír" in (payload.get("error") or "")
+    assert "Non puiden ler ningunha fonte" in (payload.get("error") or "")
     assert not _history_path().exists()
 
 

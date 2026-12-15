@@ -10,10 +10,9 @@ the announcements forums — and compares them with the snapshot kept from the p
   files) are told apart;
 * a source that failed or answered half a list is *not* compared, so its silence never
   looks like a deletion; the failure is reported instead;
-* nothing is written before the Campus confirms which account these answers belong to, and
-  only what this same operation read from the Campus is attributed to it while the cache is
-  still shared (see ``changes.attributable``): no file on disk is taken as proof of identity,
-  and the kept history is private, bounded, and belongs to that account only.
+* nothing is written before the store says which account the cache belongs to, and nothing is
+  read from disk as if it were this account's: the cache is kept per account, so the kept
+  history is private, bounded, and belongs to that account only.
 
 ``--desde`` chooses an older snapshot as the reference (a date, ``7d``, ``12h``, «onte»…).
 There is no polling and no daemon: this command runs when you ask for it.
@@ -69,7 +68,7 @@ def _unit(section: str, count: int) -> str:
 
 
 def _read(keys: list[str], *, force: bool) -> dict[str, sources.Result]:
-    """Load keys, from the Campus when ``force`` (the shared cache proves nothing)."""
+    """Load keys, from the Campus when ``force`` (the user asked for a fresh read)."""
 
     return sources.load(keys, force=force) if keys else {}
 
@@ -148,8 +147,8 @@ def _stopped(
         )
     else:
         error = (
-            "Non puiden ler ningunha fonte que poida atribuír á túa conta: non comparo nin "
-            "gardo nada. Proba con «campus cambios --fresco»."
+            "Non puiden ler ningunha fonte: non comparo nin gardo nada. "
+            "Proba con «campus cambios --fresco»."
         )
     state["done"] = {
         "error": error,
@@ -162,7 +161,6 @@ def _stopped(
         "saved": 0,
         "snapshot": snapshot or {},
         "sin_linea": [],
-        "non_atribuibles": (snapshot or {}).get("non_atribuibles") or [],
         "counts": {},
     }
     return state["done"]
@@ -173,21 +171,16 @@ def _analyse(
 ) -> dict[str, Any]:
     """Compare what arrived with the kept snapshot, and keep this run as the new one.
 
-    Two things are required before anything is compared or written, and both fail closed:
-    the account must be confirmed **and** unchanged since this run started, and every
-    source that takes part must be attributable to it (fetched by this very operation, or
-    read from a cache the store already keeps per account).
+    One thing is required before anything is compared or written, and it fails closed: the
+    account must be confirmed **and** unchanged since this run started. Everything read comes
+    from this account's own folder, so nothing else has to be told apart by its age.
     """
 
     account = changes.scope()
     if not account or (state.get("before") and account != state["before"]):
         return _stopped(state, account)
-    snapshot = changes.build(
-        _merge(state.get("read") or {}, results),
-        cursos=state["names"],
-        per_account=bool(state.get("per_account")),
-    )
-    if not snapshot["fuentes"]:  # nothing can be shown to be this account's
+    snapshot = changes.build(_merge(state.get("read") or {}, results), cursos=state["names"])
+    if not snapshot["fuentes"]:  # nothing could be read: no comparison, no baseline
         return _stopped(state, account, snapshot)
     snapped = changes.history(account)
     try:
@@ -211,7 +204,6 @@ def _analyse(
         "saved": saved,
         "snapshot": snapshot,
         "sin_linea": [key for key in snapshot["fuentes"] if key not in shared],
-        "non_atribuibles": snapshot["non_atribuibles"],
         "counts": _counts(snapshot),
     }
     return state["done"]
@@ -371,14 +363,6 @@ def _notes(data: dict[str, Any]) -> list[str]:
         plural = "s" if count != 1 else ""
         lines.append("")
         lines.append(muted(f"  {count} fonte{plural} sen liña base: non se compara."))
-    unattributed = data.get("non_atribuibles") or []
-    if unattributed:
-        count = len(unattributed)
-        plural = "s" if count != 1 else ""
-        lines.append("")
-        lines.append(
-            muted(f"  {count} fonte{plural} que non podo atribuír á túa conta: non se compara.")
-        )
     if any(item["tipo"] == "baixa" and item["seccion"] == "entregas" for item in data["changes"]):
         lines.append("")
         lines.append(
@@ -423,8 +407,6 @@ def _plain(
         lines.append(plano.note(f"sen cambios desde o {changes.moment_text(data['reference'])}"))
     if data.get("sin_linea"):
         lines.append(plano.note(f"{len(data['sin_linea'])} fuentes sin línea base"))
-    if data.get("non_atribuibles"):
-        lines.append(plano.note(f"{len(data['non_atribuibles'])} fuentes sin atribuir a la cuenta"))
     return lines
 
 
@@ -447,11 +429,6 @@ def _payload(
         body["aviso"] = str(data["note"])
     if data.get("sin_linea"):
         body["sin_linea_base"] = list(data["sin_linea"])
-    if data.get("non_atribuibles"):
-        body["sin_atribuir"] = list(data["non_atribuibles"])
-    origin = (data.get("snapshot") or {}).get("orixe")
-    if origin:
-        body["origen"] = str(origin)
     # Which sources were compared, and which of them had no baseline yet. `--meta` repeats the
     # per-source health in `meta.sources`, but *this* list is part of the answer: the uniform
     # contract says `datos` is exactly what `--json` gives on its own, so it does not change.
@@ -497,11 +474,9 @@ def run(args: argparse.Namespace) -> int:
         changes.check_since(args.desde)
     except ValueError as exc:
         return fail(str(exc))
-    # Where the cache keeps one folder for everybody (no #3 yet), a file read from it says
-    # nothing about whose answers it holds: what is compared has to be read now, in this
-    # same operation, so the account confirmed below is the one that produced it.
-    per_account = changes.per_account_cache()
-    force = not per_account or bool(args.fresco)
+    # The cache is kept per account, so what is on disk is this account's. Only an explicit
+    # `--fresco` asks the Campus again.
+    force = bool(args.fresco)
     before = changes.scope()
     keys, names, ids, read = _plan(force=force)
     read.update(_read([key for key in keys if key not in read], force=force))
@@ -510,7 +485,6 @@ def run(args: argparse.Namespace) -> int:
         "ids": ids,
         "read": read,
         "before": before,
-        "per_account": per_account,
     }
     code = show(
         args,
@@ -521,7 +495,7 @@ def run(args: argparse.Namespace) -> int:
         plain=lambda results, options: _plain(results, options, state),
         lean=True,
     )
-    # Nothing compared (or nothing attributable) means this run did not do its job.
+    # Nothing compared (no identity, or nothing readable) means this run did not do its job.
     done = state.get("done") or {}
     if done.get("error") or ("account" in done and not done["account"]):
         return 1
