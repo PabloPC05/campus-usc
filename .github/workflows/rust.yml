@@ -99,7 +99,7 @@ jobs:
             echo "se escaparon datos de las fixtures: $estado" >&2
             exit 1
           fi
-          echo "cerrado por defecto: las cuatro se anuncian y ninguna contesta datos"
+          echo "cerrado por defecto: las tres lecturas fallan cerradas y simulate_grade calcula sin leer"
 
       - name: En modo fixtures, el Campus inventado se sirve a quien lo pide
         run: |

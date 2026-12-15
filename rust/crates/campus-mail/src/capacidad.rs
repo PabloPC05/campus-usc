@@ -37,7 +37,7 @@ pub fn activa_con(valor: Option<&str>) -> bool {
         return false;
     };
     matches!(
-        valor.trim().to_ascii_lowercase().as_str(),
+        valor.trim().to_lowercase().as_str(),
         "1" | "si" | "sí" | "true" | "yes"
     )
 }
@@ -159,7 +159,9 @@ mod pruebas {
 
     #[test]
     fn el_interruptor_acepta_lo_mismo_que_el_resto_del_proyecto() {
-        for encendido in ["1", "si", "SI", "sí", "true", " Yes "] {
+        for encendido in [
+            "1", "si", "SI", "sí", "Sí", "sÍ", "SÍ", "true", "TRUE", " Yes ",
+        ] {
             assert!(
                 activa_con(Some(encendido)),
                 "{encendido} tendría que encender"

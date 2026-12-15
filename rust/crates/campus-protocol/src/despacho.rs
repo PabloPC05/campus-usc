@@ -189,7 +189,10 @@ fn list_pending_work(
         .get("include_overdue")
         .is_none_or(|valor| truthy(Some(valor)));
     let limite = entero(argumentos.get("limit"), 50, "limit")?;
-    let ids = lista_de_enteros(argumentos.get("course_ids"))?;
+    // `course_ids: []` no filtra: el oráculo hace `wanted = set(course_ids or [])` y solo mira
+    // `if wanted:`, así que la lista vacía es lo mismo que no pasarla. Un `Some(vec![])` aquí
+    // filtraba a nada y contestaba una lista vacía que el oráculo nunca devuelve.
+    let ids = lista_de_enteros(argumentos.get("course_ids"))?.filter(|ids| !ids.is_empty());
     let eventos = listar_eventos(
         transporte,
         ahora,

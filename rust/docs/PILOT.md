@@ -54,8 +54,13 @@ paridad, no para el uso normal.
 El defecto es el cerrado por una razón concreta: **no hay caída a datos sintéticos**. Si el binario
 contestara el Campus de mentira sin que nadie lo pida, un cliente no tendría forma de distinguir
 esos cursos de los suyos, y un «no hay sesión» se convertiría en una respuesta con datos. Las cuatro
-herramientas se siguen anunciando —el oráculo también las anuncia sin sesión— pero ninguna contesta
-nada hasta que hay credencial o hasta que alguien enciende el modo fixtures a propósito.
+herramientas se siguen anunciando —el oráculo también las anuncia sin sesión—, y las tres que leen
+del Campus (`list_courses`, `list_pending_work`, `get_my_grades`) fallan cerradas con el mensaje del
+oráculo hasta que hay credencial o hasta que alguien enciende el modo fixtures a propósito.
+
+`simulate_grade` es la excepción, y no es un descuido: no lee nada. Calcula la media ponderada sobre
+los números que le pasan, sin cuenta y sin red, igual que en el oráculo. Negarle eso no protegería
+ningún dato; lo que no puede hacer en modo cerrado es leer del Campus, y no lo hace.
 
 `campus-mcp-rs doctor` dice cuál está puesto, `campus-mcp-rs manifest` lo publica en
 `server.source` (`closed` o `synthetic`), y las instrucciones del servidor cambian con el modo: en

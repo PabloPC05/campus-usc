@@ -139,3 +139,70 @@ fn los_esquemas_anunciados_son_los_del_oraculo() {
         );
     }
 }
+
+#[test]
+fn una_lista_vacia_de_course_ids_no_filtra_nada() {
+    // El oráculo hace `wanted = set(course_ids or [])` y solo filtra `if wanted:`: pasar la lista
+    // vacía es exactamente lo mismo que no pasarla. Aquí se contestaba `[]`, que el oráculo no
+    // devuelve nunca con esos argumentos.
+    let documento = dorado();
+    let ahora = documento["ahora"].as_i64().expect("el dorado trae «ahora»");
+    let transporte = Sintetico::nuevo();
+    let con_lista_vacia = invocar(
+        &Pedido {
+            nombre: "list_pending_work",
+            argumentos: &serde_json::json!({"course_ids": []}),
+        },
+        &transporte,
+        ahora,
+    )
+    .expect("la herramienta contesta");
+    let sin_la_clave = invocar(
+        &Pedido {
+            nombre: "list_pending_work",
+            argumentos: &serde_json::json!({}),
+        },
+        &transporte,
+        ahora,
+    )
+    .expect("la herramienta contesta");
+    assert_eq!(
+        con_lista_vacia.texto, sin_la_clave.texto,
+        "`course_ids: []` no puede filtrar: tiene que dar lo mismo que no pasarlo"
+    );
+    assert_ne!(
+        con_lista_vacia.valor,
+        serde_json::json!([]),
+        "ni contestar vacío"
+    );
+}
+
+#[test]
+fn una_lista_con_un_curso_si_filtra_a_ese_curso() {
+    // El control: si la lista trae un id, filtra de verdad. Sin esto, «no filtra» podría pasar
+    // por haber roto el filtro entero.
+    let documento = dorado();
+    let ahora = documento["ahora"].as_i64().expect("el dorado trae «ahora»");
+    let transporte = Sintetico::nuevo();
+    let todos = invocar(
+        &Pedido {
+            nombre: "list_pending_work",
+            argumentos: &serde_json::json!({}),
+        },
+        &transporte,
+        ahora,
+    )
+    .expect("la herramienta contesta");
+    let de_uno = invocar(
+        &Pedido {
+            nombre: "list_pending_work",
+            argumentos: &serde_json::json!({"course_ids": [101]}),
+        },
+        &transporte,
+        ahora,
+    )
+    .expect("la herramienta contesta");
+    let todos = todos.valor.as_array().expect("una lista").len();
+    let de_uno = de_uno.valor.as_array().expect("una lista").len();
+    assert!(de_uno < todos, "filtrar por un curso tiene que dejar menos");
+}

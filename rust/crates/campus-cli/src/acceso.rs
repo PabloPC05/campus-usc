@@ -5,7 +5,7 @@
 //! | `CAMPUS_USC_RS_FIXTURES` | Transporte | Qué contesta |
 //! | --- | --- | --- |
 //! | encendido (`1`, `si`, `sí`, `true`, `yes`) | [`Sintetico`] | un Campus sintético compilado dentro del binario |
-//! | ausente o cualquier otra cosa | [`SinCredencial`] | `SinSesion` en todas las llamadas |
+//! | ausente o cualquier otra cosa | [`SinCredencial`] | `SinSesion` en toda lectura del Campus |
 //!
 //! El modo por defecto es el cerrado. Eso es deliberado: **no hay caída a datos sintéticos**. Un
 //! cliente que se conecta a un binario sin la variable no puede confundir un Campus de mentira con
@@ -35,7 +35,7 @@ pub(crate) fn modo_fixtures() -> bool {
 pub(crate) fn modo_fixtures_con(valor: Option<&str>) -> bool {
     valor.is_some_and(|valor| {
         matches!(
-            valor.trim().to_ascii_lowercase().as_str(),
+            valor.trim().to_lowercase().as_str(),
             "1" | "si" | "sí" | "true" | "yes"
         )
     })
@@ -57,7 +57,9 @@ mod tests {
 
     #[test]
     fn el_interruptor_acepta_lo_mismo_que_el_resto_del_proyecto() {
-        for encendido in ["1", "si", "SI", "sí", "true", " Yes "] {
+        for encendido in [
+            "1", "si", "SI", "sí", "Sí", "sÍ", "SÍ", "true", "TRUE", " Yes ",
+        ] {
             assert!(modo_fixtures_con(Some(encendido)), "{encendido} enciende");
         }
         for apagado in ["", "0", "no", "false", "quizá", "fixtures"] {

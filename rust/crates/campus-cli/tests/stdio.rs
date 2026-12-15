@@ -332,8 +332,9 @@ fn manifiesto_con(fixtures: Option<&str>) -> Value {
 fn sin_el_interruptor_de_fixtures_toda_llamada_falla_cerrada() {
     let mut cliente = Cliente::arrancar();
     cliente.inicializar();
-    // Las cuatro se anuncian —el oráculo también las anuncia sin sesión—, pero ninguna contesta
-    // datos: no hay credencial y el programa no inventa un Campus para disimularlo.
+    // Las cuatro se anuncian —el oráculo también las anuncia sin sesión—, pero las tres que leen
+    // del Campus no contestan datos: no hay credencial y el programa no inventa un Campus para
+    // disimularlo. `simulate_grade` no está aquí porque no lee nada: calcula sobre sus argumentos.
     for (indice, herramienta) in ["list_courses", "list_pending_work", "get_my_grades"]
         .into_iter()
         .enumerate()
