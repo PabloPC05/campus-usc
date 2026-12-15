@@ -152,6 +152,38 @@ prueba nada). El expediente oficial —actas y créditos— se pide en la Secret
 escuela: `campus` no automatiza ese portal ni recoge credenciales para él. No guarda nada nuevo:
 usa la misma caché privada y `campus salir` la borra.
 
+### Simular la nota: `campus notas <curso> --simular`
+
+El Campus enseña cada nota y su peso, pero no con qué fórmula las combina (media de categorías,
+descartar la peor, un mínimo en el examen…): ninguna de sus páginas ni funciones lo dice. Así que
+`campus` no lo adivina: escribes tú los pesos y las notas, y él hace la cuenta de una media
+ponderada simple.
+
+```sh
+campus notas redes --simular --peso Prácticas=30 --peso Exame=70 --nota Prácticas=8
+campus notas redes --simular --peso Prácticas=30 --peso Exame=70 --nota Prácticas=8 --minimo Exame=4
+campus notas redes --simular --peso Teoría=40 --peso Prácticas=30 --peso Exame=30 --objetivo 7
+campus notas redes --simular --peso A=100 --plano     # una línea por dato, para agentes
+campus notas redes --simular --peso A=100 --json      # con supuestos y límites dentro
+```
+
+- `--peso Nombre=PESO`: cada parte y su peso sobre 100. Entre todas suman 100; si suman otra
+  cosa, se para y lo dice, en vez de repartir el resto por su cuenta.
+- `--nota Nombre=NOTA`: la nota que supones. Una parte sin `--nota` queda pendiente, y de ella
+  sale la **nota que necesitas** para llegar al objetivo (5 por defecto, `--objetivo`).
+- `--minimo Nombre=NOTA`: el mínimo que pide una parte, si lo dice la guía (el del examen). Solo
+  cuenta lo que declares tú; no se adivina ninguno. Una nota ya puesta por debajo de su mínimo se
+  avisa, porque entonces la media sola no decide.
+- `--escala` (10) y `--decimales` (2): otra escala y otro redondeo. La media se redondea al
+  mostrarla y la nota necesaria **hacia arriba**, para no quedarse corta. Con varias partes
+  pendientes, la nota necesaria es la misma en todas, y la pantalla lo dice.
+
+Nunca dice «aprobado»: dice si la media ponderada llega al objetivo, con sus supuestos, sus
+fuentes (solo tus datos: **no lee tus notas ni abre ninguna página del Campus**) y los casos
+imposibles («ni con 10 en lo pendiente llegarías a 9,5»). No cambia nada en el Campus. Si la
+entrada no tiene sentido, el error va por stderr y el comando sale con 1. Las notas de siempre
+siguen igual en `campus notas` y `campus notas redes`.
+
 ### Módulo opcional: horario y exámenes
 
 El horario de clases y las fechas oficiales de examen no son del Campus: son páginas públicas de
