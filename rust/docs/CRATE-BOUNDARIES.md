@@ -26,7 +26,7 @@ campus-ui-desktop ────────────┴   (la ventana: egui/ef
 | `campus-protocol` | `campus-core`, `campus-auth`, `campus-mail`, `serde_json`, `rust_decimal`, `thiserror` | `rmcp`, `tokio` | el registro de herramientas, las cuatro entradas de `tools/list` del piloto (más la del correo, opt-in), las 17 lecturas P1, el despacho y los mensajes de error del cable; y el contrato de `resources/list`, `resources/read`, `prompts/list` y `prompts/get` |
 | `campus-ui` | `serde_json` | todo lo demás | bloques y filas para pintar una respuesta; es la costura de la futura ventana |
 | `campus-cli` | los cuatro anteriores, `rmcp`, `tokio`, `serde_json` | — | el binario: adaptador `rmcp`, órdenes (`serve`, `manifest`, `call`, `doctor`) y el reloj inyectable |
-| `campus-writes` | `campus-core`, `campus-auth`, `serde_json`, `thiserror`, `sha2`, `getrandom` | `rmcp`, `tokio`, `campus-protocol` | modelo de confirmación, aprobación humana, idempotencia y las ocho herramientas del lote 1 de P2; **no** está conectado al servidor |
+| `campus-writes` | `campus-core`, `campus-auth`, `serde_json`, `thiserror`, `sha2`, `getrandom` | `rmcp`, `tokio`, `campus-protocol` | modelo de confirmación, aprobación humana, idempotencia, las dieciséis herramientas de los dos lotes de P2 y la allowlist 2025/2026 de la validación real; **no** está conectado al servidor |
 | `campus-ui-state` | `serde_json` | todo lo demás, incluido `egui` | estados, textos del contrato, permisos, aprobación de escrituras, teclado y contraste |
 | `campus-ui-desktop` | `campus-ui-state`, `serde_json`, `eframe` | `campus-core`, `campus-auth`, `campus-protocol`, `rmcp`, `tokio`, red | el binario `campus-usc-ui`: pinta la vista y habla con el motor por el contrato JSON |
 
@@ -85,7 +85,10 @@ La columna «oráculo» es el fichero de `core/src/campus_usc_core/` que se est�
 | `confirmations.py` | `campus-writes` | `confirmacion`, `digesto` | portado, con digestos del oráculo |
 | `activity_actions.py` | `campus-writes` | `acciones::finalizacion` | portado: dos pares `preview_*`/escritura |
 | `contextual_actions.py` (eventos personales) | `campus-writes` | `acciones::calendario` | portado: dos pares `preview_*`/escritura |
-| `contextual_actions.py` (foros, Choice), `service.py` (mensajería) | `campus-writes` | — | pendiente: lote 2 |
+| `contextual_actions.py` (`preview_create_forum_discussion`) | `campus-writes` | `acciones::foro` | portado: un par `preview_*`/escritura |
+| `service.py` (`preview_message` / `send_message`) | `campus-writes` | `acciones::mensajes` | portado, con directorio de contactos propio |
+| `assignments.py` + `local_files.py` (archivos y envío a calificación) | `campus-writes` | `acciones::entrega`, `adjuntos` | portado por digesto: dos pares `preview_*`/escritura |
+| `contextual_actions.py` (`reply_forum_post`) y Choice | `campus-writes` | — | fuera de alcance: formulario con `sesskey` (foros) y sin encargo (Choice) |
 | `quizzes.py` y las `*_quiz` del oráculo | `campus-writes` | `acciones::cuestionarios` | **bloqueadas** por diseño, sin seguridad probada |
 | `calendar_ics.py` | `campus-core::calendar_ics` (nuevo) | — | fase 2: es generación de texto puro |
 | `class_timetables.py`, `study_plans.py`, módulo `horarios` | `campus-schedules` (nuevo) | — | fase 4: depende de la web pública |

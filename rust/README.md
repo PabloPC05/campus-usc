@@ -39,8 +39,9 @@ campus-ui          modelos de vista (sin toolkit) para la terminal
 campus-ui-state    estados, textos, permisos, aprobación, teclado y contraste (sin toolkit)
 campus-ui-desktop  la ventana nativa (egui/eframe): se abre a demanda y no deja procesos
 campus-cli         el binario MCP: adaptador rmcp, órdenes y reloj inyectable
-campus-writes      modelo de confirmación, aprobación humana, idempotencia y el lote 1 de P2; no
-                   está conectado al servidor y solo corre contra el proveedor simulado
+campus-writes      modelo de confirmación, aprobación humana, idempotencia, los dos lotes de P2 y la
+                   allowlist 2025/2026 de la validación real; no está conectado al servidor y solo
+                   corre contra el proveedor simulado
 ```
 
 `#![forbid(unsafe_code)]` en los nueve. Las dependencias directas van fijadas por versión exacta,

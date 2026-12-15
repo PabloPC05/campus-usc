@@ -159,6 +159,111 @@ pub fn validar(adjuntos: &[Adjunto], limites: LimitesAdjuntos) -> Result<(), Err
     Ok(())
 }
 
+/// Los nombres que llegan del cable, validados como conjunto antes de leer nada.
+///
+/// # Errors
+///
+/// [`ErrorEscritura::Peticion`] si la lista está vacía, pasa del tope o repite un nombre.
+pub fn validar_nombres(nombres: &[String], limites: LimitesAdjuntos) -> Result<(), ErrorEscritura> {
+    if nombres.is_empty() {
+        return Err(ErrorEscritura::Peticion(
+            "files debe contener al menos un archivo".to_owned(),
+        ));
+    }
+    if nombres.len() > limites.max_ficheros {
+        return Err(ErrorEscritura::Peticion(format!(
+            "No se pueden adjuntar más de {} archivos en una operación",
+            limites.max_ficheros
+        )));
+    }
+    let mut vistos: Vec<String> = Vec::with_capacity(nombres.len());
+    for nombre in nombres {
+        valida_nombre(nombre)?;
+        let plegado = nombre.to_lowercase();
+        if vistos.contains(&plegado) {
+            return Err(ErrorEscritura::Peticion(
+                "Los nombres de archivo deben ser únicos (sin distinguir mayúsculas)".to_owned(),
+            ));
+        }
+        vistos.push(plegado);
+    }
+    Ok(())
+}
+
+/// Declara el conjunto leyendo los bytes una vez: tamaño y SHA-256 salen de lo que hay.
+///
+/// Es la vista previa de una entrega con archivos: los nombres vienen del cable y el digesto se
+/// calcula aquí, para que el token se ligue a lo que hay *ahora*. En la ejecución se vuelve a pedir
+/// y se compara con esto ([`verificar_con_fuente`]).
+///
+/// # Errors
+///
+/// [`ErrorEscritura::Peticion`] si un nombre no vale, si la fuente no puede leerlo o si el conjunto
+/// pasa de los topes.
+pub fn desde_fuente(
+    nombres: &[String],
+    fuente: &dyn FuenteContenido,
+    limites: LimitesAdjuntos,
+) -> Result<Vec<Adjunto>, ErrorEscritura> {
+    validar_nombres(nombres, limites)?;
+    let mut adjuntos = Vec::with_capacity(nombres.len());
+    let mut total = 0u64;
+    for nombre in nombres {
+        let contenido = fuente.leer(nombre)?;
+        let tamano = u64::try_from(contenido.len()).expect("un fichero cabe en u64");
+        if tamano > limites.max_bytes_por_fichero {
+            return Err(ErrorEscritura::Peticion(
+                "Los archivos superan el límite de subida configurado".to_owned(),
+            ));
+        }
+        total = total.saturating_add(tamano);
+        if total > limites.max_bytes_total {
+            return Err(ErrorEscritura::Peticion(
+                "Los archivos superan el límite de subida configurado".to_owned(),
+            ));
+        }
+        adjuntos.push(Adjunto::nuevo(
+            nombre.clone(),
+            "",
+            tamano,
+            sha256_hex(&contenido),
+        ));
+    }
+    Ok(adjuntos)
+}
+
+/// Un adjunto declarado, leído de la vista previa aprobada.
+///
+/// # Errors
+///
+/// [`ErrorEscritura::Peticion`] si el JSON no tiene la forma que escribió [`Adjunto::json`].
+pub fn desde_json(valor: &Value) -> Result<Adjunto, ErrorEscritura> {
+    let mapa = valor.as_object().ok_or_else(|| {
+        ErrorEscritura::Peticion(
+            "La lista de archivos aprobada no tiene la forma esperada.".to_owned(),
+        )
+    })?;
+    let nombre = mapa
+        .get("filename")
+        .and_then(Value::as_str)
+        .ok_or_else(|| {
+            ErrorEscritura::Peticion(
+                "La lista de archivos aprobada no tiene `filename`.".to_owned(),
+            )
+        })?;
+    let tamano = mapa.get("size").and_then(Value::as_u64).ok_or_else(|| {
+        ErrorEscritura::Peticion("La lista de archivos aprobada no tiene `size`.".to_owned())
+    })?;
+    let sha256 = mapa.get("sha256").and_then(Value::as_str).ok_or_else(|| {
+        ErrorEscritura::Peticion("La lista de archivos aprobada no tiene `sha256`.".to_owned())
+    })?;
+    let tipo = mapa
+        .get("media_type")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    Ok(Adjunto::nuevo(nombre, tipo, tamano, sha256))
+}
+
 /// Vuelve a calcular tamaño y digesto de lo que se va a enviar.
 ///
 /// `contenido` son los bytes reales, emparejados por nombre. Si falta un fichero, sobra uno, cambió
@@ -201,6 +306,99 @@ pub fn verificar_contenido(
 #[must_use]
 pub fn huella(adjuntos: &[Adjunto]) -> Value {
     Value::Array(adjuntos.iter().map(Adjunto::json).collect())
+}
+
+/// De dónde salen los bytes de un adjunto aprobado.
+///
+/// El crate no lee el disco ni abre ficheros: quien integra decide de dónde salen los bytes —una
+/// carpeta autorizada, un área temporal, la memoria— y este trait es la única costura. Existe para
+/// que la re-verificación del paso anterior se pueda hacer sin abrir una ruta nueva: los bytes se
+/// piden una vez, se comparan con el tamaño y el SHA-256 aprobados y solo entonces se envían.
+pub trait FuenteContenido: Send + Sync {
+    /// Los bytes del fichero con ese nombre exacto.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorEscritura::Peticion`] si el fichero no está o no se puede leer.
+    fn leer(&self, nombre: &str) -> Result<Vec<u8>, ErrorEscritura>;
+}
+
+/// La fuente que no tiene nada: sin ella no se envía ningún contenido.
+///
+/// Es el valor por defecto del motor, y la razón es la de siempre: una entrega con archivos que no
+/// se pueden verificar no se envía, en vez de enviarse a ciegas.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct SinContenido;
+
+impl FuenteContenido for SinContenido {
+    fn leer(&self, _nombre: &str) -> Result<Vec<u8>, ErrorEscritura> {
+        Err(ErrorEscritura::Peticion(
+            "La entrega con archivos necesita una fuente de contenido verificada; no se envió nada."
+                .to_owned(),
+        ))
+    }
+}
+
+/// Un adjunto con los bytes que se van a enviar, ya comprobados contra su digesto.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AdjuntoVerificado {
+    adjunto: Adjunto,
+    contenido: Vec<u8>,
+}
+
+impl AdjuntoVerificado {
+    /// La declaración aprobada.
+    #[must_use]
+    pub fn adjunto(&self) -> &Adjunto {
+        &self.adjunto
+    }
+
+    /// Los bytes exactos que se enviarán.
+    #[must_use]
+    pub fn contenido(&self) -> &[u8] {
+        &self.contenido
+    }
+}
+
+/// Pide los bytes a la fuente y los compara con lo aprobado: nombre, tamaño y SHA-256.
+///
+/// # Errors
+///
+/// [`ErrorEscritura::Peticion`] si la fuente falla, si un fichero cambió después de la confirmación
+/// o si el conjunto pasa de los topes. No se envía **nada** en ese caso.
+pub fn verificar_con_fuente(
+    adjuntos: &[Adjunto],
+    fuente: &dyn FuenteContenido,
+    limites: LimitesAdjuntos,
+) -> Result<Vec<AdjuntoVerificado>, ErrorEscritura> {
+    let mut verificados = Vec::with_capacity(adjuntos.len());
+    let mut total = 0u64;
+    for adjunto in adjuntos {
+        let contenido = fuente.leer(adjunto.nombre())?;
+        let tamano = u64::try_from(contenido.len()).expect("un fichero cabe en u64");
+        if tamano != adjunto.tamano() || sha256_hex(&contenido) != adjunto.sha256() {
+            return Err(ErrorEscritura::Peticion(
+                "Un archivo cambió después de la confirmación; no se envió ningún contenido"
+                    .to_owned(),
+            ));
+        }
+        if tamano > limites.max_bytes_por_fichero {
+            return Err(ErrorEscritura::Peticion(
+                "Los archivos superan el límite de subida configurado".to_owned(),
+            ));
+        }
+        total = total.saturating_add(tamano);
+        if total > limites.max_bytes_total {
+            return Err(ErrorEscritura::Peticion(
+                "Los archivos superan el límite de subida configurado".to_owned(),
+            ));
+        }
+        verificados.push(AdjuntoVerificado {
+            adjunto: adjunto.clone(),
+            contenido,
+        });
+    }
+    Ok(verificados)
 }
 
 fn valida_nombre(nombre: &str) -> Result<(), ErrorEscritura> {
