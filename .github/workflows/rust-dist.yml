@@ -67,6 +67,14 @@ jobs:
           rustup default stable
           rustc --version
 
+      # La prueba de extremo a extremo compila el workspace del piloto, y ahí `campus-auth` enlaza el
+      # llavero de Linux (`dbus-secret-service` → `libdbus-1` por FFI, resuelto con `pkg-config`).
+      # Sin cabeceras, el enlace falla antes de compilar una línea nuestra.
+      - name: Bibliotecas del sistema para el llavero (Linux)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libdbus-1-dev pkg-config
+
       - name: Format
         working-directory: rust/empaquetado
         run: cargo fmt --all --check
@@ -147,6 +155,16 @@ jobs:
 
       # El destino se comprueba antes de compilar nada: si el runner no es el de su nombre, todo lo
       # que salga de aquí llevaría el nombre de otra arquitectura.
+      #
+      # Este trabajo compila el workspace del piloto, y en Linux eso incluye el llavero del sistema:
+      # `dbus-secret-service` enlaza `libdbus-1` por FFI y lo busca con `pkg-config`. La condición es
+      # por sistema operativo, así que en macOS y Windows no se ejecuta.
+      - name: Bibliotecas del sistema para el llavero (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libdbus-1-dev pkg-config
+
       - name: El runner es el del destino
         run: |
           cargo build --release --locked --manifest-path rust/empaquetado/Cargo.toml
@@ -181,13 +199,25 @@ jobs:
       # TLS del sistema, que ataría el artefacto a lo que tenga instalado cada máquina. Esta
       # comprobación vivía aquí con la regla vieja —«ningún cliente de red»— y por eso los destinos
       # de Linux y Windows fallaban cuando el producto ganó el transporte HTTP: la regla se cambió
-      # en un fichero y no en el otro.
-      - name: El árbol de dependencias no lleva la pila TLS del sistema
+      # en un fichero y no en el otro. Volvió a pasar con el llavero, así que ahora las dos reglas
+      # son la misma línea por línea: si una cambia, cambian las dos o la revisión lo ve.
+      #
+      # `security-framework` (macOS) no es TLS: envuelve las APIs del Keychain y es lo que `keyring`
+      # pide detrás de `cfg(target_os = "macos")` con `apple-native`. Se permite solo en macOS y se
+      # exige allí, igual que se exige el llavero y su backend en los tres destinos: si el backend
+      # desapareciera del árbol, el artefacto compilaría igual y «guardado» querría decir «en
+      # memoria».
+      - name: El árbol de dependencias, sin pila TLS del sistema y con llavero
         run: |
-          arboles=$(cd rust && cargo tree --workspace -e normal --prefix none | sort -u)
-          if echo "$arboles" | grep -Eq '^(openssl|openssl-sys|native-tls|hyper-tls|schannel|security-framework) '; then
+          arboles=$(cd rust && cargo tree --workspace -e normal --locked --prefix none | sort -u)
+
+          prohibidos='openssl|openssl-sys|native-tls|hyper-tls|schannel'
+          if [ "$RUNNER_OS" != "macOS" ]; then
+            prohibidos="$prohibidos|security-framework"
+          fi
+          if echo "$arboles" | grep -Eq "^($prohibidos) "; then
             echo "el artefacto no puede depender de la pila TLS del sistema:" >&2
-            echo "$arboles" | grep -E '^(openssl|openssl-sys|native-tls|hyper-tls|schannel|security-framework) ' >&2
+            echo "$arboles" | grep -E "^($prohibidos) " >&2
             exit 1
           fi
           for esperada in reqwest rustls webpki-roots; do
@@ -195,6 +225,23 @@ jobs:
               || { echo "falta $esperada en el árbol normal" >&2; exit 1; }
           done
           echo "$arboles" | grep -E '^(reqwest|rustls|webpki-roots|hyper) '
+
+          case "$RUNNER_OS" in
+            macOS)   requeridos='keyring security-framework' ;;
+            Windows) requeridos='keyring windows-sys' ;;
+            *)       requeridos='keyring dbus-secret-service linux-keyutils' ;;
+          esac
+
+          faltan=""
+          for crate in $requeridos; do
+            echo "$arboles" | grep -E "^${crate} " > /dev/null || faltan="$faltan $crate"
+          done
+          if [ -n "$faltan" ]; then
+            echo "el llavero no está completo en este destino; falta:$faltan" >&2
+            echo "sin eso, la política estricta se quedaría sin llavero" >&2
+            exit 1
+          fi
+          echo "llavero presente con su backend de $RUNNER_OS: $requeridos"
 
       - name: Empaquetar
         run: |

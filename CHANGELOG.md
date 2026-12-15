@@ -1,5 +1,44 @@
 # Cambios
 
+## Piloto Rust — autenticación y motor (sin publicar)
+
+La línea de autenticación consolidada sobre `integration/rust-base` @ `876c615`
+(#54), con el acceso local de #58 encima. PR draft contra `integration/rust-base`.
+
+### Unido
+
+- **El llavero nativo de verdad** (`keyring = "=3.6.3"`, un backend por plataforma y
+  `crypto-rust` para dejar OpenSSL fuera del árbol), con la política estricta como
+  defecto: el llavero del sistema o nada. El archivo privado `0600` deja de ser la
+  caída por defecto y pasa a ser un opt-in por nombre.
+- **Un solo motor para la ventana.** `campus-motor` habla el protocolo de líneas
+  JSON y `campus-usc-ui` lo conduce: sin `--motor`, el programa es el motor que está
+  al lado del binario. Si no está, la ventana no se abre.
+- **El acceso oficial interactivo** (abrir, recoger, validar, esperar) con el
+  proveedor real bloqueado y su motivo escrito; el token REST pegado queda como vía
+  explícita y secundaria, en el mismo almacén y con la misma política.
+
+### Corregido
+
+- **La ventana ya no inventa el estado.** Antes el defecto era el Campus sintético;
+  ahora los datos inventados hay que pedirlos con `--demostracion`, y una ventana sin
+  motor falla cerrada con su mensaje y código 1.
+- **Las pruebas del binario escribían en el llavero real.** `campus-mcp-rs acceso`
+  guardó una sesión sintética en el Keychain de la máquina, y el token de una prueba
+  aparecía en otra. `USC_CREDENTIALS_KEYRING=ninguno` apaga el llavero del sistema y
+  deja el archivo privado en la carpeta temporal de la prueba.
+- **La comprobación de cuenta de la renovación.** `SesionObtenida::cuenta` es
+  `Option<&Cuenta>`; `flujo` compara contra `Some(esperada)`. Sin eso no compilaba al
+  juntar #64 con #58.
+
+### Lo que sigue bloqueado
+
+El proveedor oficial real (la USC no publica un cliente OAuth/OIDC que esta
+aplicación pueda usar, y no se inventa uno), el lector del perfil dedicado por
+sistema operativo, y la autorización de Pablo para el acceso real. `campus-motor`
+contesta `no_flow` y no abre nada. Ver `rust/docs/LOGIN-OFICIAL.md` y
+`rust/docs/AUTH-SESION.md`.
+
 ## Piloto Rust — consolidación, fase 1 (sin publicar)
 
 Base integrada de las ocho entregas del piloto Rust sobre `#43`, en

@@ -22,11 +22,19 @@ con su prioridad y su crate destino.
 
 Tampoco hay:
 
-- autenticación real: ni inicio de sesión en el navegador, ni token REST, ni llavero, ni cookies;
+- autenticación real: ni inicio de sesión en el navegador, ni token REST. El llavero del sistema
+  **sí** está implementado (`keyring`, con un backend por plataforma) y la cookie y su `sesskey`
+  tienen su sitio en él, pero ningún binario de esta distribución obtiene una sesión que guardar: el
+  adaptador de acceso está bloqueado a propósito y contesta `no_flow`. Los detalles, en
+  `docs/AUTH-SESION.md` y `docs/LOGIN-OFICIAL.md`;
 - red: ni `reqwest`, ni `hyper`, ni cliente HTTP de ninguna clase, ni DNS. El transporte es un
-  fixture compilado dentro del binario;
-- escrituras: ni mensajes, ni entregas, ni cuestionarios, ni finalizaciones;
-- interfaz gráfica: hay modelos de vista en `campus-ui` y nada que pinte todavía.
+  fixture compilado dentro del binario. La biblioteca no abre ningún socket; las pruebas de
+  `campus-auth` levantan un «Moodle» de juguete en `127.0.0.1`, y eso es loopback, sin TLS y sin salir
+  del equipo;
+- escrituras: ni mensajes, ni entregas, ni cuestionarios, ni finalizaciones. `writes.enabled` va en
+  `false` porque las escrituras son de otra fase, no porque falte encender un interruptor;
+- interfaz gráfica: hay modelos de vista en `campus-ui` y un motor de sesión en `campus-motor`, y
+  nada que pinte todavía.
 
 ## Cómo se arranca
 
@@ -44,12 +52,13 @@ Un cliente MCP lo lanza igual que lanza el servidor Python: sin argumentos, por 
 `CAMPUS_USC_RS_AHORA` congela el reloj en segundos UTC; existe para las pruebas y para el arnés de
 paridad, no para el uso normal.
 
-## Dos modos, y el de por defecto está cerrado
+## Tres modos, y el de por defecto está cerrado
 
-| `CAMPUS_USC_RS_FIXTURES` | Transporte | Qué contesta |
-| --- | --- | --- |
-| ausente (o cualquier cosa que no sea un sí) | `campus-auth::sin_credencial::SinCredencial` | `SinSesion` en **todas** las llamadas, con el texto del oráculo |
-| `1`, `si`, `sí`, `true`, `yes` | `campus-auth::sintetico::Sintetico` | el Campus inventado de las fixtures |
+| `CAMPUS_USC_RS_FIXTURES` | credencial en el almacén | Transporte | Qué contesta |
+| --- | --- | --- | --- |
+| ausente (o cualquier cosa que no sea un sí) | no | `campus-auth::sin_credencial::SinCredencial` | `SinSesion` en **todas** las llamadas, con el texto del oráculo |
+| ausente | sí (`campus-mcp-rs acceso`) | `campus-auth::http::TransporteHttp` | el Campus de verdad, solo por `https://cv.usc.es` |
+| `1`, `si`, `sí`, `true`, `yes` | da igual | `campus-auth::sintetico::Sintetico` | el Campus inventado de las fixtures |
 
 El defecto es el cerrado por una razón concreta: **no hay caída a datos sintéticos**. Si el binario
 contestara el Campus de mentira sin que nadie lo pida, un cliente no tendría forma de distinguir
@@ -62,10 +71,21 @@ oráculo hasta que hay credencial o hasta que alguien enciende el modo fixtures 
 los números que le pasan, sin cuenta y sin red, igual que en el oráculo. Negarle eso no protegería
 ningún dato; lo que no puede hacer en modo cerrado es leer del Campus, y no lo hace.
 
-`campus-mcp-rs doctor` dice cuál está puesto, `campus-mcp-rs manifest` lo publica en
-`server.source` (`closed` o `synthetic`), y las instrucciones del servidor cambian con el modo: en
-producción dicen que no hay sesión, no que haya un Campus sintético. Hay pruebas de las dos ramas en
-`crates/campus-cli/tests/stdio.rs`, contra el binario, por stdio.
+El tercer modo es el **acceso local**: el alumno pega un token REST de mínimo privilegio con
+`campus-mcp-rs acceso` (se lee de la entrada estándar, nunca de un argumento) y el binario habla con
+el Campus con esa credencial, solo por `https://cv.usc.es`. No hay navegador, ni cookies del
+navegador de nadie, ni llavero del sistema, ni OAuth, ni MFA: lo que hay es un token que una persona
+ya tenía. `campus-mcp-rs salir` la borra. Como el modo se decide por lo que hay en el almacén de este
+equipo, **fixtures manda**: con la variable puesta no se construye ni un cliente HTTP, para que
+quien mide la paridad no acabe haciendo tráfico real por tener una sesión guardada. Y una sesión que
+venga del entorno (`USC_MOODLE_SESSION`) no se usa: la pone cualquiera.
+
+`campus-mcp-rs doctor` dice cuál está puesto —y, en modo acceso, **no** pregunta al Campus—,
+`campus-mcp-rs manifest` lo publica en `server.source` (`closed`, `access` o `synthetic`), y las
+instrucciones del servidor cambian con el modo: en producción dicen que no hay sesión, no que haya
+un Campus sintético. Hay pruebas de las tres ramas en `crates/campus-cli/tests/stdio.rs`, contra el
+binario, por stdio. El contrato de la credencial y lo que queda bloqueado están en
+`docs/ACCESO-LOCAL.md`.
 
 ## El Campus sintético
 
@@ -96,12 +116,16 @@ El piloto merece la pena si, y solo si:
    protocolo con las que hablan los clientes actuales.
 3. **Coste medido**: arranque, latencia, memoria y tamaño, comparados con el Python.
    Ver `docs/BENCHMARKS.md`: 2,29 ms frente a 257 ms de arranque, 4 MiB frente a 91 MiB de memoria.
-4. **Riesgo acotado**: `#![forbid(unsafe_code)]` en los seis crates, dependencias fijadas y
-   contadas, sin red y sin credenciales. Ver `docs/CRATE-BOUNDARIES.md`.
-
-Lo que el piloto **no** puede demostrar todavía: que la autenticación real, las sesiones y las
-escrituras con confirmación se porten sin perder garantías. Eso es la fase 2 y se decide después de
-leer estos números.
+4. **Riesgo acotado**: `#![forbid(unsafe_code)]` en los diez crates, dependencias fijadas y
+   contadas (trece directas externas distintas, una opcional, todas con versión exacta y
+   `Cargo.lock` commiteado),
+   sin credenciales reales en el binario y sin que ningún crate abra un socket salvo el transporte
+   HTTP, que va con `rustls` y su política de destinos. Ver `docs/CRATE-BOUNDARIES.md` y
+   `docs/SECURITY.md`.
+Lo que el piloto **no** puede demostrar todavía: que el acceso oficial real funcione, porque el
+proveedor está bloqueado y ninguna pieza habla con un navegador; ni que las escrituras con
+confirmación se porten sin perder garantías. Las sesiones y el llavero ya están portados, y lo que se
+ha probado de ellos —y lo que no— está en `docs/AUTH-SESION.md`.
 
 ## Divergencias conocidas con el oráculo
 
@@ -123,4 +147,7 @@ Están anotadas también en `docs/PARITY-LEDGER.md`. Ninguna afecta a los casos 
 - `MIGRATION-PRIORITIES.md` — por dónde seguir si el piloto se aprueba.
 - `BENCHMARKS.md` — los números y cómo repetirlos.
 - `SECURITY.md` — lo que este piloto no toca y por qué.
+- `AUTH-SESION.md` — sesión y credenciales: el llavero, el acceso oficial y lo que sigue bloqueado.
+- `LOGIN-OFICIAL.md` — qué hace la aplicación al entrar, qué haces tú y qué no hace nadie.
+- `AUDIT-AUTH.md` — la ejecución real de la suite y los hallazgos de la auditoría de `campus-auth`.
 - `REFERENCES.md` — las referencias externas, con licencia y revisión fijada.

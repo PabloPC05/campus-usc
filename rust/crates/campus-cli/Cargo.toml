@@ -16,6 +16,13 @@ path = "src/main.rs"
 [lints]
 workspace = true
 
+[dev-dependencies]
+# El contrato entre la ventana nativa y `campus-motor` se prueba con las dos piezas de verdad: la
+# costura `Proceso` de la interfaz hablando con este binario. Es solo de pruebas y no crea ciclo:
+# `campus-ui-desktop` no depende de este crate.
+campus-ui-desktop = { path = "../campus-ui-desktop" }
+campus-ui-state = { path = "../campus-ui-state" }
+
 [dependencies]
 campus-auth = { path = "../campus-auth" }
 campus-core = { path = "../campus-core" }
