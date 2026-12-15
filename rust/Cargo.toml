@@ -9,7 +9,10 @@ members = [
 ]
 # The parity harness lives on its own branch and its own workspace. Excluding it here
 # keeps this file from claiming its members: see docs/PARITY-CONTRACT.md.
-exclude = ["parity-harness"]
+# `empaquetado` is the same case: the distribution tool has its own workspace and its own
+# lock, so this file and its Cargo.lock stay exactly as the pilot left them.
+# See docs/DISTRIBUTION.md § «Qué cambia fuera de esta carpeta».
+exclude = ["parity-harness", "empaquetado"]
 
 [workspace.package]
 version = "0.1.0"

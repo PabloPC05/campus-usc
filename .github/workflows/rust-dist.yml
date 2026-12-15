@@ -1,0 +1,359 @@
+# Distribución nativa del piloto Rust: seis destinos, artefactos reproducibles y nada publicado.
+#
+# Qué hace este flujo de trabajo, y por qué cada cosa:
+#
+#   matriz      — un trabajo por destino y **un runner por sistema y arquitectura**: sin compilación
+#                 cruzada. Compilar para ARM64 desde x64 es justo donde un artefacto sale sin que
+#                 nadie lo haya ejecutado.
+#   host        — la primera comprobación es que el runner es de verdad el del destino. Si un
+#                 `macos-latest` cambia de arquitectura, el trabajo lo dice en vez de publicar un
+#                 binario con el nombre equivocado.
+#   empaquetar  — `campus-dist` escribe el `.tar` (macOS, Linux) o el `.zip` (Windows) con fecha fija,
+#                 su sha256 y su manifiesto, y comprueba el sha256 con la herramienta del sistema.
+#   verificar   — se descomprime con `tar` o `Expand-Archive` (las herramientas que usará quien
+#                 descargue) y se valida el contrato stdio contra el dorado del oráculo.
+#   instalar    — se ejecuta el instalador que viaja dentro, se arranca el binario desde donde lo
+#                 dejó y se desinstala: la carpeta tiene que quedar limpia.
+#   recalcular  — se borra el binario, se recompila y se compara el sha256. Es la prueba de que el
+#                 artefacto publicado se puede volver a obtener.
+#
+# No hay `gh release`, ni firma, ni notarización, ni credenciales: subir el artefacto de la ejecución
+# es lo único que se hace, y caduca en 7 días.
+#
+# Sobre los runners ARM64 y el Intel de macOS: `macos-15-intel`, `windows-11-arm` y
+# `ubuntu-24.04-arm` son las mismas etiquetas que ya usa el empaquetado de escritorio (#38). Si en
+# algún momento no están disponibles para el repositorio, ese trabajo no arranca con un error de
+# runner. Eso es un aviso, no un artefacto: ver docs/DISTRIBUTION.md.
+name: Rust (distribución nativa)
+
+on:
+  push:
+    branches: [main]
+    paths: ["rust/**", ".github/workflows/rust-dist.yml"]
+  pull_request:
+    paths: ["rust/**", ".github/workflows/rust-dist.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-dist-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # La fecha que llevan las cabeceras del archivo y los ficheros de texto. Fija, para que dos
+  # empaquetados del mismo binario den el mismo sha256.
+  SOURCE_DATE_EPOCH: "1765000000"
+
+jobs:
+  # El paquete no cambia según el sistema, así que se comprueba una vez en Linux y no seis.
+  paquete:
+    name: El crate de empaquetado
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Install Rust stable
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt --component clippy
+          rustup default stable
+          rustc --version
+
+      - name: Format
+        working-directory: rust/empaquetado
+        run: cargo fmt --all --check
+
+      - name: Clippy
+        working-directory: rust/empaquetado
+        run: cargo clippy --all-targets --locked -- -D warnings
+
+      # Aquí el binario del piloto es de otro workspace: se compila primero, y la prueba de extremo a
+      # extremo lo recibe por `CAMPUS_DIST_BINARIO`. `CAMPUS_DIST_EXIGIR_BINARIO=1` hace que su
+      # ausencia sea un fallo en vez de una prueba omitida.
+      - name: Compilar el piloto para la prueba de extremo a extremo
+        run: cargo build --release --locked --manifest-path rust/Cargo.toml
+
+      - name: Pruebas del empaquetado
+        working-directory: rust/empaquetado
+        env:
+          CAMPUS_DIST_BINARIO: ${{ github.workspace }}/rust/target/release/campus-mcp-rs
+          CAMPUS_DIST_EXIGIR_BINARIO: "1"
+        run: cargo test --locked
+
+  artefactos:
+    name: ${{ matrix.destino }}
+    needs: paquete
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - destino: macos-arm64
+            runner: macos-latest
+            triple: aarch64-apple-darwin
+          - destino: macos-x64
+            runner: macos-15-intel
+            triple: x86_64-apple-darwin
+          - destino: windows-x64
+            runner: windows-latest
+            triple: x86_64-pc-windows-msvc
+          - destino: windows-arm64
+            runner: windows-11-arm
+            triple: aarch64-pc-windows-msvc
+          - destino: linux-x64
+            runner: ubuntu-latest
+            triple: x86_64-unknown-linux-gnu
+          - destino: linux-arm64
+            runner: ubuntu-24.04-arm
+            triple: aarch64-unknown-linux-gnu
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Install Rust stable
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustc --version
+
+      # El destino se comprueba antes de compilar nada: si el runner no es el de su nombre, todo lo
+      # que salga de aquí llevaría el nombre de otra arquitectura.
+      - name: El runner es el del destino
+        run: |
+          cargo build --release --locked --manifest-path rust/empaquetado/Cargo.toml
+          HOST=$(rustc -vV | sed -n 's/^host: //p')
+          ESPERADO=$(./rust/empaquetado/target/release/campus-dist destinos --json \
+            | jq -r --arg id "${{ matrix.destino }}" '.destinos[] | select(.id == $id) | .triple')
+          echo "runner: $RUNNER_OS, host: $HOST, destino: ${{ matrix.destino }} ($ESPERADO)"
+          # Primero, que el matriz y la tabla del código digan lo mismo; después, que el runner sea
+          # el que el matriz promete.
+          [ "${{ matrix.triple }}" = "$ESPERADO" ] || {
+            echo "el matriz dice ${{ matrix.triple }} y la tabla del código $ESPERADO" >&2
+            exit 1
+          }
+          [ "$HOST" = "$ESPERADO" ] || {
+            echo "el runner no es el del destino: $HOST != $ESPERADO" >&2
+            exit 1
+          }
+          # Los dos ejecutables con su nombre real: en Windows llevan `.exe` y bash no lo adivina.
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            echo "DIST=$(pwd)/rust/empaquetado/target/release/campus-dist.exe" >> "$GITHUB_ENV"
+            echo "BINARIO=$(pwd)/rust/target/release/campus-mcp-rs.exe" >> "$GITHUB_ENV"
+          else
+            echo "DIST=$(pwd)/rust/empaquetado/target/release/campus-dist" >> "$GITHUB_ENV"
+            echo "BINARIO=$(pwd)/rust/target/release/campus-mcp-rs" >> "$GITHUB_ENV"
+          fi
+
+      - name: Compilar el piloto
+        run: cargo build --release --locked --manifest-path rust/Cargo.toml
+
+      - name: El árbol de dependencias del piloto sigue sin red
+        run: |
+          arboles=$(cd rust && cargo tree --workspace -e normal --prefix none | sort -u)
+          if echo "$arboles" | grep -Eq '^(reqwest|hyper|openssl|native-tls|rustls) '; then
+            echo "el piloto no puede tener clientes de red:" >&2
+            exit 1
+          fi
+
+      - name: Empaquetar
+        run: |
+          "$DIST" empaquetar \
+            --binario "$BINARIO" \
+            --destino "${{ matrix.destino }}" \
+            --salida rust/target/artefactos \
+            --epoch "$SOURCE_DATE_EPOCH" \
+            --rustc "$(rustc --version)"
+
+      # El sha256 que escribe `campus-dist` se contrasta con el del sistema: si la implementación
+      # propia de SHA-256 se equivocara, el número sería coherente consigo mismo y falso.
+      - name: El sha256 coincide con la herramienta del sistema
+        run: |
+          cd rust/target/artefactos
+          archivo=$(ls | grep -E '\.(tar|zip)$' | head -1)
+          esperado=$(cut -d' ' -f1 "$archivo.sha256")
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            real=$(sha256sum "$archivo" | cut -d' ' -f1)
+          else
+            real=$(shasum -a 256 "$archivo" | cut -d' ' -f1)
+          fi
+          echo "archivo: $archivo"
+          echo "campus-dist: $esperado"
+          echo "sistema:     $real"
+          [ "$esperado" = "$real" ]
+
+      - name: El artefacto no presume de firma
+        run: |
+          cd rust/target/artefactos
+          jq -e '.firma == "sin_firmar" and .notarizacion == "no"' ./*.json >/dev/null
+          echo "sin firma y sin notarización, como dice el manifiesto: este trabajo no firma nada"
+
+      - name: Descomprimir con la herramienta del sistema
+        run: |
+          mkdir -p rust/target/extraido
+          cd rust/target/artefactos
+          archivo=$(ls | grep -E '\.(tar|zip)$' | head -1)
+          cd ../..
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            powershell -NoProfile -Command "Expand-Archive -Path 'artefactos/*.zip' -DestinationPath 'extraido' -Force"
+          else
+            tar -xf "artefactos/$archivo" -C extraido
+          fi
+          find extraido -maxdepth 2 | sort
+
+      - name: Verificar el artefacto descomprimido
+        run: |
+          carpeta=$(find rust/target/extraido -maxdepth 1 -mindepth 1 -type d | head -1)
+          "$DIST" verificar \
+            --directorio "$carpeta" \
+            --fixtures rust/fixtures/golden/pilot_cases.json \
+            --limite 30
+
+      - name: Instalador, arranque y desinstalación limpia (macOS y Linux)
+        if: runner.os != 'Windows'
+        run: |
+          carpeta=$(find rust/target/extraido -maxdepth 1 -mindepth 1 -type d | head -1)
+          raiz=rust/target/instalado
+          sh "$carpeta/instalar.sh" --raiz "$raiz"
+          version=$(jq -r .version "$carpeta/artefacto.json")
+          binario="$raiz/$version/${{ matrix.destino }}/campus-usc-mcp"
+          "$binario" --version
+          sh "$carpeta/instalar.sh" --raiz "$raiz" --desinstalar
+          if [ -e "$raiz" ]; then
+            echo "la desinstalación dejó rastro en $raiz" >&2
+            find "$raiz" >&2
+            exit 1
+          fi
+          echo "instalado, ejecutado y desinstalado sin dejar rastro"
+
+      - name: Instalador, arranque y desinstalación limpia (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $carpeta = Get-ChildItem -Path rust/target/extraido -Directory | Select-Object -First 1
+          $raiz = "rust/target/instalado"
+          & "$($carpeta.FullName)/instalar.ps1" -Raiz $raiz
+          $version = (Get-Content "$($carpeta.FullName)/artefacto.json" | ConvertFrom-Json).version
+          & "$raiz/$version/${{ matrix.destino }}/campus-usc-mcp.exe" --version
+          & "$($carpeta.FullName)/instalar.ps1" -Raiz $raiz -Desinstalar
+          if (Test-Path $raiz) { throw "la desinstalación dejó rastro en $raiz" }
+          Write-Host "instalado, ejecutado y desinstalado sin dejar rastro"
+
+      # Borrar y recompilar en el mismo directorio: si el sha256 cambia, el artefacto no se puede
+      # volver a obtener y hay que decirlo. (En macOS, dos directorios distintos dan hashes distintos
+      # por el LC_UUID del enlazador; está medido y contado en docs/DISTRIBUTION.md.)
+      - name: Recalcular el binario y comparar
+        run: |
+          hash_de() {
+            if command -v sha256sum >/dev/null 2>&1; then
+              sha256sum "$1" | cut -d' ' -f1
+            else
+              shasum -a 256 "$1" | cut -d' ' -f1
+            fi
+          }
+          antes=$(hash_de "$BINARIO")
+          ( cd rust && cargo clean --release -p campus-cli )
+          cargo build --release --locked --manifest-path rust/Cargo.toml
+          despues=$(hash_de "$BINARIO")
+          declarado=$(jq -r .sha256 rust/target/artefactos/*.json)
+          echo "primera compilación:  $antes"
+          echo "segunda compilación:  $despues"
+          echo "declarado en el manifiesto: $declarado"
+          [ "$antes" = "$despues" ] || { echo "recompilar cambió el binario" >&2; exit 1; }
+          [ "$antes" = "$declarado" ] || { echo "el manifiesto no corresponde al binario recompilado" >&2; exit 1; }
+
+      - name: Tamaño y resumen
+        run: |
+          cd rust/target/artefactos
+          ls -l
+          jq -r '"\(.destino): \(.bytes) bytes, sha256 \(.sha256), arquitectura \(.triple)"' ./*.json
+
+      - name: Publicar el artefacto de la ejecución (sin publicar nada fuera)
+        uses: actions/upload-artifact@v4
+        with:
+          name: campus-usc-mcp-${{ matrix.destino }}
+          path: |
+            rust/target/artefactos/*.tar
+            rust/target/artefactos/*.zip
+            rust/target/artefactos/*.sha256
+            rust/target/artefactos/*.json
+          retention-days: 7
+          if-no-files-found: error
+
+  # Un solo trabajo que junta los seis y confirma que están los seis: el resto de comprobaciones ya
+  # las hizo cada destino sobre su propia máquina.
+  resumen:
+    name: Los seis destinos, con sus hashes
+    needs: artefactos
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Install Rust stable
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+
+      - name: Traer los seis artefactos
+        uses: actions/download-artifact@v4
+        with:
+          path: artefactos
+          merge-multiple: true
+
+      - name: Están los seis y sus hashes cuadran
+        run: |
+          cargo build --release --locked --manifest-path rust/empaquetado/Cargo.toml
+          faltan=0
+          : > SHA256SUMS-todos.txt
+          for destino in $(rust/empaquetado/target/release/campus-dist destinos --json | jq -r '.destinos[].id'); do
+            manifiesto=$(ls artefactos/*-"$destino".json 2>/dev/null | head -1)
+            if [ -z "$manifiesto" ]; then
+              echo "falta el manifiesto de $destino" >&2
+              faltan=1
+              continue
+            fi
+            archivo=$(jq -r .archivo "$manifiesto")
+            if [ ! -f "artefactos/$archivo" ]; then
+              echo "falta el archivo de $destino ($archivo)" >&2
+              faltan=1
+              continue
+            fi
+            ( cd artefactos && shasum -a 256 -c "$archivo.sha256" )
+            cat "artefactos/$archivo.sha256" >> SHA256SUMS-todos.txt
+            jq -r '"\(.destino)\t\(.triple)\t\(.bytes)\t\(.sha256)\t\(.firma)\t\(.notarizacion)"' "$manifiesto"
+          done
+          [ "$faltan" = "0" ] || { echo "faltan destinos" >&2; exit 1; }
+          sort -o SHA256SUMS-todos.txt SHA256SUMS-todos.txt
+          wc -l SHA256SUMS-todos.txt
+          cat SHA256SUMS-todos.txt
+
+      - name: Publicar el resumen de hashes
+        uses: actions/upload-artifact@v4
+        with:
+          name: campus-usc-mcp-SHA256SUMS-todos
+          path: SHA256SUMS-todos.txt
+          retention-days: 7
+          if-no-files-found: error
