@@ -1,0 +1,315 @@
+{
+  "oraculo": "Python campus-usc",
+  "revision": "9fe3850759e76a93380abbc1a84649ae546c840e",
+  "ahora": 1765000000,
+  "protocolo": "2025-06-18",
+  "generado_con": "rust/tools/python-oracle/capturar_cable.py",
+  "nota": "Respuesta literal de tools/call del servidor Python, con el gateway sintético y el reloj congelado: un bloque por elemento cuando la herramienta devuelve una lista.",
+  "casos": [
+    {
+      "nombre": "cursos_en_curso",
+      "herramienta": "list_courses",
+      "argumentos": {},
+      "resultado": {
+        "content": [
+          {
+            "type": "text",
+            "text": "{\n  \"id\": 101,\n  \"short_name\": \"G2021V01\",\n  \"full_name\": \"Enxeñaría do Software (G2021V01)\",\n  \"url\": \"https://campusvirtual.usc.es/course/view.php?id=101\",\n  \"start_at\": \"2025-09-01T00:00:00+02:00\",\n  \"end_at\": \"2026-01-31T00:00:00+01:00\",\n  \"visible\": true,\n  \"dashboard_hidden\": false,\n  \"content_is_untrusted\": true\n}"
+          },
+          {
+            "type": "text",
+            "text": "{\n  \"id\": 102,\n  \"short_name\": \"G2021V02\",\n  \"full_name\": \"Bases de Datos & Concorrencia\",\n  \"url\": null,\n  \"start_at\": \"2025-09-01T00:00:00+02:00\",\n  \"end_at\": \"2026-01-31T00:00:00+01:00\",\n  \"visible\": true,\n  \"dashboard_hidden\": false,\n  \"content_is_untrusted\": true\n}"
+          },
+          {
+            "type": "text",
+            "text": "{\n  \"id\": 103,\n  \"short_name\": \"G2021V03\",\n  \"full_name\": \"Enxeñaría de Requisitos\",\n  \"url\": null,\n  \"start_at\": \"2025-09-01T00:00:00+02:00\",\n  \"end_at\": \"2026-01-31T00:00:00+01:00\",\n  \"visible\": true,\n  \"dashboard_hidden\": true,\n  \"content_is_untrusted\": true\n}"
+          }
+        ],
+        "structuredContent": {
+          "result": [
+            {
+              "id": 101,
+              "short_name": "G2021V01",
+              "full_name": "Enxeñaría do Software (G2021V01)",
+              "url": "https://campusvirtual.usc.es/course/view.php?id=101",
+              "start_at": "2025-09-01T00:00:00+02:00",
+              "end_at": "2026-01-31T00:00:00+01:00",
+              "visible": true,
+              "dashboard_hidden": false,
+              "content_is_untrusted": true
+            },
+            {
+              "id": 102,
+              "short_name": "G2021V02",
+              "full_name": "Bases de Datos & Concorrencia",
+              "url": null,
+              "start_at": "2025-09-01T00:00:00+02:00",
+              "end_at": "2026-01-31T00:00:00+01:00",
+              "visible": true,
+              "dashboard_hidden": false,
+              "content_is_untrusted": true
+            },
+            {
+              "id": 103,
+              "short_name": "G2021V03",
+              "full_name": "Enxeñaría de Requisitos",
+              "url": null,
+              "start_at": "2025-09-01T00:00:00+02:00",
+              "end_at": "2026-01-31T00:00:00+01:00",
+              "visible": true,
+              "dashboard_hidden": true,
+              "content_is_untrusted": true
+            }
+          ]
+        },
+        "isError": false
+      }
+    },
+    {
+      "nombre": "cursos_con_archivados",
+      "herramienta": "list_courses",
+      "argumentos": {
+        "include_archived": true
+      },
+      "resultado": {
+        "content": [
+          {
+            "type": "text",
+            "text": "{\n  \"id\": 101,\n  \"short_name\": \"G2021V01\",\n  \"full_name\": \"Enxeñaría do Software (G2021V01)\",\n  \"url\": \"https://campusvirtual.usc.es/course/view.php?id=101\",\n  \"start_at\": \"2025-09-01T00:00:00+02:00\",\n  \"end_at\": \"2026-01-31T00:00:00+01:00\",\n  \"visible\": true,\n  \"dashboard_hidden\": false,\n  \"content_is_untrusted\": true\n}"
+          },
+          {
+            "type": "text",
+            "text": "{\n  \"id\": 102,\n  \"short_name\": \"G2021V02\",\n  \"full_name\": \"Bases de Datos & Concorrencia\",\n  \"url\": null,\n  \"start_at\": \"2025-09-01T00:00:00+02:00\",\n  \"end_at\": \"2026-01-31T00:00:00+01:00\",\n  \"visible\": true,\n  \"dashboard_hidden\": false,\n  \"content_is_untrusted\": true\n}"
+          },
+          {
+            "type": "text",
+            "text": "{\n  \"id\": 103,\n  \"short_name\": \"G2021V03\",\n  \"full_name\": \"Enxeñaría de Requisitos\",\n  \"url\": null,\n  \"start_at\": \"2025-09-01T00:00:00+02:00\",\n  \"end_at\": \"2026-01-31T00:00:00+01:00\",\n  \"visible\": true,\n  \"dashboard_hidden\": true,\n  \"content_is_untrusted\": true\n}"
+          },
+          {
+            "type": "text",
+            "text": "{\n  \"id\": 104,\n  \"short_name\": \"G2020V01\",\n  \"full_name\": \"Sistemas Operativos (2020-21)\",\n  \"url\": \"https://campusvirtual.usc.es/course/view.php?id=104&wstoken=abc&sesskey=xyz\",\n  \"start_at\": \"2020-09-01T00:00:00+02:00\",\n  \"end_at\": \"2021-01-31T00:00:00+01:00\",\n  \"visible\": false,\n  \"dashboard_hidden\": true,\n  \"content_is_untrusted\": true\n}"
+          }
+        ],
+        "structuredContent": {
+          "result": [
+            {
+              "id": 101,
+              "short_name": "G2021V01",
+              "full_name": "Enxeñaría do Software (G2021V01)",
+              "url": "https://campusvirtual.usc.es/course/view.php?id=101",
+              "start_at": "2025-09-01T00:00:00+02:00",
+              "end_at": "2026-01-31T00:00:00+01:00",
+              "visible": true,
+              "dashboard_hidden": false,
+              "content_is_untrusted": true
+            },
+            {
+              "id": 102,
+              "short_name": "G2021V02",
+              "full_name": "Bases de Datos & Concorrencia",
+              "url": null,
+              "start_at": "2025-09-01T00:00:00+02:00",
+              "end_at": "2026-01-31T00:00:00+01:00",
+              "visible": true,
+              "dashboard_hidden": false,
+              "content_is_untrusted": true
+            },
+            {
+              "id": 103,
+              "short_name": "G2021V03",
+              "full_name": "Enxeñaría de Requisitos",
+              "url": null,
+              "start_at": "2025-09-01T00:00:00+02:00",
+              "end_at": "2026-01-31T00:00:00+01:00",
+              "visible": true,
+              "dashboard_hidden": true,
+              "content_is_untrusted": true
+            },
+            {
+              "id": 104,
+              "short_name": "G2020V01",
+              "full_name": "Sistemas Operativos (2020-21)",
+              "url": "https://campusvirtual.usc.es/course/view.php?id=104&wstoken=abc&sesskey=xyz",
+              "start_at": "2020-09-01T00:00:00+02:00",
+              "end_at": "2021-01-31T00:00:00+01:00",
+              "visible": false,
+              "dashboard_hidden": true,
+              "content_is_untrusted": true
+            }
+          ]
+        },
+        "isError": false
+      }
+    },
+    {
+      "nombre": "pendientes_por_defecto",
+      "herramienta": "list_pending_work",
+      "argumentos": {},
+      "resultado": {
+        "content": [
+          {
+            "type": "text",
+            "text": "{\n  \"event_id\": 5004,\n  \"name\": \"Entrega antigua sin cerrar\",\n  \"description\": \"De septiembre.\",\n  \"event_type\": \"assign\",\n  \"module\": \"assign\",\n  \"course_id\": 101,\n  \"course_name\": \"Enxeñaría do Software (G2021V01)\",\n  \"starts_at\": \"2025-09-20T23:59:00+02:00\",\n  \"sort_at\": \"2025-09-20T23:59:00+02:00\",\n  \"duration_seconds\": 0,\n  \"url\": null,\n  \"action_name\": \"Añadir entrega\",\n  \"action_url\": null,\n  \"actionable\": false,\n  \"time_left\": \"Retrasada\",\n  \"content_is_untrusted\": true\n}"
+          },
+          {
+            "type": "text",
+            "text": "{\n  \"event_id\": 5001,\n  \"name\": \"Entrega: informe de prácticas\",\n  \"description\": \"Entrega del informe de prácticas : incluye el diseño, las pruebas y una reflexión sobre lo aprendido. Recuerda citar las fuentes y adjuntar el PDF. La extensión máxima es de diez páginas y el formato tiene que ser A4. Diseño de la solución Pruebas automatizadas Conclusiones La rúbrica valora la claridad de la memoria, la justificación de las decisiones de diseño, la cobertura de las pruebas y el a…\",\n  \"event_type\": \"assign\",\n  \"module\": \"assign\",\n  \"course_id\": 101,\n  \"course_name\": \"Enxeñaría do Software (G2021V01)\",\n  \"starts_at\": \"2025-12-12T23:59:00+01:00\",\n  \"sort_at\": \"2025-12-12T23:59:00+01:00\",\n  \"duration_seconds\": 0,\n  \"url\": \"https://campusvirtual.usc.es/mod/assign/view.php?id=5001\",\n  \"action_name\": \"Añadir entrega\",\n  \"action_url\": \"https://campusvirtual.usc.es/mod/assign/view.php?id=5001&action=editsubmission\",\n  \"actionable\": true,\n  \"time_left\": \"Faltan 3 días\",\n  \"content_is_untrusted\": true,\n  \"description_truncated\": true\n}"
+          },
+          {
+            "type": "text",
+            "text": "{\n  \"event_id\": 5002,\n  \"name\": \"Cuestionario de repaso\",\n  \"description\": \"Sin descripción larga.\",\n  \"event_type\": \"quiz\",\n  \"module\": \"quiz\",\n  \"course_id\": 102,\n  \"course_name\": \"Bases de Datos & Concorrencia\",\n  \"starts_at\": \"2025-12-15T09:00:00+01:00\",\n  \"sort_at\": \"2025-12-15T09:00:00+01:00\",\n  \"duration_seconds\": 3600,\n  \"url\": null,\n  \"action_name\": \"\",\n  \"action_url\": null,\n  \"actionable\": null,\n  \"time_left\": \"Faltan 6 días\",\n  \"content_is_untrusted\": true\n}"
+          },
+          {
+            "type": "text",
+            "text": "{\n  \"event_id\": 5003,\n  \"name\": \"Aviso general del campus\",\n  \"description\": \"\",\n  \"event_type\": \"other\",\n  \"module\": null,\n  \"course_id\": null,\n  \"course_name\": \"\",\n  \"starts_at\": \"2025-12-20T12:00:00+01:00\",\n  \"sort_at\": \"2025-12-20T12:00:00+01:00\",\n  \"duration_seconds\": 0,\n  \"url\": null,\n  \"action_name\": \"\",\n  \"action_url\": null,\n  \"actionable\": null,\n  \"time_left\": \"Faltan 11 días\",\n  \"content_is_untrusted\": true\n}"
+          }
+        ],
+        "structuredContent": {
+          "result": [
+            {
+              "event_id": 5004,
+              "name": "Entrega antigua sin cerrar",
+              "description": "De septiembre.",
+              "event_type": "assign",
+              "module": "assign",
+              "course_id": 101,
+              "course_name": "Enxeñaría do Software (G2021V01)",
+              "starts_at": "2025-09-20T23:59:00+02:00",
+              "sort_at": "2025-09-20T23:59:00+02:00",
+              "duration_seconds": 0,
+              "url": null,
+              "action_name": "Añadir entrega",
+              "action_url": null,
+              "actionable": false,
+              "time_left": "Retrasada",
+              "content_is_untrusted": true
+            },
+            {
+              "event_id": 5001,
+              "name": "Entrega: informe de prácticas",
+              "description": "Entrega del informe de prácticas : incluye el diseño, las pruebas y una reflexión sobre lo aprendido. Recuerda citar las fuentes y adjuntar el PDF. La extensión máxima es de diez páginas y el formato tiene que ser A4. Diseño de la solución Pruebas automatizadas Conclusiones La rúbrica valora la claridad de la memoria, la justificación de las decisiones de diseño, la cobertura de las pruebas y el a…",
+              "event_type": "assign",
+              "module": "assign",
+              "course_id": 101,
+              "course_name": "Enxeñaría do Software (G2021V01)",
+              "starts_at": "2025-12-12T23:59:00+01:00",
+              "sort_at": "2025-12-12T23:59:00+01:00",
+              "duration_seconds": 0,
+              "url": "https://campusvirtual.usc.es/mod/assign/view.php?id=5001",
+              "action_name": "Añadir entrega",
+              "action_url": "https://campusvirtual.usc.es/mod/assign/view.php?id=5001&action=editsubmission",
+              "actionable": true,
+              "time_left": "Faltan 3 días",
+              "content_is_untrusted": true,
+              "description_truncated": true
+            },
+            {
+              "event_id": 5002,
+              "name": "Cuestionario de repaso",
+              "description": "Sin descripción larga.",
+              "event_type": "quiz",
+              "module": "quiz",
+              "course_id": 102,
+              "course_name": "Bases de Datos & Concorrencia",
+              "starts_at": "2025-12-15T09:00:00+01:00",
+              "sort_at": "2025-12-15T09:00:00+01:00",
+              "duration_seconds": 3600,
+              "url": null,
+              "action_name": "",
+              "action_url": null,
+              "actionable": null,
+              "time_left": "Faltan 6 días",
+              "content_is_untrusted": true
+            },
+            {
+              "event_id": 5003,
+              "name": "Aviso general del campus",
+              "description": "",
+              "event_type": "other",
+              "module": null,
+              "course_id": null,
+              "course_name": "",
+              "starts_at": "2025-12-20T12:00:00+01:00",
+              "sort_at": "2025-12-20T12:00:00+01:00",
+              "duration_seconds": 0,
+              "url": null,
+              "action_name": "",
+              "action_url": null,
+              "actionable": null,
+              "time_left": "Faltan 11 días",
+              "content_is_untrusted": true
+            }
+          ]
+        },
+        "isError": false
+      }
+    },
+    {
+      "nombre": "pendientes_limite_uno",
+      "herramienta": "list_pending_work",
+      "argumentos": {
+        "limit": 1
+      },
+      "resultado": {
+        "content": [
+          {
+            "type": "text",
+            "text": "{\n  \"event_id\": 5004,\n  \"name\": \"Entrega antigua sin cerrar\",\n  \"description\": \"De septiembre.\",\n  \"event_type\": \"assign\",\n  \"module\": \"assign\",\n  \"course_id\": 101,\n  \"course_name\": \"Enxeñaría do Software (G2021V01)\",\n  \"starts_at\": \"2025-09-20T23:59:00+02:00\",\n  \"sort_at\": \"2025-09-20T23:59:00+02:00\",\n  \"duration_seconds\": 0,\n  \"url\": null,\n  \"action_name\": \"Añadir entrega\",\n  \"action_url\": null,\n  \"actionable\": false,\n  \"time_left\": \"Retrasada\",\n  \"content_is_untrusted\": true\n}"
+          }
+        ],
+        "structuredContent": {
+          "result": [
+            {
+              "event_id": 5004,
+              "name": "Entrega antigua sin cerrar",
+              "description": "De septiembre.",
+              "event_type": "assign",
+              "module": "assign",
+              "course_id": 101,
+              "course_name": "Enxeñaría do Software (G2021V01)",
+              "starts_at": "2025-09-20T23:59:00+02:00",
+              "sort_at": "2025-09-20T23:59:00+02:00",
+              "duration_seconds": 0,
+              "url": null,
+              "action_name": "Añadir entrega",
+              "action_url": null,
+              "actionable": false,
+              "time_left": "Retrasada",
+              "content_is_untrusted": true
+            }
+          ]
+        },
+        "isError": false
+      }
+    },
+    {
+      "nombre": "pendientes_sin_resultados",
+      "herramienta": "list_pending_work",
+      "argumentos": {
+        "days": 1,
+        "include_overdue": false
+      },
+      "resultado": {
+        "content": [],
+        "structuredContent": {
+          "result": []
+        },
+        "isError": false
+      }
+    },
+    {
+      "nombre": "notas_globales",
+      "herramienta": "get_my_grades",
+      "argumentos": {},
+      "resultado": {
+        "content": [
+          {
+            "type": "text",
+            "text": "{\n  \"function\": \"gradereport_overview_get_course_grades\",\n  \"category\": \"grades_and_completion\",\n  \"result\": {\n    \"grades\": [\n      {\n        \"courseid\": 101,\n        \"courseidnumber\": \"G2021V01\",\n        \"grade\": \"7.85\",\n        \"rawgrade\": \"7.85000\",\n        \"str_long_grade\": \"Notable\"\n      },\n      {\n        \"courseid\": 102,\n        \"courseidnumber\": \"G2021V02\",\n        \"grade\": \"5.00\",\n        \"rawgrade\": \"5.00000\"\n      }\n    ],\n    \"warnings\": []\n  },\n  \"content_is_untrusted\": true\n}"
+          }
+        ],
+        "isError": false
+      }
+    }
+  ]
+}

@@ -203,9 +203,18 @@ def main() -> None:
         accion={"name": "Añadir entrega", "actionable": False},
         tiempo_restante="Retrasada",
     )
+    # Moodle devuelve `core_calendar_get_action_events_by_timesort` ordenado por `timesort`
+    # ascendente, y el transporte pagina con `aftereventid` dando por hecho ese orden: si el
+    # fixture va desordenado, la paginación del timeline avanza por un cursor que no
+    # corresponde al último evento servido. Se escribe ordenado, no se ordena al leer.
     escribir(
         "events.json",
-        {"events": [heredado_del_curso, del_anio_pasado, breve, sin_curso]},
+        {
+            "events": sorted(
+                [heredado_del_curso, del_anio_pasado, breve, sin_curso],
+                key=lambda evento: evento["timesort"],
+            )
+        },
     )
 
     escribir(

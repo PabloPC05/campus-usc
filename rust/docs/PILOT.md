@@ -81,12 +81,14 @@ Nada de eso sale de la USC, de un navegador, de un llavero ni de un correo. Ver 
 
 El piloto merece la pena si, y solo si:
 
-1. **Paridad comprobada**: las cuatro herramientas devuelven el mismo texto que el oráculo para
-   los mismos argumentos, incluidos los errores. Lo comprueba `crates/campus-protocol/tests/paridad_piloto.rs`
-   contra 36 casos generados por el oráculo, y `crates/campus-core/tests/micro_paridad.rs` contra
-   los dorados de las piezas sueltas (HTML, horas de Madrid, claves, números, saneado).
+1. **Paridad comprobada**: las cuatro herramientas devuelven el mismo valor que el oráculo para
+   los mismos argumentos, incluidos los errores, y en el cable los mismos bloques de `content`.
+   Lo comprueba `crates/campus-protocol/tests/paridad_piloto.rs` contra 36 casos generados por el
+   oráculo más 6 capturas del cable (`fixtures/golden/cable_listas.json`, medidas arrancando el
+   servidor Python por stdio), y `crates/campus-core/tests/micro_paridad.rs` contra los dorados de
+   las piezas sueltas (HTML, horas de Madrid, claves, números, saneado).
 2. **Protocolo correcto por stdio**: saludo, `tools/list`, `tools/call`, stdout limpio y salida
-   ordenada al cerrar la entrada. Lo comprueban las siete pruebas de `crates/campus-cli/tests/stdio.rs`
+   ordenada al cerrar la entrada. Lo comprueban las nueve pruebas de `crates/campus-cli/tests/stdio.rs`
    contra el binario compilado, incluida la negociación de versión con las tres revisiones del
    protocolo con las que hablan los clientes actuales.
 3. **Coste medido**: arranque, latencia, memoria y tamaño, comparados con el Python.

@@ -20,7 +20,7 @@ use std::fmt;
 use campus_auth::TransporteCampus;
 use serde_json::Value;
 
-use crate::despacho::{ErrorInvocacion, Pedido, Respuesta};
+use crate::despacho::{ErrorInvocacion, Pedido, Respuesta, bloques_de};
 use crate::p1;
 
 /// Lo que una herramienta puede ver del mundo.
@@ -212,6 +212,12 @@ impl Registro {
                 nombre: pedido.nombre.to_owned(),
                 mensaje: error.to_string(),
             })?;
+        // El cable no lleva `texto` sino sus bloques: uno por elemento si la herramienta devuelve
+        // una lista, como FastMCP. Está medido en `fixtures/golden/cable_listas.json`.
+        let bloques = bloques_de(&valor).map_err(|error| ErrorInvocacion::Fallo {
+            nombre: pedido.nombre.to_owned(),
+            mensaje: error.to_string(),
+        })?;
         // Una herramienta que declara `outputSchema` tiene que contestar `structuredContent`
         // validando contra él; el oráculo lo hace envolviendo el resultado en `result`. Las que no
         // lo declaran —`simulate_grade`— contestan solo texto, como el oráculo.
@@ -223,6 +229,7 @@ impl Registro {
         Ok(Respuesta {
             valor,
             texto,
+            bloques,
             estructurado,
         })
     }
