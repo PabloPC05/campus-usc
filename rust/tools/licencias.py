@@ -46,7 +46,19 @@ from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parents[1]
 
-# Lista blanca: permisivas y las dos de fichero único que el piloto ya usa a sabiendas.
+# Lista blanca: permisivas y las de fichero único que el piloto ya usa a sabiendas.
+#
+# Las cuatro últimas entraron con la consolidación de la fase 2 y cada una tiene su motivo escrito,
+# porque una lista blanca sin justificación es una lista que crece sola:
+#
+#   BSL-1.0              Boost, permisiva y OSI. Llega por `error-code` y `clipboard-win`, que
+#                        arrastra el portapapeles de la ventana en Windows. No se enlaza en el
+#                        binario del servidor.
+#   OFL-1.1              licencia de fuente (SIL): aplica a los glifos que `epaint_default_fonts`
+#                        mete en la ventana, no al código del servidor MCP.
+#   Ubuntu-font-1.0      la licencia concreta de esa misma fuente.
+#   CDLA-Permissive-2.0  licencia de datos de confianza que Mozilla pone a `webpki-roots`: es la
+#                        lista de certificados raíz que el binario lleva dentro, no código.
 PERMITIDAS = frozenset(
     {
         "MIT",
@@ -59,6 +71,10 @@ PERMITIDAS = frozenset(
         "MPL-2.0",
         "Unlicense",
         "Unicode-3.0",
+        "BSL-1.0",
+        "OFL-1.1",
+        "Ubuntu-font-1.0",
+        "CDLA-Permissive-2.0",
     }
 )
 
