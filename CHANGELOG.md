@@ -143,6 +143,44 @@ se publican juntas y se piden entre sí con `==0.11.0`.
   borradores de paridad MCP y autenticación única siguen fuera: les falta rebase, CI verde y
   revisión.
 
+### Paridad del servidor MCP: búsqueda, cambios, simular y calendario
+
+Lo que el CLI ya sabía hacer, desde el asistente, sin una línea de scraping nuevo ni envolver la
+CLI: la lógica compartida se movió al motor y ahora la usan las dos superficies.
+
+- **El motor gana cuatro piezas y las dos caras las comparten.** `campus_usc_core.text_search`
+  (el corpus de la búsqueda: secciones, actividades, descripciones y archivos, con su puntuación y
+  sus enlaces solo del Campus), `campus_usc_core.campus_changes` (qué se guarda en una instantánea
+  y cómo se compara: ids de Moodle, las fuentes que respondieron y las que fallaron, y nada
+  inventado), y los antiguos
+  `ics.py` y `simulacion.py` del CLI, que se mudan a `calendar_ics` y `grade_simulation`. El CLI
+  los importa de ahí (`campus buscar`, `campus cambios`, `campus calendario --ics` y
+  `campus notas --simular` responden igual, con las mismas pruebas) y el servidor MCP deja de
+  necesitar su propia copia.
+- **Seis herramientas nuevas en `mcp-usc`**, de 94 a 100: `search_campus_content`,
+  `list_campus_changes`, `preview_save_campus_snapshot` + `save_campus_snapshot`,
+  `simulate_grade` y `export_calendar_ics`. Cuatro son de solo lectura; la de guardar la
+  instantánea es la única escritura nueva, es local, no toca el Campus y exige token de un solo
+  uso. Su anotación es `destructiveHint: false` (no destruye nada: escribe en tu ordenador), y el
+  inventario la cuenta aparte (`local_writes`).
+- **La búsqueda del asistente respeta los mismos límites y dice lo que falta.** 1–50 resultados
+  con `offset`, 40 asignaturas y 500 módulos por asignatura; devuelve el fragmento, el tipo, el
+  `module_id` y el enlace del Campus de cada coincidencia, y `truncado`, `parcial` y `problemas`
+  cuando no pudo leerlo todo. No abre páginas (lee `core_course_get_contents`, que no deja
+  rastro) y no lee el texto de los PDF: eso sigue siendo descargar.
+- **El historial de cambios es de una cuenta, también en el servidor.** Un archivo por cuenta
+  (`u123.json`, 0600, carpeta 0700) en la caché del motor, con la cuenta repetida dentro del
+  propio archivo: si no coincide, se lee como vacío. Sin identidad comprobada no se lee ni se
+  escribe nada, y la instantánea no se guarda si la cuenta cambió entre la vista previa y la
+  confirmación. Es independiente del historial del CLI a propósito: dos procesos con dos ciclos de
+  vida no deben compartir un archivo que uno puede vaciar.
+- **El calendario sale en texto, no en un fichero.** `export_calendar_ics` devuelve el `.ics` en
+  la respuesta y ninguna ruta local; incluye entregas y cuestionarios, y dice que no lleva clases
+  ni exámenes oficiales (eso necesita el módulo de horarios y la web de la USC).
+- **La media ponderada del asistente no lee el Campus.** `simulate_grade` recibe las partes con sus
+  pesos, notas y mínimos, y devuelve el mismo `to_dict()` que el CLI con sus `supuestos`,
+  `fuentes` y `limites`. Si los pesos no suman 100 se para y lo explica; nunca dice «aprobado».
+
 ### Novedades
 
 - **`campus descargar`: simulación, novedades y carpetas.** El manifiesto de cada carpeta pasa a

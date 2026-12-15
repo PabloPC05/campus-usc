@@ -10,7 +10,20 @@ warnings.filterwarnings(
     module="pydantic_settings.sources.utils",
 )
 
+from datetime import datetime, timedelta  # noqa: E402
+
+from campus_usc_core import (  # noqa: E402
+    calendar_ics,  # noqa: E402
+    campus_changes,
+    change_history,
+    grade_simulation,
+    text_search,
+)
+from campus_usc_core.campus import AuthenticationRequired, CampusError  # noqa: E402
+from campus_usc_core.campus_text import course_title  # noqa: E402
+from campus_usc_core.confirmations import ACTION_CONFIRMATIONS  # noqa: E402
 from campus_usc_core.degree_catalog import USC_DEGREE_CATALOG_URL  # noqa: E402
+from campus_usc_core.domain import MADRID  # noqa: E402
 from campus_usc_core.exam_catalog import DEGREE_EXAM_PROFILES, OFFICIAL_EXAM_CALENDAR_URLS  # noqa: E402
 from campus_usc_core.experience import (  # noqa: E402
     assignment_review_prompt as build_assignment_review_prompt,
@@ -46,6 +59,12 @@ INSTRUCTIONS = (
     "confirmación, porque con sesión Moodle registra que se abrió cada material. "
     "Las acciones genéricas de alumno también exigen preview_student_action y una confirmación "
     "nueva; nunca uses call_student_read con una función de seguimiento o escritura. "
+    "search_campus_content, list_campus_changes y export_calendar_ics son lecturas: no abren "
+    "páginas ni escriben archivos, así que puedes usarlas sin pedir permiso, y no leen el texto "
+    "de los PDF. Para mover la línea base de los cambios, muestra preview_save_campus_snapshot y "
+    "llama a save_campus_snapshot solo con la confirmación nueva del usuario: escribe un archivo "
+    "en su ordenador y nada en el Campus. simulate_grade no lee el Campus ni guarda nada, pero "
+    "repite siempre sus supuestos, fuentes y límites, y nunca lo presentes como una nota oficial. "
     "La aceptación de políticas o consentimientos legales se realiza siempre manualmente en la "
     "web y no está autorizada por este MCP. "
     "Al informar de exámenes cita source_url y advierte de conflictos o curso académico incierto. "
@@ -87,6 +106,14 @@ PREVIEW = ToolAnnotations(
     openWorldHint=True,
 )
 STATEFUL_READ = ToolAnnotations(
+    readOnlyHint=False,
+    destructiveHint=False,
+    idempotentHint=False,
+    openWorldHint=True,
+)
+# Writes something of the student's, on the student's own computer, and nothing leaves it: it
+# is a write, but calling it destructive would be a lie about what it does.
+LOCAL_WRITE = ToolAnnotations(
     readOnlyHint=False,
     destructiveHint=False,
     idempotentHint=False,
@@ -1221,6 +1248,515 @@ async def finish_quiz(
         preflight_data,
         confirmation_token,
     )
+
+
+# --- paridad con la CLI: buscar, cambios, simular y exportar el calendario ---------------
+#
+# Cuatro cosas que la CLI ya sabía hacer y el servidor no. No hay aquí ni una línea de scraping
+# nuevo: el corpus de la búsqueda, las instantáneas, la aritmética de la media y el texto del
+# calendario viven en el motor (``campus_usc_core.text_search``, ``campus_changes``,
+# ``grade_simulation`` y ``calendar_ics``), y lo que se hace aquí es leer con las herramientas de
+# siempre y dar forma a la respuesta. Nada envuelve la CLI ni ejecuta un proceso.
+
+SEARCH_PAGE = 100
+SEARCH_MAX_PAGES = 5  # 500 módulos por asignatura: lo que no cabe se declara, no se esconde
+SEARCH_DEFAULT_RESULTS = 20
+SEARCH_MAX_RESULTS = 50
+SEARCH_DEFAULT_COURSES = 10
+SEARCH_MAX_COURSES = 40
+
+CHANGES_EVENTS = 200
+CHANGES_ANNOUNCEMENTS = 100
+CHANGES_DEFAULT_COURSES = 20
+CHANGES_MAX_COURSES = 40
+CHANGES_MAX_ITEMS = 200
+
+CALENDAR_DEFAULT_DAYS = 60
+CALENDAR_MAX_DAYS = 366
+CALENDAR_DEFAULT_EVENTS = 200
+CALENDAR_MAX_EVENTS = 500
+
+SNAPSHOT_ACTION = "local.save_campus_snapshot"
+
+
+def _bounded(value: int, low: int, high: int, name: str) -> int:
+    """Un entero dentro del límite que la herramienta promete, o un error que se lee."""
+
+    if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
+        raise ValueError(f"{name} debe estar entre {low} y {high}")
+    return value
+
+
+def _link(value: object, fallback: str = "") -> str:
+    """Un enlace que se puede enseñar: solo http(s); una ruta local nunca sale de aquí."""
+
+    return calendar_ics.safe_url(value) or fallback
+
+
+def _wanted_courses(
+    courses: list[dict[str, object]], course_ids: list[int] | None, max_courses: int
+) -> tuple[list[dict[str, object]], bool, list[int]]:
+    """Las asignaturas que se van a mirar, si hubo que recortar y cuáles se pidieron de más."""
+
+    wanted = [int(item) for item in course_ids or []]
+    chosen = [course for course in courses if not wanted or int(course["id"]) in wanted]
+    chosen.sort(key=lambda course: text_search.fold(course_title(course.get("full_name"))))
+    missing = sorted(set(wanted) - {int(course["id"]) for course in chosen})
+    return chosen[:max_courses], len(chosen) > max_courses, missing
+
+
+async def _course_items(
+    service: UscService, course_id: int
+) -> tuple[list[dict[str, object]], bool]:
+    """Los módulos de una asignatura, página a página, y si el Campus devolvió solo una parte."""
+
+    items: list[dict[str, object]] = []
+    offset = 0
+    for _ in range(SEARCH_MAX_PAGES):
+        page = await service.list_course_contents(course_id, None, offset, SEARCH_PAGE)
+        batch = [item for item in page.get("items") or [] if isinstance(item, dict)]
+        items.extend(batch)
+        if not page.get("has_more") or not batch:
+            return items, False
+        offset = int(page.get("next_offset") or offset + len(batch))
+    return items, True
+
+
+def _hit_payload(hit: text_search.Hit, words: list[str]) -> dict[str, object]:
+    entry = hit.entry
+    return {
+        "curso": course_title(entry.course.get("full_name")),
+        "curso_id": int(entry.course.get("id") or 0),
+        "tipo": entry.type_label or text_search.type_label(entry.module_type),
+        "nombre": entry.name,
+        "seccion": entry.section,
+        "module_id": entry.module_id,
+        "url": _link(entry.url, text_search.course_url(entry.course)),
+        "fragmento": text_search.snippet(entry, words),
+        "coincidencias": list(hit.matched),
+        "puntuacion": hit.score,
+        "content_is_untrusted": True,
+    }
+
+
+@mcp.tool(annotations=READ_ONLY)
+async def search_campus_content(
+    query: str,
+    course_ids: list[int] | None = None,
+    kind: str | None = None,
+    limit: int = SEARCH_DEFAULT_RESULTS,
+    offset: int = 0,
+    max_courses: int = SEARCH_DEFAULT_COURSES,
+) -> dict:
+    """Busca un texto en los nombres, secciones, descripciones y materiales de tus asignaturas.
+
+    Es la búsqueda de `campus buscar`, sin abrir ninguna página: lee `core_course_get_contents`,
+    que no registra visitas ni marca nada como leído. Las tildes y las mayúsculas no importan y
+    todas las palabras deben aparecer en el mismo elemento. `kind` acepta material, actividad,
+    seccion, foro, tarea, cuestionario o el nombre de un módulo de Moodle. Devuelve el enlace del
+    Campus, el fragmento donde coincidió y el total, con `offset` para seguir. No lee el texto de
+    los PDF: eso descarga documentos y esta herramienta no descarga nada.
+    """
+
+    if not isinstance(query, str) or not query.strip():
+        raise ValueError("Escribe qué buscar: por ejemplo «sockets»")
+    limit = _bounded(limit, 1, SEARCH_MAX_RESULTS, "limit")
+    max_courses = _bounded(max_courses, 1, SEARCH_MAX_COURSES, "max_courses")
+    if isinstance(offset, bool) or not isinstance(offset, int) or not 0 <= offset <= 1_000:
+        raise ValueError("offset debe estar entre 0 y 1000")
+    wanted = text_search.normalise_kind(kind)
+    words = text_search.query_words(query)
+    if not words:
+        raise ValueError("La búsqueda necesita al menos una letra o un número")
+
+    service = _service()
+    courses = await service.list_courses()
+    chosen, cut, missing = _wanted_courses(courses, course_ids, max_courses)
+    entries: list[text_search.Entry] = []
+    problems: list[dict[str, object]] = [
+        {"curso_id": course_id, "error": "esa asignatura no está entre tus cursos"}
+        for course_id in missing
+    ]
+    incomplete = False
+    for course in chosen:
+        try:
+            items, partial = await _course_items(service, int(course["id"]))
+        except AuthenticationRequired:
+            raise  # sin sesión no hay resultado parcial: hay que entrar
+        except (CampusError, ValueError) as exc:
+            problems.append({"curso_id": int(course["id"]), "error": str(exc)})
+            continue
+        incomplete = incomplete or partial
+        entries.extend(text_search.entries_for(course, items))
+
+    hits, total = text_search.search(entries, query, kind=wanted, limit=limit, offset=offset)
+    following = offset + len(hits)
+    return {
+        "consulta": query,
+        "resultados": [_hit_payload(hit, words) for hit in hits],
+        "total": total,
+        "mostrados": len(hits),
+        "siguiente_offset": following if following < total else None,
+        "truncado": incomplete or following < total,
+        "asignaturas": len(chosen),
+        "asignaturas_recortadas": cut,
+        "problemas": problems,
+        "limites": {
+            "resultados": limit,
+            "asignaturas": max_courses,
+            "modulos_por_asignatura": SEARCH_PAGE * SEARCH_MAX_PAGES,
+        },
+        "fuentes": ["core_course_get_contents"],
+        "parcial": bool(problems or incomplete),
+        "practicas": "solo lectura: no abre páginas, no marca nada como leído, no lee PDF",
+        "content_is_untrusted": True,
+    }
+
+
+async def _snapshot_answers(
+    service: UscService,
+    courses: list[dict[str, object]],
+    *,
+    days: int,
+    max_courses: int,
+) -> tuple[dict[str, object], list[str]]:
+    """Las respuestas del Campus de las que sale una instantánea, leídas ahora mismo.
+
+    Una fuente que falla no se inventa: entra marcada como fallida, y la comparación la ignora.
+    """
+
+    chosen = sorted(
+        courses, key=lambda course: text_search.fold(course_title(course.get("full_name")))
+    )[:max_courses]
+    names = {int(course["id"]): course_title(course.get("full_name")) for course in chosen}
+    answers: dict[str, object] = {}
+    failed: list[str] = []
+
+    try:
+        events = await service.list_events(
+            days=days, include_overdue=False, course_ids=None, limit=CHANGES_EVENTS
+        )
+        answers["pendientes"] = campus_changes.Answer(
+            data=events, truncated=len(events) >= CHANGES_EVENTS
+        )
+    except AuthenticationRequired:
+        raise  # sin sesión no hay resultado parcial: hay que entrar
+    except (CampusError, ValueError) as exc:
+        answers["pendientes"] = campus_changes.Answer(data=None, ok=False)
+        failed.append(f"entregas: {exc}")
+
+    for course in chosen:
+        course_id = int(course["id"])
+        try:
+            items, partial = await _course_items(service, course_id)
+        except AuthenticationRequired:
+            raise  # sin sesión no hay resultado parcial: hay que entrar
+        except (CampusError, ValueError) as exc:
+            answers[f"contenidos/{course_id}"] = campus_changes.Answer(data=None, ok=False)
+            failed.append(f"contenidos/{course_id}: {exc}")
+            continue
+        answers[f"contenidos/{course_id}"] = campus_changes.Answer(
+            data={"items": items}, truncated=partial
+        )
+
+    try:
+        grades = (await service.get_my_grades(None)).get("result") or {}
+        answers["notas"] = campus_changes.Answer(data=campus_changes.grades_page(grades, names))
+    except AuthenticationRequired:
+        raise  # sin sesión no hay resultado parcial: hay que entrar
+    except (CampusError, ValueError) as exc:
+        answers["notas"] = campus_changes.Answer(data=None, ok=False)
+        failed.append(f"notas: {exc}")
+
+    try:
+        announcements = await service.list_announcements(None, days, CHANGES_ANNOUNCEMENTS)
+        answers["foro"] = campus_changes.Answer(
+            data=campus_changes.announcements_page(announcements),
+            truncated=len(announcements) >= CHANGES_ANNOUNCEMENTS,
+        )
+    except AuthenticationRequired:
+        raise  # sin sesión no hay resultado parcial: hay que entrar
+    except (CampusError, ValueError) as exc:
+        answers["foro"] = campus_changes.Answer(data=None, ok=False)
+        failed.append(f"avisos: {exc}")
+
+    return answers, failed
+
+
+async def _campus_snapshot(
+    service: UscService, *, days: int, max_courses: int
+) -> tuple[dict[str, object], list[str], str]:
+    """(la instantánea de ahora mismo, las fuentes que fallaron, la cuenta), sin escribir nada."""
+
+    scope = change_history.scope_for(await service.account_identity())
+    courses = await service.list_courses()
+    answers, failed = await _snapshot_answers(service, courses, days=days, max_courses=max_courses)
+    return campus_changes.build(answers), failed, scope
+
+
+def _snapshot_payload(snapshot: dict[str, object]) -> dict[str, object]:
+    records = snapshot.get("registros") or {}
+    counts = {key: len(value) for key, value in sorted(records.items()) if isinstance(value, dict)}
+    return {
+        "tomado_en": campus_changes.moment_text(snapshot),
+        "registros": counts,
+        "total": sum(counts.values()),
+        "fuentes": list(snapshot.get("fuentes") or []),
+        "fallidas": list(snapshot.get("fallidas") or []),
+    }
+
+
+@mcp.tool(annotations=READ_ONLY)
+async def list_campus_changes(
+    since: str | None = None,
+    days: int = 60,
+    max_courses: int = CHANGES_DEFAULT_COURSES,
+) -> dict:
+    """Qué hay de nuevo desde la última instantánea guardada de tu cuenta: altas, cambios y bajas.
+
+    Es el `campus cambios` de la CLI, con las instantáneas de este servidor (una por cuenta, en
+    el disco local). Mira entregas, contenidos de cada asignatura, notas y avisos, y solo compara
+    las fuentes que respondieron completas en las dos instantáneas: una lista que no se pudo leer
+    no es una lista de bajas. `since` acepta 2026-12-01, 7d, 12h, hoxe, onte, semana, mes o todas.
+    No escribe nada: para mover la línea base, usa preview_save_campus_snapshot y después
+    save_campus_snapshot.
+    """
+
+    days = _bounded(days, 1, CALENDAR_MAX_DAYS, "days")
+    max_courses = _bounded(max_courses, 1, CHANGES_MAX_COURSES, "max_courses")
+    campus_changes.check_since(since)
+    service = _service()
+    scope = change_history.scope_for(await service.account_identity())
+    if not scope:
+        return {
+            "cambios": [],
+            "hay_historial": False,
+            "motivo": (
+                "No se pudo comprobar qué cuenta del Campus se está usando, y sin eso no se "
+                "compara nada: otra persona podría haber usado este ordenador. Entra y reintenta."
+            ),
+            "requiere_entrar": True,
+            "content_is_untrusted": True,
+        }
+    kept = change_history.load(scope)
+    if not kept:
+        return {
+            "cambios": [],
+            "hay_historial": False,
+            "instantaneas": 0,
+            "motivo": "Todavía no hay una instantánea guardada de esta cuenta.",
+            "como_empezar": (
+                "preview_save_campus_snapshot y, si te parece bien, save_campus_snapshot"
+            ),
+            "content_is_untrusted": True,
+        }
+    reference, note = campus_changes.parse_since(since, kept)
+    snapshot, failed, _ = await _campus_snapshot(service, days=days, max_courses=max_courses)
+    found = campus_changes.difference(reference, snapshot)
+    shown = found[:CHANGES_MAX_ITEMS]
+    return {
+        "cambios": shown,
+        "resumen": campus_changes.summary(found),
+        "total": len(found),
+        "mostrados": len(shown),
+        "truncado": len(found) > len(shown),
+        "comparado_con": campus_changes.moment_text(reference) if reference else None,
+        "hay_historial": True,
+        "instantaneas": len(kept),
+        "nota": note,
+        "fuentes": list(snapshot.get("fuentes") or []),
+        "fallidas": [*list(snapshot.get("fallidas") or []), *failed],
+        "parcial": bool(failed or snapshot.get("fallidas")),
+        "como_actualizar": "save_campus_snapshot (antes, su preview) mueve la línea base",
+        "content_is_untrusted": True,
+    }
+
+
+@mcp.tool(annotations=PREVIEW)
+async def preview_save_campus_snapshot(
+    days: int = 60, max_courses: int = CHANGES_DEFAULT_COURSES
+) -> dict:
+    """Enseña qué instantánea se guardaría y sus parámetros; no escribe nada ni envía nada fuera.
+
+    Una instantánea es lo que compara `list_campus_changes`: ids, títulos, fechas y notas, nunca
+    cuerpos de mensajes ni comentarios. Se guarda en el disco de este ordenador, aparte por
+    cuenta. Esto abre la misma lectura que `list_campus_changes` y devuelve un token de un solo
+    uso para `save_campus_snapshot`; nada se guarda hasta entonces.
+    """
+
+    days = _bounded(days, 1, CALENDAR_MAX_DAYS, "days")
+    max_courses = _bounded(max_courses, 1, CHANGES_MAX_COURSES, "max_courses")
+    service = _service()
+    snapshot, failed, scope = await _campus_snapshot(service, days=days, max_courses=max_courses)
+    if not scope:
+        raise ValueError(
+            "No se pudo comprobar qué cuenta del Campus se está usando: no se guarda nada sin eso."
+        )
+    if not snapshot.get("fuentes"):
+        raise ValueError(
+            "El Campus no devolvió nada legible de esta cuenta: no hay nada que guardar."
+        )
+    token = ACTION_CONFIRMATIONS.issue(
+        SNAPSHOT_ACTION, {"days": days, "max_courses": max_courses, "scope": scope}
+    )
+    return {
+        "accion": "guardar_instantanea_campus",
+        "instantanea": _snapshot_payload(snapshot),
+        "parametros": {"days": days, "max_courses": max_courses},
+        "aviso": (
+            "Se guardará en este ordenador, en la carpeta de caché del servidor, un archivo de "
+            "esta cuenta con ids, títulos, fechas y notas. No se envía al Campus ni a nadie."
+        ),
+        "fallidas": failed,
+        "content_is_untrusted": True,
+        **token,
+    }
+
+
+@mcp.tool(annotations=LOCAL_WRITE)
+async def save_campus_snapshot(
+    confirmation_token: str, days: int = 60, max_courses: int = CHANGES_DEFAULT_COURSES
+) -> dict:
+    """Guarda la instantánea previsualizada para esta cuenta y mueve la línea base; solo local.
+
+    No escribe en el Campus: el archivo es de este ordenador y de esta cuenta. Exige el token de
+    `preview_save_campus_snapshot` y los mismos parámetros; si la cuenta cambió entre la vista
+    previa y la confirmación, no se guarda nada.
+    """
+
+    days = _bounded(days, 1, CALENDAR_MAX_DAYS, "days")
+    max_courses = _bounded(max_courses, 1, CHANGES_MAX_COURSES, "max_courses")
+    service = _service()
+    scope = change_history.scope_for(await service.account_identity())
+    if not scope:
+        raise ValueError(
+            "No se pudo comprobar qué cuenta del Campus se está usando: no se guarda nada sin eso."
+        )
+    ACTION_CONFIRMATIONS.consume(
+        confirmation_token,
+        SNAPSHOT_ACTION,
+        {"days": days, "max_courses": max_courses, "scope": scope},
+    )
+    snapshot, failed, _ = await _campus_snapshot(service, days=days, max_courses=max_courses)
+    kept = change_history.save(scope, snapshot)
+    return {
+        "accion": "guardar_instantanea_campus",
+        "guardado": kept > 0,
+        "instantaneas": kept,
+        "instantanea": _snapshot_payload(snapshot),
+        "fallidas": failed,
+        "nota": (
+            "Guardada en este ordenador."
+            if kept
+            else "No se pudo escribir el historial de esta cuenta; no se guardó nada."
+        ),
+        "content_is_untrusted": True,
+    }
+
+
+@mcp.tool(annotations=READ_ONLY)
+async def simulate_grade(
+    parts: list[dict[str, object]],
+    target: float = 5,
+    scale: float = 10,
+    decimals: int = 2,
+) -> dict:
+    """Media ponderada con los pesos y las notas que supongas tú, y qué haría falta para llegar.
+
+    No lee el Campus y no dice «aprobado»: dice si la *media ponderada* alcanza el objetivo, con
+    cada decisión escrita como supuesto. Moodle no expone con qué fórmula agrega un curso (medias
+    de categorías, descartar la peor nota, mínimos, bonificaciones…), así que aquí no se adivina:
+    si la fórmula importa, la pregunta es para el profesorado. `parts` es una lista de
+    `{«name»: «Prácticas», «weight»: 30, «grade»: 7.5, «minimum»: 4}`, con los pesos sumando 100;
+    sin `grade`, esa parte queda pendiente y se calcula lo que haría falta sacar.
+    """
+
+    if not isinstance(parts, list) or not parts:
+        raise ValueError("parts necesita al menos una parte con su peso, por ejemplo peso 100")
+    if not isinstance(scale, int | float) or isinstance(scale, bool) or scale <= 0:
+        raise ValueError("scale debe ser mayor que 0")
+    scale_decimal = grade_simulation.numero(scale, que="scale")
+    built: list[grade_simulation.Parte] = []
+    seen: set[str] = set()
+    for index, part in enumerate(parts, start=1):
+        if not isinstance(part, dict):
+            raise ValueError(f"la parte {index} tiene que ser un objeto con name y weight")
+        name = " ".join(str(part.get("name") or "").split())
+        if not name:
+            raise ValueError(f"la parte {index} no tiene name")
+        mark = grade_simulation.clave(name)
+        if mark in seen:
+            raise ValueError(f"«{name}» aparece dos veces: cada parte se escribe una vez")
+        seen.add(mark)
+        weight = grade_simulation.numero(part.get("weight"), que=f"weight de «{name}»")
+        grade = (
+            None
+            if part.get("grade") in (None, "")
+            else grade_simulation.numero(part.get("grade"), que=f"grade de «{name}»")
+        )
+        minimum = (
+            None
+            if part.get("minimum") in (None, "")
+            else grade_simulation.numero(part.get("minimum"), que=f"minimum de «{name}»")
+        )
+        built.append(grade_simulation.Parte(name, weight, grade, minimum))
+    report = grade_simulation.simular(
+        built,
+        objetivo=grade_simulation.numero(target, que="target"),
+        escala=scale_decimal,
+        decimales=_bounded(decimals, 0, grade_simulation.MAX_DECIMALES, "decimals"),
+    )
+    return {
+        **report.to_dict(),
+        "content_is_untrusted": False,
+        "practicas": "no se lee el Campus y no se guarda nada; los números son los que diste tú",
+    }
+
+
+@mcp.tool(annotations=READ_ONLY)
+async def export_calendar_ics(
+    days: int = CALENDAR_DEFAULT_DAYS,
+    course_ids: list[int] | None = None,
+    max_events: int = CALENDAR_DEFAULT_EVENTS,
+) -> dict:
+    """Devuelve tus próximas entregas como un calendario iCalendar (RFC 5545), en texto.
+
+    Es el `campus calendario --ics` de la CLI, con lo que el Campus ya contesta: fechas de entrega
+    y de cuestionarios. No incluye clases ni exámenes oficiales (eso necesita el módulo de
+    horarios y la web de la USC). El texto va en la respuesta para que quien lo pida decida dónde
+    lo guarda: aquí no se escribe ningún archivo ni se devuelve ninguna ruta.
+    """
+
+    days = _bounded(days, 1, CALENDAR_MAX_DAYS, "days")
+    max_events = _bounded(max_events, 1, CALENDAR_MAX_EVENTS, "max_events")
+    service = _service()
+    events = await service.list_events(
+        days=days, include_overdue=False, course_ids=course_ids, limit=CHANGES_EVENTS
+    )
+    first = datetime.now(MADRID).date()
+    last = first + timedelta(days=days)
+    built = calendar_ics.delivery_events(events, first, last, limit=max_events)
+    text = calendar_ics.calendar(
+        built,
+        name="Campus USC",
+        description="Entregas del Campus Virtual de la USC",
+    )
+    return {
+        "formato": "text/calendar; charset=utf-8",
+        "desde": first.isoformat(),
+        "hasta": last.isoformat(),
+        "eventos": len(built),
+        "truncado": len(events) >= CHANGES_EVENTS or len(built) >= max_events,
+        "ics": text,
+        "fuentes": ["core_calendar_get_action_events_by_timesort"],
+        "limites": {
+            "dias": days,
+            "eventos": max_events,
+            "alcance": "entregas y cuestionarios: ni clases ni exámenes oficiales",
+        },
+        "practicas": "solo lectura: no escribe archivos, no abre páginas",
+        "content_is_untrusted": True,
+    }
 
 
 def run() -> None:

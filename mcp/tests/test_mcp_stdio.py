@@ -108,13 +108,19 @@ async def test_stdio_server_advertises_read_tools_and_one_confirmed_write() -> N
         "save_quiz_answers",
         "search_exam_dates",
         "search_message_contacts",
+        "search_campus_content",
+        "list_campus_changes",
+        "preview_save_campus_snapshot",
+        "save_campus_snapshot",
+        "simulate_grade",
+        "export_calendar_ics",
         "send_message",
         "start_quiz",
         "submit_assignment",
         "submit_choice_response",
     }
     by_name = {tool.name: tool for tool in response.tools}
-    assert len(response.tools) == 94
+    assert len(response.tools) == 100
     documented_names = {
         name for group_names in CAPABILITY_TOOL_GROUPS.values() for name in group_names
     }
@@ -164,24 +170,31 @@ async def test_stdio_server_advertises_read_tools_and_one_confirmed_write() -> N
         "preview_mark_course_self_completed",
         "preview_submit_choice_response",
         "preview_download_course_files",
+        "preview_save_campus_snapshot",
     }
     assert all(by_name[name].annotations.readOnlyHint is False for name in write_names)
     assert all(by_name[name].annotations.destructiveHint is True for name in write_names)
     assert all(by_name[name].annotations.idempotentHint is False for name in preview_names)
     stateful_read_names = {"inspect_submission_status", "download_course_files"}
+    # A write of the student's own copy of their data on their own disk: nothing is destroyed and
+    # nothing is sent to Moodle, so it is counted apart from the writes that change the Campus.
+    local_write_names = {"save_campus_snapshot"}
     assert len(write_names) == TOOL_INVENTORY["effects"]
     assert len(preview_names) == TOOL_INVENTORY["previews"]
+    assert len(local_write_names) == TOOL_INVENTORY["local_writes"]
     assert len(stateful_read_names) == TOOL_INVENTORY["stateful_reads"]
     assert (
-        len(names - write_names - preview_names - stateful_read_names)
+        len(names - write_names - preview_names - local_write_names - stateful_read_names)
         == TOOL_INVENTORY["read_only"]
     )
     assert all(by_name[name].annotations.readOnlyHint is False for name in stateful_read_names)
     assert all(by_name[name].annotations.destructiveHint is False for name in stateful_read_names)
+    assert all(by_name[name].annotations.readOnlyHint is False for name in local_write_names)
+    assert all(by_name[name].annotations.destructiveHint is False for name in local_write_names)
     assert all(
         tool.annotations.readOnlyHint is True
         for name, tool in by_name.items()
-        if name not in write_names | stateful_read_names
+        if name not in write_names | stateful_read_names | local_write_names
     )
 
 

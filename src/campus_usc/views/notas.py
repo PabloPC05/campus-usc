@@ -19,7 +19,9 @@ import argparse
 import textwrap
 from typing import Any
 
-from .. import plano, simulacion, sources, store
+from campus_usc_core import grade_simulation as simulacion
+
+from .. import plano, sources, store
 from ..courses import course_year, current
 from ..style import (
     AMBER,

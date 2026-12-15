@@ -13,8 +13,9 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from campus_usc_core import calendar_ics as ics
 
-from campus_usc import app, ics, modulos, sources, style
+from campus_usc import app, modulos, sources, style
 
 CRLF = "\r\n"
 _UNFOLD = re.compile(r"\r\n[ \t]")

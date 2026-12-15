@@ -15,6 +15,7 @@ from datetime import datetime, timedelta
 from types import SimpleNamespace
 
 import pytest
+from campus_usc_core import campus_changes
 
 from campus_usc import app, changes, sources, store, style
 
@@ -573,14 +574,14 @@ def test_meta_only_wraps_the_payload_and_never_changes_it(capsys, monkeypatch):
     `test_meta_contract.py` no puede ejecutarlo dos veces seguidas y comparar. Aquí se toma la
     línea base primero y las dos ejecuciones siguientes ven el mismo estado.
 
-    El sello de cada instantánea sale de `changes.build()` con `time.time()` y se publica como
-    `hasta`: si entre las dos ejecuciones cae un cambio de segundo, los sobres difieren y la prueba
-    fallaba por el reloj, no por el contrato (visto en windows-latest con Python 3.14). Se congela
-    el reloj **dentro de `changes`**, que es lo único que lo estampa; el resto del proceso sigue
-    con el reloj de verdad.
+    El sello de cada instantánea sale de `campus_changes.build()` con `time.time()` y se publica
+    como `hasta`: si entre las dos ejecuciones cae un cambio de segundo, los sobres difieren y la
+    prueba fallaba por el reloj, no por el contrato (visto en windows-latest con Python 3.14). Se
+    congela el reloj **dentro de `campus_changes`**, que es lo único que lo estampa desde que la
+    instantánea se construye en el motor; el resto del proceso sigue con el reloj de verdad.
     """
 
-    monkeypatch.setattr(changes, "time", SimpleNamespace(time=lambda: 1_700_000_000.0))
+    monkeypatch.setattr(campus_changes, "time", SimpleNamespace(time=lambda: 1_700_000_000.0))
     _seed()
     _run(capsys, "cambios", "--json")  # deja la instantánea que sirve de línea base
     code_plain, plain, _ = _run(capsys, "cambios", "--json")
