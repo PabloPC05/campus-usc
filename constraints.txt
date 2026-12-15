@@ -7,10 +7,12 @@
 #   uv pip install -c constraints.txt -e "./core[dev]"
 #   uv pip install -c constraints.txt mcp
 #
-# Las cuatro piezas locales (campus-usc, campus-usc-core, mcp-usc y el módulo horarios) no
-# aparecen: se instalan desde este mismo repositorio. Para actualizar: cambia el pin a mano
-# y ejecuta las pruebas; `tests/test_dependencias_fijadas.py` avisa si una dependencia
-# declarada se queda sin pin.
+# Para actualizar: cambia el pin a mano y ejecuta las pruebas;
+# `tests/test_dependencias_fijadas.py` avisa si una dependencia declarada se queda sin pin.
+#
+# Las cuatro piezas de este repositorio también van fijadas: la release publica esos mismos
+# wheels y el instalador los pasa con `--find-links`, así que estos pins son los que impiden que
+# se cuele otra versión de una pieza interna (o una copia de PyPI, que no existe).
 annotated-types==0.8.0
 anyio==4.16.0
 attrs==26.1.0
@@ -61,3 +63,7 @@ typing-inspection==0.4.5
 tzdata==2026.6
 uvicorn==0.57.0
 websockets==15.0.1
+campus-usc==0.11.0
+campus-usc-core==0.11.0
+campus-usc-horarios==0.11.0
+mcp-usc==0.11.0

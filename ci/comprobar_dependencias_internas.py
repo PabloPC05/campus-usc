@@ -1,19 +1,17 @@
 #!/usr/bin/env python3
-"""Check that the internal references of this repository are one immutable, published ref.
+"""Comprueba que las cuatro piezas se declaran entre sí por versión exacta, no por una URL.
 
     python3 ci/comprobar_dependencias_internas.py
-    python3 ci/comprobar_dependencias_internas.py --ref v0.11.0   # what a release builds
 
-It fails when:
+Falla cuando:
 
-* a reference points at a branch and there is already a published ``v*`` tag (from then on,
-  installing the same file twice could give different sources);
-* the four pieces disagree on the ref (a wheel would be built from two different commits);
-* the ref is a tag that does not exist;
-* ``instalar.py`` names a different ref than the packages it installs.
+* una referencia interna es una URL (una rama o un commit: los dos se mueven);
+* una referencia interna no es exacta, o no pide la versión de las cuatro;
+* las cuatro piezas no declaran la misma versión;
+* ``instalar.py`` nombra el zip del repositorio fuera del canal de desarrollo.
 
-With no tags at all — an unreleased repository, or a shallow CI checkout — a branch reference
-is accepted, because there is no tag to point at yet. That is the only case in which it is.
+La etiqueta de la versión y el commit que se publica los comprueba
+``python3 ci/distribucion.py version --ref v0.11.0``.
 """
 
 from __future__ import annotations
@@ -31,21 +29,23 @@ ROOT = Path(__file__).resolve().parent.parent
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Comprueba las referencias internas")
-    parser.add_argument("--ref", default=None, help="La referencia que se va a publicar")
-    parser.add_argument("--tags", default=None, help="Etiquetas existentes (coma), para pruebas")
     parser.add_argument("--root", default=str(ROOT), help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
 
     root = Path(args.root)
-    tags = interno.cli_tags(root, args.tags)
-    problems = interno.check(root, tags=tags, expected=args.ref)
-    refs = sorted({reference.ref for reference in interno.references(root)})
+    problems = interno.check(root)
     for problem in problems:
         print(f"  MAL  {problem}", file=sys.stderr)
     if problems:
         return 1
-    known = "sin etiquetas visibles" if not tags else ", ".join(tags)
-    print(f"  Bien: todas las piezas vienen de {' + '.join(refs)} ({known}).")
+    version = interno.versiones(root)
+    exactas = sorted(
+        {f"{requisito.nombre}{requisito.extras}" for requisito in interno.requisitos(root)}
+    )
+    print(
+        f"  Bien: {', '.join(exactas)} a la misma versión "
+        f"({', '.join(f'{name} {value}' for name, value in sorted(version.items()))})."
+    )
     return 0
 
 
