@@ -1,0 +1,38 @@
+{
+  "name": "list_courses",
+  "description": "Lista las materias del usuario. No modifica matrículas ni favoritos.",
+  "inputSchema": {
+    "properties": {
+      "include_archived": {
+        "default": false,
+        "title": "Include Archived",
+        "type": "boolean"
+      }
+    },
+    "title": "list_coursesArguments",
+    "type": "object"
+  },
+  "outputSchema": {
+    "properties": {
+      "result": {
+        "items": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "title": "Result",
+        "type": "array"
+      }
+    },
+    "required": [
+      "result"
+    ],
+    "title": "list_coursesOutput",
+    "type": "object"
+  },
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": true
+  }
+}

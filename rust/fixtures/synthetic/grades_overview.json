@@ -1,0 +1,18 @@
+{
+  "grades": [
+    {
+      "courseid": 101,
+      "courseidnumber": "G2021V01",
+      "grade": "7.85",
+      "rawgrade": "7.85000",
+      "str_long_grade": "Notable"
+    },
+    {
+      "courseid": 102,
+      "courseidnumber": "G2021V02",
+      "grade": "5.00",
+      "rawgrade": "5.00000"
+    }
+  ],
+  "warnings": []
+}

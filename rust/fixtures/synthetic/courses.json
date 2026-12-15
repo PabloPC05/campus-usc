@@ -1,0 +1,31 @@
+{
+  "courses": [
+    {
+      "id": 101,
+      "shortname": "G2021V01",
+      "fullname": "Enxeñaría do Software <small>(G2021V01)</small>",
+      "startdate": 1756677600,
+      "enddate": 1769814000,
+      "hidden": false,
+      "visible": true,
+      "viewurl": "https://campusvirtual.usc.es/course/view.php?id=101"
+    },
+    {
+      "id": 102,
+      "shortname": "G2021V02",
+      "fullname": "Bases de Datos &amp; Concorrencia",
+      "startdate": 1756677600,
+      "enddate": 1769814000,
+      "hidden": false
+    },
+    {
+      "id": "103",
+      "shortname": "G2021V03",
+      "fullname": "Enxeñaría de Requisitos",
+      "startdate": 1756677600,
+      "enddate": 1769814000,
+      "hidden": true,
+      "visible": true
+    }
+  ]
+}
