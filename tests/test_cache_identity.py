@@ -122,13 +122,15 @@ def test_files_from_before_accounts_existed_are_quarantined_not_adopted():
     assert not list((store.cache_dir() / "_legacy-quarantine").rglob("*.json"))
 
 
-def test_machine_state_is_not_private_campus_data():
+def test_the_login_wait_is_not_private_campus_data():
     """The last failed login says something about the computer, not about an account."""
 
-    store.write_state("login", {"silent_failed_at": 1234})
-    assert store.read_state("login") == {"silent_failed_at": 1234}
+    from campus_usc_core import auth_flow
+
+    auth_flow._note_silent(ok=False)
+    assert auth_flow.recently_failed() is True
     store.learn_identity(101)
-    assert store.read_state("login") == {"silent_failed_at": 1234}  # still there
+    assert auth_flow.recently_failed() is True  # still there, and not an account's data
     assert store.entries() == []  # not inside any account's folder
 
 

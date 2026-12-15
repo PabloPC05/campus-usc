@@ -128,7 +128,7 @@ async def test_silent_renewal_stores_only_an_authenticated_session(tmp_path, mon
     monkeypatch.setattr(campus, "_capture_session", gives_up)
     assert await campus.renew_session_silently(_settings(tmp_path)) is False
     assert stored == []
-    assert seen == [{"headless": True, "timeout": 45, "give_up_when_asked": True}]
+    assert seen == [{"headless": True, "timeout": 45, "give_up_when_asked": True, "cancel": None}]
 
     async def renewed(settings, **options):
         return "fresh-cookie"
@@ -148,4 +148,4 @@ async def test_window_login_waits_for_the_person(tmp_path, monkeypatch):
     monkeypatch.setattr(campus, "_capture_session", capture)
     with pytest.raises(TimeoutError):
         await campus.interactive_login(_settings(tmp_path), timeout=60)
-    assert seen == [{"headless": False, "timeout": 60, "give_up_when_asked": False}]
+    assert seen == [{"headless": False, "timeout": 60, "give_up_when_asked": False, "cancel": None}]

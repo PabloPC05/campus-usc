@@ -6,6 +6,41 @@ Primera versión, separada de mcp-usc en su propio repositorio. Las cuatro pieza
 (`campus-usc-core`), el servidor MCP (`mcp-usc`) y el módulo de horarios— comparten esta versión:
 se publican juntas y se piden entre sí con `==0.11.0`.
 
+### Autenticación única: una escalera y un contrato (fase 2 de la hoja de ruta)
+
+- **El orden de los intentos está una vez.** Vivía en `src/campus_usc/auth.py`, así que el
+  servidor MCP tenía su propia versión (abría la ventana sin intentar antes la renovación
+  silenciosa) y el asistente otra. Ahora está en `campus_usc_core.auth_flow` y lo usan
+  `campus entrar`, `mcp-usc login`, `mcp-usc setup` y cualquier interfaz futura: no hay dos
+  listas de pasos que se puedan desincronizar.
+- **Contrato explícito para una interfaz gráfica.** `capabilities()` dice qué puede hacer este
+  ordenador sin abrir nada y sin una petición (ventana, pantalla, exportador de Safari, perfil
+  recordado, dónde está la sesión y su generación); `log_in(options)` devuelve un `LoginResult`
+  sin secretos y listo para JSON; los fallos son `LoginUnavailable` y `LoginCancelled`, con un
+  `code` estable (`no_browser`, `no_screen`, `needs_person`, `timed_out`, `window_failed`,
+  `safari_*`, `cancelled`). Está documentado en el README y en el docstring del módulo.
+- **Cancelar de verdad.** `LoginOptions.cancel` (un `Event.is_set`) se mira entre pasos y dentro
+  de los bucles de la ventana y del navegador propio, así que un botón «Cancelar» deja de esperar
+  sin agotar el tiempo máximo. Cancelar no es un error y no guarda nada.
+- **Sin ventana solo si se pide.** `headless` es una opción explícita del llamante, nunca una
+  decisión silenciosa: sin ventana no hay forma de escribir la contraseña ni aceptar el MFA.
+- **Identidad y generación en el resultado.** Tras entrar se pregunta una vez quién eres
+  (`identity_known` dice si se sabe); que esa petición falle no convierte un login bueno en uno
+  fallido. La generación de sesión viaja en el resultado, y el «espera diez minutos antes de
+  reintentar en silencio» pasa a vivir junto a ella (estado de la máquina, sin secretos), no en la
+  caché del CLI.
+- **Las cookies de tu navegador personal, solo si lo pides.** Antes se consultaba el exportador de
+  Safari siempre que estuviera en marcha; ahora hace falta `campus entrar --safari`,
+  `mcp-usc login --safari` o `CAMPUS_SESION_SAFARI=1`, y `CAMPUS_SIN_SAFARI=1` sigue apagándolo
+  todo. Sin opt-in no se comprueba siquiera si el exportador existe.
+- **`mcp-usc logout`.** Cierra la sesión en el Campus (no solo la copia local, que es lo que hacía
+  `forget-session`), olvida el perfil aislado de la ventana y dice en qué almacén estaba
+  (`keyring`, `private_file`, `environment`). `status` añade ese dato y la generación.
+- **Arreglado en el camino.** El navegador propio (`system_browser`) consultaba
+  `websockets.exceptions` sin importarlo: en websockets 15 cualquier fallo del navegador se
+  convertía en `AttributeError` en vez de en su mensaje. Y `CAMPUS_NO_LOGIN=1` ahora también
+  impide que `campus entrar` abra nada, no solo el refresco automático de datos.
+
 ### Corregido tras la auditoría (seguridad, compatibilidad y velocidad)
 
 - **La caché es de una cuenta, no del ordenador.** Cada respuesta se guarda bajo el
