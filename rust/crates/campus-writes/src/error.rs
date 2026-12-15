@@ -45,6 +45,10 @@ pub enum ErrorEscritura {
     /// La entropía del sistema no está disponible, así que no se puede acuñar un token.
     #[error("No se pudo obtener entropía del sistema para acuñar el token: {0}")]
     Azar(String),
+    /// La validación real no cubre esta acción, este curso o estos metadatos. Es la puerta de la
+    /// allowlist 2025/2026, y no hay forma de saltarla desde una herramienta ni un argumento.
+    #[error("{0}")]
+    Validacion(String),
 }
 
 impl ErrorEscritura {
@@ -63,6 +67,7 @@ impl ErrorEscritura {
             Self::Idempotencia(_) => "idempotencia",
             Self::Protocolo(_) => "protocolo",
             Self::Azar(_) => "azar",
+            Self::Validacion(_) => "validacion",
         }
     }
 }
