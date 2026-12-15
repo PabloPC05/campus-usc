@@ -95,13 +95,25 @@ mejora si algún día existe.
 | Opción | Cómo se entra | Dónde vive la sesión | Coste / riesgo | Veredicto |
 |---|---|---|---|---|
 | **A. App nativa con login aislado** | `ASWebAuthenticationSession` sobre la página oficial; cookie recogida por la app y guardada en su llavero | En el dispositivo | App Store, dos clientes HTTP (Python y Swift), trabajo de verdad | **Recomendada a medio plazo** para «sin ordenador» de verdad |
-| **B. PWA + motor local en la red de casa** | La PWA habla con `mcp-usc` en un equipo de la red | En ese equipo, no en el móvil | Sigue haciendo falta un ordenador encendido: no cumple «sin ordenador» | Solo como paso intermedio barato |
+| **B0. Solo lo público, ya** (fase 7) | Conector a datos públicos de `usc.gal` + el alumno comparte sus PDF con **su** asistente + PWA de consulta | No hay sesión del Campus que custodiar | 0–5 USD; nada de código nuevo de sesión | **Lo único que se puede dar hoy** sin ordenador ni sesión |
+| **B1. PWA + motor local en la red de casa** | La PWA habla con `mcp-usc` en un equipo de la red | En ese equipo, no en el móvil | Sigue haciendo falta un ordenador encendido: no cumple «sin ordenador» | Solo como paso intermedio; B0 lo hace mejor |
 | **C. Token personal de Moodle** | El estudiante crea el token en Moodle y lo pega en la app | En el llavero del dispositivo; sin cookies | Depende de que USC lo habilite (sin verificar) | **La mejor si existe**: simple, revocable, sin cookies |
 | **D. Puente remoto que guarda sesiones** | La app manda su sesión a un servidor nuestro | En un servidor | Prohibido por la hoja de ruta y por privacidad | **Descartada** |
 
 **Recomendación.** Diseñar la app nativa (A) de forma que **C encaje sin reescribir nada**: el
 contrato de la fase 2 ya separa «cómo se entra» de «qué se hace con la sesión», y un token es un
-método más. Mientras no haya app, B es lo único honesto que se puede ofrecer, y se dice tal cual.
+método más. Mientras no haya app, lo honesto no es B1 sino **B0**, que la fase 7 ya deja
+documentado y que no necesita ni ordenador ni sesión.
+
+**Lo público no es el Campus, y hay que decirlo tres veces.** B0 da titulaciones, horarios y
+exámenes oficiales, y lo que el alumno decida compartir con su asistente; no da sus notas, ni sus
+entregas, ni sus materiales privados, y **no usa ni necesita la `MoodleSession`**. Cualquier
+interfaz que lo ofrezca tiene que decirlo en la misma pantalla, o el alumno entenderá «acceso a mi
+Campus» y la expectativa es lo que se rompe.
+
+**El gancho entre las dos fases.** El día que exista la app nativa (A), seguirá usando el conector
+público como **segunda fuente** y no necesitará sesión para él: lo privado por la sesión del
+dispositivo, lo público por donde ya funciona. Por eso A no bloquea B0 ni al revés.
 
 ## Qué se conserva de la autenticación local (fase 2)
 
@@ -118,11 +130,29 @@ nativa lo traduce pieza a pieza:
   igual, en el almacén del dispositivo.
 - El opt-in del navegador personal **no se traslada**: en iOS no hay exportador para terceros, y
   si lo hubiera seguiría siendo opt-in explícito.
+- **El perfil del navegador es, en la práctica, la sesión en disco.** Lo que en el escritorio
+  permite la renovación silenciosa (el perfil que «recuerda» la cuenta) es una credencial guardada,
+  y por eso en una app nativa va al llavero del sistema y no a una carpeta de perfil sin cifrar; y
+  por eso el multiusuario remoto con sesión no se puede sostener: el servidor acabaría guardando
+  las cookies de Microsoft de cada alumno, que es peor que guardar la `MoodleSession`.
 
 Nada de esto exige cambiar el motor: si la app nativa reescribe el HTTP, lo hace contra el mismo
 contrato. Por eso la fase 2 va antes.
 
 ## Coordinación con la fase 7 (MCP remoto)
+
+La fase 7 tiene su propio documento (`MCP_REMOTO.md`, PR #16) y decide el qué y el cuánto del
+remoto; aquí solo se decide cómo se entra. Reparto, para que no se contradigan:
+
+- **La vía móvil sin sesión es suya**: conector a datos públicos de `usc.gal`, exportación
+  voluntaria (el alumno pasa sus PDF a **su** asistente) y PWA de consulta. Nada de eso manda
+  datos ni credenciales a un servidor nuestro, así que no choca con este documento; es la opción
+  **B0** de arriba.
+- **La app nativa con sesión es de aquí** (opción A): la fase 7 remite a este documento y no
+  decide sobre ella.
+- **«Exportación voluntaria» significa el asistente del alumno**, no un servidor del proyecto. Si
+  algún día se interpretara como «subir mis datos a la web del proyecto», dejaría de ser esta
+  opción y pasaría a ser la descartada (D).
 
 - **OAuth del MCP no es la sesión del Campus.** Un token OAuth nuestro (para que el móvil hable con
   un MCP remoto) no otorga permisos en la USC ni sustituye a `MoodleSession`. Se mantienen
