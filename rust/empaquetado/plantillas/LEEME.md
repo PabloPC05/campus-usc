@@ -11,6 +11,15 @@ Este artefacto lleva **dos** binarios del **piloto Rust** del Campus USC compila
 Los dos van en `bin/` y los dos son ejecutables. No hay un tercer programa, ni un intérprete, ni un
 motor que instalar: son dos ficheros.
 
+## Por dónde empieza una persona
+
+Abre **{{UI_RUTA}}**: es la ventana del piloto y el camino de la persona. Se abre cuando la lanzas
+tú, cuenta lo que hay dentro y sale; el servidor MCP no la abre nunca.
+
+Los instaladores de esta carpeta son **automatización**, no la experiencia final: copian los dos
+ficheros a una carpeta tuya, comprueban sus hashes y dejan un recibo para desinstalar. No declaran el
+servidor en ningún cliente ni tocan su configuración.
+
 ## El servidor: {{MCP_RUTA}}
 
 Arranca como servidor MCP **por stdio** (JSON-RPC por líneas) cuando nadie le dice otra cosa: es lo
@@ -95,6 +104,28 @@ fichero, no al sistema.
 (`bin/…`): se comprueba de una vez y desde esa raíz, con la orden de arriba. El instalador hace esa
 misma comprobación —y la del `artefacto.json`— antes de copiar nada.
 
+## Los documentos de cliente: `cliente/` y el `.mcpb`
+
+Dentro del artefacto, en `cliente/`, van los documentos que leen los clientes:
+
+- `{{CLIENTE_MCP}}`: un servidor «campus-usc» por stdio que arranca el binario de al lado
+  (`${PLUGIN_ROOT}/bin/…`), sin intérprete y sin rutas absolutas.
+- `{{CLIENTE_PLUGIN}}`: la ficha del plugin, con una sola capacidad, `Read`, y sin `skills`.
+- `{{CLIENTE_MANIFEST}}`: el manifiesto del `.mcpb`, revisión 0.4, con `server.type` `binary` y
+  `mcp_config.command` `${__dirname}/…`.
+- `{{CLIENTE_LEEME}}`: qué es cada documento y qué no se ha probado.
+
+Y **al lado del artefacto** —fuera, no dentro— quedan el paquete de cliente y su suma:
+
+- `{{MCPB}}`: el `.mcpb`, un ZIP sin comprimir con `manifest.json` en la raíz y el binario del MCP
+  en `server/bin/`, con los mismos bytes que el componente de `bin/`.
+- `{{MCPB_SUMA}}`: su sha256, en una línea con la forma `<hash>  <fichero>`.
+
+Ninguno de estos documentos declara nada en la configuración de ningún cliente: no se escribe un
+`claude_desktop_config.json`, ni una entrada de registro, ni una variable de entorno. El `.mcpb` no
+lleva icono —este repositorio no tiene uno y no se finge— ni firma, y no ha pasado por el validador
+oficial de `mcpb`. El detalle está en `{{CLIENTE_LEEME}}`.
+
 ## Conectar un cliente
 
 El servidor habla MCP por stdio, que es el transporte estándar: sirve para cualquier cliente que sepa
@@ -103,11 +134,13 @@ puerta de entrada:
 
 - **ChatGPT Desktop**: el paquete es una carpeta de plugin (trabajo #38) y **exige catálogo**: se
   instala desde la pestaña de plugins con un catálogo personal (`marketplace.json`), no desde un ZIP
-  ni desde una carpeta suelta. No hay doble clic para esto.
-- **Claude Desktop**: se instala **desde su interfaz**, con un paquete `.mcpb` (trabajo #41) montado
-  sobre este binario (`--runtime native --executable <ruta del binario instalado>`); no hace falta
-  Python. Una entrada manual en `claude_desktop_config.json` con `command` apuntando al binario
-  también arranca, pero **no está probada aquí**.
+  ni desde una carpeta suelta. No hay doble clic para esto: `cliente/mcp.json` y `cliente/plugin.json`
+  son la entrada, y el catálogo lo pone #38.
+- **Claude Desktop**: se instala **desde su interfaz**, abriendo el paquete `.mcpb` que va al lado de
+  este artefacto (`{{MCPB}}`): lleva el binario del MCP dentro, así que no hace falta Python. Lo que
+  sigue siendo del trabajo #41 es el icono y la pasada por el validador oficial de `mcpb`; aquí no se
+  ha hecho ninguna de las dos. Una entrada manual en `claude_desktop_config.json` con `command`
+  apuntando al binario también arranca, pero **no está probada aquí**.
 
 Nada de esto se ha probado en un cliente real: lo que está medido es el binario por stdio, no que un
 cliente lo cargue. La ventana tampoco se integra en el cliente: es un programa aparte que se abre a

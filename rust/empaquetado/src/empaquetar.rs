@@ -15,6 +15,7 @@ use std::process::Command;
 use serde_json::{Value, json};
 
 use crate::archivo::Entrada;
+use crate::cliente;
 use crate::destinos::{self, Destino, Formato};
 use crate::hash::{hex, sha256};
 use crate::manifiesto::{self, Componente, Datos, MODO_EJECUTABLE, ROL_MCP, ROL_UI};
@@ -65,6 +66,10 @@ pub(crate) struct Empaquetado {
     pub archivo: PathBuf,
     /// La carpeta desplegada, que es lo que se verifica.
     pub carpeta: PathBuf,
+    /// El paquete `.mcpb` que va al lado del archivo.
+    pub mcpb: PathBuf,
+    /// El sha256 del paquete `.mcpb`.
+    pub sha256_mcpb: String,
     /// El manifiesto externo, ya escrito.
     pub manifiesto: Value,
     /// Los dos componentes, el principal primero.
@@ -134,6 +139,13 @@ pub(crate) fn ejecutar(peticion: &Peticion) -> Result<Empaquetado, String> {
         ),
     };
 
+    // Los documentos de cliente y el paquete `.mcpb`, antes de nada más: el manifiesto de fuera
+    // declara el sha256 del `.mcpb`, así que hay que tenerlo calculado antes de escribirlo. El
+    // binario que entra en el paquete es el mismo `bytes_mcp` que se ha medido, no una relectura.
+    let documentos = cliente::preparar(&datos, &bytes_mcp, peticion.epoch)?;
+    let sha256_mcpb = hex(&sha256(&documentos.mcpb));
+    let nombre_mcpb = cliente::nombre_mcpb(peticion.destino, &version);
+
     let base = peticion.destino.base(&version);
     let nombre_mcp = format!("{base}/{}", datos.mcp.archivo);
     let nombre_ui = format!("{base}/{}", datos.ui.archivo);
@@ -150,7 +162,7 @@ pub(crate) fn ejecutar(peticion: &Peticion) -> Result<Empaquetado, String> {
     let texto_instalador = plantillas::instalador(&datos);
 
     // Orden fijo: primero los dos componentes, en el orden del manifiesto, y después los textos.
-    let entradas = vec![
+    let mut entradas = vec![
         Entrada {
             nombre: &nombre_mcp,
             modo: MODO_EJECUTABLE,
@@ -182,6 +194,9 @@ pub(crate) fn ejecutar(peticion: &Peticion) -> Result<Empaquetado, String> {
             contenido: texto_instalador.as_bytes(),
         },
     ];
+    // Y los cuatro documentos de cliente, al final y en su orden: `cliente/mcp.json`,
+    // `cliente/plugin.json`, `cliente/manifest.json` y `cliente/LEEME-cliente.md`.
+    entradas.extend(documentos.entradas());
 
     let paquete = match peticion.destino.formato {
         Formato::Tar => tar::escribir(&entradas, peticion.epoch),
@@ -215,7 +230,16 @@ pub(crate) fn ejecutar(peticion: &Peticion) -> Result<Empaquetado, String> {
     )
     .map_err(|error| format!("no se pudo escribir {}: {error}", sumas_archivo.display()))?;
 
-    let externo = datos.fuera(&sha256_archivo);
+    // El `.mcpb` va al lado del archivo, con su propia línea de suma: es otro fichero publicado, y
+    // quien lo descargue tiene que poder comprobarlo sin descargar el artefacto entero.
+    let ruta_mcpb = peticion.salida.join(&nombre_mcpb);
+    std::fs::write(&ruta_mcpb, &documentos.mcpb)
+        .map_err(|error| format!("no se pudo escribir {}: {error}", ruta_mcpb.display()))?;
+    let sumas_mcpb = peticion.salida.join(format!("{nombre_mcpb}.sha256"));
+    std::fs::write(&sumas_mcpb, manifiesto::suma(&nombre_mcpb, &sha256_mcpb))
+        .map_err(|error| format!("no se pudo escribir {}: {error}", sumas_mcpb.display()))?;
+
+    let externo = datos.fuera(&sha256_archivo, &sha256_mcpb);
     let ruta_externo = peticion.salida.join(format!("{base}.json"));
     let texto_externo = serde_json::to_string_pretty(&externo)
         .map_err(|error| format!("no se pudo escribir el manifiesto externo: {error}"))?;
@@ -226,6 +250,8 @@ pub(crate) fn ejecutar(peticion: &Peticion) -> Result<Empaquetado, String> {
     Ok(Empaquetado {
         archivo,
         carpeta,
+        mcpb: ruta_mcpb,
+        sha256_mcpb,
         manifiesto: externo,
         componentes,
         sha256_archivo,
@@ -444,6 +470,18 @@ pub(crate) fn informe_texto(empaquetado: &Empaquetado) -> String {
             .as_str()
             .unwrap_or("?")
     ));
+    lineas.push(format!(
+        "documentos de cliente: {}, {}, {}, {}",
+        cliente::MCP,
+        cliente::PLUGIN,
+        cliente::MANIFEST,
+        cliente::LEEME
+    ));
+    lineas.push(format!(
+        "paquete de cliente: {} (sha256 {})",
+        archivo_name(&empaquetado.mcpb),
+        empaquetado.sha256_mcpb
+    ));
     lineas.push(format!("carpeta: {}", empaquetado.carpeta.display()));
     if let Some(herramientas) = empaquetado.manifiesto["herramientas"].as_array() {
         lineas.push(format!("herramientas: {}", herramientas.len()));
@@ -465,6 +503,9 @@ pub(crate) fn informe_json(empaquetado: &Empaquetado) -> Value {
         "sha256": principal.sha256,
         "bytes": principal.bytes,
         "sha256_archivo": empaquetado.sha256_archivo,
+        "mcpb": archivo_name(&empaquetado.mcpb),
+        "sha256_mcpb": empaquetado.sha256_mcpb,
+        "cliente": empaquetado.manifiesto["cliente"],
         "componentes": empaquetado.componentes.iter().map(|componente| json!({
             "nombre": componente.nombre,
             "archivo": componente.archivo,

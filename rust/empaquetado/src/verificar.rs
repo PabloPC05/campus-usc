@@ -1,4 +1,5 @@
-//! Verificar un artefacto desplegado: manifiesto, componentes, herramientas y contrato stdio.
+//! Verificar un artefacto desplegado: manifiesto, componentes, documentos de cliente, herramientas y
+//! contrato stdio.
 //!
 //! Se verifica **la carpeta que ha salido del archivo**, no el archivo en sí: `tar -xf` y
 //! `Expand-Archive` son las herramientas que va a usar quien descargue esto, así que el camino que
@@ -17,11 +18,14 @@ use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
 
+use crate::cliente;
 use crate::destinos::{self, Destino};
+use crate::hash::{hex, sha256};
 use crate::inventario::Inventario;
 use crate::manifiesto;
 use crate::proceso::{self, Hijos};
 use crate::stdio::Sesion;
+use crate::unzip;
 
 /// Las anotaciones de `tools/list` que compara el verificador, con los nombres del contrato.
 ///
@@ -311,6 +315,7 @@ impl<'a> Verificacion<'a> {
         self.comprobar_manifiesto();
         self.comprobar_ficheros();
         self.comprobar_componentes();
+        self.comprobar_los_documentos_de_cliente();
         self.comprobar_sumas();
         self.comprobar_version_del_mcp();
         self.comprobar_manifest_de_la_cli();
@@ -381,11 +386,16 @@ impl<'a> Verificacion<'a> {
             let nombre = format!("modo de {}", componente.archivo);
             let resultado = medir_modo(&componente.ruta(&self.opciones.directorio), componente);
             self.recolector.anotar(&nombre, resultado);
-            // Punto de extensión: aquí entran las comprobaciones de los manifiestos de cliente.
-            if let Some(comprobacion) = comprobar_cliente(componente, &self.opciones.directorio) {
-                self.recolector.comprobaciones.push(comprobacion);
-            }
         }
+    }
+
+    /// Los tres documentos de cliente y el paquete `.mcpb`.
+    ///
+    /// Una vez por artefacto y no una por componente: hablan del artefacto entero, y el binario que
+    /// el paquete tiene que llevar dentro es el del rol `mcp-cli`, que se busca aquí.
+    fn comprobar_los_documentos_de_cliente(&mut self) {
+        let comprobaciones = comprobar_cliente(&self.opciones.directorio, &self.documento);
+        self.recolector.comprobaciones.extend(comprobaciones);
     }
 
     /// `SHA256SUMS`, línea a línea contra los ficheros.
@@ -888,14 +898,630 @@ impl<'a> Verificacion<'a> {
     }
 }
 
-/// Punto de extensión: las comprobaciones de los manifiestos de cliente.
+/// Las comprobaciones de los documentos de cliente y del paquete `.mcpb`.
 ///
-/// Hoy devuelve `None` y no emite nada. El día que el artefacto lleve un manifiesto de cliente
-/// (`.mcpb`, `mcp.json`) y haya que comprobar que apunta al ejecutable que el componente declara,
-/// esto es el sitio: se rellena el cuerpo y el recorrido de `componentes` ya lo llama. No hace falta
-/// tocar `ejecutar`, ni el informe, ni las pruebas de este crate.
-fn comprobar_cliente(_componente: &Componente, _directorio: &Path) -> Option<Comprobacion> {
-    None
+/// Se llaman **una vez por artefacto**, no una por componente: los tres documentos y el paquete
+/// hablan del artefacto entero, y el binario que el paquete tiene que llevar dentro es el del rol
+/// `mcp-cli`. Se emiten siempre los cuatro nombres: si algo falta antes de empezar —un destino que
+/// no se conoce, un componente que no está— los cuatro dicen por qué, que es más útil que un
+/// informe con dos comprobaciones y dos silencios.
+fn comprobar_cliente(directorio: &Path, documento: &Value) -> Vec<Comprobacion> {
+    let mut recolector = Recolector::default();
+    match contexto_de_cliente(documento) {
+        Err(fallo) => {
+            for nombre in nombres_del_cliente() {
+                recolector.anotar(nombre, Err(fallo.clone()));
+            }
+        }
+        Ok((destino, version, principal)) => {
+            recolector.anotar(
+                "cliente mcp.json",
+                revisar_mcp(directorio, documento, destino),
+            );
+            recolector.anotar(
+                "cliente plugin.json",
+                revisar_plugin(directorio, documento, &version),
+            );
+            recolector.anotar(
+                "cliente manifest.json",
+                revisar_manifest_de_cliente(directorio, documento, destino, &version),
+            );
+            recolector.anotar(
+                "paquete .mcpb",
+                revisar_paquete(directorio, documento, destino, &version, &principal),
+            );
+        }
+    }
+    recolector.comprobaciones
+}
+
+/// Los nombres de las comprobaciones de cliente, en el orden en que se anotan.
+fn nombres_del_cliente() -> [&'static str; 4] {
+    [
+        "cliente mcp.json",
+        "cliente plugin.json",
+        "cliente manifest.json",
+        "paquete .mcpb",
+    ]
+}
+
+/// El destino, la versión y el componente que habla MCP, que es el que el paquete tiene que llevar.
+fn contexto_de_cliente(documento: &Value) -> Result<(Destino, String, Componente), String> {
+    let destino_id = texto_de(documento, "destino")?;
+    let destino = destinos::buscar(&destino_id)
+        .ok_or_else(|| format!("«{destino_id}» no es un destino conocido"))?;
+    let version = texto_de(documento, "version")?;
+    let principal = componentes_declarados(documento)?
+        .into_iter()
+        .find(|componente| componente.rol == manifiesto::ROL_MCP)
+        .ok_or_else(|| {
+            format!(
+                "el manifiesto no declara ningún componente con rol «{}»",
+                manifiesto::ROL_MCP
+            )
+        })?;
+    Ok((destino, version, principal))
+}
+
+/// La ruta de un documento de cliente, tal y como la declara el bloque `cliente` del manifiesto.
+fn ruta_de_cliente(documento: &Value, clave: &str) -> Result<String, String> {
+    documento["cliente"][clave]
+        .as_str()
+        .map(str::to_owned)
+        .ok_or_else(|| format!("el manifiesto no trae «cliente.{clave}» como texto"))
+}
+
+/// Un documento de cliente: su ruta, lo que dice y su texto tal cual.
+fn leer_documento_de_cliente(
+    directorio: &Path,
+    documento: &Value,
+    clave: &str,
+) -> Result<(String, Value, String), String> {
+    let ruta = ruta_de_cliente(documento, clave)?;
+    let completa = directorio.join(&ruta);
+    let texto = std::fs::read_to_string(&completa)
+        .map_err(|error| format!("no se pudo leer {}: {error}", completa.display()))?;
+    let valor: Value = serde_json::from_str(&texto)
+        .map_err(|error| format!("{ruta} no es JSON válido: {error}"))?;
+    Ok((ruta, valor, texto))
+}
+
+/// `cliente/mcp.json`: un servidor, por stdio, apuntando al binario que está en el artefacto.
+fn revisar_mcp(directorio: &Path, documento: &Value, destino: Destino) -> Result<String, String> {
+    let (ruta, valor, texto) = leer_documento_de_cliente(directorio, documento, "mcp")?;
+    if valor["$schema"] != cliente::ESQUEMA_MCP {
+        return Err(format!(
+            "{ruta} declara el esquema {} y se esperaba {}",
+            valor["$schema"],
+            cliente::ESQUEMA_MCP
+        ));
+    }
+    // Ningún intérprete, en ninguna parte del documento: ni `python`, ni `python3`, ni un
+    // `runtime/arranque.py` metido en `args`. Se mira el texto entero porque el comando no es el
+    // único sitio donde podría aparecer.
+    if texto.to_lowercase().contains("python") {
+        return Err(format!(
+            "{ruta} nombra «python»: el comando tiene que ser el binario del artefacto, sin \
+             intérprete"
+        ));
+    }
+    let servidores = valor["mcpServers"]
+        .as_object()
+        .ok_or_else(|| format!("{ruta} no trae «mcpServers» como objeto"))?;
+    if servidores.len() != 1 {
+        let nombres: Vec<&str> = servidores.keys().map(String::as_str).collect();
+        return Err(format!(
+            "{ruta} declara {} servidores ({}) y tiene que declarar uno solo, «{}»",
+            servidores.len(),
+            nombres.join(", "),
+            cliente::NOMBRE_CLIENTE
+        ));
+    }
+    let Some(servidor) = servidores.get(cliente::NOMBRE_CLIENTE) else {
+        let nombres: Vec<&str> = servidores.keys().map(String::as_str).collect();
+        return Err(format!(
+            "{ruta} no declara un servidor «{}», sino {}",
+            cliente::NOMBRE_CLIENTE,
+            nombres.join(", ")
+        ));
+    };
+    let archivo = destino.ruta_componente(destinos::NOMBRE_MCP);
+    let esperado = cliente::comando_del_plugin(&archivo);
+    if servidor["type"] != "stdio" {
+        return Err(format!(
+            "{ruta}: el tipo es {} y tiene que ser «stdio»",
+            servidor["type"]
+        ));
+    }
+    if servidor["command"] != esperado.as_str() {
+        return Err(format!(
+            "{ruta}: el comando es {} y tiene que ser «{esperado}»",
+            servidor["command"]
+        ));
+    }
+    match servidor["args"].as_array() {
+        Some(args) if args.is_empty() => {}
+        otro => {
+            return Err(format!(
+                "{ruta}: «args» tiene que ser una lista vacía y es {otro:?}"
+            ));
+        }
+    }
+    if servidor["cwd"] != cliente::VARIABLE_PLUGIN {
+        return Err(format!(
+            "{ruta}: «cwd» es {} y tiene que ser «{}»",
+            servidor["cwd"],
+            cliente::VARIABLE_PLUGIN
+        ));
+    }
+    // El fichero al que apunta tiene que estar de verdad en el artefacto.
+    if !directorio.join(&archivo).is_file() {
+        return Err(format!(
+            "{ruta} apunta a {archivo}, que no está en {}",
+            directorio.display()
+        ));
+    }
+    Ok(format!(
+        "{ruta}: un servidor «{}» por stdio, «{esperado}» en «{}», sin intérprete",
+        cliente::NOMBRE_CLIENTE,
+        cliente::VARIABLE_PLUGIN
+    ))
+}
+
+/// `cliente/plugin.json`: es el piloto, con su nombre y su versión, y solo lee.
+fn revisar_plugin(directorio: &Path, documento: &Value, version: &str) -> Result<String, String> {
+    let (ruta, valor, _) = leer_documento_de_cliente(directorio, documento, "plugin")?;
+    if valor["name"] != cliente::NOMBRE_CLIENTE {
+        return Err(format!(
+            "{ruta} se llama {} y el artefacto es «{}»",
+            valor["name"],
+            cliente::NOMBRE_CLIENTE
+        ));
+    }
+    if valor["version"] != version {
+        return Err(format!(
+            "{ruta} dice la versión {} y el artefacto es {version}",
+            valor["version"]
+        ));
+    }
+    let capacidades = valor["extensions"][cliente::EXTENSION_OPENAI]["interface"]["capabilities"]
+        .as_array()
+        .ok_or_else(|| {
+            format!(
+                "{ruta} no trae «extensions.{}.interface.capabilities» como lista",
+                cliente::EXTENSION_OPENAI
+            )
+        })?;
+    if capacidades.is_empty() {
+        return Err(format!("{ruta} no declara ninguna capacidad"));
+    }
+    // Se recorre el documento entero: una capacidad de escritura declarada en otro sitio también
+    // promete algo que este piloto no hace.
+    let mut ajenas = Vec::new();
+    recorrer(&valor, &mut |clave, valor| {
+        if clave != "capabilities" {
+            return;
+        }
+        if let Some(lista) = valor.as_array() {
+            for capacidad in lista {
+                if capacidad.as_str() != Some(cliente::CAPACIDAD_LECTURA) {
+                    ajenas.push(capacidad.to_string());
+                }
+            }
+        }
+    });
+    if !ajenas.is_empty() {
+        return Err(format!(
+            "{ruta} declara las capacidades {} y el piloto solo lee: la única que puede declarar \
+             es «{}»",
+            ajenas.join(", "),
+            cliente::CAPACIDAD_LECTURA
+        ));
+    }
+    // Si algún día declara un `onboardingSkill`, el fichero tiene que existir de verdad.
+    let mut habilidades = Vec::new();
+    recorrer(&valor, &mut |clave, valor| {
+        if clave == "onboardingSkill"
+            && let Some(skill) = valor.as_str()
+        {
+            habilidades.push(skill.to_owned());
+        }
+    });
+    for skill in habilidades {
+        let limpia = skill.trim_start_matches("./");
+        if !directorio.join(limpia).is_file() {
+            return Err(format!(
+                "{ruta} declara «onboardingSkill: {skill}» y ese fichero no está en el artefacto"
+            ));
+        }
+    }
+    Ok(format!(
+        "{ruta}: name «{}», versión {version}, capacidades solo «{}»",
+        cliente::NOMBRE_CLIENTE,
+        cliente::CAPACIDAD_LECTURA
+    ))
+}
+
+/// `cliente/manifest.json`: las mismas reglas que el manifiesto que va en el `.mcpb`.
+fn revisar_manifest_de_cliente(
+    directorio: &Path,
+    documento: &Value,
+    destino: Destino,
+    version: &str,
+) -> Result<String, String> {
+    let (ruta, valor, _) = leer_documento_de_cliente(directorio, documento, "manifest")?;
+    // Un icono declarado tiene que existir en el paquete, y quien lo tiene es el `.mcpb`. Solo se
+    // abre para esto: si no declara icono —hoy no lo declara— no hay nada que buscar dentro.
+    let paquete = valor
+        .get("icon")
+        .filter(|icono| !icono.is_null())
+        .and_then(|_| nombres_del_paquete(directorio, documento, destino, version));
+    let detalle = revisar_manifest_mcpb(&valor, destino, version, paquete.as_deref())?;
+    Ok(format!("{ruta}: {detalle}"))
+}
+
+/// Los nombres de las entradas del `.mcpb`, si el paquete se puede abrir.
+///
+/// No es una comprobación: es lo que hace falta para saber si un icono declarado está dentro. Que el
+/// paquete falte o no se abra lo dice la comprobación «paquete .mcpb», no esta.
+fn nombres_del_paquete(
+    directorio: &Path,
+    documento: &Value,
+    destino: Destino,
+    version: &str,
+) -> Option<Vec<String>> {
+    let nombre = ruta_de_cliente(documento, "mcpb")
+        .unwrap_or_else(|_| cliente::nombre_mcpb(destino, version));
+    let bytes = std::fs::read(buscar_al_lado(directorio, &nombre)?).ok()?;
+    let entradas = unzip::leer(&bytes).ok()?;
+    Some(entradas.into_iter().map(|entrada| entrada.nombre).collect())
+}
+
+/// Las reglas de un `manifest.json` de `.mcpb`, venga del artefacto o de dentro del paquete.
+///
+/// `paquete` son los nombres de las entradas del `.mcpb`, cuando se pueden leer: con ellos se
+/// comprueba que un `icon` declarado existe de verdad. Sin lista, el icono solo se mira de forma, y
+/// eso solo pasa cuando el paquete no está o no se pudo abrir, que ya es un fallo por su cuenta.
+fn revisar_manifest_mcpb(
+    documento: &Value,
+    destino: Destino,
+    version: &str,
+    paquete: Option<&[String]>,
+) -> Result<String, String> {
+    if documento["manifest_version"] != cliente::MANIFEST_VERSION {
+        return Err(format!(
+            "manifest_version es {} y tiene que ser «{}»",
+            documento["manifest_version"],
+            cliente::MANIFEST_VERSION
+        ));
+    }
+    if documento["$schema"] != cliente::ESQUEMA_MCPB {
+        return Err(format!(
+            "$schema es {} y tiene que ser el del esquema 0.4: {}",
+            documento["$schema"],
+            cliente::ESQUEMA_MCPB
+        ));
+    }
+    let nombre = format!("{}-{}", destinos::NOMBRE_MCP, destino.id);
+    if documento["name"] != nombre.as_str() {
+        return Err(format!(
+            "name es {} y tiene que ser «{nombre}»: un paquete es un destino",
+            documento["name"]
+        ));
+    }
+    if documento["version"] != version {
+        return Err(format!(
+            "version es {} y el artefacto es {version}",
+            documento["version"]
+        ));
+    }
+    if documento["server"]["type"] != "binary" {
+        return Err(format!(
+            "server.type es {} y tiene que ser «binary»: el paquete lleva un binario nativo",
+            documento["server"]["type"]
+        ));
+    }
+    let entrada = documento["server"]["entry_point"]
+        .as_str()
+        .ok_or_else(|| "no trae «server.entry_point» como texto".to_owned())?;
+    if !ruta_dentro_del_paquete(entrada) {
+        return Err(format!(
+            "entry_point «{entrada}» se sale del paquete o no es una ruta relativa"
+        ));
+    }
+    let esperado = cliente::comando_en_el_paquete(entrada);
+    let comando = &documento["server"]["mcp_config"]["command"];
+    if comando != esperado.as_str() {
+        return Err(format!(
+            "mcp_config.command es {comando} y tiene que ser «{esperado}»"
+        ));
+    }
+    // Ni `${HOME}` ni rutas absolutas: el paquete tiene que poder abrirse donde lo dejen.
+    let mut textos = Vec::new();
+    textos_del_documento(documento, &mut textos);
+    if let Some(malo) = textos.iter().find(|texto| texto.contains("${HOME}")) {
+        return Err(format!(
+            "«{malo}» usa ${{HOME}}: en mcp_config solo se sustituye ${{__dirname}}"
+        ));
+    }
+    if let Some(malo) = textos.iter().find(|texto| ruta_absoluta(texto)) {
+        return Err(format!(
+            "«{malo}» es una ruta absoluta: el manifiesto tiene que ser relativo al paquete"
+        ));
+    }
+    let plataformas = documento["compatibility"]["platforms"]
+        .as_array()
+        .ok_or_else(|| "no trae «compatibility.platforms» como lista".to_owned())?;
+    if !plataformas
+        .iter()
+        .any(|plataforma| plataforma == destino.plataforma)
+    {
+        let nombres: Vec<String> = plataformas.iter().map(Value::to_string).collect();
+        return Err(format!(
+            "compatibility.platforms dice [{}] y el destino {} es «{}»",
+            nombres.join(", "),
+            destino.id,
+            destino.plataforma
+        ));
+    }
+    // Un icono declarado tiene que existir; hoy no hay ninguno en el repositorio y no se finge.
+    if let Some(icono) = documento.get("icon").filter(|valor| !valor.is_null()) {
+        let icono = icono
+            .as_str()
+            .ok_or_else(|| "«icon» no es una ruta de texto".to_owned())?;
+        if icono.contains("${") || !ruta_dentro_del_paquete(icono) {
+            return Err(format!(
+                "icon «{icono}» tiene que ser una ruta relativa al paquete, sin variables"
+            ));
+        }
+        if let Some(nombres) = paquete
+            && !nombres.iter().any(|nombre| nombre == icono)
+        {
+            return Err(format!(
+                "declara el icono «{icono}» y ese fichero no está en el paquete"
+            ));
+        }
+    }
+    Ok(format!(
+        "manifest_version {}, server.type binary, entry_point {entrada}, plataforma {}",
+        cliente::MANIFEST_VERSION,
+        destino.plataforma
+    ))
+}
+
+/// El paquete `.mcpb`: se abre, y lo que lleva dentro es lo que el artefacto declara.
+fn revisar_paquete(
+    directorio: &Path,
+    documento: &Value,
+    destino: Destino,
+    version: &str,
+    principal: &Componente,
+) -> Result<String, String> {
+    let nombre = ruta_de_cliente(documento, "mcpb")
+        .unwrap_or_else(|_| cliente::nombre_mcpb(destino, version));
+    if !ruta_dentro_del_paquete(&nombre) {
+        return Err(format!(
+            "«{nombre}» no es un nombre de fichero relativo: el .mcpb va al lado del artefacto"
+        ));
+    }
+    let ruta = buscar_al_lado(directorio, &nombre).ok_or_else(|| {
+        format!(
+            "no se encontró el paquete «{nombre}»: se buscó al lado de la carpeta del artefacto y \
+             en las carpetas hermanas de su padre. El .mcpb se escribe al lado del archivo"
+        )
+    })?;
+    let bytes = std::fs::read(&ruta)
+        .map_err(|error| format!("no se pudo leer el paquete {}: {error}", ruta.display()))?;
+    let entradas = unzip::leer(&bytes)
+        .map_err(|error| format!("{} no es un .mcpb legible: {error}", ruta.display()))?;
+    if entradas.is_empty() {
+        return Err(format!("{} no trae ninguna entrada", ruta.display()));
+    }
+    let basura: Vec<&str> = entradas
+        .iter()
+        .map(|entrada| entrada.nombre.as_str())
+        .filter(|nombre| es_basura(nombre))
+        .collect();
+    if !basura.is_empty() {
+        return Err(format!(
+            "{} trae entradas que no deberían estar: {}",
+            ruta.display(),
+            basura.join(", ")
+        ));
+    }
+    let nombres: Vec<String> = entradas
+        .iter()
+        .map(|entrada| entrada.nombre.clone())
+        .collect();
+    let Some(manifiesto) = entradas
+        .iter()
+        .find(|entrada| entrada.nombre == cliente::MANIFEST_EN_EL_PAQUETE)
+    else {
+        let anidados: Vec<&str> = nombres
+            .iter()
+            .map(String::as_str)
+            .filter(|nombre| nombre.ends_with("manifest.json"))
+            .collect();
+        return Err(if anidados.is_empty() {
+            format!(
+                "{} no trae «{}»: sin manifiesto el cliente no sabe qué arrancar",
+                ruta.display(),
+                cliente::MANIFEST_EN_EL_PAQUETE
+            )
+        } else {
+            format!(
+                "{} trae el manifiesto dentro de una carpeta ({}): tiene que estar en la raíz, sin \
+                 carpeta por delante",
+                ruta.display(),
+                anidados.join(", ")
+            )
+        });
+    };
+    let valor: Value = serde_json::from_slice(&manifiesto.contenido).map_err(|error| {
+        format!(
+            "el {} de {} no es JSON válido: {error}",
+            cliente::MANIFEST_EN_EL_PAQUETE,
+            ruta.display()
+        )
+    })?;
+    revisar_manifest_mcpb(&valor, destino, version, Some(&nombres))?;
+    let esperada = cliente::entrada_mcpb(destino);
+    let Some(binario) = entradas.iter().find(|entrada| entrada.nombre == esperada) else {
+        return Err(format!(
+            "{} no trae «{esperada}»: el paquete lleva el binario del artefacto dentro",
+            ruta.display()
+        ));
+    };
+    if !binario.ejecutable() {
+        return Err(format!(
+            "«{esperada}» va con modo {:04o}: sin bit de ejecución el cliente no podría arrancarlo",
+            binario.modo
+        ));
+    }
+    let suma = hex(&sha256(&binario.contenido));
+    if suma != principal.sha256 {
+        return Err(format!(
+            "«{esperada}» tiene sha256 {suma} y el componente {} declara {}",
+            principal.archivo, principal.sha256
+        ));
+    }
+    let sha256_paquete = hex(&sha256(&bytes));
+    let (ruta_de_fuera, externo) = manifiesto_de_fuera(directorio, documento)?;
+    let declarada = externo["sha256_mcpb"].as_str().ok_or_else(|| {
+        format!(
+            "{} no trae «sha256_mcpb»: sin él no hay contra qué comparar el paquete",
+            ruta_de_fuera.display()
+        )
+    })?;
+    if declarada != sha256_paquete {
+        return Err(format!(
+            "{} tiene sha256 {sha256_paquete} y {} declara {declarada}",
+            ruta.display(),
+            ruta_de_fuera.display()
+        ));
+    }
+    Ok(format!(
+        "{nombre}: {} entradas, «{}» en la raíz, «{esperada}» {:04o} con el sha256 del componente \
+         y sha256 {sha256_paquete}, el que declara el manifiesto de fuera",
+        entradas.len(),
+        cliente::MANIFEST_EN_EL_PAQUETE,
+        binario.modo
+    ))
+}
+
+/// El manifiesto que va al lado del archivo: el único que puede declarar el hash del `.mcpb`.
+fn manifiesto_de_fuera(directorio: &Path, documento: &Value) -> Result<(PathBuf, Value), String> {
+    let nombre = match texto_de(documento, "archivo") {
+        Ok(archivo) => Path::new(&archivo)
+            .with_extension("json")
+            .to_string_lossy()
+            .into_owned(),
+        Err(_) => directorio.file_name().map_or_else(
+            || "artefacto.json".to_owned(),
+            |nombre| format!("{}.json", nombre.to_string_lossy()),
+        ),
+    };
+    let ruta = buscar_al_lado(directorio, &nombre).ok_or_else(|| {
+        format!(
+            "no se encontró {nombre} al lado del artefacto: sin el manifiesto de fuera no hay contra \
+             qué comparar el sha256 del .mcpb"
+        )
+    })?;
+    let valor = manifiesto::leer(&ruta)?;
+    Ok((ruta, valor))
+}
+
+/// Dónde está un fichero que va **al lado** del archivo, no dentro de la carpeta del artefacto.
+///
+/// El primer sitio es el que deja `empaquetar`: junto a la carpeta desplegada. El segundo cubre a
+/// quien descomprime el archivo en otro directorio —CI lo hace en `target/extraido` y deja el
+/// `.tar` con sus ficheros de al lado en `target/artefactos`—: la carpeta descomprimida y la que
+/// tiene los ficheros de al lado son hermanas, así que se mira un nivel más arriba. La búsqueda es
+/// de un solo nivel, por nombre exacto y en orden alfabético: no hay forma de que devuelva el
+/// fichero de otro artefacto ni de que dos ejecuciones elijan uno distinto.
+fn buscar_al_lado(directorio: &Path, nombre: &str) -> Option<PathBuf> {
+    let padre = directorio.parent().unwrap_or_else(|| Path::new("."));
+    let al_lado = padre.join(nombre);
+    if al_lado.is_file() {
+        return Some(al_lado);
+    }
+    let mut hermanas: Vec<PathBuf> = std::fs::read_dir(padre.parent()?)
+        .ok()?
+        .filter_map(|entrada| entrada.ok())
+        .map(|entrada| entrada.path().join(nombre))
+        .filter(|ruta| ruta.is_file())
+        .collect();
+    hermanas.sort();
+    hermanas.into_iter().next()
+}
+
+/// Si un nombre es una ruta relativa que no se sale del paquete.
+fn ruta_dentro_del_paquete(nombre: &str) -> bool {
+    !nombre.is_empty()
+        && !nombre.starts_with('/')
+        && !nombre.contains('\\')
+        && !nombre.contains(':')
+        && !nombre
+            .split('/')
+            .any(|tramo| tramo.is_empty() || tramo == ".." || tramo == ".")
+}
+
+/// Si un texto es una ruta absoluta de las que no pueden viajar en un manifiesto.
+fn ruta_absoluta(texto: &str) -> bool {
+    texto.starts_with('/')
+        || texto.starts_with("file://")
+        || texto.get(1..2) == Some(":")
+        || texto.contains(":\\")
+}
+
+/// Todos los textos de un documento JSON, en cualquier nivel.
+fn textos_del_documento(valor: &Value, salida: &mut Vec<String>) {
+    match valor {
+        Value::String(texto) => salida.push(texto.clone()),
+        Value::Array(lista) => {
+            for valor in lista {
+                textos_del_documento(valor, salida);
+            }
+        }
+        Value::Object(mapa) => {
+            for valor in mapa.values() {
+                textos_del_documento(valor, salida);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Recorre un documento JSON y llama a `visitar` con cada par clave/valor, en cualquier nivel.
+fn recorrer(valor: &Value, visitar: &mut impl FnMut(&str, &Value)) {
+    match valor {
+        Value::Object(mapa) => {
+            for (clave, valor) in mapa {
+                visitar(clave, valor);
+                recorrer(valor, visitar);
+            }
+        }
+        Value::Array(lista) => {
+            for valor in lista {
+                recorrer(valor, visitar);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Las entradas que un paquete de cliente no debería llevar nunca.
+fn es_basura(nombre: &str) -> bool {
+    let minusculas = nombre.to_lowercase();
+    if minusculas.contains("__pycache__")
+        || minusculas.ends_with(".pyc")
+        || minusculas.ends_with(".ds_store")
+    {
+        return true;
+    }
+    minusculas
+        .split('/')
+        .any(|tramo| tramo == ".git" || tramo == "node_modules")
 }
 
 /// Los nombres de las comprobaciones que salen de la conversación por stdio.

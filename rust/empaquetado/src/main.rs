@@ -9,7 +9,7 @@
 //!                        [--firma ESTADO] [--notarizacion ESTADO] [--rustc TEXTO] [--json]
 //! campus-dist verificar [--directorio DIR] [--fixtures RUTA] [--inventario RUTA]
 //!                       [--limite SEGUNDOS] [--json]
-//! campus-dist enchufe --destino ID [--binario RUTA]
+//! campus-dist enchufe --destino ID [--version V]
 //! ```
 //!
 //! No publica nada, no firma nada y no toca la configuración de nadie: escribe archivos donde se le
@@ -19,6 +19,7 @@
 
 mod archivo;
 mod binario;
+mod cliente;
 mod crc32;
 mod destinos;
 mod empaquetar;
@@ -30,6 +31,7 @@ mod plantillas;
 mod proceso;
 mod stdio;
 mod tar;
+mod unzip;
 mod verificar;
 mod zip;
 
@@ -47,7 +49,8 @@ campus-dist — empaquetado reproducible y verificación de los binarios del Cam
 Uso:
   campus-dist destinos [--json]                 los seis destinos, su triple y su runner
   campus-dist empaquetar --mcp RUTA --ui RUTA --destino ID [opciones]
-                                                escribe el archivo, su sha256 y su manifiesto
+                                                escribe el archivo, su sha256, el paquete .mcpb y
+                                                su manifiesto
       --mcp RUTA            el binario del MCP y su CLI (rol mcp-cli)
       --binario RUTA        alias de --mcp, por compatibilidad con la primera versión
       --ui RUTA             el binario de la ventana (rol ui); obligatorio: el artefacto lleva los dos
@@ -59,14 +62,18 @@ Uso:
       --rustc TEXTO         la versión de rustc que compiló los binarios
   campus-dist verificar [--directorio DIR] [--fixtures RUTA] [--inventario RUTA] [--limite SEGUNDOS]
                         [--json]                comprueba un artefacto desplegado: manifiesto,
-                                                componentes, herramientas y contrato stdio
+                                                componentes, documentos de cliente, el paquete
+                                                .mcpb, herramientas y contrato stdio
       --inventario RUTA     el inventario del oráculo (por defecto,
                             rust/fixtures/golden/tools_manifest.json)
-  campus-dist enchufe --destino ID [--binario RUTA]
-                                                cómo se enchufa este binario en los paquetes de
-                                                escritorio (#38 ChatGPT, #41 Claude)
+  campus-dist enchufe --destino ID [--version V]
+                                                qué documentos de cliente se generan, dónde van y
+                                                qué sigue siendo de #38 y de #41
 
-Nada de esto hace red, firma, publica ni escribe configuración de ningún cliente.";
+El artefacto lleva dentro los documentos de cliente (cliente/mcp.json, cliente/plugin.json,
+cliente/manifest.json y su LEEME) y, al lado, el paquete .mcpb con el binario del MCP dentro.
+
+Nada de esto hace red, firma, publica, instala un cliente ni escribe configuración de ninguno.";
 
 fn main() -> ExitCode {
     let argumentos: Vec<String> = std::env::args().skip(1).collect();
@@ -230,33 +237,59 @@ fn orden_verificar(argumentos: &[String]) -> Result<(), (u8, String)> {
 
 fn orden_enchufe(argumentos: &[String]) -> Result<(), (u8, String)> {
     let destino = destino_pedido(argumentos)?;
-    let binario = opcion(argumentos, "--binario")
-        .unwrap_or_else(|| format!("${{PLUGIN_ROOT}}/bin/{}", destino.ejecutable()));
+    // La versión solo cambia los nombres: sin ella se imprime la forma con su hueco escrito, que es
+    // más honesto que inventarse un número.
+    let version = opcion(argumentos, "--version").unwrap_or_else(|| "<versión>".to_owned());
+    let archivo = destino.archivo(&version);
+    let mcpb = cliente::nombre_mcpb(destino, &version);
+    let entrada_del_paquete = cliente::entrada_mcpb(destino);
+    let comando_en_el_plugin =
+        cliente::comando_del_plugin(&destino.ruta_componente(destinos::NOMBRE_MCP));
+    let comando_en_el_paquete = cliente::comando_en_el_paquete(&entrada_del_paquete);
     let documento = json!({
         "destino": destino.id,
         "triple": destino.triple,
+        "plataforma": destino.plataforma,
+        "maquina": destino.maquina,
+        "etiqueta": destino.etiqueta,
         "binario": destino.ejecutable(),
-        "claude_desktop": {
-            "paquete": "#41 (packaging/claude/build.py)",
-            "costura": format!(
-                "python3 packaging/claude/build.py build --target {} --runtime native --executable {}",
-                destino.id, binario
+        "artefacto": archivo,
+        "dentro_del_artefacto": {
+            "cliente/mcp.json": format!(
+                "un servidor «{}» por stdio: «{comando_en_el_plugin}» con «{}» de cwd, sin intérprete",
+                cliente::NOMBRE_CLIENTE,
+                cliente::VARIABLE_PLUGIN
             ),
-            "manifiesto": {"server": {"type": "binary", "entry_point": format!("server/bin/{}", destino.ejecutable())}},
-            "documentado_por_el_fabricante": destino.cliente_documentado,
-            "comprobado_aqui": "el binario habla MCP por stdio, negocia 2025-06-18 y sale con 0 al cerrarle la entrada; que Claude Desktop cargue el paquete no se ha probado en esta máquina",
+            "cliente/plugin.json": format!(
+                "la ficha del plugin: name «{}», la versión del artefacto y capacidades solo «Read»",
+                cliente::NOMBRE_CLIENTE
+            ),
+            "cliente/manifest.json": format!(
+                "el manifiesto del .mcpb: revisión {}, server.type binary, entry_point «{entrada_del_paquete}» y mcp_config.command «{comando_en_el_paquete}»",
+                cliente::MANIFEST_VERSION
+            ),
+            "cliente/LEEME-cliente.md": "qué es cada documento, qué no trae el paquete y qué no se ha probado",
         },
-        "chatgpt_desktop": {
-            "paquete": "#38 (packaging/chatgpt)",
-            "costura": "la entrada de mcp.json cambia de `python3 runtime/arranque.py` al binario nativo de al lado",
-            "mcp": {"servers": {"campus-usc": {"command": binario.clone(), "args": []}}},
-            "instalacion": "el catálogo personal (marketplace.json) sigue haciendo falta: no hay instalación de una carpeta suelta ni de un ZIP",
-            "documentado_por_el_fabricante": destino.cliente_documentado,
-            "comprobado_aqui": "el mismo stdio; ninguna suposición sobre Python",
+        "al_lado_del_artefacto": {
+            "mcpb": mcpb,
+            "suma": format!("{mcpb}.sha256"),
+            "entradas": [cliente::MANIFEST_EN_EL_PAQUETE, entrada_del_paquete],
+            "que_es": "un ZIP sin comprimir con el manifiesto en la raíz y el binario del MCP dentro, con los mismos bytes que el componente",
         },
+        "sigue_siendo_de_38": [
+            "el catálogo personal (marketplace.json): ChatGPT Desktop no instala una carpeta suelta, un ZIP ni un .mcpb",
+            "las skills y el onboarding del paquete de ChatGPT",
+            "publicar el paquete de cliente",
+        ],
+        "sigue_siendo_de_41": [
+            "empaquetar el .mcpb con su icono: aquí no hay icono y el manifiesto no declara ninguno",
+            "pasar el .mcpb por el validador oficial de mcpb: validador_oficial queda en no_ejecutado",
+        ],
+        "no_instala_ningun_cliente": true,
+        "no_escribe_configuracion": true,
         "no_comprobado": [
             "que un cliente real instale y cargue el paquete",
-            "la firma y la notarización (no hay certificado)",
+            "la firma y la notarización: el artefacto y el .mcpb van sin firmar",
             "los clientes en preview de Linux y en Windows ARM64",
         ],
     });

@@ -6,12 +6,18 @@
 //! Las plantillas hablan de los **dos** componentes —el MCP con su CLI y la ventana— y solo del
 //! sistema de su artefacto: la de un `.tar` no manda `Expand-Archive` y la de un `.zip` no manda
 //! `tar -xf`.
+//!
+//! La de `cliente/LEEME-cliente.md` es aparte porque habla de otra cosa: de los documentos de
+//! cliente y del paquete `.mcpb`, no de cómo se instala un binario.
 
+use crate::cliente;
 use crate::destinos::{Destino, Formato, NOMBRE_BINARIO, NOMBRE_MCP, NOMBRE_UI};
 use crate::manifiesto::{Componente, Datos};
 
 /// El LEEME que se lee al descomprimir.
 pub(crate) const LEEME: &str = include_str!("../plantillas/LEEME.md");
+/// El LEEME de los documentos de cliente, que viaja en `cliente/`.
+pub(crate) const LEEME_CLIENTE: &str = include_str!("../plantillas/LEEME-cliente.md");
 /// El instalador de macOS y Linux.
 pub(crate) const INSTALAR_SH: &str = include_str!("../plantillas/instalar.sh");
 /// El instalador de Windows.
@@ -66,6 +72,20 @@ fn pares(datos: &Datos) -> Vec<(&'static str, String)> {
         ),
         ("CUANTAS", datos.herramientas.len().to_string()),
         ("NOTA_CLIENTE", nota_de_cliente(datos.destino)),
+        // Los documentos de cliente y el paquete que va al lado del artefacto: los nombres salen de
+        // `cliente.rs`, que es quien los escribe, y aquí no se repiten escritos a mano.
+        ("CLIENTE_MCP", cliente::MCP.to_owned()),
+        ("CLIENTE_PLUGIN", cliente::PLUGIN.to_owned()),
+        ("CLIENTE_MANIFEST", cliente::MANIFEST.to_owned()),
+        ("CLIENTE_LEEME", cliente::LEEME.to_owned()),
+        ("MCPB", cliente::nombre_mcpb(datos.destino, &datos.version)),
+        (
+            "MCPB_SUMA",
+            format!(
+                "{}.sha256",
+                cliente::nombre_mcpb(datos.destino, &datos.version)
+            ),
+        ),
     ]
     .into_iter()
     .chain(componente_pares(
@@ -206,6 +226,12 @@ pub(crate) fn leeme(datos: &Datos) -> String {
     rellenar(LEEME, datos)
 }
 
+/// El LEEME de los documentos de cliente, que viaja en `cliente/`.
+#[must_use]
+pub(crate) fn leeme_cliente(datos: &Datos) -> String {
+    rellenar(LEEME_CLIENTE, datos)
+}
+
 /// El instalador del destino: `.sh` o `.ps1`, según el formato de su artefacto.
 ///
 /// El formato sale del propio destino de los datos: no hay forma de pedir un `.ps1` para un
@@ -343,6 +369,65 @@ mod tests {
         assert!(windows.contains("bin\\campus-usc-ui.exe"), "{windows}");
     }
 
+    // El LEEME de cliente es el único sitio donde un lector puede enterarse de qué documentos hay,
+    // de qué no trae catálogo y de que nada se ha probado en un cliente real.
+    #[test]
+    fn el_leeme_de_cliente_nombra_los_documentos_y_el_paquete() {
+        let texto = leeme_cliente(&datos());
+        for esperado in [
+            "cliente/mcp.json",
+            "cliente/plugin.json",
+            "cliente/manifest.json",
+            "cliente/LEEME-cliente.md",
+            "campus-usc-mcp-0.1.0-macos-arm64.mcpb",
+            "campus-usc-mcp-0.1.0-macos-arm64.mcpb.sha256",
+            "marketplace.json",
+            "desde su interfaz",
+            "No declara nada en la configuración de nadie",
+            "No está firmado ni notarizado",
+            "No trae icono",
+            "nada probado en un cliente real",
+        ] {
+            assert!(
+                texto.contains(esperado),
+                "el LEEME de cliente no dice «{esperado}»: {texto}"
+            );
+        }
+        // La ventana primero y los instaladores como automatización, no al revés.
+        let ventana = texto.find("la ventana").expect("la ventana");
+        let automatizacion = texto.find("automatización").expect("la automatización");
+        assert!(
+            ventana < automatizacion,
+            "la ventana va antes que los instaladores"
+        );
+        assert!(
+            texto.contains("bin/campus-usc-ui"),
+            "la ventana se nombra con su ruta: {texto}"
+        );
+    }
+
+    #[test]
+    fn el_leeme_del_artefacto_nombra_la_carpeta_de_cliente_y_el_paquete() {
+        let texto = leeme(&datos());
+        for esperado in [
+            "cliente/mcp.json",
+            "cliente/manifest.json",
+            "campus-usc-mcp-0.1.0-macos-arm64.mcpb",
+            "campus-usc-mcp-0.1.0-macos-arm64.mcpb.sha256",
+        ] {
+            assert!(texto.contains(esperado), "el LEEME no dice «{esperado}»");
+        }
+        // Y la ventana es el camino de la persona, dicho antes que el instalador.
+        let ventana = texto
+            .find("camino de la persona")
+            .expect("el camino de la persona");
+        let instalar = texto.find("## Instalar").expect("la sección de instalar");
+        assert!(
+            ventana < instalar,
+            "la ventana se presenta antes de las órdenes de instalación"
+        );
+    }
+
     #[test]
     fn el_leeme_lleva_los_dos_hashes_y_sus_tamaños() {
         let texto = leeme(&datos());
@@ -403,6 +488,8 @@ mod tests {
     fn no_queda_ningun_hueco_sin_rellenar() {
         for (nombre, texto) in [
             ("LEEME.md", leeme(&datos())),
+            ("LEEME-cliente.md", leeme_cliente(&datos())),
+            ("LEEME-cliente.md (Windows)", leeme_cliente(&para_windows())),
             ("instalar.sh", instalador(&datos())),
             ("instalar.ps1", instalador(&para_windows())),
         ] {

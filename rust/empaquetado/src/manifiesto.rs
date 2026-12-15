@@ -19,17 +19,29 @@
 //!
 //! `esquema`, `version`, `destino`, `triple`, `sistema`, `plataforma`, `maquina`, `formato`,
 //! `archivo`, `sha256`, `contenido`, `bytes`, `epoch`, `rustc`, `firma`, `notarizacion`,
-//! `protocolo`, `herramientas`, `alcance`, `cliente_documentado`, `componentes`.
+//! `protocolo`, `herramientas`, `alcance`, `cliente_documentado`, `componentes`, `cliente`.
 //!
 //! `sha256`, `contenido` y `bytes` son de nivel de artefacto y describen el **componente
 //! principal** —el MCP—, no el archivo ni la suma de los dos: los verificadores anteriores al
-//! esquema 2 leen esos tres nombres y tienen que seguir encontrando lo mismo. El de al lado añade
-//! `sha256_archivo` al final.
+//! esquema 2 leen esos tres nombres y tienen que seguir encontrando lo mismo.
+//!
+//! # Los documentos de cliente
+//!
+//! `cliente` describe lo que un cliente necesita para cargar el binario: las rutas de los tres
+//! documentos que viajan en `cliente/`, el nombre del paquete `.mcpb` que va **al lado** del
+//! archivo, y lo que no se cumple, dicho con el mismo tamaño que lo que sí: el catálogo que ChatGPT
+//! exige lo pone #38 (`catalogo`), aquí no se instala ningún cliente (`instala_cliente`), nada se ha
+//! probado en uno real (`probado_en_cliente_real`), el paquete no va firmado (`firmado`) y el
+//! validador oficial de `mcpb` no se ha ejecutado (`validador_oficial`).
+//!
+//! El de al lado añade `sha256_archivo` y `sha256_mcpb`: un archivo no puede contener su propio
+//! hash, y el del `.mcpb` es de un fichero que no está dentro de este.
 
 use std::path::Path;
 
 use serde_json::{Map, Value, json};
 
+use crate::cliente;
 use crate::destinos::Destino;
 use crate::hash::hex;
 
@@ -50,6 +62,13 @@ pub(crate) const ROL_UI: &str = "ui";
 
 /// Los permisos con los que viaja un ejecutable en el artefacto.
 pub(crate) const MODO_EJECUTABLE: u32 = 0o755;
+
+/// Lo que hace falta para que ChatGPT Desktop instale esto: un catálogo personal (`marketplace.json`,
+/// trabajo #38). Se dice en el manifiesto porque un paquete sin catálogo no se instala ahí.
+pub(crate) const CATALOGO: &str = "requerido_para_chatgpt";
+
+/// El estado real del validador oficial de `mcpb`: no se ha ejecutado. Se dice, no se supone.
+pub(crate) const VALIDADOR_NO_EJECUTADO: &str = "no_ejecutado";
 
 /// Un fichero ejecutable del artefacto y lo que se sabe de él.
 #[derive(Clone, Debug)]
@@ -185,17 +204,48 @@ impl Datos {
                     .collect(),
             ),
         );
+        documento.insert("cliente".to_owned(), self.bloque_cliente());
         Value::Object(documento)
     }
 
-    /// El documento que va al lado del archivo: el de dentro más el hash del archivo.
+    /// Lo que un cliente necesita saber, y lo que este artefacto no hace con él.
+    ///
+    /// Las rutas son las de dentro del artefacto, relativas a su raíz, como las de `componentes`.
+    /// El `.mcpb` es el único nombre que apunta fuera: viaja al lado del archivo, no dentro.
+    fn bloque_cliente(&self) -> Value {
+        let mut documento = Map::new();
+        documento.insert("mcp".to_owned(), json!(cliente::MCP));
+        documento.insert("plugin".to_owned(), json!(cliente::PLUGIN));
+        documento.insert("manifest".to_owned(), json!(cliente::MANIFEST));
+        documento.insert("leeme".to_owned(), json!(cliente::LEEME));
+        documento.insert(
+            "mcpb".to_owned(),
+            json!(cliente::nombre_mcpb(self.destino, &self.version)),
+        );
+        documento.insert("catalogo".to_owned(), json!(CATALOGO));
+        documento.insert("instala_cliente".to_owned(), json!(false));
+        documento.insert("probado_en_cliente_real".to_owned(), json!(false));
+        documento.insert("firmado".to_owned(), json!(false));
+        documento.insert(
+            "validador_oficial".to_owned(),
+            json!(VALIDADOR_NO_EJECUTADO),
+        );
+        Value::Object(documento)
+    }
+
+    /// El documento que va al lado del archivo: el de dentro más los dos hashes de fuera.
+    ///
+    /// `sha256_archivo` es el del `.tar` o `.zip`; `sha256_mcpb`, el del paquete `.mcpb` que se
+    /// escribe a su lado. Ninguno de los dos puede ir dentro: el archivo no contiene su propio
+    /// hash y el `.mcpb` no está en la carpeta del artefacto.
     #[must_use]
-    pub(crate) fn fuera(&self, sha256_archivo: &str) -> Value {
+    pub(crate) fn fuera(&self, sha256_archivo: &str, sha256_mcpb: &str) -> Value {
         let mut documento = match self.dentro() {
             Value::Object(mapa) => mapa,
             otro => unreachable!("el manifiesto siempre es un objeto: {otro}"),
         };
         documento.insert("sha256_archivo".to_owned(), json!(sha256_archivo));
+        documento.insert("sha256_mcpb".to_owned(), json!(sha256_mcpb));
         Value::Object(documento)
     }
 
@@ -289,9 +339,49 @@ mod tests {
     fn dentro_no_lleva_el_hash_del_archivo_y_fuera_si() {
         let dentro = datos().dentro();
         assert!(dentro.get("sha256_archivo").is_none());
-        let fuera = datos().fuera("22".repeat(32).as_str());
+        assert!(dentro.get("sha256_mcpb").is_none());
+        let fuera = datos().fuera("22".repeat(32).as_str(), "33".repeat(32).as_str());
         assert!(fuera.get("sha256_archivo").is_some());
+        assert_eq!(fuera["sha256_mcpb"], "33".repeat(32).as_str());
         assert_eq!(fuera["sha256"], dentro["sha256"]);
+    }
+
+    // El bloque `cliente` dice dónde están los documentos de dentro y el paquete de fuera, y las
+    // tres cosas que no se cumplen: no hay catálogo, no se instala ningún cliente y no se ha probado.
+    #[test]
+    fn el_bloque_de_cliente_dice_lo_que_hay_y_lo_que_no() {
+        let cliente = &datos().dentro()["cliente"];
+        assert_eq!(cliente["mcp"], "cliente/mcp.json");
+        assert_eq!(cliente["plugin"], "cliente/plugin.json");
+        assert_eq!(cliente["manifest"], "cliente/manifest.json");
+        assert_eq!(cliente["leeme"], "cliente/LEEME-cliente.md");
+        assert_eq!(cliente["mcpb"], "campus-usc-mcp-0.1.0-macos-arm64.mcpb");
+        assert_eq!(cliente["catalogo"], "requerido_para_chatgpt");
+        assert_eq!(cliente["instala_cliente"], false);
+        assert_eq!(cliente["probado_en_cliente_real"], false);
+        assert_eq!(cliente["firmado"], false);
+        assert_eq!(cliente["validador_oficial"], "no_ejecutado");
+        let claves: Vec<&str> = cliente
+            .as_object()
+            .expect("objeto")
+            .keys()
+            .map(String::as_str)
+            .collect();
+        assert_eq!(
+            claves,
+            [
+                "mcp",
+                "plugin",
+                "manifest",
+                "leeme",
+                "mcpb",
+                "catalogo",
+                "instala_cliente",
+                "probado_en_cliente_real",
+                "firmado",
+                "validador_oficial"
+            ]
+        );
     }
 
     #[test]
@@ -361,7 +451,11 @@ mod tests {
             .map(String::as_str)
             .collect();
         assert_eq!(&claves[..4], ["esquema", "version", "destino", "triple"]);
-        assert_eq!(claves.last().copied(), Some("componentes"));
+        assert_eq!(claves.last().copied(), Some("cliente"));
+        assert!(
+            claves.contains(&"componentes"),
+            "los componentes van antes que el bloque de cliente"
+        );
         let dentro_del_componente: Vec<&str> = documento["componentes"][0]
             .as_object()
             .expect("componente")

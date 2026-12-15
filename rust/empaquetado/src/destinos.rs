@@ -44,6 +44,9 @@ pub(crate) struct Destino {
     pub maquina: &'static str,
     /// Qué sistema hace falta, en una frase que se pueda leer en un LEEME.
     pub sistema: &'static str,
+    /// Cómo se llama el destino en un `display_name` y en un informe, con las palabras de #41
+    /// (`packaging/motor/targets.py`): «macOS, Apple Silicon (arm64)», «Windows, x64»…
+    pub etiqueta: &'static str,
     /// El formato del archivo.
     pub formato: Formato,
     /// La etiqueta del runner de GitHub Actions que compila este destino de forma nativa.
@@ -62,6 +65,7 @@ pub(crate) const DESTINOS: [Destino; 6] = [
         plataforma: "darwin",
         maquina: "arm64",
         sistema: "macOS 13 o superior (Apple Silicon)",
+        etiqueta: "macOS, Apple Silicon (arm64)",
         formato: Formato::Tar,
         runner: "macos-latest",
         cliente_documentado: true,
@@ -73,6 +77,7 @@ pub(crate) const DESTINOS: [Destino; 6] = [
         plataforma: "darwin",
         maquina: "x86_64",
         sistema: "macOS 13 o superior (Intel)",
+        etiqueta: "macOS, Intel (x86_64)",
         formato: Formato::Tar,
         runner: "macos-15-intel",
         cliente_documentado: true,
@@ -84,6 +89,7 @@ pub(crate) const DESTINOS: [Destino; 6] = [
         plataforma: "win32",
         maquina: "x86_64",
         sistema: "Windows 10 o posterior (x64)",
+        etiqueta: "Windows, x64",
         formato: Formato::Zip,
         runner: "windows-latest",
         cliente_documentado: true,
@@ -95,6 +101,7 @@ pub(crate) const DESTINOS: [Destino; 6] = [
         plataforma: "win32",
         maquina: "arm64",
         sistema: "Windows 11 ARM64",
+        etiqueta: "Windows, ARM64",
         formato: Formato::Zip,
         runner: "windows-11-arm",
         cliente_documentado: false,
@@ -106,6 +113,7 @@ pub(crate) const DESTINOS: [Destino; 6] = [
         plataforma: "linux",
         maquina: "x86_64",
         sistema: "Linux x86_64 con glibc (Ubuntu 24.04 o posterior)",
+        etiqueta: "Linux, x86_64",
         formato: Formato::Tar,
         runner: "ubuntu-latest",
         cliente_documentado: false,
@@ -117,6 +125,7 @@ pub(crate) const DESTINOS: [Destino; 6] = [
         plataforma: "linux",
         maquina: "arm64",
         sistema: "Linux ARM64 con glibc (Ubuntu 24.04 o posterior)",
+        etiqueta: "Linux, ARM64",
         formato: Formato::Tar,
         runner: "ubuntu-24.04-arm",
         cliente_documentado: false,
@@ -229,6 +238,17 @@ mod tests {
         ] {
             assert!(buscar(esperado).is_some(), "falta {esperado}");
         }
+    }
+
+    // La etiqueta es lo que un lector ve en el `display_name` del `.mcpb`: no puede repetirse, porque
+    // con dos nombres iguales instalar el paquete de otra arquitectura reemplazaría al bueno.
+    #[test]
+    fn cada_destino_tiene_su_etiqueta_y_no_se_repiten() {
+        let mut etiquetas: Vec<&str> = DESTINOS.iter().map(|destino| destino.etiqueta).collect();
+        assert!(etiquetas.iter().all(|etiqueta| !etiqueta.is_empty()));
+        etiquetas.sort_unstable();
+        etiquetas.dedup();
+        assert_eq!(etiquetas.len(), DESTINOS.len());
     }
 
     #[test]

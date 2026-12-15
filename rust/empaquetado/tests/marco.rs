@@ -298,6 +298,11 @@ fn empaqueta_verifica_y_desinstala_sin_dejar_rastro() {
         "ok   componentes",
         &format!("ok   fichero de {mcp_ruta}"),
         &format!("ok   modo de {mcp_ruta}"),
+        // Los documentos de cliente y el paquete `.mcpb`, que también se comprueban aquí.
+        "ok   cliente mcp.json",
+        "ok   cliente plugin.json",
+        "ok   cliente manifest.json",
+        "ok   paquete .mcpb",
         "ok   SHA256SUMS",
         "ok   --version (mcp-cli)",
         "ok   manifest (mcp-cli)",
@@ -1141,4 +1146,659 @@ fn una_herramienta_que_no_esta_en_el_inventario_es_un_fallo() {
     );
 
     std::fs::remove_dir_all(&trabajo).ok();
+}
+
+// ---------------------------------------------------------------------------------------------
+// Los documentos de cliente y el paquete `.mcpb`
+// ---------------------------------------------------------------------------------------------
+
+/// Las comprobaciones de cliente, con los nombres con los que salen en el informe.
+const NOMBRES_DE_CLIENTE: [&str; 4] = [
+    "cliente mcp.json",
+    "cliente plugin.json",
+    "cliente manifest.json",
+    "paquete .mcpb",
+];
+
+/// Un artefacto empaquetado de verdad, con sus documentos de cliente y su `.mcpb` al lado.
+struct Artefacto {
+    trabajo: PathBuf,
+    salida: PathBuf,
+    carpeta: PathBuf,
+    destino: &'static str,
+    manifiesto: serde_json::Value,
+}
+
+impl Artefacto {
+    /// Empaqueta los dos binarios de verdad, o `None` si no están compilados.
+    fn nuevo(nombre: &str) -> Option<Self> {
+        let (mcp, ui) = binarios()?;
+        let trabajo = carpeta_de_trabajo(nombre);
+        let salida = trabajo.join("artefactos");
+        let destino = destino_local();
+        let manifiesto = empaquetar(&mcp, &ui, destino, &salida, "1765000000", "--mcp");
+        let carpeta = PathBuf::from(manifiesto["carpeta"].as_str().expect("carpeta"));
+        Some(Self {
+            trabajo,
+            salida,
+            carpeta,
+            destino,
+            manifiesto,
+        })
+    }
+
+    /// Un documento de cliente dentro del artefacto.
+    fn documento(&self, nombre: &str) -> PathBuf {
+        self.carpeta.join("cliente").join(nombre)
+    }
+
+    /// El binario del MCP tal y como está dentro del artefacto.
+    fn binario_del_mcp(&self) -> PathBuf {
+        self.carpeta.join(ficheros_de_componentes(self.destino).0)
+    }
+
+    /// El nombre del paquete `.mcpb`, tal y como lo declara el manifiesto.
+    fn nombre_mcpb(&self) -> String {
+        self.manifiesto["manifiesto"]["cliente"]["mcpb"]
+            .as_str()
+            .expect("cliente.mcpb")
+            .to_owned()
+    }
+
+    /// El `.mcpb`, que está al lado del archivo y no dentro de la carpeta.
+    fn ruta_mcpb(&self) -> PathBuf {
+        self.salida.join(self.nombre_mcpb())
+    }
+
+    /// El `manifest.json` del `.mcpb`, ya como documento.
+    fn manifest_del_paquete(&self) -> (Vec<u8>, Vec<u8>, String) {
+        let manifiesto = std::fs::read(self.documento("manifest.json")).expect("manifest.json");
+        let binario = std::fs::read(self.binario_del_mcp()).expect("binario del MCP");
+        let entrada = format!("server/{}", ficheros_de_componentes(self.destino).0);
+        (manifiesto, binario, entrada)
+    }
+
+    fn verificar(&self) -> Salida {
+        verificar_artefacto(&self.carpeta)
+    }
+}
+
+impl Drop for Artefacto {
+    fn drop(&mut self) {
+        std::fs::remove_dir_all(&self.trabajo).ok();
+    }
+}
+
+fn verificar_artefacto(carpeta: &Path) -> Salida {
+    correr(
+        campus_dist(),
+        &[
+            "verificar",
+            "--directorio",
+            &carpeta.to_string_lossy(),
+            "--fixtures",
+            &fichas().to_string_lossy(),
+            "--inventario",
+            &inventario().to_string_lossy(),
+        ],
+        &[],
+    )
+}
+
+/// Cambia un documento JSON por dentro y lo vuelve a escribir.
+fn tocar_json(ruta: &Path, cambiar: impl FnOnce(&mut serde_json::Value)) {
+    let texto = std::fs::read_to_string(ruta).expect("leer el documento");
+    let mut valor: serde_json::Value = serde_json::from_str(&texto).expect("es un JSON");
+    cambiar(&mut valor);
+    std::fs::write(
+        ruta,
+        serde_json::to_string_pretty(&valor).expect("JSON otra vez"),
+    )
+    .expect("escribir el documento");
+}
+
+/// El CRC-32 de una entrada de ZIP: hace falta para fabricar paquetes a mano.
+fn crc32(datos: &[u8]) -> u32 {
+    let mut crc = 0xFFFF_FFFF_u32;
+    for byte in datos {
+        crc ^= u32::from(*byte);
+        for _ in 0..8 {
+            let mascara = (crc & 1).wrapping_neg();
+            crc = (crc >> 1) ^ (0xEDB8_8320 & mascara);
+        }
+    }
+    !crc
+}
+
+/// Un `.zip` sin comprimir escrito a mano, para fabricar paquetes que el empaquetador no escribiría.
+fn zip_de_prueba(entradas: &[(&str, u32, &[u8])]) -> Vec<u8> {
+    let (hora, fecha) = (0_u16, (1_u16 << 5) | 1); // 1980-01-01 00:00
+    let mut local = Vec::new();
+    let mut central = Vec::new();
+    for (nombre, modo, contenido) in entradas {
+        let nombre = nombre.as_bytes();
+        let crc = crc32(contenido);
+        let tamano = contenido.len() as u32;
+        let desplazamiento = local.len() as u32;
+
+        local.extend_from_slice(&0x0403_4b50_u32.to_le_bytes());
+        local.extend_from_slice(&20_u16.to_le_bytes());
+        local.extend_from_slice(&0_u16.to_le_bytes());
+        local.extend_from_slice(&0_u16.to_le_bytes());
+        local.extend_from_slice(&hora.to_le_bytes());
+        local.extend_from_slice(&fecha.to_le_bytes());
+        local.extend_from_slice(&crc.to_le_bytes());
+        local.extend_from_slice(&tamano.to_le_bytes());
+        local.extend_from_slice(&tamano.to_le_bytes());
+        local.extend_from_slice(&(nombre.len() as u16).to_le_bytes());
+        local.extend_from_slice(&0_u16.to_le_bytes());
+        local.extend_from_slice(nombre);
+        local.extend_from_slice(contenido);
+
+        central.extend_from_slice(&0x0201_4b50_u32.to_le_bytes());
+        central.extend_from_slice(&0x0314_u16.to_le_bytes());
+        central.extend_from_slice(&20_u16.to_le_bytes());
+        central.extend_from_slice(&0_u16.to_le_bytes());
+        central.extend_from_slice(&0_u16.to_le_bytes());
+        central.extend_from_slice(&hora.to_le_bytes());
+        central.extend_from_slice(&fecha.to_le_bytes());
+        central.extend_from_slice(&crc.to_le_bytes());
+        central.extend_from_slice(&tamano.to_le_bytes());
+        central.extend_from_slice(&tamano.to_le_bytes());
+        central.extend_from_slice(&(nombre.len() as u16).to_le_bytes());
+        central.extend_from_slice(&0_u16.to_le_bytes());
+        central.extend_from_slice(&0_u16.to_le_bytes());
+        central.extend_from_slice(&0_u16.to_le_bytes());
+        central.extend_from_slice(&0_u16.to_le_bytes());
+        central.extend_from_slice(&((modo | 0o100_000) << 16).to_le_bytes());
+        central.extend_from_slice(&desplazamiento.to_le_bytes());
+        central.extend_from_slice(nombre);
+    }
+    let tamano_central = central.len() as u32;
+    let inicio_central = local.len() as u32;
+    let cuantas = entradas.len() as u16;
+    local.extend_from_slice(&central);
+    local.extend_from_slice(&0x0605_4b50_u32.to_le_bytes());
+    local.extend_from_slice(&0_u16.to_le_bytes());
+    local.extend_from_slice(&0_u16.to_le_bytes());
+    local.extend_from_slice(&cuantas.to_le_bytes());
+    local.extend_from_slice(&cuantas.to_le_bytes());
+    local.extend_from_slice(&tamano_central.to_le_bytes());
+    local.extend_from_slice(&inicio_central.to_le_bytes());
+    local.extend_from_slice(&0_u16.to_le_bytes());
+    local
+}
+
+/// Los documentos de cliente tienen que estar, decir lo que dicen y no declarar lo que no hay.
+#[test]
+fn el_artefacto_trae_los_documentos_de_cliente_y_el_mcpb_al_lado() {
+    let Some(artefacto) = Artefacto::nuevo("cliente-documentos") else {
+        omitida_sin_binarios();
+        return;
+    };
+    for nombre in [
+        "mcp.json",
+        "plugin.json",
+        "manifest.json",
+        "LEEME-cliente.md",
+    ] {
+        let ruta = artefacto.documento(nombre);
+        let meta = std::fs::metadata(&ruta).unwrap_or_else(|error| {
+            panic!("falta {}: {error}", ruta.display());
+        });
+        assert!(meta.len() > 0, "{} está vacío", ruta.display());
+    }
+
+    // mcp.json: un servidor, por stdio, con el binario de al lado y sin intérprete.
+    let texto = std::fs::read_to_string(artefacto.documento("mcp.json")).expect("mcp.json");
+    let mcp: serde_json::Value = serde_json::from_str(&texto).expect("mcp.json es JSON");
+    let (mcp_ruta, _) = ficheros_de_componentes(artefacto.destino);
+    assert_eq!(
+        mcp["$schema"],
+        "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json"
+    );
+    let servidores = mcp["mcpServers"].as_object().expect("mcpServers");
+    assert_eq!(servidores.len(), 1, "un solo servidor: {mcp}");
+    assert_eq!(mcp["mcpServers"]["campus-usc"]["type"], "stdio");
+    assert_eq!(
+        mcp["mcpServers"]["campus-usc"]["command"],
+        format!("${{PLUGIN_ROOT}}/{mcp_ruta}")
+    );
+    assert_eq!(mcp["mcpServers"]["campus-usc"]["cwd"], "${PLUGIN_ROOT}");
+    assert!(
+        mcp["mcpServers"]["campus-usc"]["args"]
+            .as_array()
+            .expect("args")
+            .is_empty()
+    );
+    assert!(!texto.to_lowercase().contains("python"), "{texto}");
+    assert!(
+        artefacto.carpeta.join(&mcp_ruta).is_file(),
+        "el comando apunta a {mcp_ruta}, que está en el artefacto"
+    );
+
+    // plugin.json: el piloto, con su versión y solo lectura.
+    let plugin: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(artefacto.documento("plugin.json")).expect("plugin.json"),
+    )
+    .expect("plugin.json es JSON");
+    let version = artefacto.manifiesto["manifiesto"]["version"]
+        .as_str()
+        .expect("versión");
+    assert_eq!(plugin["name"], "campus-usc");
+    assert_eq!(plugin["version"], version);
+    assert_eq!(
+        plugin["extensions"]["com.openai"]["interface"]["capabilities"],
+        serde_json::json!(["Read"]),
+        "el piloto solo lee: {plugin}"
+    );
+    assert!(
+        plugin["extensions"]["com.openai"]
+            .get("onboardingSkill")
+            .is_none(),
+        "las skills son de #38 y aquí no existen: {plugin}"
+    );
+
+    // manifest.json: el del .mcpb, con un binario y su destino.
+    let texto_manifest =
+        std::fs::read_to_string(artefacto.documento("manifest.json")).expect("manifest.json");
+    let manifest: serde_json::Value =
+        serde_json::from_str(&texto_manifest).expect("manifest.json es JSON");
+    assert_eq!(manifest["manifest_version"], "0.4");
+    assert_eq!(
+        manifest["$schema"],
+        "https://raw.githubusercontent.com/modelcontextprotocol/mcpb/main/schemas/mcpb-manifest-v0.4.schema.json"
+    );
+    assert_eq!(manifest["server"]["type"], "binary");
+    assert_eq!(
+        manifest["server"]["entry_point"],
+        format!("server/{mcp_ruta}")
+    );
+    assert_eq!(
+        manifest["server"]["mcp_config"]["command"],
+        format!("${{__dirname}}/server/{mcp_ruta}")
+    );
+    assert_eq!(manifest["version"], version);
+    assert!(
+        manifest.get("icon").is_none(),
+        "no hay icono en el repositorio y no se finge: {manifest}"
+    );
+    for ajeno in ["${HOME}", "platform_overrides"] {
+        assert!(
+            !texto_manifest.contains(ajeno),
+            "el manifiesto del paquete no puede llevar «{ajeno}»: {texto_manifest}"
+        );
+    }
+
+    // El .mcpb, al lado del archivo, con su línea de suma.
+    let mcpb = artefacto.ruta_mcpb();
+    assert!(mcpb.is_file(), "falta {}", mcpb.display());
+    let suma = std::fs::read_to_string(
+        artefacto
+            .salida
+            .join(format!("{}.sha256", artefacto.nombre_mcpb())),
+    )
+    .expect("la suma del .mcpb");
+    let lineas: Vec<&str> = suma.lines().collect();
+    assert_eq!(lineas.len(), 1, "una línea de shasum: {suma}");
+    let (hash, fichero) = lineas[0].split_once("  ").expect("dos espacios");
+    assert_eq!(hash.len(), 64, "«{hash}» no es un sha256");
+    assert_eq!(fichero, artefacto.nombre_mcpb());
+
+    // El manifiesto de fuera declara el hash del .mcpb; el de dentro no puede, porque no está dentro.
+    assert_eq!(artefacto.manifiesto["manifiesto"]["sha256_mcpb"], hash);
+    let dentro: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(artefacto.carpeta.join("artefacto.json")).expect("artefacto.json"),
+    )
+    .expect("artefacto.json es JSON");
+    assert!(
+        dentro.get("sha256_mcpb").is_none(),
+        "el hash del paquete no va dentro de la carpeta: {dentro}"
+    );
+    let cliente = &dentro["cliente"];
+    assert_eq!(cliente["mcp"], "cliente/mcp.json");
+    assert_eq!(cliente["plugin"], "cliente/plugin.json");
+    assert_eq!(cliente["manifest"], "cliente/manifest.json");
+    assert_eq!(cliente["mcpb"], artefacto.nombre_mcpb());
+    assert_eq!(cliente["catalogo"], "requerido_para_chatgpt");
+    assert_eq!(cliente["instala_cliente"], false);
+    assert_eq!(cliente["probado_en_cliente_real"], false);
+    assert_eq!(cliente["firmado"], false);
+    assert_eq!(cliente["validador_oficial"], "no_ejecutado");
+}
+
+/// El artefacto completo —dos binarios y `.mcpb`— no deja ni un fallo en las comprobaciones de
+/// cliente, y las cuatro salen con su nombre en el informe de texto y en el JSON.
+#[test]
+fn el_artefacto_con_los_dos_binarios_y_el_mcpb_no_deja_fallos_de_cliente() {
+    let Some(artefacto) = Artefacto::nuevo("cliente-sin-fallos") else {
+        omitida_sin_binarios();
+        return;
+    };
+    let verificacion = artefacto.verificar();
+    assert!(
+        verificacion.estado,
+        "el artefacto tiene que verificar sin fallos:\n{}\n{}",
+        verificacion.stdout, verificacion.stderr
+    );
+    for nombre in NOMBRES_DE_CLIENTE {
+        assert!(
+            verificacion.stdout.contains(&format!("ok   {nombre}")),
+            "el informe no comprueba «{nombre}»:\n{}",
+            verificacion.stdout
+        );
+    }
+    assert!(
+        !verificacion.stdout.contains("FALLO"),
+        "no puede quedar ninguna comprobación en fallo:\n{}",
+        verificacion.stdout
+    );
+
+    // En JSON: las cuatro, con nombre, y las cuatro bien.
+    let en_json = correr(
+        campus_dist(),
+        &[
+            "verificar",
+            "--directorio",
+            &artefacto.carpeta.to_string_lossy(),
+            "--fixtures",
+            &fichas().to_string_lossy(),
+            "--inventario",
+            &inventario().to_string_lossy(),
+            "--json",
+        ],
+        &[],
+    );
+    assert!(en_json.estado, "verificar --json: {}", en_json.stderr);
+    let informe: serde_json::Value = serde_json::from_str(&en_json.stdout).expect("JSON");
+    let comprobaciones = informe["comprobaciones"]
+        .as_array()
+        .expect("comprobaciones");
+    let de_cliente: Vec<&serde_json::Value> = comprobaciones
+        .iter()
+        .filter(|comprobacion| {
+            NOMBRES_DE_CLIENTE.contains(&comprobacion["nombre"].as_str().unwrap_or(""))
+        })
+        .collect();
+    assert_eq!(
+        de_cliente.len(),
+        NOMBRES_DE_CLIENTE.len(),
+        "tienen que salir las cuatro: {comprobaciones:?}"
+    );
+    for comprobacion in de_cliente {
+        assert_eq!(comprobacion["ok"], true, "{comprobacion}");
+    }
+}
+
+// Un comando con intérprete dentro es un fallo, no una preferencia: el paquete lleva el binario.
+#[test]
+fn un_mcp_json_con_python_dentro_es_un_fallo() {
+    let Some(artefacto) = Artefacto::nuevo("cliente-python") else {
+        omitida_sin_binarios();
+        return;
+    };
+    tocar_json(&artefacto.documento("mcp.json"), |valor| {
+        valor["mcpServers"]["campus-usc"]["command"] = serde_json::json!("python3");
+        valor["mcpServers"]["campus-usc"]["args"] =
+            serde_json::json!(["${PLUGIN_ROOT}/runtime/arranque.py"]);
+    });
+    let verificacion = artefacto.verificar();
+    assert!(!verificacion.estado, "{}", verificacion.stdout);
+    assert!(
+        verificacion.stdout.contains("FALLO cliente mcp.json"),
+        "{}",
+        verificacion.stdout
+    );
+    assert!(
+        verificacion.stdout.contains("python"),
+        "el detalle tiene que nombrar python:\n{}",
+        verificacion.stdout
+    );
+    // El resto de documentos siguen bien: el fallo es del que se tocó.
+    for nombre in [
+        "cliente plugin.json",
+        "cliente manifest.json",
+        "paquete .mcpb",
+    ] {
+        assert!(
+            verificacion.stdout.contains(&format!("ok   {nombre}")),
+            "«{nombre}» no debería fallar por el mcp.json:\n{}",
+            verificacion.stdout
+        );
+    }
+}
+
+#[test]
+fn un_entry_point_que_se_sale_del_paquete_es_un_fallo() {
+    let Some(artefacto) = Artefacto::nuevo("cliente-entry-point") else {
+        omitida_sin_binarios();
+        return;
+    };
+    tocar_json(&artefacto.documento("manifest.json"), |valor| {
+        valor["server"]["entry_point"] = serde_json::json!("../../etc/campus-usc-mcp");
+    });
+    let verificacion = artefacto.verificar();
+    assert!(!verificacion.estado, "{}", verificacion.stdout);
+    assert!(
+        verificacion.stdout.contains("FALLO cliente manifest.json"),
+        "{}",
+        verificacion.stdout
+    );
+    assert!(
+        verificacion.stdout.contains("se sale del paquete"),
+        "{}",
+        verificacion.stdout
+    );
+}
+
+#[test]
+fn un_manifest_fuera_de_la_raiz_del_mcpb_es_un_fallo() {
+    let Some(artefacto) = Artefacto::nuevo("cliente-manifest-anidado") else {
+        omitida_sin_binarios();
+        return;
+    };
+    let (manifiesto, binario, entrada) = artefacto.manifest_del_paquete();
+    let paquete = zip_de_prueba(&[
+        ("paquete/manifest.json", 0o644, &manifiesto),
+        (&entrada, 0o755, &binario),
+    ]);
+    std::fs::write(artefacto.ruta_mcpb(), paquete).expect("el .mcpb torcido");
+    let verificacion = artefacto.verificar();
+    assert!(!verificacion.estado, "{}", verificacion.stdout);
+    assert!(
+        verificacion.stdout.contains("FALLO paquete .mcpb"),
+        "{}",
+        verificacion.stdout
+    );
+    assert!(
+        verificacion.stdout.contains("tiene que estar en la raíz"),
+        "{}",
+        verificacion.stdout
+    );
+}
+
+#[test]
+fn un_mcpb_sin_manifest_json_es_un_fallo() {
+    let Some(artefacto) = Artefacto::nuevo("cliente-sin-manifest") else {
+        omitida_sin_binarios();
+        return;
+    };
+    let (_, binario, entrada) = artefacto.manifest_del_paquete();
+    std::fs::write(
+        artefacto.ruta_mcpb(),
+        zip_de_prueba(&[(&entrada, 0o755, &binario)]),
+    )
+    .expect("el .mcpb sin manifiesto");
+    let verificacion = artefacto.verificar();
+    assert!(!verificacion.estado, "{}", verificacion.stdout);
+    assert!(
+        verificacion.stdout.contains("FALLO paquete .mcpb"),
+        "{}",
+        verificacion.stdout
+    );
+    assert!(
+        verificacion.stdout.contains("no trae «manifest.json»"),
+        "{}",
+        verificacion.stdout
+    );
+}
+
+#[test]
+fn un_binario_del_mcpb_con_otro_sha256_es_un_fallo() {
+    let Some(artefacto) = Artefacto::nuevo("cliente-otro-binario") else {
+        omitida_sin_binarios();
+        return;
+    };
+    let (manifiesto, _, entrada) = artefacto.manifest_del_paquete();
+    let paquete = zip_de_prueba(&[
+        ("manifest.json", 0o644, &manifiesto),
+        (&entrada, 0o755, b"otro binario, no el que se midio"),
+    ]);
+    std::fs::write(artefacto.ruta_mcpb(), paquete).expect("el .mcpb con otro binario");
+    let verificacion = artefacto.verificar();
+    assert!(!verificacion.estado, "{}", verificacion.stdout);
+    assert!(
+        verificacion.stdout.contains("FALLO paquete .mcpb"),
+        "{}",
+        verificacion.stdout
+    );
+    assert!(
+        verificacion.stdout.contains("el componente"),
+        "el detalle tiene que decir contra qué componente se compara:\n{}",
+        verificacion.stdout
+    );
+}
+
+#[test]
+fn un_mcpb_con_una_entrada_basura_es_un_fallo() {
+    let Some(artefacto) = Artefacto::nuevo("cliente-basura") else {
+        omitida_sin_binarios();
+        return;
+    };
+    let (manifiesto, binario, entrada) = artefacto.manifest_del_paquete();
+    let paquete = zip_de_prueba(&[
+        ("manifest.json", 0o644, &manifiesto),
+        (&entrada, 0o755, &binario),
+        ("__pycache__/arranque.cpython-314.pyc", 0o644, b"basura"),
+    ]);
+    std::fs::write(artefacto.ruta_mcpb(), paquete).expect("el .mcpb con basura");
+    let verificacion = artefacto.verificar();
+    assert!(!verificacion.estado, "{}", verificacion.stdout);
+    assert!(
+        verificacion.stdout.contains("FALLO paquete .mcpb"),
+        "{}",
+        verificacion.stdout
+    );
+    assert!(
+        verificacion.stdout.contains("__pycache__"),
+        "el detalle tiene que nombrar la entrada:\n{}",
+        verificacion.stdout
+    );
+}
+
+#[test]
+fn un_plugin_json_con_capabilities_de_escritura_es_un_fallo() {
+    let Some(artefacto) = Artefacto::nuevo("cliente-escritura") else {
+        omitida_sin_binarios();
+        return;
+    };
+    tocar_json(&artefacto.documento("plugin.json"), |valor| {
+        valor["extensions"]["com.openai"]["interface"]["capabilities"] =
+            serde_json::json!(["Read", "Write"]);
+    });
+    let verificacion = artefacto.verificar();
+    assert!(!verificacion.estado, "{}", verificacion.stdout);
+    assert!(
+        verificacion.stdout.contains("FALLO cliente plugin.json"),
+        "{}",
+        verificacion.stdout
+    );
+    assert!(
+        verificacion.stdout.contains("solo lee"),
+        "{}",
+        verificacion.stdout
+    );
+}
+
+// Sin icono en el repositorio, el manifiesto no declara ninguno; si alguien lo declara y no está,
+// el paquete no puede pasar: un icono que falta es un cliente que no lo enseña.
+#[test]
+fn un_icono_declarado_que_no_esta_en_el_mcpb_es_un_fallo() {
+    let Some(artefacto) = Artefacto::nuevo("cliente-icono") else {
+        omitida_sin_binarios();
+        return;
+    };
+    let (texto, binario, entrada) = artefacto.manifest_del_paquete();
+    let mut manifiesto: serde_json::Value =
+        serde_json::from_slice(&texto).expect("el manifiesto es JSON");
+    manifiesto["icon"] = serde_json::json!("icon.png");
+    let con_icono = serde_json::to_string_pretty(&manifiesto).expect("JSON");
+    let paquete = zip_de_prueba(&[
+        ("manifest.json", 0o644, con_icono.as_bytes()),
+        (&entrada, 0o755, &binario),
+    ]);
+    std::fs::write(artefacto.ruta_mcpb(), paquete).expect("el .mcpb con icono declarado");
+    let verificacion = artefacto.verificar();
+    assert!(!verificacion.estado, "{}", verificacion.stdout);
+    assert!(
+        verificacion.stdout.contains("FALLO paquete .mcpb"),
+        "{}",
+        verificacion.stdout
+    );
+    assert!(
+        verificacion.stdout.contains("icon.png"),
+        "{}",
+        verificacion.stdout
+    );
+}
+
+/// Copia una carpeta con lo que tiene dentro: lo que hace descomprimir un archivo.
+fn copiar_carpeta(origen: &Path, destino: &Path) {
+    std::fs::create_dir_all(destino).expect("carpeta de destino");
+    for entrada in std::fs::read_dir(origen)
+        .expect("leer la carpeta")
+        .flatten()
+    {
+        let ruta = entrada.path();
+        let copia = destino.join(entrada.file_name());
+        if ruta.is_dir() {
+            copiar_carpeta(&ruta, &copia);
+        } else {
+            std::fs::copy(&ruta, &copia).expect("copiar el fichero");
+        }
+    }
+}
+
+// CI descomprime el archivo en otro directorio y verifica desde ahí: la carpeta del artefacto y los
+// ficheros que van a su lado quedan en carpetas hermanas. El paquete `.mcpb` tiene que encontrarse
+// igual, o la comprobación del artefacto publicado se quedaría a medias.
+#[test]
+fn el_paquete_se_encuentra_cuando_la_carpeta_se_descomprime_aparte() {
+    let Some(artefacto) = Artefacto::nuevo("cliente-descomprimido") else {
+        omitida_sin_binarios();
+        return;
+    };
+    let nombre = artefacto
+        .carpeta
+        .file_name()
+        .expect("el nombre de la carpeta")
+        .to_owned();
+    let extraida = artefacto.trabajo.join("extraido").join(nombre);
+    copiar_carpeta(&artefacto.carpeta, &extraida);
+    // El .mcpb no se ha copiado: sigue al lado del archivo, en otra carpeta hermana.
+    assert!(!extraida.join(artefacto.nombre_mcpb()).exists());
+
+    let verificacion = verificar_artefacto(&extraida);
+    assert!(
+        verificacion.estado,
+        "el artefacto descomprimido aparte tiene que verificar entero:\n{}\n{}",
+        verificacion.stdout, verificacion.stderr
+    );
+    for nombre in NOMBRES_DE_CLIENTE {
+        assert!(
+            verificacion.stdout.contains(&format!("ok   {nombre}")),
+            "descomprimido aparte no se comprobó «{nombre}»:\n{}",
+            verificacion.stdout
+        );
+    }
 }
