@@ -44,16 +44,23 @@
 //! Y el contrato de credencial del transporte: [`credencial`] dice de dónde sale, [`secreto`] la
 //! mantiene opaca y [`redaccion`] la borra de cualquier mensaje antes de que llegue a una persona.
 //!
+//! El eslabón entre la sesión y el transporte: [`acceso`] es la vía **explícita y alternativa** del
+//! token REST de mínimo privilegio que una persona pega en su terminal, y [`fuente`] es la fuente de
+//! credencial que consulta al almacén en cada petición. La vía principal de la ventana no es esa: es
+//! [`motor`] conduciendo [`flujo`], el acceso oficial interactivo, donde la persona entra en la web
+//! de la USC en un perfil dedicado. Ninguna de las dos abre un navegador por su cuenta, lee cookies
+//! del navegador personal, pide una contraseña ni hace MFA por nadie.
+//!
 //! Lo que este crate **no** hace, a propósito: no habla con la USC por su cuenta, no lee el
 //! navegador personal de nadie, no captura contraseñas, no automatiza MFA y no abre ninguna ventana
 //! de navegador: la abre el adaptador inyectado, en un perfil dedicado y con la persona delante. El
 //! proveedor oficial real ([`flujo::ProveedorBloqueado`]) sigue bloqueado con su motivo escrito, y
 //! todo lo demás está probado con un llavero, un flujo y un proveedor de identidad inyectados:
-//! `rust/docs/AUTH-SESION.md` y `rust/docs/LOGIN-OFICIAL.md` dicen qué hay que decidir para enchufar
-//! el de verdad.
-
+//! `rust/docs/AUTH-SESION.md`, `rust/docs/LOGIN-OFICIAL.md` y `rust/docs/ACCESO-LOCAL.md` dicen qué
+//! hay que decidir para enchufar el de verdad y qué queda bloqueado.
 #![forbid(unsafe_code)]
 
+pub mod acceso;
 pub mod almacen;
 mod archivo;
 mod azar;

@@ -58,6 +58,17 @@ pub const VARIABLE_ARCHIVO: &str = "USC_CREDENTIALS_FILE";
 /// el archivo privado; ausente, `required` o cualquier otra cosa dejan el llavero o nada.
 pub const VARIABLE_LLAVERO: &str = "USC_CREDENTIALS_KEYRING";
 
+/// El valor de [`VARIABLE_LLAVERO`] que **apaga** el llavero del sistema: la credencial va al
+/// archivo privado y a ningún otro sitio.
+///
+/// Existe por dos casos concretos y por ninguno más: una máquina que no tiene llavero (un servidor,
+/// una VM por SSH) y las pruebas del repositorio, que no pueden leer ni escribir el almacén del
+/// sistema de quien las lanza. El llavero es **uno solo para todo el equipo**, así que usarlo en una
+/// prueba no solo toca lo que no es suyo: deja de haber aislamiento entre pruebas, porque la sesión
+/// que guarda una aparece en la siguiente. La política de serie no cambia: sin variable, el llavero
+/// o nada.
+pub const VALOR_SIN_LLAVERO: &str = "ninguno";
+
 /// La versión del formato de los dos archivos; la misma que escribió #34.
 pub const FORMATO: i64 = 2;
 
@@ -118,7 +129,9 @@ impl Origen {
 /// y se le dice a la persona qué hacer. Quien de verdad quiera el archivo —un servidor sin llavero,
 /// una prueba manual— lo pide, y entonces sí se comporta como #40.
 ///
-/// Un valor que no se reconozca no cambia nada: ver [`politica_desde`].
+/// Un valor que no se reconozca no cambia nada: ver [`politica_desde`]. Y [`VALOR_SIN_LLAVERO`]
+/// apaga el llavero del sistema en vez de caer a él: el archivo privado y nada más, que es lo que
+/// piden una máquina sin llavero y las pruebas del repositorio.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Politica {
     /// La de siempre: se cae al archivo privado (#34). Hay que pedirla.
@@ -418,12 +431,21 @@ impl std::fmt::Debug for Almacen {
 
 impl Almacen {
     /// El almacén que describe el entorno: el llavero del sistema, archivo por defecto y política.
+    ///
+    /// Con [`VALOR_SIN_LLAVERO`] puesto, el llavero es [`LlaveroBloqueado`] y la política vuelve a
+    /// [`Politica::Consistente`]: la credencial va al archivo privado y nada más, sin tocar el
+    /// almacén del sistema.
     #[must_use]
     pub fn desde_entorno() -> Self {
+        let pedida = std::env::var(VARIABLE_LLAVERO).ok();
         Self {
             servicio: SERVICIO.to_owned(),
-            llavero: Arc::new(LlaveroSistema::nuevo()),
-            politica: politica_desde_entorno(),
+            llavero: if pide_sin_llavero(pedida.as_deref()) {
+                Arc::new(LlaveroBloqueado::nuevo())
+            } else {
+                Arc::new(LlaveroSistema::nuevo())
+            },
+            politica: politica_desde(pedida.as_deref()),
             archivo: ruta_archivo_privado(),
             reloj: Arc::new(RelojSistema),
         }
@@ -828,9 +850,25 @@ pub fn politica_desde_entorno() -> Politica {
 pub fn politica_desde(valor: Option<&str>) -> Politica {
     let pedida = valor.map(|valor| valor.trim().to_lowercase());
     match pedida.as_deref() {
-        Some("optional" | "opcional" | "file" | "archivo" | "false" | "0") => Politica::Consistente,
+        // `ninguno` y `none` son el opt-in de [`VALOR_SIN_LLAVERO`]: sin llavero del sistema, la
+        // credencial va al archivo privado, que es lo único que queda.
+        Some(
+            "optional" | "opcional" | "file" | "archivo" | "false" | "0" | "ninguno" | "none",
+        ) => Politica::Consistente,
         _ => Politica::SoloLlavero,
     }
+}
+
+/// Si el valor pedido apaga el llavero del sistema ([`VALOR_SIN_LLAVERO`], o su forma inglesa).
+///
+/// Recibe el valor ya leído para poder probarse sin tocar el entorno del proceso, igual que
+/// [`politica_desde`].
+#[must_use]
+pub fn pide_sin_llavero(valor: Option<&str>) -> bool {
+    matches!(
+        valor.map(|valor| valor.trim().to_lowercase()).as_deref(),
+        Some("ninguno" | "none")
+    )
 }
 
 /// Dónde va el archivo privado: `USC_CREDENTIALS_FILE`, o la carpeta de configuración.

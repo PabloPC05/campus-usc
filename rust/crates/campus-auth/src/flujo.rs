@@ -258,7 +258,7 @@ impl AccesoInteractivo {
         // persona no la sustituye ni se toca. Se rechaza en vez de reintentar, porque insistir con
         // una sesión ajena es justo lo que no se hace.
         if let Some(esperada) = &peticion.cuenta_esperada
-            && sesion.cuenta() != esperada
+            && sesion.cuenta() != Some(esperada)
         {
             return Err(ErrorAcceso::Rechazado(MOTIVO_CUENTA_DISTINTA.to_owned()));
         }

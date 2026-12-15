@@ -23,7 +23,7 @@ use std::sync::{Arc, Mutex, MutexGuard, Once, OnceLock, PoisonError};
 
 use campus_auth::almacen::{
     Almacen, CLAVE_SESION, Llavero, LlaveroError, Origen, Politica, VARIABLE_LLAVERO,
-    politica_desde, politica_desde_entorno,
+    pide_sin_llavero, politica_desde, politica_desde_entorno,
 };
 use campus_auth::llavero::{Backend, LlaveroSistema};
 #[cfg(unix)]
@@ -386,6 +386,27 @@ fn solo_lo_que_lo_pide_explicitamente_cae_al_archivo() {
             politica_desde(Some(valor)),
             Politica::Consistente,
             "«{valor}» dice explícitamente que se puede usar el archivo"
+        );
+    }
+}
+
+#[test]
+fn pedir_ningun_llavero_apaga_el_del_sistema_y_deja_el_archivo() {
+    for valor in ["ninguno", "none", "  Ninguno  ", "NONE"] {
+        assert!(
+            pide_sin_llavero(Some(valor)),
+            "«{valor}» apaga el llavero del sistema"
+        );
+        assert_eq!(
+            politica_desde(Some(valor)),
+            Politica::Consistente,
+            "«{valor}» deja el archivo privado, que es lo único que queda"
+        );
+    }
+    for valor in [None, Some("required"), Some("optional"), Some("?"), Some("")] {
+        assert!(
+            !pide_sin_llavero(valor),
+            "solo las formas explícitas apagan el llavero del sistema: {valor:?}"
         );
     }
 }

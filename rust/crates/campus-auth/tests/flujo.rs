@@ -378,7 +378,7 @@ fn la_sesion_que_aparece_al_tercer_intento_se_devuelve() {
         .obtener(&Peticion::entrada())
         .expect("al tercer intento la sesión aparece");
 
-    assert_eq!(sesion.cuenta(), &cuenta_sintetica());
+    assert_eq!(sesion.cuenta(), Some(&cuenta_sintetica()));
     assert_eq!(sesion.metodo(), Metodo::VentanaOficial);
     assert_eq!(sesion.expira_en(), None, "no se inventa el vencimiento");
     assert_eq!(montaje.recoger.llamadas(), 3);
@@ -522,7 +522,7 @@ fn el_validador_que_acepta_deja_pasar_la_sesion() {
         .obtener(&Peticion::entrada())
         .expect("con el validador conforme, la sesión vale");
 
-    assert_eq!(sesion.cuenta(), &cuenta_sintetica());
+    assert_eq!(sesion.cuenta(), Some(&cuenta_sintetica()));
     assert_eq!(montaje.validador().validados(), 1);
 }
 
@@ -546,7 +546,7 @@ fn el_validador_lee_la_cookie_por_el_cierre() {
         vec![SINTETICA.to_owned()],
         "el cierre entrega la cookie de la sesión, no otra cosa"
     );
-    assert_eq!(sesion.cuenta(), &cuenta_sintetica());
+    assert_eq!(sesion.cuenta(), Some(&cuenta_sintetica()));
 }
 
 #[test]
