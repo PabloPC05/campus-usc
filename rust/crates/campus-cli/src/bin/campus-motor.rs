@@ -298,15 +298,15 @@ fn crear_carpeta_privada(ruta: &Path) -> Result<(), String> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::DirBuilderExt;
+        // Sin `recursive`: si la carpeta de este pid ya existe, esto falla en vez de reutilizarla.
         std::fs::DirBuilder::new()
-            .recursive(true)
             .mode(permisos::MODO_DIRECTORIO)
             .create(ruta)
             .map_err(|error| format!("no se pudo crear {}: {error}", ruta.display()))?;
     }
     #[cfg(not(unix))]
     {
-        std::fs::create_dir_all(ruta)
+        std::fs::create_dir(ruta)
             .map_err(|error| format!("no se pudo crear {}: {error}", ruta.display()))?;
     }
     // Y se remata con la pieza que comparten los dos sistemas: 0700 en Unix (por si el `umask` o
@@ -352,10 +352,9 @@ fn leer_autorizacion(ruta: &Path) -> Result<String, Fallo> {
 /// el estado de la sesión queda como estaba.
 fn guardar_token(gestor: &Arc<Gestor>, por: &str) -> Result<ExitCode, Fallo> {
     let mut linea = String::new();
-    io::stdin()
-        .lock()
-        .read_line(&mut linea)
-        .map_err(|error| Fallo::uso(format!("no se pudo leer el token de la entrada: {error}")))?;
+    io::stdin().lock().read_line(&mut linea).map_err(|error| {
+        Fallo::entrada(format!("no se pudo leer el token de la entrada: {error}"))
+    })?;
     let token = match TokenPegado::nueva(&linea) {
         Ok(token) => token,
         Err(error) => {
@@ -448,7 +447,7 @@ fn lectura_vertical(
         .map_err(|error| error.to_string())?;
         Arc::new(TransporteHttp::nuevo(Arc::new(cliente)).map_err(|error| error.to_string())?)
     };
-    Ok(LecturaVertical::nueva(transporte, alcance, gestor, reloj))
+    LecturaVertical::nueva(transporte, alcance, gestor, reloj).map_err(|error| error.to_string())
 }
 
 /// Una línea con lo que hay compilado: llavero, política, protocolo y flujo.

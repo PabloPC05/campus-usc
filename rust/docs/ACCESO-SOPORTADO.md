@@ -43,6 +43,9 @@ El camino implementado es corto y se puede leer entero:
    revocar o caducar deja de mandarla en la siguiente; y la generación se vuelve a mirar **después**
    de leer el secreto.
 5. **La lectura vertical** (`vertical::LecturaVertical`) comprueba la allowlist **antes** de la red,
+   y comprueba también, al construirse, que el tope de curso académico que declara el fichero no pasa
+   del que admite el programa (2025/2026): el tope del fichero acota los cursos del fichero, no al
+   programa, así que un fichero que se declare 2026/2027 se rechaza aunque cumpla su propia regla,
    verifica la identidad con la primera petición, compara el curso académico observado con el
    declarado y lee `core_course_get_contents`. Si la sesión cambia por el medio, la respuesta se
    descarta con `generacion_cambiada`.
@@ -92,7 +95,9 @@ ni el token se pega en una conversación, ni se manda a nadie.**
    }
    ```
    El `91001` es un ejemplo: el identificador real lo pone Pablo. Un fichero que declare 2026/2027
-   **no se carga** (sale con 78).
+   como curso —o como **tope**, aunque se lo suba él mismo— **no se carga** (sale con 78): el
+   programa compara el tope del fichero con el que soporta (2025/2026) y no acepta que el fichero se
+   lo suba.
 4. **Comprobar que la autorización se lee bien, sin red**: `campus-mcp-rs doctor --alcance RUTA`.
 5. **Guardar el token por la entrada estándar**, sin que quede en el historial:
    `campus-motor --guardar-token` y pegar la línea. Responde
@@ -110,11 +115,14 @@ no del código, y así se documenta.
 | La página de tokens no existe o no deja crear | — (preflight) | El sitio no expone el mecanismo para esta cuenta | Nada por esta vía. El camino A de `AUTH-SESION.md` (servicio de fichas autorizado) no existe hoy |
 | El token no habilita una función | `funcion_no_disponible` | El servicio del token es de mínimo privilegio y no incluye esa función | Pedir un token con el ámbito o el servicio que la incluya, o leer menos |
 | El Campus rechaza el token | `credencial_rechazada` | No vale, caducó o es de otra cuenta | Conseguir otro token. No se reintenta en bucle |
-| La ficha del curso no dice el año o dice otro | `fuera_de_alcance` | No se puede verificar que sea 2025/2026 | No se lee: el año no se deduce |
+| La ficha del curso no dice el año, dice otro o dice dos a la vez | `fuera_de_alcance` | No se puede verificar que sea 2025/2026 | No se lee: el año no se deduce, y un año ambiguo no es un año |
+| La autorización declara un tope por encima de 2025/2026 | `fuera_de_alcance` (y el binario sale con 78) | El tope del fichero no puede subir el del programa | Corregir la autorización: esta fase solo lee el curso 2025/2026 |
 | No hay credencial guardada | `sin_sesion` | Falta el paso 5 del preflight | Guardar el token |
 | La sesión se cerró durante la lectura | `generacion_cambiada` | La respuesta es de una sesión que ya no existe | Repetir la lectura |
 
-Ninguno de estos códigos lleva datos del curso ni de la cuenta, y ninguno devuelve la credencial.
+Ninguno de estos códigos devuelve la credencial ni el contenido leído. El único dato que puede
+aparecer en el texto es el identificador de curso que se pidió, que es el de la autorización y no
+algo que venga del Campus.
 
 ## 6. Dónde está cada pieza
 

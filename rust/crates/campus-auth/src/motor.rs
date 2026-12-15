@@ -393,6 +393,9 @@ impl MotorDeSesion {
             None => json!({
                 "declarados": 0,
                 "curso_maximo": Value::Null,
+                // La forma del bloque es la misma con y sin autorización: una ventana no tiene que
+                // saber si el motor se arrancó con `--alcance` para leer el campo.
+                "sesion": self.gestor.estado() == Estado::Conectada,
                 "listo": false,
                 "pendiente": TEXTO_LECTURA_SIN_ALCANCE,
             }),

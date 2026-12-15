@@ -219,6 +219,7 @@ fn alcance() -> Alcance {
 /// La lectura montada sobre un transporte y un gestor.
 fn lectura(transporte: Arc<dyn TransporteCampus>, gestor: Arc<Gestor>) -> LecturaVertical {
     LecturaVertical::nueva(transporte, alcance(), gestor, reloj_generico())
+        .expect("la autorización de la prueba está dentro del tope")
 }
 
 #[test]
@@ -228,6 +229,75 @@ fn una_autorizacion_con_el_curso_en_marcha_no_se_carga() {
     assert!(
         format!("{error}").contains("2026/2027"),
         "el error dice qué año sobra: {error}"
+    );
+}
+
+#[test]
+fn una_autorizacion_que_se_sube_el_tope_no_monta_la_lectura() {
+    sin_credencial_de_entorno();
+    // El fichero cumple su propia regla: 2026/2027 como máximo y un curso de 2026/2027. El programa
+    // no lo admite, y la lectura se niega a existir en vez de arrancar con él.
+    let en_marcha = Alcance::desde_json(
+        r#"{
+  "curso_maximo_autorizado": "2026/2027",
+  "cursos": [
+    {"course_id": 92001, "curso_academico": "2026/2027", "etiqueta": "curso en marcha"}
+  ]
+}"#,
+    )
+    .expect("el fichero es válido para sí mismo");
+    let gestor = gestor_con_token("vertical-tope");
+    let transporte = TransporteGuionado::nuevo(4242, vec![]);
+
+    let error = LecturaVertical::nueva(
+        transporte as Arc<dyn TransporteCampus>,
+        en_marcha,
+        gestor,
+        reloj_generico(),
+    )
+    .expect_err("un tope de 2026/2027 no monta la lectura");
+    match error {
+        ErrorLectura::FueraDeAlcance(FueraDeAlcance::MaximoNoSoportado {
+            declarado,
+            soportado,
+        }) => {
+            assert_eq!(declarado.a_texto(), "2026/2027");
+            assert_eq!(soportado.a_texto(), "2025/2026");
+        }
+        otro => panic!("se esperaba «tope no soportado» y llegó {otro:?}"),
+    }
+}
+
+#[test]
+fn un_anio_ambiguo_en_la_ficha_no_se_lee() {
+    sin_credencial_de_entorno();
+    let gestor = gestor_con_token("vertical-ambiguo");
+    // El campo dice 2026/2027 y el título menciona 2025/2026: no se elige uno.
+    let ficha_ambigua = json!({
+        "courses": [{
+            "id": CURSO,
+            "fullname": "Asignatura reutilizada (2025/2026)",
+            "shortname": "AS26",
+            "courseacademicyear": "2026/2027",
+        }]
+    });
+    let transporte = TransporteGuionado::nuevo(
+        4242,
+        vec![ficha_ambigua, json!({ "sections": contenidos() })],
+    );
+    let lectura = lectura(Arc::clone(&transporte) as Arc<dyn TransporteCampus>, gestor);
+
+    let error = lectura.leer(CURSO).expect_err("un año ambiguo no se lee");
+    match error {
+        ErrorLectura::FueraDeAlcance(FueraDeAlcance::CursoAcademicoNoVerificable { course_id }) => {
+            assert_eq!(course_id, CURSO);
+        }
+        otro => panic!("se esperaba «no verificable» y llegó {otro:?}"),
+    }
+    assert_eq!(
+        transporte.llamadas(),
+        vec!["core_course_get_courses_by_field".to_owned()],
+        "no se pidió el contenido"
     );
 }
 
@@ -453,7 +523,8 @@ fn por_el_cable_va_el_formulario_de_moodle_con_el_token_de_la_sesion() {
     .expect("el cliente de pruebas se construye");
     let transporte =
         TransporteHttp::nuevo(Arc::new(cliente)).expect("el hilo del transporte arranca");
-    let lectura = LecturaVertical::nueva(Arc::new(transporte), alcance(), gestor, reloj_generico());
+    let lectura = LecturaVertical::nueva(Arc::new(transporte), alcance(), gestor, reloj_generico())
+        .expect("la autorización de la prueba está dentro del tope");
 
     let leido = lectura.leer(CURSO).expect("el Campus ficticio contesta");
     assert_eq!(leido["curso"]["shortname"], json!("AS26"));
@@ -535,6 +606,11 @@ fn sin_autorizacion_el_motor_lo_dice_y_no_lee() {
     assert_eq!(lineas.len(), 2);
     assert_eq!(lineas[0]["state"]["lectura"]["declarados"], json!(0));
     assert_eq!(lineas[0]["state"]["lectura"]["listo"], json!(false));
+    assert_eq!(
+        lineas[0]["state"]["lectura"]["sesion"],
+        json!(true),
+        "la forma del bloque es la misma con y sin autorización"
+    );
     assert_eq!(lineas[1]["type"], json!("error"));
     assert_eq!(lineas[1]["code"], json!("sin_alcance"));
 }

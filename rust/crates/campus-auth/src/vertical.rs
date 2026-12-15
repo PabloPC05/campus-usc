@@ -33,6 +33,7 @@
 //! * **No imprime ni serializa una credencial**: el resultado lleva el `user_id`, el curso y el
 //!   contenido, y nada del secreto.
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
 use serde_json::{Value, json};
@@ -41,6 +42,7 @@ use campus_core::alcance::{Alcance, CursoAcademico, FueraDeAlcance};
 
 use crate::TransporteCampus;
 use crate::TransporteError;
+use crate::acceso::sesion_en_el_entorno;
 use crate::contenidos::{self, MAX_PAGINA};
 use crate::ficheros::Referencias;
 use crate::reloj::Reloj;
@@ -91,8 +93,9 @@ impl Preflight {
 
 /// Por qué una lectura vertical no se hizo o no se puede creer.
 ///
-/// Todos los textos son fijos y sin datos del curso ni de la cuenta; el código es estable y es lo
-/// que una interfaz compara.
+/// Todos los textos son fijos; el único dato que puede aparecer es el identificador de curso que se
+/// pidió, que es el de la autorización y no algo leído del Campus, y nunca el contenido. El código es
+/// estable y es lo que una interfaz compara.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ErrorLectura {
     /// El curso no está en la autorización, o la autorización no dice el año que dice el Campus.
@@ -233,19 +236,36 @@ impl std::fmt::Debug for LecturaVertical {
 
 impl LecturaVertical {
     /// La lectura de un alcance, con el transporte y la sesión que se le den.
-    #[must_use]
+    ///
+    /// El alcance se comprueba **aquí**, al construirlo, y no solo al cargar el fichero: el tope
+    /// `curso_maximo_autorizado` lo declara el propio fichero, así que por sí solo no acota nada. La
+    /// lectura lo compara con el que soporta esta fase y se niega a existir si el fichero se ha
+    /// subido el límite por su cuenta.
+    ///
+    /// # Errors
+    ///
+    /// [`ErrorLectura::FueraDeAlcance`] si la autorización no declara tope o si declara uno que pasa
+    /// del que admite el programa.
     pub fn nueva(
         transporte: Arc<dyn TransporteCampus>,
         alcance: Alcance,
         gestor: Arc<Gestor>,
         reloj: Arc<dyn Reloj>,
-    ) -> Self {
-        Self {
+    ) -> Result<Self, ErrorLectura> {
+        let soportado = curso_maximo_por_defecto().ok_or_else(|| {
+            ErrorLectura::Protocolo(
+                "el tope de curso académico del programa no se puede leer".to_owned(),
+            )
+        })?;
+        alcance
+            .comprobar_tope(soportado)
+            .map_err(ErrorLectura::FueraDeAlcance)?;
+        Ok(Self {
             transporte,
             alcance,
             gestor,
             reloj,
-        }
+        })
     }
 
     /// El alcance con el que se construyó, para que la interfaz enseñe qué está declarado.
@@ -261,9 +281,10 @@ impl LecturaVertical {
     #[must_use]
     pub fn resumen(&self) -> Value {
         let estado = self.gestor.estado();
-        let sesion = estado == Estado::Conectada;
+        let del_entorno = sesion_en_el_entorno();
+        let sesion = estado == Estado::Conectada && !del_entorno;
         let declarados = self.alcance.declaraciones().count();
-        let pendiente = pendiente_para(declarados, &estado);
+        let pendiente = pendiente_para(declarados, &estado, del_entorno);
         let listo = sesion && declarados > 0;
         json!({
             "declarados": declarados,
@@ -285,8 +306,9 @@ impl LecturaVertical {
             .comprobar(course_id)
             .map_err(ErrorLectura::FueraDeAlcance)?;
         let estado = self.gestor.estado();
-        let sesion = estado == Estado::Conectada;
-        let pendiente = pendiente_para(1, &estado);
+        let del_entorno = sesion_en_el_entorno();
+        let sesion = estado == Estado::Conectada && !del_entorno;
+        let pendiente = pendiente_para(1, &estado, del_entorno);
         Ok(Preflight {
             course_id,
             curso_academico: declaracion.curso_academico.a_texto(),
@@ -400,33 +422,54 @@ impl LecturaVertical {
     }
 }
 
-/// El año que declara la ficha del curso: su campo propio o, si no lo hay, el que aparezca en sus
-/// metadatos. Devuelve `None` cuando no hay ninguno, y entonces la lectura se aborta: no se supone.
+/// El año que declara la ficha del curso, o `None` si no se puede afirmar cuál es.
+///
+/// No basta con encontrar **un** año: se recogen todos los que aparecen —el campo propio
+/// `courseacademicyear` y los que estén escritos en `fullname`, `shortname` e `idnumber`— y solo se
+/// contesta si todos son el mismo. Un curso de 2026/2027 cuyo título mencione además «2025/2026»
+/// —«Materia (2025/2026)» en un aula reutilizada— no se puede verificar, y entonces la lectura se
+/// aborta: en esta fase, un año ambiguo no es un año.
 #[must_use]
 pub fn curso_academico_observado(curso: &Value) -> Option<String> {
-    let declarado = curso
-        .get(CAMPO_CURSO_ACADEMICO)
-        .and_then(Value::as_str)
-        .map(str::trim)
-        .filter(|texto| !texto.is_empty());
-    if declarado.is_some() {
-        return declarado.map(str::to_owned);
+    let mut vistos: BTreeSet<CursoAcademico> = BTreeSet::new();
+    if let Some(texto) = curso.get(CAMPO_CURSO_ACADEMICO).and_then(Value::as_str) {
+        let limpio = texto.trim();
+        if !limpio.is_empty() {
+            // El campo propio es el que manda: si está y no se puede leer, no hay nada que suponer.
+            vistos.insert(CursoAcademico::desde_texto(limpio).ok()?);
+        }
     }
-    CAMPOS_CON_EL_ANIO.iter().find_map(|campo| {
-        curso
-            .get(*campo)
-            .and_then(Value::as_str)
-            .and_then(anio_en_texto)
-    })
+    for campo in CAMPOS_CON_EL_ANIO {
+        let Some(texto) = curso.get(campo).and_then(Value::as_str) else {
+            continue;
+        };
+        for anio in anios_en_texto(texto) {
+            if let Ok(curso) = CursoAcademico::desde_texto(&anio) {
+                vistos.insert(curso);
+            }
+        }
+    }
+    if vistos.len() == 1 {
+        vistos.into_iter().next().map(|curso| curso.a_texto())
+    } else {
+        None
+    }
 }
 
 /// El primer curso académico que aparece escrito en un texto (`2025/2026`, `2025-26`, `2025 / 2026`).
 ///
 /// Se hace a mano y no con una expresión regular porque este crate no arrastra una: son quince
-/// líneas y el caso es uno.
+/// líneas y el caso es uno. Para decidir hace falta [`anios_en_texto`], que los devuelve todos.
 #[must_use]
 pub fn anio_en_texto(texto: &str) -> Option<String> {
+    anios_en_texto(texto).into_iter().next()
+}
+
+/// Todos los cursos académicos escritos en un texto, en el orden en que aparecen.
+#[must_use]
+pub fn anios_en_texto(texto: &str) -> Vec<String> {
     let caracteres: Vec<char> = texto.chars().collect();
+    let mut encontrados: Vec<String> = Vec::new();
     let mut inicio = 0;
     while inicio + 3 < caracteres.len() {
         if !caracteres[inicio..inicio + 4]
@@ -436,11 +479,14 @@ pub fn anio_en_texto(texto: &str) -> Option<String> {
             inicio += 1;
             continue;
         }
-        let inicio_del_anio: u32 = caracteres[inicio..inicio + 4]
+        let Some(inicio_del_anio) = caracteres[inicio..inicio + 4]
             .iter()
             .collect::<String>()
-            .parse()
-            .ok()?;
+            .parse::<u32>()
+            .ok()
+        else {
+            return encontrados;
+        };
         if !(1900..=2999).contains(&inicio_del_anio) {
             inicio += 1;
             continue;
@@ -467,9 +513,10 @@ pub fn anio_en_texto(texto: &str) -> Option<String> {
             continue;
         }
         let fin = siguiente + digitos;
-        return Some(caracteres[inicio..fin].iter().collect::<String>());
+        encontrados.push(caracteres[inicio..fin].iter().collect::<String>());
+        inicio = fin;
     }
-    None
+    encontrados
 }
 
 /// El texto de un campo de la ficha, o `None` si no está.
@@ -481,9 +528,18 @@ fn campo_de_texto(curso: &Value, nombre: &str) -> Value {
 }
 
 /// Qué le falta a este equipo para poder leer, en una frase, a partir del estado de la sesión.
-fn pendiente_para(declarados: usize, estado: &Estado) -> String {
+///
+/// Una sesión que venga del entorno (`USC_MOODLE_SESSION`) **no** cuenta como sesión: el transporte
+/// la rechaza, así que ofrecer la lectura con ella sería ofrecer algo que va a fallar. Se dice tal
+/// cual, y `listo` queda en `false`.
+fn pendiente_para(declarados: usize, estado: &Estado, sesion_de_entorno: bool) -> String {
     if declarados == 0 {
         return "No hay ninguna asignatura declarada en la autorización de alcance: no se lee nada."
+            .to_owned();
+    }
+    if sesion_de_entorno {
+        return "Hay una sesión en USC_MOODLE_SESSION y este programa no la usa: se lee solo con la \
+                credencial guardada en este equipo. Quita la variable y guarda un token."
             .to_owned();
     }
     match estado {
@@ -552,20 +608,72 @@ mod tests {
     }
 
     #[test]
-    fn el_anio_de_la_ficha_usa_su_campo_y_si_no_esta_los_metadatos() {
-        let con_campo =
-            json!({"id": 1, "courseacademicyear": "2025/2026", "fullname": "Otra 2024/2025"});
+    fn el_escaneo_devuelve_todos_los_anios_que_hay() {
         assert_eq!(
-            curso_academico_observado(&con_campo).as_deref(),
+            anios_en_texto("Materia 2025/2026 y antes 2024/2025"),
+            vec!["2025/2026".to_owned(), "2024/2025".to_owned()]
+        );
+        assert_eq!(anios_en_texto("sin año"), Vec::<String>::new());
+    }
+
+    #[test]
+    fn el_anio_de_la_ficha_usa_su_campo_y_si_no_esta_los_metadatos() {
+        let solo_campo = json!({"id": 1, "courseacademicyear": "2025/2026", "fullname": "Materia"});
+        assert_eq!(
+            curso_academico_observado(&solo_campo).as_deref(),
             Some("2025/2026")
         );
-        let sin_campo = json!({"id": 1, "fullname": "Otra 2024/2025", "shortname": "x"});
+        let solo_el_titulo = json!({"id": 1, "fullname": "Otra 2024/2025", "shortname": "x"});
         assert_eq!(
-            curso_academico_observado(&sin_campo).as_deref(),
-            Some("2024/2025".to_owned()).as_deref()
+            curso_academico_observado(&solo_el_titulo).as_deref(),
+            Some("2024/2025")
         );
         let sin_nada = json!({"id": 1, "fullname": "Sin año"});
         assert_eq!(curso_academico_observado(&sin_nada), None);
+    }
+
+    #[test]
+    fn un_anio_ambiguo_no_se_puede_verificar() {
+        // El campo dice 2026/2027 y el título menciona otro curso: no se elige uno de los dos.
+        let ambiguo = json!({
+            "id": 1,
+            "courseacademicyear": "2026/2027",
+            "fullname": "Materia reutilizada (2025/2026)",
+        });
+        assert_eq!(curso_academico_observado(&ambiguo), None);
+
+        // El mismo año escrito de dos formas no es ambiguo.
+        let mismo = json!({
+            "id": 1,
+            "courseacademicyear": "2025/2026",
+            "idnumber": "2025-26",
+        });
+        assert_eq!(
+            curso_academico_observado(&mismo).as_deref(),
+            Some("2025/2026")
+        );
+
+        // Un campo propio ilegible no se sustituye por el título.
+        let campo_raro =
+            json!({"id": 1, "courseacademicyear": "el curso pasado", "shortname": "2025/2026"});
+        assert_eq!(curso_academico_observado(&campo_raro), None);
+    }
+
+    #[test]
+    fn lo_que_falta_se_dice_y_la_sesion_del_entorno_no_cuenta() {
+        let conectada = Estado::Conectada;
+        assert!(
+            pendiente_para(1, &conectada, true).contains("USC_MOODLE_SESSION"),
+            "se nombra la variable que no se usa"
+        );
+        assert!(
+            pendiente_para(1, &conectada, false).contains("se puede leer"),
+            "sin la variable, la sesión vale"
+        );
+        assert!(
+            pendiente_para(0, &conectada, false).contains("ninguna asignatura declarada"),
+            "sin asignaturas, se dice"
+        );
     }
 
     #[test]

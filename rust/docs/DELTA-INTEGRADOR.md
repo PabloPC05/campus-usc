@@ -149,6 +149,7 @@ rust/docs/DELTA-INTEGRADOR.md                         (esta sección)
 | `crates/campus-auth/src/contrato.rs` | `methods` incluye `pasted_rest_token` cuando la sesión guardada entró por ahí | bajo |
 | `crates/campus-auth/src/motor.rs` | dos órdenes nuevas y el bloque `lectura`; `Atender` gana `atender_con` **con implementación por defecto** | medio: la ventana de #51 ignora campos que no conoce |
 | `crates/campus-auth/src/http/politica.rs` | `DESTINO_CAMPUS` como constante pública | bajo |
+| `crates/campus-core/src/alcance.rs` | `FueraDeAlcance::MaximoNoSoportado` y `Alcance::comprobar_tope`: el tope del fichero no puede pasar del que admite el programa | bajo, es aditivo |
 | `crates/campus-auth/src/lib.rs` | módulos `acceso` y `vertical` | bajo |
 | `crates/campus-cli/src/bin/campus-motor.rs` | `--guardar-token`, `--alcance`, `--doctor` con `sesion_entorno`, códigos 1/66/78 | medio |
 | `crates/campus-auth/tests/flujo.rs`, `tests/soporte_idp/mod.rs` | tres aserciones adaptadas a `cuenta()` opcional | bajo |
@@ -166,6 +167,11 @@ rust/docs/DELTA-INTEGRADOR.md                         (esta sección)
   "pendiente": null
 }
 ```
+
+Las cinco claves están **siempre**, también cuando el motor arrancó sin `--alcance` (`declarados: 0`,
+`curso_maximo: null`, `listo: false` y el motivo en `pendiente`): una ventana no tiene que saber cómo
+se arrancó el motor para leer el bloque. `sesion` cuenta solo la credencial guardada en el equipo:
+una sesión en `USC_MOODLE_SESSION` no la usa el transporte, así que no pone `listo` en `true`.
 
 - `declarados`: cuántas asignaturas hay en la autorización de alcance. `0` cuando el motor arrancó
   sin `--alcance`, y entonces `pendiente` dice por qué no se lee.
@@ -190,6 +196,11 @@ transporte (`red`, `http`, `funcion_no_disponible`, `destino_no_permitido`, …)
 
 El preflight **no hace red**: es alcance y estado de la sesión, nada más. La lectura va entera dentro
 de `Gestor::con_sesion`, así que la generación se captura antes y se compara después.
+
+`LecturaVertical::nueva` devuelve `Result`: comprueba al construirse que el tope de curso académico
+que declara la autorización no pasa del que soporta el programa (`Alcance::comprobar_tope`), porque
+el tope lo escribe el propio fichero y por sí solo no acota nada. Si el fichero se lo sube, el binario
+sale con 78 y no monta la lectura.
 
 ## 4. El modo del token, para quien empaquete la ventana
 

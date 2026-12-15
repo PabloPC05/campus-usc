@@ -128,7 +128,9 @@ fn sin_persona_no_se_guarda_ninguna_credencial() {
 
 #[test]
 fn el_doctor_dice_que_no_usa_la_sesion_del_entorno() {
-    let (codigo, salida, errores) = ejecutar(&["--doctor"], "");
+    // `--pruebas` no cambia nada de lo que hace `--doctor` (no construye gestor), pero así la
+    // prueba no arranca el binario en el modo que lee el llavero del sistema.
+    let (codigo, salida, errores) = ejecutar(&["--doctor", "--pruebas"], "");
 
     assert_eq!(codigo, 0, "stderr: {errores}");
     assert!(
@@ -155,6 +157,11 @@ fn sin_autorizacion_de_alcance_el_motor_no_lee_nada() {
         .collect();
     assert_eq!(lineas[0]["state"]["lectura"]["declarados"], Value::from(0));
     assert_eq!(lineas[0]["state"]["lectura"]["listo"], Value::from(false));
+    assert!(
+        lineas[0]["state"]["lectura"]["sesion"].is_boolean(),
+        "el bloque lleva `sesion` también sin autorización: {}",
+        lineas[0]["state"]["lectura"]
+    );
     assert_eq!(lineas[1]["type"], Value::from("error"));
     assert_eq!(lineas[1]["code"], Value::from("sin_alcance"));
 }
@@ -222,6 +229,31 @@ fn una_autorizacion_con_el_curso_en_marcha_no_arranca() {
     assert!(
         errores.contains("2026/2027") && errores.contains("2025/2026"),
         "el error dice qué año sobra: {errores}"
+    );
+}
+
+#[test]
+fn una_autorizacion_que_se_sube_el_tope_sale_con_78() {
+    // El fichero se declara 2026/2027 y cumple su propia regla; el programa no lo admite.
+    let ruta = autorizacion(
+        "tope-subido",
+        r#"{
+  "curso_maximo_autorizado": "2026/2027",
+  "cursos": [
+    {"course_id": 92001, "curso_academico": "2026/2027", "etiqueta": "curso en marcha"}
+  ]
+}"#,
+    );
+    let (codigo, salida, errores) = ejecutar(
+        &["--pruebas", "--alcance", ruta.to_str().expect("ruta utf-8")],
+        "{\"command\":\"state\"}\n",
+    );
+
+    assert_eq!(codigo, 78, "se esperaba EX_CONFIG: {salida} {errores}");
+    assert!(salida.is_empty(), "no se contesta nada: {salida}");
+    assert!(
+        errores.contains("2026/2027") && errores.contains("2025/2026"),
+        "el error dice el tope del fichero y el que se admite: {errores}"
     );
 }
 
