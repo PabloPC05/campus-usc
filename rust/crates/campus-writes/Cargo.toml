@@ -1,0 +1,21 @@
+[package]
+name = "campus-writes"
+description = "Escrituras con confirmación del Campus USC: modelo de confirmación, aprobación humana y proveedor inyectable, sin red"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+campus-auth = { path = "../campus-auth" }
+campus-core = { path = "../campus-core" }
+getrandom.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
