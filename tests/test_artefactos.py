@@ -8,6 +8,7 @@ network and no `uv` here: what the bytes say.
 from __future__ import annotations
 
 import json
+import pathlib
 from pathlib import Path
 
 import pytest
@@ -101,6 +102,22 @@ def test_the_folder_is_under_the_data_directory(monkeypatch, tmp_path):
     assert artefactos.carpeta(VERSION) == tmp_path / "artefactos" / VERSION
     monkeypatch.delenv("CAMPUS_ARTEFACTOS")
     assert artefactos.carpeta(VERSION).parent.name == "artefactos"
+
+
+def test_a_bare_environment_without_a_home_directory_is_not_an_error(monkeypatch):
+    """En Windows, `Path.home()` lanza RuntimeError si falta USERPROFILE: importar no puede caer.
+
+    Lo pisa el intérprete que arranca el autocompletado con un entorno mínimo (PATH y la caché),
+    y ahí `campus_usc.auth` pide esta carpeta al construir su mensaje.
+    """
+
+    def sin_casa() -> Path:
+        raise RuntimeError("Could not determine home directory.")
+
+    monkeypatch.delenv("CAMPUS_ARTEFACTOS", raising=False)
+    monkeypatch.setattr(pathlib.Path, "home", sin_casa, raising=False)
+    carpeta = artefactos.base()
+    assert carpeta.name == "campus-usc" and carpeta.is_absolute()
 
 
 def test_a_piece_that_is_not_in_the_manifest_is_an_error():

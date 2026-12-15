@@ -84,11 +84,19 @@ def _navegador_line() -> str:
     return publicado.linea(publicado.argv("uv", __version__, ["navegador"]))
 
 
-NO_BROWSER = (
-    "No encuentro Chrome, Edge, Brave ni Chromium para la ventana de entrar. Puedes instalar "
-    "uno de ellos, entrar con tu navegador pegando la sesión (campus entrar pegar) o añadir "
-    "el navegador incluido (unos 160 MB): " + _navegador_line()
-)
+def no_browser() -> str:
+    """Why there is no sign-in window, with the command that adds the bundled browser.
+
+    Built when it is said, not when this module is imported: the command names the installed
+    version and asks for the data folder, and a Tab (which imports every screen) has no reason
+    to touch the filesystem to render a message nobody asked for.
+    """
+
+    return (
+        "No encuentro Chrome, Edge, Brave ni Chromium para la ventana de entrar. Puedes instalar "
+        "uno de ellos, entrar con tu navegador pegando la sesión (campus entrar pegar) o añadir "
+        "el navegador incluido (unos 160 MB): " + _navegador_line()
+    )
 
 
 def bundled_browser() -> bool:

@@ -128,6 +128,12 @@ se publican juntas y se piden entre sí con `==0.11.0`.
 - **Arreglo de un fallo real con websockets 15:** `websockets.exceptions` se resolvía de forma
   perezosa dentro de un `except`, así que el manejador lanzaba `AttributeError`. Ahora se importa
   la excepción antes.
+- **Importar no necesita el directorio personal.** En Windows, `Path.home()` lanza
+  `RuntimeError` cuando falta `USERPROFILE`, y la línea del navegador incluido se construía al
+  importar `campus_usc.auth` (con la carpeta de datos dentro), así que un intérprete con un
+  entorno mínimo —el del tabulador, o cualquier orden que importe todas las pantallas— caía
+  al arrancar. Esa línea se construye ahora al decirla, y la carpeta de artefactos tiene un
+  respaldo si el sistema no sabe cuál es el directorio personal.
 - **`ROADMAP.md` con la fase 1 y la prioridad móvil (iPhone/iPad primero).**
 
 ### Novedades

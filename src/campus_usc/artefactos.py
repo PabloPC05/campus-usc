@@ -42,6 +42,26 @@ _SHA256 = re.compile(r"[0-9a-f]{64}\Z")
 _VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+([A-Za-z0-9.+-]*)\Z")
 
 
+def _home() -> Path:
+    """Your home directory, or a temporary one when the system cannot say which it is.
+
+    ``pathlib`` raises ``RuntimeError`` on Windows when ``USERPROFILE`` is not in the
+    environment, and this function runs while ``campus_usc.auth`` is being imported (the
+    «instala el navegador» line names the version). An interpreter started with a bare
+    environment must still be able to ask «what would be installed».
+    """
+
+    try:
+        return Path.home()
+    except (RuntimeError, OSError):  # a bare environment is not a reason to fail to import
+        try:
+            import tempfile
+
+            return Path(tempfile.gettempdir())
+        except (RuntimeError, OSError):  # not even a temporary folder: the current one will do
+            return Path.cwd()
+
+
 def base() -> Path:
     """The data folder of campus-usc, by the same rule on every system.
 
@@ -54,11 +74,11 @@ def base() -> Path:
     if root := os.environ.get(VARIABLE):
         return Path(root)
     if os.name == "nt":
-        local = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
+        local = os.environ.get("LOCALAPPDATA") or str(_home() / "AppData" / "Local")
         return Path(local) / APP
     if sys.platform == "darwin":
-        return Path.home() / "Library" / "Application Support" / APP
-    return Path(os.environ.get("XDG_DATA_HOME") or (Path.home() / ".local" / "share")) / APP
+        return _home() / "Library" / "Application Support" / APP
+    return Path(os.environ.get("XDG_DATA_HOME") or (_home() / ".local" / "share")) / APP
 
 
 def carpeta(version: str) -> Path:

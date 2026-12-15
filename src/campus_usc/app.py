@@ -177,7 +177,7 @@ def _login_window(args: argparse.Namespace) -> int:
     from .views import fail
 
     if not auth.available():
-        return fail(auth.NO_BROWSER)
+        return fail(auth.no_browser())
     return 0 if auth.ensure(interactive=True, minutes=args.minutos) else 1
 
 

@@ -526,6 +526,31 @@ def test_the_query_mode_quotes_for_the_shell_that_inserts_the_word(capsys) -> No
     assert code == 0 and "entregas" in out.splitlines()
 
 
+def test_a_tab_does_not_need_a_home_directory() -> None:
+    """En Windows, sin USERPROFILE `Path.home()` lanza RuntimeError: el tabulador no puede caer.
+
+    El intérprete del tabulador arranca con un entorno mínimo, así que ninguna pantalla importada
+    para leer las órdenes puede pedir la carpeta de datos al importarse (ahí estaba el mensaje del
+    navegador incluido, que nombra la versión instalada).
+    """
+
+    code = (
+        "import pathlib; pathlib.Path.home = lambda: (_ for _ in ()).throw("
+        "RuntimeError('Could not determine home directory.'));"
+        "from campus_usc import completion;"
+        "print(completion.candidates('campus entregas --'))"
+    )
+    checked = subprocess.run(  # noqa: S603 - our own interpreter, our own code
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+    assert checked.returncode == 0, checked.stderr
+    assert checked.stdout.strip() != ""
+
+
 def test_a_tab_never_imports_the_engine_or_the_browser() -> None:
     """A Tab costs one interpreter and one JSON read: no HTTP, no browser, no session."""
 
