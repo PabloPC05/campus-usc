@@ -47,7 +47,9 @@ class SimulatedIdentities:
         if not isinstance(subject, str) or not subject.strip():
             return None
         try:
-            return self._directory.resolve(subject.strip())
+            # The asserted identity is a `provider/principal` pair: a bare id would be
+            # ambiguous the moment a second namespace exists.
+            return self._directory.resolve_subject(subject.strip())
         except PrincipalNotFound:
             return None
 

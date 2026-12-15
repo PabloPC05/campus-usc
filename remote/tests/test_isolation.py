@@ -22,12 +22,12 @@ async def test_each_principal_sees_only_their_courses(client) -> None:
     alfa_body = (await call_tool(client, alfa["access_token"], "cursos")).json()
     beta_body = (await call_tool(client, beta["access_token"], "cursos")).json()
 
-    assert alfa_body["principal"] == ALFA
-    assert beta_body["principal"] == BETA
-    assert {course["id"] for course in alfa_body["result"]} == {9101, 9102}
-    assert {course["id"] for course in beta_body["result"]} == {9201}
-    assert not {course["short_name"] for course in alfa_body["result"]} & {
-        course["short_name"] for course in beta_body["result"]
+    assert alfa_body["result"]["principal"] == ALFA
+    assert beta_body["result"]["principal"] == BETA
+    assert {course["id"] for course in alfa_body["result"]["courses"]} == {9101, 9102}
+    assert {course["id"] for course in beta_body["result"]["courses"]} == {9201}
+    assert not {course["short_name"] for course in alfa_body["result"]["courses"]} & {
+        course["short_name"] for course in beta_body["result"]["courses"]
     }
 
 
@@ -48,13 +48,15 @@ async def test_a_warm_cache_does_not_answer_for_another_principal(client) -> Non
     second = (await call_tool(client, alfa["access_token"], "novedades")).json()
     third = (await call_tool(client, beta["access_token"], "novedades")).json()
 
-    assert first["cached"] is False
-    assert second["cached"] is True
-    assert first["result"] == second["result"]
+    assert first["result"]["cached"] is False
+    assert second["result"]["cached"] is True
+    # Same principal, same answer: the cache returns exactly what was computed for Alfa.
+    assert first["result"]["events"] == second["result"]["events"]
+    assert first["result"]["principal"] == second["result"]["principal"] == ALFA
     # Beta's call must be a miss with Beta's data, not Alfa's cached answer.
-    assert third["cached"] is False
-    assert third["principal"] == BETA
-    assert third["result"] != first["result"]
+    assert third["result"]["cached"] is False
+    assert third["result"]["principal"] == BETA
+    assert third["result"]["events"] != first["result"]["events"]
 
 
 async def test_a_token_for_an_unknown_principal_is_refused(client, store) -> None:

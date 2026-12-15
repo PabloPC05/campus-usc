@@ -20,9 +20,14 @@ option, so the argument is not optional and not defaulted.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from dataclasses import dataclass, field
+import re
+from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from typing import Any, Protocol, runtime_checkable
+
+# A provider namespace is opaque and short: it is not a domain, not a URL and not a Moodle
+# identifier, because a remote surface has no reason to name the university anywhere.
+_PROVIDER = re.compile(r"[a-z0-9][a-z0-9_-]{0,31}\Z")
 
 
 class ProviderError(Exception):
@@ -37,26 +42,51 @@ class ResourceNotFound(ProviderError):
     """The requested resource does not exist *for this principal*."""
 
 
-class WriteRefused(ProviderError):
-    """A write was attempted where writes are not available, or without its confirmation."""
-
-
 @dataclass(frozen=True, slots=True)
 class Principal:
-    """The resource owner a request is answered for.
+    """The resource owner a request is answered for, inside one provider namespace.
 
-    ``principal_id`` is opaque and unique **per issuer**: it is not a university identifier,
+    ``principal_id`` is opaque and unique **per provider**: it is not a university identifier,
     not an e-mail and not a student number, because the prototype must not need any of those.
+    ``provider`` is what makes an identity a pair: two namespaces may both know
+    ``prc_alfa`` and they are different people, so a token subject carries both and the
+    registry resolves the pair, never the bare id.
     """
 
     principal_id: str
     display_name: str
+    provider: str = "simulado"
 
     def __post_init__(self) -> None:
         if not self.principal_id or any(char.isspace() for char in self.principal_id):
             raise ValueError("principal_id debe ser un identificador opaco sin espacios")
         if not self.display_name.strip():
             raise ValueError("display_name no puede estar vacío")
+        if not _PROVIDER.match(self.provider):
+            raise ValueError("provider debe ser un identificador opaco en minúsculas")
+
+    @property
+    def key(self) -> str:
+        """``provider/principal``: the pair every store, ticket and cache is keyed by."""
+
+        return f"{self.provider}/{self.principal_id}"
+
+    @property
+    def subject(self) -> str:
+        """What a token's ``sub`` carries. Parsed by :func:`parse_subject`."""
+
+        return self.key
+
+
+def parse_subject(subject: str) -> tuple[str, str]:
+    """Split a token subject into ``(provider, principal_id)``, refusing anything odd."""
+
+    if not isinstance(subject, str) or subject.count("/") != 1:
+        raise ValueError("el sujeto debe tener la forma provider/principal")
+    provider, principal_id = subject.split("/", 1)
+    if not _PROVIDER.match(provider) or not principal_id.strip():
+        raise ValueError("el sujeto debe tener la forma provider/principal")
+    return provider, principal_id
 
 
 @runtime_checkable
@@ -68,6 +98,11 @@ class ReadProvider(Protocol):
     """
 
     name: str
+    # A provider that is not a simulation has no business behind a remote surface: the whole
+    # point of the prototype is that there is nothing real to reach. The registry refuses any
+    # provider whose ``fictitious`` is not exactly ``True``, so wiring a real one is an obvious
+    # edit that a test catches instead of a plausible-looking import.
+    fictitious: bool
 
     def courses(self, principal: Principal) -> list[dict[str, Any]]:
         """The principal's courses, in the engine's shape (``campus_usc_core.domain``)."""
@@ -79,46 +114,50 @@ class ReadProvider(Protocol):
         """Upcoming events, already filtered to this principal's courses."""
 
 
-@dataclass(frozen=True, slots=True)
-class WriteIntent:
-    """A write, described as data so the policy can inspect it before anything happens.
-
-    ``confirmation_id`` is not part of the intent: it is passed separately to
-    :meth:`WriteProvider.apply` so that an intent built from model output can never carry
-    its own permission.
-    """
-
-    action: str
-    course_id: int | None = None
-    target: str | None = None
-    payload: Mapping[str, Any] = field(default_factory=dict)
-
-
 @runtime_checkable
 class WriteProvider(Protocol):
-    """The write half of the contract, declared and not implemented in this prototype.
+    """The write half of the contract: compare-and-set over synthetic resources.
 
-    Implementing it is a separate piece of work (see ``README.md``): the policy — scope,
-    per-intent confirmation, one use, no Moodle contact — lives between the gateway and this
-    protocol, so an implementation only executes an intent the policy already accepted.
+    Two methods, and their order is the security property. ``snapshot`` is what a preview shows
+    a person; ``apply`` re-reads the version **inside the same transaction** that mutates, so the
+    value a person approved cannot change between the check and the write. A provider that
+    implemented ``apply`` as "read, then write" would reintroduce the time-of-check/time-of-use
+    hole this prototype was audited for, which is why the expected version is a parameter of the
+    mutation and not a separate call.
+
+    Neither method takes a credential, and ``apply`` refuses a resource the principal does not
+    own with the same answer as one that does not exist.
     """
 
     name: str
+    provider_id: str
+
+    def snapshot(self, principal: Principal, resource: str) -> int | None:
+        """The version of ``resource`` for this principal, or ``None`` if it is not theirs."""
 
     def apply(
-        self, principal: Principal, intent: WriteIntent, *, confirmation_id: str
-    ) -> dict[str, Any]:
-        """Execute an accepted intent for this principal, or raise :class:`WriteRefused`."""
+        self,
+        principal: Principal,
+        *,
+        action_id: str,
+        resource: str,
+        payload: Mapping[str, Any],
+        attachments: Sequence[Any],
+        expected_version: int | None,
+    ) -> Any:
+        """Apply the write if the version still matches, or raise."""
 
 
 @runtime_checkable
 class PrincipalDirectory(Protocol):
     """How the gateway goes from a token subject to a principal and its provider.
 
-    ``resolve`` must raise :class:`PrincipalNotFound` for anything it does not know: an
-    unknown subject is a 401, never a guest account.
+    ``resolve_subject`` must raise :class:`PrincipalNotFound` for anything it does not know:
+    an unknown subject is a 401, never a guest account.
     """
 
     def resolve(self, principal_id: str) -> Principal: ...
+
+    def resolve_subject(self, subject: str) -> Principal: ...
 
     def provider_for(self, principal: Principal) -> ReadProvider: ...

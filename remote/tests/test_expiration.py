@@ -64,7 +64,9 @@ async def test_consent_request_expires(client, clock, config) -> None:
     _, challenge = pkce()
     request_id = await start_authorization(client, registered["client_id"], challenge=challenge)
     clock.advance(config.pending_ttl + 1)
-    response = await client.post("/consent", data={"request_id": request_id, "subject": "prc_alfa"})
+    response = await client.post(
+        "/consent", data={"request_id": request_id, "subject": "simulado/prc_alfa"}
+    )
     assert response.status_code == 410
 
 

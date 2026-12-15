@@ -98,5 +98,5 @@ async def test_a_prefix_of_the_audience_is_not_the_audience(client, store) -> No
 
 
 async def test_metadata_names_our_issuer_as_the_only_one(client) -> None:
-    body = (await client.get("/.well-known/oauth-protected-resource/v1")).json()
+    body = (await client.get("/.well-known/oauth-protected-resource/mcp")).json()
     assert [item.rstrip("/") for item in body["authorization_servers"]] == [ISSUER]

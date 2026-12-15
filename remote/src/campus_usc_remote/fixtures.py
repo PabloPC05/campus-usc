@@ -27,6 +27,11 @@ PRINCIPALS: dict[str, str] = {
     BETA: "Estudiante Ficticio Beta",
 }
 
+# The one provider namespace this prototype serves. Every principal identity is a pair
+# (provider, principal), and a token minted for one namespace is worthless in another: the
+# registry resolves the pair, never the bare id.
+PROVIDER = "simulado"
+
 # Two students with *disjoint* subjects, and one subject id that is deliberately close to
 # the other student's (9102 vs 9202) so that an isolation test fails loudly if a course id
 # leaks across principals.
@@ -163,3 +168,28 @@ def dataset(principal_id: str) -> dict[str, Any]:
 
 def known_principal_ids() -> tuple[str, ...]:
     return tuple(_DATASETS)
+
+
+# ---------------------------------------------------------------------------------------------
+# Writable synthetic resources
+# ---------------------------------------------------------------------------------------------
+# What a remote write may touch, and who owns it. Two students with *disjoint* resources, and
+# one forum id deliberately close to the other (5002 vs 5001) so an isolation test that leaks a
+# resource id fails loudly instead of coincidentally passing. `version` is the value a preview
+# shows and an approval binds; every write increments it inside one transaction.
+WRITE_RESOURCES: dict[str, dict[str, dict[str, Any]]] = {
+    ALFA: {
+        "course:9101/forum:5001": {"kind": "forum", "version": 3},
+        "course:9101/calendar": {"kind": "calendar", "version": 1},
+        "assignment:7001": {"kind": "assignment", "version": 1},
+    },
+    BETA: {
+        "course:9201/forum:5002": {"kind": "forum", "version": 7},
+        "course:9201/calendar": {"kind": "calendar", "version": 2},
+        "assignment:7002": {"kind": "assignment", "version": 4},
+    },
+}
+
+
+def writable_resource_ids(principal_id: str) -> tuple[str, ...]:
+    return tuple(WRITE_RESOURCES.get(principal_id, {}))

@@ -197,7 +197,7 @@ class AuthorizationServer:
         if pending is None:
             raise ConsentError("la petición de consentimiento no existe o ha caducado")
         try:
-            who = self._directory.resolve(principal.principal_id) if principal else None
+            who = self._directory.resolve_subject(principal.subject) if principal else None
         except PrincipalNotFound:
             who = None
         if who is None:
@@ -211,7 +211,9 @@ class AuthorizationServer:
         try:
             code = self._store.issue_code(
                 client_id=pending.client_id,
-                subject=who.principal_id,
+                # The pair, not the bare id: a token is only meaningful inside its provider
+                # namespace, and the registry refuses a subject it cannot split in two.
+                subject=who.subject,
                 scopes=pending.scopes,
                 resource=pending.resource,
                 code_challenge=pending.code_challenge,
@@ -311,7 +313,7 @@ class AuthorizationServer:
         if not subject:
             raise TokenError(error="invalid_grant", error_description="refresh sin principal")
         try:
-            self._directory.resolve(subject)
+            self._directory.resolve_subject(subject)
         except PrincipalNotFound as exc:
             self._revoke_family_of(refresh_token.token, reason="principal retirado")
             raise TokenError(error="invalid_grant", error_description="principal retirado") from exc
@@ -346,10 +348,10 @@ class AuthorizationServer:
         else:
             self._store.revoke_access(token.token)
 
-    def revoke_principal(self, principal_id: str) -> int:
+    def revoke_principal(self, principal_key: str) -> int:
         """Sign out everywhere: every token of one principal stops working now."""
 
-        return self._store.revoke_principal(principal_id)
+        return self._store.revoke_principal(principal_key)
 
     # -- helpers ----------------------------------------------------------------------------
 

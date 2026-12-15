@@ -11,8 +11,9 @@ from __future__ import annotations
 import sys
 
 from . import fixtures
-from .app import TOOLS
 from .config import KNOWN_SCOPES, READ_SCOPE, ConfigError, RemoteConfig
+from .gateway import TOOLS
+from .inventory import describe_inventory
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -48,12 +49,21 @@ def main(argv: list[str] | None = None) -> int:
     )
     print(f"  scopes conocidos:      {' '.join(KNOWN_SCOPES)}")
     print(f"  principales ficticios: {', '.join(fixtures.PRINCIPALS.values())}")
+    print(f"  estado:                {config.state_url} (una sola instancia)")
+    print(
+        f"  escrituras:            {'sí, con aprobación humana' if config.writes_enabled else 'no'}"
+    )
     print("  herramientas:")
     for spec in TOOLS.values():
-        state = "cerrada" if spec.write else "solo lectura"
+        state = "escritura con aprobación" if spec.write else "solo lectura"
         print(f"    - {spec.name} [{spec.scope}, {state}]")
+    print("  acciones de escritura declaradas:")
+    for action in describe_inventory():
+        mark = " (destructiva)" if action["destructive"] else ""
+        print(f"    - {action['id']}{mark}")
     print()
     print("Lo que este prototipo no hace, y no es un olvido:")
+    print("  - no tiene modo engine: no arranca en un host con credenciales del Campus;")
     print("  - no lee cv.usc.es, no guarda sesiones y no acepta cookies ni contraseñas;")
     print("  - el OAuth del conector no otorga permisos en Moodle, solo identifica al cliente;")
     print("  - no se despliega ni se contrata nada: el acceso real sigue bloqueado.")

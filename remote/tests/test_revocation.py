@@ -17,6 +17,7 @@ from .conftest import (
     call_tool,
     refresh,
     register,
+    subject_of,
     tokens_for,
 )
 
@@ -71,7 +72,7 @@ async def test_signing_out_everywhere_kills_every_token_of_that_principal(client
     first = await tokens_for(client, subject=ALFA)
     second = await tokens_for(client, subject=ALFA)
     assert (await call_tool(client, first["access_token"], "cursos")).status_code == 200
-    assert store.revoke_principal(ALFA) >= 2
+    assert store.revoke_principal(subject_of(ALFA)) >= 2
     assert (await call_tool(client, first["access_token"], "cursos")).status_code == 401
     assert (await call_tool(client, second["access_token"], "cursos")).status_code == 401
 

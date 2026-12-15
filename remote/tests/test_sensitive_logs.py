@@ -67,10 +67,15 @@ async def test_an_error_response_never_echoes_the_token(client) -> None:
 
 async def test_the_store_keeps_only_digests(client, store) -> None:
     tokens = await tokens_for(client)
-    rendered = repr(store._state)  # the point of the test is precisely what the object holds
+    # The point of the test is precisely what the store holds, so it reads the rows through the
+    # transactional interface instead of a private dictionary: keys are digests, values never
+    # carry a plaintext token.
+    with store.state.transaction() as transaction:
+        held = [key for key, _ in transaction.items("oauth.access")]
+        rendered = repr(transaction.items("oauth.access"))
     assert tokens["access_token"] not in rendered
     assert tokens["refresh_token"] not in rendered
-    assert digest(tokens["access_token"]) in rendered
+    assert digest(tokens["access_token"]) in held
 
 
 async def test_health_and_metadata_do_not_publish_secrets(client) -> None:

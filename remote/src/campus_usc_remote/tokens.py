@@ -47,7 +47,7 @@ class PrincipalTokenVerifier(TokenVerifier):
             logger.warning("token sin principal rechazado")
             return None
         try:
-            self._directory.resolve(access.subject)
+            self._directory.resolve_subject(access.subject)
         except PrincipalNotFound:
             # Revoked principal: the token may still be live in the store, but there is nobody
             # to answer for. Fail closed here instead of at the first read.

@@ -31,6 +31,28 @@ MAX_CODE_TTL = 600
 MIN_PENDING_TTL = 60
 MAX_PENDING_TTL = 900
 DEFAULT_CLIENT_SECRET_TTL = 30 * 24 * 3_600
+MIN_TICKET_SECRET_CHARS = 32
+
+# Variables that turn a machine into something that can act as a real student. A remote
+# surface must not start on such a host: not because it would read them, but because the whole
+# point of this package is that there is no credential to reach. The rejected "engine" mode
+# (PR #26) is exactly the failure this check prevents — a bearer token answered with the
+# host's Moodle session.
+FORBIDDEN_ENVIRONMENT = (
+    "USC_MOODLE_SESSION",
+    "USC_MOODLE_TOKEN",
+    "USC_MOODLE_TOKEN_FILE",
+    "USC_CREDENTIALS_FILE",
+    "USC_BROWSER_PROFILE",
+    "MCP_USC_STATE_SECRET",
+)
+ENGINE_FLAGS = (
+    "REMOTE_ALLOW_ENGINE",
+    "REMOTE_ENGINE_MODE",
+    "MCP_USC_CONNECTOR_MODE",
+    "MCP_USC_CONNECTOR_PUBLIC",
+)
+ENGINE_VALUES = frozenset({"engine", "motor", "real", "produccion", "1", "true", "yes", "on"})
 
 
 class ConfigError(ValueError):
@@ -93,6 +115,14 @@ class RemoteConfig:
     # says so explicitly, and the README says that this is a prototype seam, not a login.
     allow_simulated_identities: bool = False
     documentation_url: str | None = None
+    # `memory://` or `sqlite:///ruta`. Both are one node; see state.py and REMOTO.md.
+    state_url: str = "memory://"
+    # Writes are off unless a deployment says so *and* provides a ticket key. With writes off
+    # the catalogue still lists `preview_escritura` but it refuses: an assistant that is not
+    # allowed to write must be told, not silently disobeyed.
+    writes_enabled: bool = False
+    ticket_secret: str | None = None
+    approval_ttl: int = 120
 
     def validated(self) -> RemoteConfig:
         """Return the configuration if it is safe to run with, raise otherwise."""
@@ -128,6 +158,17 @@ class RemoteConfig:
         documentation = self.documentation_url
         if documentation is not None:
             documentation = _base_url(documentation, "documentation_url")
+
+        if self.writes_enabled:
+            secret = (self.ticket_secret or "").strip()
+            if len(secret) < MIN_TICKET_SECRET_CHARS:
+                raise ConfigError(
+                    "writes_enabled exige ticket_secret de al menos "
+                    f"{MIN_TICKET_SECRET_CHARS} caracteres: sin clave no hay confirmaciones"
+                )
+        _bounded(str(self.approval_ttl), "approval_ttl", 30, 300)
+        if not self.state_url.strip():
+            raise ConfigError("state_url no puede estar vacío")
 
         return replace(
             self,
@@ -200,4 +241,41 @@ class RemoteConfig:
                 "REMOTE_ALLOW_SIMULATED_IDENTITIES",
             ),
             documentation_url=env.get("REMOTE_DOCUMENTATION_URL") or None,
+            state_url=env.get("REMOTE_STATE_URL", "memory://").strip(),
+            writes_enabled=_bool(
+                env.get("REMOTE_WRITES_ENABLED", "false"), "REMOTE_WRITES_ENABLED"
+            ),
+            ticket_secret=env.get("REMOTE_TICKET_SECRET") or None,
+            approval_ttl=_bounded(
+                env.get("REMOTE_APPROVAL_TTL", "120"), "REMOTE_APPROVAL_TTL", 30, 300
+            ),
         ).validated()
+
+
+def reject_engine_environment(
+    environ: Mapping[str, str] | None = None,
+) -> None:
+    """Refuse to build a remote surface on a host that can act as a real student.
+
+    Two shapes of the same problem: a switch that would wire the real engine, and a credential
+    that already exists in the environment. Both are errors at configuration time, so the
+    failure is a refusal to start instead of a request answered with somebody's session.
+    """
+
+    env = os.environ if environ is None else environ
+    present = [name for name in FORBIDDEN_ENVIRONMENT if env.get(name)]
+    if present:
+        raise ConfigError(
+            "este servidor no arranca en un host con credenciales del Campus ("
+            + ", ".join(present)
+            + "): el remoto no custodia sesiones reales"
+        )
+    enabled = [
+        name for name in ENGINE_FLAGS if (env.get(name) or "").strip().casefold() in ENGINE_VALUES
+    ]
+    if enabled:
+        raise ConfigError(
+            "este servidor no tiene modo engine: "
+            + ", ".join(enabled)
+            + " quedaría rechazado por diseño (acceso al motor real con identidad sintética)"
+        )

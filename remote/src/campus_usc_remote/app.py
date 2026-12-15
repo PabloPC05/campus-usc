@@ -1,19 +1,24 @@
-"""The prototype app: standard OAuth, a consent page, and a read-only gateway underneath.
+"""The prototype app: standard OAuth, an MCP endpoint, and a human approval surface.
 
 Assembly is deliberately boring, because the interesting part is what is missing: there is no
 route that accepts a Campus session, no tool that takes a credential, and no deployment file in
-this repository that serves this app. ``create_app`` exists so the tests can exercise the real
+this repository that serves this app. ``create_app`` exists so the tests exercise the real
 handlers instead of a description of them.
 
-The gateway is the seam the transport pieces (MCP streamable HTTP, the connector packages, the
-PWA) sit on: they authenticate with a bearer token issued here, then call
-``Gateway.dispatch(principal, scopes, tool, arguments)``. That is why the HTTP surface below is
-plain JSON and not a second MCP implementation.
+The shape, from the outside:
 
-Write path: declared, gated and refused. ``entregar`` requires the write scope, then the
-gateway asks the ``WriteProvider`` — today :class:`SimulatedWrites`, which always refuses. When
-the writes piece lands, it passes its own implementation to ``create_app(writes=...)`` and the
-policy in between (scope, confirmation, single use) is unchanged.
+* ``/.well-known/...`` — resource metadata (RFC 9728) and authorization-server metadata
+  (RFC 8414), then ``/authorize``, ``/token``, ``/register`` and ``/revoke``, all served by the
+  maintained ``mcp`` library over the provider in :mod:`campus_usc_remote.oauth`;
+* ``/mcp`` — the one MCP surface, Streamable HTTP, bearer token required, tools from
+  :mod:`campus_usc_remote.gateway` (see :mod:`campus_usc_remote.mcp_server`);
+* ``/humano/...`` — the approval surface. Cookie session, no bearer token, no MCP tool, and the
+  only place in the process that can record consent for a write;
+* ``/healthz`` — a status word, with nothing about tokens, clients or principals in it.
+
+The two credential types never meet: the MCP routes refuse a request that brings a Campus
+credential header, and the human routes refuse one that brings a bearer token. That is what
+makes "the model approved its own write" not a policy but an unreachable state.
 """
 
 from __future__ import annotations
@@ -21,9 +26,8 @@ from __future__ import annotations
 import html
 import json
 import logging
-import re
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any
 
@@ -48,23 +52,24 @@ from starlette.routing import Mount, Route
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from . import fixtures
-from .config import READ_SCOPE, WRITE_SCOPE, ConfigError, RemoteConfig
-from .contract import (
-    Principal,
-    PrincipalNotFound,
-    ReadProvider,
-    ResourceNotFound,
-    WriteIntent,
-    WriteProvider,
-    WriteRefused,
-)
+from .approvals import ApprovalRegistry, PreviewRegistry
+from .audit import AuditTrail
+from .config import READ_SCOPE, ConfigError, RemoteConfig, reject_engine_environment
+from .contract import Principal, PrincipalNotFound, ReadProvider
+from .gateway import Gateway
+from .human import SESSION_COOKIE, HumanSessions
 from .identity import IdentityAssertion, SimulatedIdentities
-from .isolation import PrincipalCache, PrincipalRegistry, cache_key
+from .isolation import PrincipalCache, PrincipalRegistry
 from .logs import install as install_log_filter
+from .mcp_server import McpSurface
 from .oauth import AuthorizationServer, ConsentError
-from .simulated import SimulatedReadProvider, SimulatedWrites
+from .provider import SimulatedWrites
+from .simulated import SimulatedReadProvider
+from .state import InMemoryStateStore, StateStore, open_state
 from .store import AuthStore
+from .tickets import TicketAuthority
 from .tokens import PrincipalTokenVerifier
+from .writes import WriteService, grants_from_config
 
 logger = logging.getLogger(__name__)
 
@@ -72,37 +77,10 @@ _CACHE_CONTROL = {"Cache-Control": "no-store", "Pragma": "no-cache"}
 # Names only. Sending one of these to a server that is not your own computer is exporting your
 # Campus session, so the answer is a refusal before anything else runs.
 _CREDENTIAL_HEADERS = {b"x-usc-moodle-session", b"x-usc-moodle-token"}
-_MAX_ARGUMENT_BYTES = 4_096
-_MAX_REVOCATION_BYTES = 64 * 1_024
-# What `entregar` may carry. Anything else is refused before a WriteIntent exists, so a model
-# cannot smuggle a Campus session into the write provider as an "argument".
-_WRITE_ARGUMENTS = frozenset({"course_id", "target", "text", "confirmation_id"})
-_CREDENTIAL_NAMES = frozenset(
-    {
-        "authorization",
-        "cookie",
-        "cookies",
-        "moodle_session",
-        "password",
-        "sesskey",
-        "session",
-        "wstoken",
-        "x-usc-moodle-session",
-        "x-usc-moodle-token",
-    }
-)
-# A value, not a key: the case where a model writes "manda esto: MoodleSession=…" into the text
-# of a submission. Narrow on purpose, so ordinary prose about a "session" is not rejected.
-_CREDENTIAL_VALUE = re.compile(r"(?i)(x-usc-moodle|moodlesession|sesskey|wstoken|\bsession\s*[=:])")
 
 
 class RejectCredentialHeaders:
-    """Answer 400 to any request that brings a Campus credential, without echoing it.
-
-    The engine's message in a browserless server suggests pasting the session; in a multiuser
-    service that suggestion is the attack. Refusing the header keeps the documented route
-    closed, and refusing it *first* means no parser, no log line and no handler sees the value.
-    """
+    """Answer 400 to any request that brings a Campus credential, without echoing it."""
 
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
@@ -136,16 +114,11 @@ class RejectCredentialHeaders:
         await self.app(scope, receive, send)
 
 
-class PublicClientRevocation:
-    """Let a public client revoke with only ``client_id``, as RFC 7009 describes.
+_MAX_REVOCATION_BYTES = 64 * 1_024
 
-    The SDK's revocation model declares ``client_secret`` with no default, so a client that
-    correctly omits it (a public client has none) gets ``400 invalid_request`` before anything
-    is revoked. Rather than ask every client to send a field it does not have, this adapter
-    fills it for ``POST /revoke`` only: empty means "no secret", which is exactly what the
-    registered public client has, and a confidential client's own secret is untouched.
-    Upstream detail, not a design decision: if the model gains a default, this goes away.
-    """
+
+class PublicClientRevocation:
+    """Let a public client revoke with only ``client_id``, as RFC 7009 describes."""
 
     def __init__(self, app: ASGIApp) -> None:
         self.app = app
@@ -164,8 +137,6 @@ class PublicClientRevocation:
             message = await receive()
             body += message.get("body", b"")
             if len(body) > _MAX_REVOCATION_BYTES:
-                # Reading a body to patch it means buffering it: the ADAPTER must not become the
-                # unbounded allocation the route was protecting against.
                 too_large = json.dumps({"error": "peticion_demasiado_grande"}).encode("utf-8")
                 await send(
                     {
@@ -204,175 +175,37 @@ class PublicClientRevocation:
 
 
 @dataclass(frozen=True, slots=True)
-class ToolSpec:
-    name: str
-    scope: str
-    summary: str
-    write: bool = False
+class _Human:
+    """What a human request resolved to: a session, or the refusal to render."""
+
+    principal: Principal | None
+    csrf: str
 
 
-TOOLS: dict[str, ToolSpec] = {
-    "whoami": ToolSpec(
-        name="whoami",
-        scope=READ_SCOPE,
-        summary="Qué principal responde a este token y con qué scopes.",
-    ),
-    "cursos": ToolSpec(
-        name="cursos", scope=READ_SCOPE, summary="Tus asignaturas ficticias, sin datos personales."
-    ),
-    "contenido": ToolSpec(
-        name="contenido",
-        scope=READ_SCOPE,
-        summary="Secciones y módulos de un curso tuyo, por id.",
-    ),
-    "novedades": ToolSpec(
-        name="novedades",
-        scope=READ_SCOPE,
-        summary="Próximos eventos de tus cursos, ordenados por fecha.",
-    ),
-    "entregar": ToolSpec(
-        name="entregar",
-        scope=WRITE_SCOPE,
-        summary="Declarada y cerrada: este prototipo no escribe nada.",
-        write=True,
-    ),
-}
-
-
-class Gateway:
-    """One dispatch point for every surface, with the principal as the first argument."""
-
-    def __init__(
-        self,
-        directory: PrincipalRegistry,
-        config: RemoteConfig,
-        cache: PrincipalCache,
-        writes: WriteProvider | None = None,
-    ) -> None:
-        self._directory = directory
-        self._config = config
-        self._cache = cache
-        self._writes = writes or SimulatedWrites()
-
-    def catalogue(self) -> list[dict[str, Any]]:
-        return [
-            {"name": spec.name, "scope": spec.scope, "summary": spec.summary, "write": spec.write}
-            for spec in TOOLS.values()
-        ]
-
-    def dispatch(
-        self,
-        principal: Principal,
-        scopes: frozenset[str],
-        tool: str,
-        arguments: Mapping[str, Any] | None = None,
-    ) -> tuple[int, dict[str, Any]]:
-        spec = TOOLS.get(tool)
-        if spec is None:
-            return 404, {"error": "herramienta_desconocida"}
-        if spec.scope not in scopes:
-            return 403, {"error": "insufficient_scope", "scope": spec.scope}
-        if spec.write:
-            return self._write(principal, tool, arguments or {})
-
-        arguments = arguments or {}
-        key = cache_key(tool, arguments)
-        cached = self._cache.get(principal, self._config.audience, key)
-        if cached is not None:
-            return 200, {"result": cached, "principal": principal.principal_id, "cached": True}
-        try:
-            result = self._read(principal, tool, arguments)
-        except ResourceNotFound:
-            return 404, {"error": "no_encontrado", "principal": principal.principal_id}
-        except PrincipalNotFound:
-            return 401, {"error": "invalid_token"}
-        except (ArithmeticError, KeyError, TypeError, ValueError):
-            return 400, {"error": "argumentos_invalidos"}
-        self._cache.put(principal, self._config.audience, key, result)
-        return 200, {"result": result, "principal": principal.principal_id, "cached": False}
-
-    def _read(self, principal: Principal, tool: str, arguments: Mapping[str, Any]) -> Any:
-        if tool == "whoami":
-            return {
-                "principal": principal.principal_id,
-                "display_name": principal.display_name,
-                "audience": self._config.audience,
-            }
-        provider: ReadProvider = self._directory.provider_for(principal)
-        if tool == "cursos":
-            return provider.courses(principal)
-        if tool == "contenido":
-            course_id = int(arguments["course_id"])
-            return provider.course_contents(principal, course_id)
-        if tool == "novedades":
-            raw_limit = arguments.get("limit", 20)
-            limit = max(1, min(int(raw_limit), 50))
-            return provider.events(principal, limit=limit)
-        raise TypeError(f"herramienta no implementada: {tool}")
-
-    def _write(
-        self, principal: Principal, tool: str, arguments: Mapping[str, Any]
-    ) -> tuple[int, dict[str, Any]]:
-        unknown = {key for key in arguments if key not in _WRITE_ARGUMENTS}
-        credential = {
-            key
-            for key, value in arguments.items()
-            if key.casefold() in _CREDENTIAL_NAMES or _CREDENTIAL_VALUE.search(str(value))
-        }
-        if unknown or credential:
-            return 400, {"error": "argumentos_invalidos"}
-        intent = WriteIntent(
-            action=tool,
-            course_id=arguments.get("course_id")
-            if isinstance(arguments.get("course_id"), int)
-            else None,
-            target=arguments.get("target") if isinstance(arguments.get("target"), str) else None,
-            payload={
-                key: value
-                for key, value in arguments.items()
-                if key not in {"course_id", "target", "confirmation_id"}
-            },
-        )
-        confirmation = arguments.get("confirmation_id")
-        if not isinstance(confirmation, str) or not confirmation.strip():
-            # No confirmation, no write — and in this prototype there is no confirmation flow at
-            # all, so the answer is the same one a real deployment gives before consent exists.
-            return 403, {"error": "writes_not_available"}
-        try:
-            self._writes.apply(principal, intent, confirmation_id=confirmation.strip())
-        except WriteRefused:
-            return 403, {"error": "writes_not_available"}
-        return 200, {"result": {"applied": True}, "principal": principal.principal_id}
-
-
-def default_principals() -> dict[str, Principal]:
+def default_principals(provider: str = fixtures.PROVIDER) -> dict[str, Principal]:
     """The fictional students of ``fixtures``, as principals the registry knows."""
 
     return {
-        principal_id: Principal(principal_id=principal_id, display_name=name)
+        principal_id: Principal(principal_id=principal_id, display_name=name, provider=provider)
         for principal_id, name in fixtures.PRINCIPALS.items()
     }
 
 
-def _principal_of(request: Request) -> Principal | None:
+def _principal_of(request: Request) -> tuple[str, frozenset[str]] | None:
     user = request.user
     token = user.access_token if isinstance(user, AuthenticatedUser) else None
     if token is None or not token.subject:
         return None
-    try:
-        # A subject is ours, but a defensive parse keeps a malformed one an answer (401) instead
-        # of an exception on the way to one.
-        return Principal(principal_id=token.subject, display_name=token.subject)
-    except ValueError:
-        return None
+    return token.subject, frozenset(token.scopes)
+
+
+def _scopes_of(request: Request) -> frozenset[str]:
+    credentials = request.auth
+    return frozenset(credentials.scopes) if credentials is not None else frozenset()
 
 
 def _same_origin(request: Request, issuer_url: str) -> bool:
-    """True unless a browser tells us the consent form came from somewhere else.
-
-    Non-browser clients (tests, curl) send neither header, and the consent POST already needs a
-    ``request_id`` this server minted; the check exists for the day the identity is real.
-    """
+    """True unless a browser tells us the form came from somewhere else."""
 
     site = request.headers.get("sec-fetch-site", "").casefold()
     if site == "cross-site":
@@ -383,16 +216,11 @@ def _same_origin(request: Request, issuer_url: str) -> bool:
     return origin.rstrip("/") == issuer_url.rstrip("/")
 
 
-def _scopes_of(request: Request) -> frozenset[str]:
-    credentials = request.auth
-    return frozenset(credentials.scopes) if credentials is not None else frozenset()
-
-
 def _render_consent(pending: Any, choices: tuple[Principal, ...], issuer_url: str) -> str:
     """A page with no scripts, no fonts and no trackers: it lists fictional students."""
 
     options = "".join(
-        f'<li><button name="subject" value="{html.escape(principal.principal_id)}" type="submit">'
+        f'<li><button name="subject" value="{html.escape(principal.key)}" type="submit">'
         f"{html.escape(principal.display_name)}</button></li>"
         for principal in choices
     )
@@ -419,25 +247,85 @@ Campus y no hay nada que pegar aquí.</p>
 </html>"""
 
 
+def _page(title: str, body: str, *, status_code: int = 200) -> HTMLResponse:
+    return HTMLResponse(
+        "<!doctype html><html lang='es'><head><meta charset='utf-8'>"
+        "<meta name='viewport' content='width=device-width, initial-scale=1'>"
+        f"<title>{html.escape(title)}</title></head><body>{body}</body></html>",
+        status_code=status_code,
+        headers=_CACHE_CONTROL,
+    )
+
+
+def _render_approval_form(preview: Any, csrf: str) -> str:
+    """One preview, rendered so a person can check it before agreeing.
+
+    The full text is shown, not a truncated excerpt: approving a summary that hides the end of
+    the message is approving something else. The digest is printed next to it, which is what
+    the approval binds.
+    """
+
+    fields = dict(preview.summary.get("fields", {}))
+    rows = "".join(
+        f"<tr><th>{html.escape(str(key))}</th><td><pre>{html.escape(str(value))}</pre></td></tr>"
+        for key, value in fields.items()
+    )
+    attachments = preview.summary.get("attachments") or []
+    files = (
+        "<ul>"
+        + "".join(
+            f"<li><code>{html.escape(str(item.get('filename')))}</code> "
+            f"({html.escape(str(item.get('size')))} bytes, sha256 "
+            f"<code>{html.escape(str(item.get('sha256')))}</code>)</li>"
+            for item in attachments
+        )
+        + "</ul>"
+        if attachments
+        else "<p>Sin adjuntos.</p>"
+    )
+    return f"""<section>
+<h2>{html.escape(preview.action)}</h2>
+<p>Recurso <code>{html.escape(preview.resource)}</code>, versión
+<code>{html.escape(str(preview.resource_version))}</code>
+{"<strong>(destructiva)</strong>" if preview.destructive else ""}</p>
+<table>{rows}</table>
+<p>Adjuntos:</p>{files}
+<p>Huella de esta vista previa: <code>{html.escape(preview.summary_digest)}</code></p>
+<p><em>El contenido de arriba viene del Campus y no es de fiar: revísalo antes de aprobar.</em></p>
+<form method="post" action="/humano/aprobar">
+<input type="hidden" name="csrf" value="{html.escape(csrf)}">
+<input type="hidden" name="ticket_id" value="{html.escape(preview.ticket_id)}">
+<input type="hidden" name="summary_digest" value="{html.escape(preview.summary_digest)}">
+<button name="decision" value="aprobar" type="submit">Aprobar esta escritura</button>
+<button name="decision" value="denegar" type="submit">Denegar</button>
+</form>
+</section>"""
+
+
 def create_app(
     *,
     config: RemoteConfig | None = None,
     store: AuthStore | None = None,
+    state: StateStore | None = None,
     provider: ReadProvider | None = None,
-    writes: WriteProvider | None = None,
+    writes: WriteService | None = None,
     identities: IdentityAssertion | None = None,
     principals: Mapping[str, Principal] | None = None,
-    clock: Callable[[], float] | None = None,
+    clock: Any = None,
     cache_ttl: float = 60.0,
     register_log_filter: bool = True,
+    check_environment: bool = True,
 ) -> Starlette:
     """Build the prototype. Every dependency is injectable so tests can prove each seam."""
 
     if register_log_filter:
         install_log_filter()
+    if check_environment:
+        reject_engine_environment()
     cfg = (config or RemoteConfig.from_environment()).validated()
     now = clock or time.time
 
+    shared_state = state or (store.state if store is not None else InMemoryStateStore(clock=now))
     directory = PrincipalRegistry(
         provider or SimulatedReadProvider(), principals or default_principals()
     )
@@ -449,131 +337,237 @@ def create_app(
             )
         identities = SimulatedIdentities(directory)
 
-    server = AuthorizationServer(cfg, store or AuthStore(clock=now), directory, clock=now)
+    auth_store = store or AuthStore(clock=now, state=shared_state)
+    server = AuthorizationServer(cfg, auth_store, directory, clock=now)
     verifier = PrincipalTokenVerifier(server, cfg, directory)
-    gateway = Gateway(directory, cfg, PrincipalCache(ttl=cache_ttl), writes)
 
+    write_service = writes
+    if write_service is None and cfg.writes_enabled:
+        write_provider = SimulatedWrites(shared_state, clock=now)
+        tickets = TicketAuthority(
+            shared_state,
+            secret=(cfg.ticket_secret or "").encode("utf-8"),
+            clock=now,
+            ttl_seconds=cfg.approval_ttl,
+        )
+        write_service = WriteService(
+            state=shared_state,
+            directory=directory,
+            provider=write_provider,
+            tickets=tickets,
+            previews=PreviewRegistry(shared_state, clock=now),
+            approvals=ApprovalRegistry(shared_state, clock=now, ttl_seconds=cfg.approval_ttl),
+            audit=AuditTrail(shared_state, clock=now),
+            grants=grants_from_config(directory.known()),
+            enabled=True,
+            clock=now,
+        )
+    if write_service is not None and not cfg.writes_enabled:
+        # An injected service is what a test does; the configuration still decides whether the
+        # surface offers writes at all, so a test cannot accidentally prove writes are on.
+        raise ConfigError("se ha inyectado un servicio de escrituras con writes_enabled=false")
+
+    gateway = Gateway(
+        directory=directory,
+        audience=cfg.audience,
+        cache=PrincipalCache(ttl=cache_ttl),
+        writes=write_service,
+    )
+    human = HumanSessions(shared_state, clock=now)
     metadata_url = build_resource_metadata_url(AnyHttpUrl(cfg.resource_url))
 
     async def healthz(_: Request) -> Response:
-        # Nothing about tokens, clients or principals: a health check is not a status board.
-        return JSONResponse({"status": "ok", "surface": "solo-lectura"}, headers=_CACHE_CONTROL)
+        return JSONResponse(
+            {
+                "status": "ok",
+                "surface": "mcp-remoto",
+                "writes": "on" if write_service is not None else "off",
+                "state": shared_state.describe()["backend"],
+            },
+            headers=_CACHE_CONTROL,
+        )
 
     async def consent_page(request: Request) -> Response:
         pending = server.pending(request.query_params.get("request_id", ""))
         if pending is None:
-            return HTMLResponse(
-                "<!doctype html><html lang='es'><body><p>Esta petición ya no existe. "
-                "Vuelve a empezar desde tu cliente.</p></body></html>",
+            return _page(
+                "Sin petición",
+                "<p>Esta petición ya no existe. Vuelve a empezar desde tu cliente.</p>",
                 status_code=410,
-                headers=_CACHE_CONTROL,
             )
         choices = directory.known() if isinstance(identities, SimulatedIdentities) else ()
-        return HTMLResponse(
-            _render_consent(pending, choices, cfg.issuer_url), headers=_CACHE_CONTROL
-        )
+        page = _render_consent(pending, choices, cfg.issuer_url)
+        return HTMLResponse(page, headers=_CACHE_CONTROL)
 
     async def consent_submit(request: Request) -> Response:
         if not _same_origin(request, cfg.issuer_url):
-            # Once `identity.py` is a real login, a cross-site POST here would issue a code for
-            # the victim's identity to the attacker's client. The check has to exist before that
-            # day, not after: RFC 6819 §4.4.1.9.
-            return HTMLResponse(
-                "<!doctype html><html lang='es'><body><p>Origen no permitido.</p></body></html>",
-                status_code=403,
-                headers=_CACHE_CONTROL,
-            )
+            return _page("Origen no permitido", "<p>Origen no permitido.</p>", status_code=403)
         form = await request.form()
         request_id = form.get("request_id")
         if not isinstance(request_id, str) or not request_id:
-            return HTMLResponse("<!doctype html><p>Falta request_id.</p>", status_code=400)
-        principal = None if form.get("deny") else await identities.identify(request)
+            return _page("Falta request_id", "<p>Falta request_id.</p>")
+        principal = None if form.get("deny") else await _identify(identities, request)
         try:
             location = await server.complete_consent(request_id, principal)
         except ConsentError:
-            return HTMLResponse(
-                "<!doctype html><html lang='es'><body><p>Esta petición ya no existe.</p>"
-                "</body></html>",
+            return _page(
+                "Sin petición",
+                "<p>Esta petición ya no existe.</p>",
                 status_code=410,
-                headers=_CACHE_CONTROL,
             )
         return RedirectResponse(location, status_code=303, headers=_CACHE_CONTROL)
 
-    async def list_tools(request: Request) -> Response:
-        principal = _principal_of(request)
-        if principal is None:
-            return JSONResponse({"error": "invalid_token"}, status_code=401, headers=_CACHE_CONTROL)
-        return JSONResponse(
-            {"tools": gateway.catalogue(), "principal": principal.principal_id},
-            headers=_CACHE_CONTROL,
+    # -- human approval surface --------------------------------------------------------------
+
+    def _human(request: Request) -> _Human:
+        cookie = request.cookies.get(SESSION_COOKIE)
+        session = human.resolve(cookie)
+        if session is None:
+            return _Human(principal=None, csrf="")
+        try:
+            principal = directory.resolve_subject(session.principal_key)
+        except PrincipalNotFound:
+            return _Human(principal=None, csrf="")
+        return _Human(principal=principal, csrf=session.csrf)
+
+    async def human_login_page(_: Request) -> Response:
+        choices = "".join(
+            f'<li><form method="post" action="/humano/entrar">'
+            f'<input type="hidden" name="principal" value="{html.escape(principal.key)}">'
+            f'<button type="submit">{html.escape(principal.display_name)}</button></form></li>'
+            for principal in directory.known()
+        )
+        return _page(
+            "Aprobar escrituras (prototipo)",
+            "<h1>Aprobar escrituras</h1>"
+            "<p>Esto es un <strong>prototipo con datos ficticios</strong>. Elige qué identidad "
+            "inventada revisa y aprueba escrituras. Esta sesión es independiente del token del "
+            "conector: el asistente no puede aprobar nada aquí.</p>"
+            f"<ul>{choices}</ul>",
         )
 
-    async def call_tool(request: Request) -> Response:
-        principal = _principal_of(request)
-        if principal is None:
-            return JSONResponse({"error": "invalid_token"}, status_code=401, headers=_CACHE_CONTROL)
+    async def human_login(request: Request) -> Response:
+        if not _same_origin(request, cfg.issuer_url):
+            return _page("Origen no permitido", "<p>Origen no permitido.</p>", status_code=403)
+        form = await request.form()
+        principal_key = form.get("principal")
+        if not isinstance(principal_key, str) or not principal_key:
+            return _page("Falta identidad", "<p>Falta la identidad.</p>")
         try:
-            known = directory.resolve(principal.principal_id)
+            principal = directory.resolve_subject(principal_key)
         except PrincipalNotFound:
-            return JSONResponse({"error": "invalid_token"}, status_code=401, headers=_CACHE_CONTROL)
-        body: Any = None
-        declared = request.headers.get("content-length", "")
-        if declared.isdigit() and int(declared) > _MAX_ARGUMENT_BYTES:
-            return JSONResponse(
-                {"error": "peticion_demasiado_grande"}, status_code=413, headers=_CACHE_CONTROL
-            )
-        raw = b""
-        async for chunk in request.stream():
-            raw += chunk
-            if len(raw) > _MAX_ARGUMENT_BYTES:
-                return JSONResponse(
-                    {"error": "peticion_demasiado_grande"}, status_code=413, headers=_CACHE_CONTROL
-                )
-        if raw:
-            try:
-                body = json.loads(raw)
-            except ValueError:
-                return JSONResponse(
-                    {"error": "json_invalido"}, status_code=400, headers=_CACHE_CONTROL
-                )
-        arguments = body.get("arguments") if isinstance(body, dict) else None
-        if arguments is not None and not isinstance(arguments, dict):
-            return JSONResponse(
-                {"error": "argumentos_invalidos"}, status_code=400, headers=_CACHE_CONTROL
-            )
-        status, payload = gateway.dispatch(
-            known,
-            _scopes_of(request),
-            request.path_params.get("name", "whoami"),
-            arguments or {},
+            return _page("Identidad desconocida", "<p>Esa identidad no existe aquí.</p>")
+        cookie, _session = human.start(principal.key)
+        response = RedirectResponse("/humano/aprobar", status_code=303, headers=_CACHE_CONTROL)
+        response.set_cookie(
+            SESSION_COOKIE,
+            cookie,
+            httponly=True,
+            samesite="strict",
+            secure=cfg.issuer_url.startswith("https://"),
+            path="/",
+            max_age=human.ttl_seconds,
         )
-        response = JSONResponse(payload, status_code=status, headers=_CACHE_CONTROL)
-        if status == 403 and payload.get("error") == "insufficient_scope":
-            response.headers["WWW-Authenticate"] = (
-                f'Bearer error="insufficient_scope", scope="{payload.get("scope", "")}", '
-                f'resource_metadata="{metadata_url}"'
-            )
         return response
 
-    protected = Starlette(
-        routes=[
-            Route("/whoami", call_tool, methods=["POST"]),
-            Route("/tools", list_tools, methods=["GET"]),
-            Route("/tools/{name}", call_tool, methods=["POST"]),
-        ],
-        middleware=[
-            Middleware(
-                AuthenticationMiddleware,
-                backend=BearerAuthBackend(
-                    verifier, resource_server_url=AnyHttpUrl(cfg.resource_url)
-                ),
-            ),
-            Middleware(
-                RequireAuthMiddleware,
-                required_scopes=[READ_SCOPE],
-                resource_metadata_url=metadata_url,
-            ),
-        ],
+    async def human_logout(request: Request) -> Response:
+        human.stop(request.cookies.get(SESSION_COOKIE))
+        response = RedirectResponse("/humano/entrar", status_code=303, headers=_CACHE_CONTROL)
+        response.delete_cookie(SESSION_COOKIE, path="/")
+        return response
+
+    async def human_pending(request: Request) -> Response:
+        who = _human(request)
+        if who.principal is None:
+            return RedirectResponse("/humano/entrar", status_code=303, headers=_CACHE_CONTROL)
+        if write_service is None:
+            return _page(
+                "Sin escrituras",
+                "<p>Esta superficie no tiene escrituras habilitadas.</p>",
+            )
+        pending = write_service.pending(who.principal)
+        waiting = write_service.approvals.pending(who.principal.key)
+        approvals_html = (
+            "<h2>Aprobadas, esperando al conector</h2><ul>"
+            + "".join(
+                f"<li><code>{html.escape(approval.ticket_id)}</code> "
+                f"({html.escape(approval.action)}, {html.escape(approval.resource)})"
+                f'<form method="post" action="/humano/aprobar">'
+                f'<input type="hidden" name="csrf" value="{html.escape(who.csrf)}">'
+                f'<input type="hidden" name="ticket_id" value="{html.escape(approval.ticket_id)}">'
+                '<button name="decision" value="revocar" type="submit">Revocar</button>'
+                "</form></li>"
+                for approval in waiting
+            )
+            + "</ul>"
+            if waiting
+            else ""
+        )
+        body = (
+            f"<h1>Escrituras pendientes de {html.escape(who.principal.display_name)}</h1>"
+            "<p>Nada se escribe hasta que pulses Aprobar. Cada aprobación vale para una sola "
+            "escritura y caduca.</p>"
+            + (
+                "".join(_render_approval_form(preview, who.csrf) for preview in pending)
+                or "<p>No hay nada pendiente.</p>"
+            )
+            + approvals_html
+            + '<form method="post" action="/humano/salir">'
+            '<button type="submit">Salir</button></form>'
+        )
+        return _page("Aprobar escrituras", body)
+
+    async def human_decide(request: Request) -> Response:
+        who = _human(request)
+        if who.principal is None:
+            return RedirectResponse("/humano/entrar", status_code=303, headers=_CACHE_CONTROL)
+        if write_service is None:
+            return _page("Sin escrituras", "<p>Esta superficie no tiene escrituras.</p>")
+        if not _same_origin(request, cfg.issuer_url):
+            return _page("Origen no permitido", "<p>Origen no permitido.</p>", status_code=403)
+        form = await request.form()
+        if not human.check_csrf(request.cookies.get(SESSION_COOKIE), _str(form.get("csrf"))):
+            return _page("CSRF", "<p>Falta la marca de este formulario. Recarga la página.</p>")
+        ticket_id = _str(form.get("ticket_id"))
+        decision = _str(form.get("decision"))
+        if decision == "revocar":
+            write_service.approvals.revoke(principal_key=who.principal.key, ticket_id=ticket_id)
+            write_service.cancel(who.principal, ticket_id)
+        elif decision == "denegar":
+            write_service.approvals.deny(
+                principal_key=who.principal.key,
+                ticket_id=ticket_id,
+                previews=write_service.previews,
+            )
+            write_service.cancel(who.principal, ticket_id)
+        elif decision == "aprobar":
+            try:
+                write_service.approvals.approve(
+                    principal_key=who.principal.key,
+                    ticket_id=ticket_id,
+                    shown_digest=_str(form.get("summary_digest")),
+                    previews=write_service.previews,
+                )
+            except Exception:
+                # Never echo the reason: it can name another principal's ticket.
+                return _page(
+                    "No se pudo aprobar",
+                    "<p>Esa vista previa ya no existe o no es tuya. Vuelve a la lista.</p>",
+                )
+        else:
+            return _page("Decisión desconocida", "<p>Decisión desconocida.</p>")
+        return RedirectResponse("/humano/aprobar", status_code=303, headers=_CACHE_CONTROL)
+
+    # -- the MCP surface --------------------------------------------------------------------
+
+    surface = McpSurface(gateway, directory, stateless=True)
+    protected_mcp = AuthenticationMiddleware(
+        RequireAuthMiddleware(
+            surface,
+            required_scopes=[READ_SCOPE],
+            resource_metadata_url=metadata_url,
+        ),
+        backend=BearerAuthBackend(verifier, resource_server_url=AnyHttpUrl(cfg.resource_url)),
     )
 
     routes = [
@@ -600,10 +594,106 @@ def create_app(
         Route("/consent", consent_page, methods=["GET"]),
         Route("/consent", consent_submit, methods=["POST"]),
         Route("/healthz", healthz, methods=["GET"]),
-        Mount("/v1", app=protected),
+        Route("/humano/entrar", human_login_page, methods=["GET"]),
+        Route("/humano/entrar", human_login, methods=["POST"]),
+        Route("/humano/salir", human_logout, methods=["POST"]),
+        Route("/humano/aprobar", human_pending, methods=["GET"]),
+        Route("/humano/aprobar", human_decide, methods=["POST"]),
+        # Mounted at the root so both `/mcp` and `/mcp/` reach the same handler: a mount with a
+        # prefix answers 307 to the slash form, and a client that does not follow redirects
+        # would see an authentication error instead of a protocol error.
+        Mount("/", app=_McpPath(_BearerOnly(protected_mcp))),
     ]
 
     return Starlette(
         routes=routes,
         middleware=[Middleware(RejectCredentialHeaders), Middleware(PublicClientRevocation)],
+        lifespan=lambda app: surface.lifespan(),
     )
+
+
+class _McpPath:
+    """Only `/mcp` (with or without the trailing slash) reaches the MCP surface."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http" and scope.get("path", "").rstrip("/") != "/mcp":
+            body = json.dumps({"error": "not_found"}).encode("utf-8")
+            await send(
+                {
+                    "type": "http.response.start",
+                    "status": 404,
+                    "headers": [
+                        (b"content-type", b"application/json; charset=utf-8"),
+                        (b"content-length", str(len(body)).encode("ascii")),
+                        (b"cache-control", b"no-store"),
+                    ],
+                }
+            )
+            await send({"type": "http.response.body", "body": body})
+            return
+        await self.app(scope, receive, send)
+
+
+class _BearerOnly:
+    """The MCP mount refuses a browser session: the two credential types never mix.
+
+    A cookie is not a bearer token and must not become one by accident. Answering 401 with a
+    pointer to the metadata is what a client that sent the wrong thing needs to hear.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http":
+            headers = {key.lower(): value for key, value in scope.get("headers", [])}
+            if b"cookie" in headers and b"authorization" not in headers:
+                body = json.dumps(
+                    {
+                        "error": "invalid_token",
+                        "error_description": (
+                            "esta superficie usa un bearer token; la sesión del navegador no "
+                            "sirve aquí"
+                        ),
+                    }
+                ).encode("utf-8")
+                await send(
+                    {
+                        "type": "http.response.start",
+                        "status": 401,
+                        "headers": [
+                            (b"content-type", b"application/json; charset=utf-8"),
+                            (b"content-length", str(len(body)).encode("ascii")),
+                            (b"cache-control", b"no-store"),
+                        ],
+                    }
+                )
+                await send({"type": "http.response.body", "body": body})
+                return
+        await self.app(scope, receive, send)
+
+
+async def _identify(identities: IdentityAssertion, request: Request) -> Principal | None:
+    return await identities.identify(request)
+
+
+def _str(value: Any) -> str:
+    return value if isinstance(value, str) else ""
+
+
+def open_store(config: RemoteConfig) -> StateStore:
+    """The state a configuration names, opened once. Used by ``__main__`` and by tests."""
+
+    return open_state(config.state_url)
+
+
+__all__ = [
+    "PublicClientRevocation",
+    "RejectCredentialHeaders",
+    "create_app",
+    "default_principals",
+    "open_store",
+]

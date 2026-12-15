@@ -38,8 +38,8 @@ async def test_interleaved_requests_keep_their_principal(client) -> None:
     for (expected_principal, _), response in zip(plan, responses, strict=True):
         assert response.status_code == 200, response.text
         body = response.json()
-        assert body["principal"] == expected_principal
-        course_ids = {course["id"] for course in body["result"]}
+        assert body["result"]["principal"] == expected_principal
+        course_ids = {course["id"] for course in body["result"]["courses"]}
         expected = _ALFA_COURSES if expected_principal == ALFA else _BETA_COURSES
         assert course_ids == expected
 
@@ -98,7 +98,7 @@ async def test_parallel_cache_fills_do_not_mix_answers(client) -> None:
     for index, response in enumerate(responses):
         body = response.json()
         expected = ALFA if index % 2 == 0 else BETA
-        assert body["principal"] == expected
-        assert {event["course_id"] for event in body["result"]} <= (
+        assert body["result"]["principal"] == expected
+        assert {event["course_id"] for event in body["result"]["events"]} <= (
             _ALFA_COURSES if expected == ALFA else _BETA_COURSES
         )

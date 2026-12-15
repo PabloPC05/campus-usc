@@ -1,41 +1,50 @@
-"""Grants and tokens, in this process's memory only, addressed by SHA-256 digest.
+"""Grants and tokens, addressed by SHA-256 digest, kept in the shared transactional state.
 
 What is stored is a digest, not the token: a heap dump, a log line or an accidental ``repr``
 of this object cannot be replayed as a bearer token. The plaintext exists once, in the
 response of the endpoint that mints it, and nowhere else.
 
-One documented exception: the client secret stays readable in memory, because the library's
-client authenticator compares it in constant time against the registered value. A real
-deployment would store a hash and own its ``/token`` handler; the tokens and codes here do not
-have that excuse, and are digests.
+One documented exception: the client secret stays readable, because the library's client
+authenticator compares it in constant time against the registered value. A real deployment
+would store a hash and own its ``/token`` handler; the tokens and codes here do not have that
+excuse, and are digests.
 
 Three properties the tests rely on, and which the call sites must not undermine:
 
-* **single use** — authorization codes and pending consent requests are removed when taken,
-  even when the exchange later fails;
-* **expiry is checked on read** — an expired record is evicted and reported as missing, so a
-  clock that jumps forward revokes rather than extends;
+* **single use** — authorization codes and pending consent requests are read and deleted in
+  one transaction, so two concurrent exchanges cannot both find the same record;
+* **expiry is checked on read** — an expired row is dropped by the store and reported as
+  missing, so a clock that jumps forward revokes rather than extends;
 * **a family dies together** — a refresh token that is presented twice revokes its whole
   family (access tokens included), which is the standard answer to a stolen, rotated token.
 
-The store is deliberately in-memory: one process, one dict, one lock. A second replica would
-not see revocations, and the README says so instead of pretending otherwise.
+The backend is :mod:`campus_usc_remote.state`: in memory by default, SQLite if a deployment
+names a file. Both are one node. A second machine does not see revocations, and ``REMOTO.md``
+says that instead of pretending otherwise.
 """
 
 from __future__ import annotations
 
 import hashlib
 import secrets
-import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from mcp.shared.auth import OAuthClientInformationFull
 
+from .state import InMemoryStateStore, StateStore, Transaction
+
 _ACCESS_PREFIX = "ars_"  # recognisable on purpose: a leaked token is easy to grep for
 _REFRESH_PREFIX = "rt_"
 _CODE_PREFIX = "cd_"
+
+CLIENTS = "oauth.clients"
+PENDING = "oauth.pending"
+CODES = "oauth.codes"
+ACCESS = "oauth.access"
+REFRESH = "oauth.refresh"
+REVOKED = "oauth.revoked"
 
 # `/authorize` needs no credential, so it is the cheapest way to exhaust a process. These are
 # caps, not tuning knobs: when they are reached the answer is a refusal, and expired rows are
@@ -57,28 +66,6 @@ def _secret(prefix: str) -> str:
     return f"{prefix}{secrets.token_urlsafe(32)}"
 
 
-@dataclass(slots=True)
-class _Access:
-    client_id: str
-    subject: str
-    scopes: tuple[str, ...]
-    resource: str
-    family_id: str
-    issued_at: float
-    expires_at: float
-
-
-@dataclass(slots=True)
-class _Refresh:
-    client_id: str
-    subject: str
-    scopes: tuple[str, ...]
-    resource: str
-    family_id: str
-    expires_at: float
-    rotated: bool = False
-
-
 @dataclass(frozen=True, slots=True)
 class CodeRecord:
     client_id: str
@@ -91,7 +78,7 @@ class CodeRecord:
     expires_at: float
 
 
-@dataclass(slots=True)
+@dataclass(frozen=True, slots=True)
 class PendingRequest:
     request_id: str
     client_id: str
@@ -136,62 +123,79 @@ class RefreshRecord:
     expires_at: float
 
 
-@dataclass(slots=True)
-class _State:
-    clients: dict[str, OAuthClientInformationFull] = field(default_factory=dict)
-    pending: dict[str, PendingRequest] = field(default_factory=dict)
-    codes: dict[str, CodeRecord] = field(default_factory=dict)
-    access: dict[str, _Access] = field(default_factory=dict)
-    refresh: dict[str, _Refresh] = field(default_factory=dict)
-    by_subject: dict[str, set[str]] = field(default_factory=dict)
-    revoked_families: set[str] = field(default_factory=set)
+def _record(value: dict[str, object]) -> dict[str, object]:
+    """Normalise a decoded row: tuples come back from storage as lists."""
+
+    normalised = dict(value)
+    for key in ("scopes",):
+        if key in normalised and isinstance(normalised[key], list):
+            normalised[key] = tuple(normalised[key])
+    return normalised
 
 
 class AuthStore:
-    """Client registrations, pending consents, codes and tokens for one process."""
+    """Client registrations, pending consents, codes and tokens for one deployment."""
 
-    def __init__(self, *, clock: Callable[[], float] = time.time) -> None:
+    def __init__(
+        self,
+        *,
+        clock: Callable[[], float] = time.time,
+        state: StateStore | None = None,
+    ) -> None:
         self._clock = clock
-        self._state = _State()
-        self._lock = threading.RLock()
+        self._state = state if state is not None else InMemoryStateStore(clock=clock)
+
+    @property
+    def state(self) -> StateStore:
+        return self._state
 
     # -- clients ---------------------------------------------------------------------------
 
     def save_client(self, client: OAuthClientInformationFull) -> None:
         if not client.client_id:
-            raise ValueError("el cliente debe tener client_id")
-        with self._lock:
-            self._state.clients[client.client_id] = client
+            raise ValueError("el cliente debe tener un client_id")
+        with self._state.transaction() as transaction:
+            transaction.put(CLIENTS, client.client_id, client.model_dump(mode="json"))
 
     def client(self, client_id: str) -> OAuthClientInformationFull | None:
-        with self._lock:
-            return self._state.clients.get(client_id)
+        with self._state.transaction() as transaction:
+            row = transaction.get(CLIENTS, client_id)
+        if row is None:
+            return None
+        return OAuthClientInformationFull.model_validate(row)
 
     # -- pending consent -------------------------------------------------------------------
 
     def put_pending(self, pending: PendingRequest) -> None:
-        with self._lock:
-            self.sweep_locked()
+        with self._state.transaction() as transaction:
+            transaction.sweep_expired()
             same_client = sum(
-                1 for item in self._state.pending.values() if item.client_id == pending.client_id
+                1
+                for _, row in transaction.items(PENDING)
+                if row.get("client_id") == pending.client_id
             )
             if (
-                len(self._state.pending) >= MAX_PENDING_TOTAL
+                transaction.count(PENDING) >= MAX_PENDING_TOTAL
                 or same_client >= MAX_PENDING_PER_CLIENT
             ):
                 raise GrantStoreFull("demasiadas peticiones de consentimiento pendientes")
-            self._state.pending[pending.request_id] = pending
+            transaction.put(
+                PENDING, pending.request_id, _plain(pending), expires_at=pending.expires_at
+            )
 
     def take_pending(self, request_id: str) -> PendingRequest | None:
-        with self._lock:
-            pending = self._state.pending.pop(request_id, None)
-        if pending is None or pending.expires_at <= self._clock():
-            return None
-        return pending
+        # Read and delete in one transaction: two concurrent submissions of the same consent
+        # form cannot both find a request, which is the whole point of "single use".
+        with self._state.transaction() as transaction:
+            row = transaction.get(PENDING, request_id)
+            if row is None:
+                return None
+            transaction.delete(PENDING, request_id)
+        return PendingRequest(**_record(row))
 
     def pending_count(self) -> int:
-        with self._lock:
-            return len(self._state.pending)
+        with self._state.transaction() as transaction:
+            return transaction.count(PENDING)
 
     # -- authorization codes ---------------------------------------------------------------
 
@@ -211,26 +215,28 @@ class AuthStore:
         record = CodeRecord(
             client_id=client_id,
             subject=subject,
-            scopes=scopes,
+            scopes=tuple(scopes),
             resource=resource,
             code_challenge=code_challenge,
             redirect_uri=redirect_uri,
             redirect_uri_provided_explicitly=redirect_uri_provided_explicitly,
             expires_at=self._clock() + ttl,
         )
-        with self._lock:
-            self.sweep_locked()
-            if len(self._state.codes) >= MAX_CODES:
+        with self._state.transaction() as transaction:
+            transaction.sweep_expired()
+            if transaction.count(CODES) >= MAX_CODES:
                 raise GrantStoreFull("demasiados códigos pendientes")
-            self._state.codes[digest(code)] = record
+            transaction.put(CODES, digest(code), _plain(record), expires_at=record.expires_at)
         return code
 
     def take_code(self, code: str) -> CodeRecord | None:
-        with self._lock:
-            record = self._state.codes.pop(digest(code), None)
-        if record is None or record.expires_at <= self._clock():
-            return None
-        return record
+        key = digest(code)
+        with self._state.transaction() as transaction:
+            row = transaction.get(CODES, key)
+            if row is None:
+                return None
+            transaction.delete(CODES, key)
+        return CodeRecord(**_record(row))
 
     # -- tokens ----------------------------------------------------------------------------
 
@@ -249,207 +255,230 @@ class AuthStore:
         family = family_id or _secret("fam_")
         access_token = _secret(_ACCESS_PREFIX)
         refresh_token = _secret(_REFRESH_PREFIX)
-        with self._lock:
-            if family_id is not None and family_id in self._state.revoked_families:
+        with self._state.transaction() as transaction:
+            if family_id is not None and transaction.get(REVOKED, family_id) is not None:
                 # A refresh token of a dead family must not mint anything, even if the record
                 # is still in flight somewhere.
                 raise KeyError("familia revocada")
-            self._state.access[digest(access_token)] = _Access(
-                client_id=client_id,
-                subject=subject,
-                scopes=scopes,
-                resource=resource,
-                family_id=family,
-                issued_at=now,
+            transaction.put(
+                ACCESS,
+                digest(access_token),
+                {
+                    "client_id": client_id,
+                    "subject": subject,
+                    "scopes": list(scopes),
+                    "resource": resource,
+                    "family_id": family,
+                    "expires_at": now + access_ttl,
+                },
                 expires_at=now + access_ttl,
             )
-            self._state.refresh[digest(refresh_token)] = _Refresh(
-                client_id=client_id,
-                subject=subject,
-                scopes=scopes,
-                resource=resource,
-                family_id=family,
+            transaction.put(
+                REFRESH,
+                digest(refresh_token),
+                {
+                    "client_id": client_id,
+                    "subject": subject,
+                    "scopes": list(scopes),
+                    "resource": resource,
+                    "family_id": family,
+                    "rotated": False,
+                    "expires_at": now + refresh_ttl,
+                },
                 expires_at=now + refresh_ttl,
-            )
-            self._state.by_subject.setdefault(subject, set()).update(
-                {digest(access_token), digest(refresh_token)}
             )
         return TokenPair(
             access_token=access_token,
             refresh_token=refresh_token,
             expires_in=access_ttl,
-            scopes=scopes,
+            scopes=tuple(scopes),
             family_id=family,
         )
 
     def access(self, token: str) -> AccessRecord | None:
         key = digest(token)
-        with self._lock:
-            record = self._state.access.get(key)
-            if record is None:
+        with self._state.transaction() as transaction:
+            row = transaction.get(ACCESS, key)
+            if row is None:
                 return None
             if (
-                record.expires_at <= self._clock()
-                or record.family_id in self._state.revoked_families
+                row["family_id"] != ""
+                and transaction.get(REVOKED, str(row["family_id"])) is not None
             ):
-                del self._state.access[key]
-                self._state.by_subject.get(record.subject, set()).discard(key)
+                transaction.delete(ACCESS, key)
                 return None
-            return AccessRecord(
-                client_id=record.client_id,
-                subject=record.subject,
-                scopes=record.scopes,
-                resource=record.resource,
-                family_id=record.family_id,
-                expires_at=record.expires_at,
-            )
+        return AccessRecord(
+            client_id=str(row["client_id"]),
+            subject=str(row["subject"]),
+            scopes=tuple(row["scopes"]),
+            resource=str(row["resource"]),
+            family_id=str(row["family_id"]),
+            expires_at=float(row.get("expires_at", 0.0)),
+        )
 
     def refresh(self, token: str) -> RefreshRecord | None:
         key = digest(token)
-        with self._lock:
-            record = self._state.refresh.get(key)
-            if record is None:
+        with self._state.transaction() as transaction:
+            row = transaction.get(REFRESH, key)
+            if row is None:
                 return None
-            if (
-                record.expires_at <= self._clock()
-                or record.family_id in self._state.revoked_families
-            ):
-                self._forget_refresh(key, record)
+            if transaction.get(REVOKED, str(row["family_id"])) is not None:
+                transaction.delete(REFRESH, key)
                 return None
-            return RefreshRecord(
-                client_id=record.client_id,
-                subject=record.subject,
-                scopes=record.scopes,
-                resource=record.resource,
-                family_id=record.family_id,
-                expires_at=record.expires_at,
-            )
+        return RefreshRecord(
+            client_id=str(row["client_id"]),
+            subject=str(row["subject"]),
+            scopes=tuple(row["scopes"]),
+            resource=str(row["resource"]),
+            family_id=str(row["family_id"]),
+            expires_at=float(row.get("expires_at", 0.0)),
+        )
 
     def was_rotated(self, token: str) -> bool:
         """True when this refresh token was already exchanged: that is a reuse, not an error."""
 
-        with self._lock:
-            record = self._state.refresh.get(digest(token))
-            return bool(record and record.rotated)
+        with self._state.transaction() as transaction:
+            row = transaction.get(REFRESH, digest(token))
+        return bool(row and row.get("rotated"))
 
     def family_of(self, token: str) -> str | None:
         """The family of a token, even if it was rotated away, so a reuse can kill all of it."""
 
         key = digest(token)
-        with self._lock:
-            record = self._state.refresh.get(key) or self._state.access.get(key)
-            return record.family_id if record else None
+        with self._state.transaction() as transaction:
+            row = transaction.get(REFRESH, key) or transaction.get(ACCESS, key)
+        return str(row["family_id"]) if row else None
 
     def rotate_refresh(self, token: str) -> RefreshRecord | None:
         """Mark a refresh token as exchanged, keeping it so a reuse can be detected."""
 
         key = digest(token)
-        with self._lock:
-            record = self._state.refresh.get(key)
-            if record is None or record.rotated:
+        with self._state.transaction() as transaction:
+            row = transaction.get(REFRESH, key)
+            if row is None or row.get("rotated"):
                 return None
-            record.rotated = True
-            return RefreshRecord(
-                client_id=record.client_id,
-                subject=record.subject,
-                scopes=record.scopes,
-                resource=record.resource,
-                family_id=record.family_id,
-                expires_at=record.expires_at,
-            )
+            updated = dict(row)
+            updated["rotated"] = True
+            transaction.put(REFRESH, key, updated, expires_at=_expiry(row))
+        return RefreshRecord(
+            client_id=str(row["client_id"]),
+            subject=str(row["subject"]),
+            scopes=tuple(row["scopes"]),
+            resource=str(row["resource"]),
+            family_id=str(row["family_id"]),
+            expires_at=_expiry(row) or 0.0,
+        )
+
+    # -- revocation ------------------------------------------------------------------------
 
     def revoke_access(self, token: str) -> bool:
         key = digest(token)
-        with self._lock:
-            record = self._state.access.pop(key, None)
-            if record is None:
-                return False
-            self._state.by_subject.get(record.subject, set()).discard(key)
-            return True
+        with self._state.transaction() as transaction:
+            transaction.sweep_expired()
+            return transaction.delete(ACCESS, key)
 
     def revoke_refresh(self, token: str, *, whole_family: bool = True) -> bool:
         """Revoke a refresh token; by default its whole family goes with it."""
 
         key = digest(token)
-        with self._lock:
-            record = self._state.refresh.get(key)
-            if record is None:
+        with self._state.transaction() as transaction:
+            row = transaction.get(REFRESH, key)
+            if row is None:
                 return False
             if whole_family:
-                return self.revoke_family(record.family_id) > 0
-            self._forget_refresh(key, record)
+                return self._revoke_family(transaction, str(row["family_id"])) > 0
+            transaction.delete(REFRESH, key)
             return True
 
     def revoke_family(self, family_id: str) -> int:
-        with self._lock:
-            self._state.revoked_families.add(family_id)
-            removed = 0
-            for key in [
-                key for key, record in self._state.access.items() if record.family_id == family_id
-            ]:
-                subject = self._state.access[key].subject
-                del self._state.access[key]
-                self._state.by_subject.get(subject, set()).discard(key)
-                removed += 1
-            for key in [
-                key for key, record in self._state.refresh.items() if record.family_id == family_id
-            ]:
-                subject = self._state.refresh[key].subject
-                del self._state.refresh[key]
-                self._state.by_subject.get(subject, set()).discard(key)
-                removed += 1
-            return removed
+        with self._state.transaction() as transaction:
+            return self._revoke_family(transaction, family_id)
 
     def revoke_principal(self, subject: str) -> int:
         """Kill every token of one student: what a "sign out everywhere" asks for."""
 
-        with self._lock:
-            keys = self._state.by_subject.pop(subject, set())
-            families = set()
-            removed = 0
-            for key in keys:
-                if self._state.access.pop(key, None) is not None:
+        removed = 0
+        with self._state.transaction() as transaction:
+            transaction.sweep_expired()
+            families: set[str] = set()
+            for bucket in (ACCESS, REFRESH):
+                for key, row in transaction.items(bucket):
+                    if row.get("subject") != subject:
+                        continue
+                    families.add(str(row["family_id"]))
+                    transaction.delete(bucket, key)
                     removed += 1
-                record = self._state.refresh.pop(key, None)
-                if record is not None:
-                    families.add(record.family_id)
-                    removed += 1
-            self._state.revoked_families.update(families)
-            return removed
+            for family in families:
+                transaction.put(
+                    REVOKED,
+                    family,
+                    {"revoked_at": self._clock()},
+                    expires_at=self._clock() + _REVOKED_TTL,
+                )
+        return removed
 
     def counts(self) -> dict[str, int]:
-        with self._lock:
+        with self._state.transaction() as transaction:
             return {
-                "clients": len(self._state.clients),
-                "pending": len(self._state.pending),
-                "codes": len(self._state.codes),
-                "access": len(self._state.access),
-                "refresh": len(self._state.refresh),
-                "revoked_families": len(self._state.revoked_families),
+                "clients": transaction.count(CLIENTS),
+                "pending": transaction.count(PENDING),
+                "codes": transaction.count(CODES),
+                "access": transaction.count(ACCESS),
+                "refresh": transaction.count(REFRESH),
+                "revoked_families": transaction.count(REVOKED),
             }
 
     def sweep(self) -> int:
         """Drop expired records; returns how many disappeared."""
 
-        with self._lock:
-            return self.sweep_locked()
+        return self._state.sweep()
 
-    def sweep_locked(self) -> int:
-        """`sweep` for a caller that already holds the lock."""
-
-        now = self._clock()
+    def _revoke_family(self, transaction: Transaction, family_id: str) -> int:
         removed = 0
-        for bucket in (
-            self._state.codes,
-            self._state.pending,
-            self._state.access,
-            self._state.refresh,
-        ):
-            expired = [key for key, item in bucket.items() if item.expires_at <= now]
-            for key in expired:
-                del bucket[key]
-            removed += len(expired)
+        for bucket in (ACCESS, REFRESH):
+            for key, row in transaction.items(bucket):
+                if row.get("family_id") != family_id:
+                    continue
+                transaction.delete(bucket, key)
+                removed += 1
+        transaction.put(
+            REVOKED,
+            family_id,
+            {"revoked_at": self._clock()},
+            expires_at=self._clock() + _REVOKED_TTL,
+        )
+        return removed
 
-    def _forget_refresh(self, key: str, record: _Refresh) -> None:
-        self._state.refresh.pop(key, None)
-        self._state.by_subject.get(record.subject, set()).discard(key)
+
+# A revocation has to outlive the tokens it kills, or a replay of a rotated refresh token
+# would be accepted again once the marker expired.
+_REVOKED_TTL = 90 * 24 * 3_600
+
+
+def _plain(record: object) -> dict[str, object]:
+    """A dataclass as a JSON-safe row, with tuples flattened to lists."""
+
+    values: dict[str, object] = {}
+    for name in record.__dataclass_fields__:  # type: ignore[attr-defined]
+        value = getattr(record, name)
+        values[name] = list(value) if isinstance(value, tuple) else value
+    return values
+
+
+def _expiry(row: dict[str, object]) -> float | None:
+    expires_at = row.get("expires_at")
+    if isinstance(expires_at, int | float):
+        return float(expires_at)
+    return None
+
+
+__all__ = [
+    "AccessRecord",
+    "AuthStore",
+    "CodeRecord",
+    "GrantStoreFull",
+    "PendingRequest",
+    "RefreshRecord",
+    "TokenPair",
+    "digest",
+]

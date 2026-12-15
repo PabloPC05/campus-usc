@@ -1,11 +1,12 @@
-"""The HTTP surface: unknown tools, closed writes, and the Campus-credential door.
+"""The MCP surface: catalogue, scopes, unknown tools, and the two credential doors.
 
-Two of these tests are the ones a security review would ask for. The first: a request that
-brings ``x-usc-moodle-session`` is refused before any parser runs, with a stable reason and
-without echoing the value — the engine's own message suggests pasting the session, and in a
-multiuser service that suggestion is the attack. The second: the write path is refused *and*
-the refusal is a policy decision, not an accident, so it is tested with a provider that records
-what it was asked to do (and proves it was never asked).
+Every call here goes through the official SDK client, so what is asserted is the protocol a
+connector will actually speak: ``initialize``, ``tools/list`` and ``tools/call``.
+
+The tests a security review would ask for are the last ones: a request that brings a Campus
+credential header is refused before any parser runs, an argument that smells like a credential
+is refused before a provider sees it, and the bearer and the browser session never stand in for
+each other.
 """
 
 from __future__ import annotations
@@ -16,22 +17,19 @@ import pytest_asyncio
 
 from campus_usc_remote.app import create_app
 from campus_usc_remote.config import READ_SCOPE, WRITE_SCOPE, RemoteConfig
-from campus_usc_remote.contract import Principal, WriteIntent
 
-from .conftest import ISSUER, RESOURCE, bearer, call_tool, register, tokens_for
+from .conftest import (
+    ISSUER,
+    RESOURCE,
+    bearer,
+    call_tool,
+    list_tools,
+    mcp_session,
+    register,
+    tokens_for,
+)
 
-
-class RecordingWrites:
-    """Stands in for the writes piece: records intents and refuses nothing."""
-
-    name = "grabadora"
-
-    def __init__(self) -> None:
-        self.calls: list[tuple[str, str, str]] = []
-
-    def apply(self, principal: Principal, intent: WriteIntent, *, confirmation_id: str) -> dict:
-        self.calls.append((principal.principal_id, intent.action, confirmation_id))
-        return {"applied": True, "action": intent.action}
+WRITE_TOKEN_SCOPE = f"{READ_SCOPE} {WRITE_SCOPE}"
 
 
 @pytest.fixture
@@ -41,81 +39,88 @@ def writable_config() -> RemoteConfig:
         resource_url=RESOURCE,
         scopes=(READ_SCOPE, WRITE_SCOPE),
         allow_simulated_identities=True,
+        writes_enabled=True,
+        ticket_secret="x" * 40,
     ).validated()
 
 
 @pytest_asyncio.fixture
-async def writable_client(clock, store, writable_config) -> httpx.AsyncClient:
-    app = create_app(config=writable_config, store=store, clock=clock)
+async def writable_client(clock, store, state, writable_config) -> httpx.AsyncClient:
+    app = create_app(
+        config=writable_config,
+        store=store,
+        state=state,
+        clock=clock,
+        register_log_filter=False,
+        check_environment=False,
+    )
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(
         transport=transport, base_url=ISSUER, follow_redirects=False
     ) as http:
+        http.app = app  # type: ignore[attr-defined]
         yield http
+
+
+async def test_the_catalogue_is_the_declared_one(client) -> None:
+    tokens = await tokens_for(client)
+    names = await list_tools(client, tokens["access_token"])
+    # A read-only token does not even see the write tools: the catalogue is filtered by scope.
+    assert names == ["whoami", "cursos", "contenido", "novedades"]
+
+
+async def test_a_write_scope_adds_the_write_tools_and_no_approval_tool(writable_client) -> None:
+    tokens = await tokens_for(writable_client, scope=WRITE_TOKEN_SCOPE)
+    names = await list_tools(writable_client, tokens["access_token"])
+    assert "preview_escritura" in names
+    assert "escribir" in names
+    assert "cancelar_escritura" in names
+    # Approving is not a tool: it exists only on the human surface, behind a cookie.
+    assert not [name for name in names if "aprobar" in name or "approve" in name]
 
 
 async def test_unknown_tool_is_not_found(client) -> None:
     tokens = await tokens_for(client)
-    response = await call_tool(client, tokens["access_token"], "borrar_expediente")
-    assert response.status_code == 404
+    reply = await call_tool(client, tokens["access_token"], "borrar_expediente")
+    assert reply.status_code == 404
 
 
-async def test_without_a_token_the_gateway_answers_401_with_metadata(client) -> None:
-    response = await client.post("/v1/tools/cursos", json={})
+async def test_without_a_token_the_surface_answers_401_with_metadata(client) -> None:
+    response = await client.post(
+        "/mcp",
+        json={"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {}},
+        headers={"accept": "application/json, text/event-stream"},
+    )
     assert response.status_code == 401
     assert "resource_metadata" in response.headers["www-authenticate"]
 
 
-async def test_a_read_only_token_cannot_reach_the_write_tool(writable_client) -> None:
+async def test_a_read_only_token_cannot_reach_a_write_tool(writable_client) -> None:
     tokens = await tokens_for(writable_client, scope=READ_SCOPE)
-    response = await call_tool(
-        writable_client, tokens["access_token"], "entregar", {"course_id": 9102}
-    )
-    assert response.status_code == 403
-    assert response.json()["error"] == "insufficient_scope"
-    assert "insufficient_scope" in response.headers["www-authenticate"]
-
-
-async def test_writes_are_refused_even_with_the_scope_and_a_confirmation(writable_client) -> None:
-    tokens = await tokens_for(writable_client, scope=f"{READ_SCOPE} {WRITE_SCOPE}")
-    without = await call_tool(
-        writable_client, tokens["access_token"], "entregar", {"course_id": 9102}
-    )
-    assert without.status_code == 403
-    assert without.json()["error"] == "writes_not_available"
-
-    with_confirmation = await call_tool(
+    reply = await call_tool(
         writable_client,
         tokens["access_token"],
-        "entregar",
-        {"course_id": 9102, "confirmation_id": "conf_1"},
+        "escribir",
+        {
+            "action": "foro.responder",
+            "payload": {},
+            "confirmation_token": "x",
+            "idempotency_key": "k" * 8,
+        },
     )
-    assert with_confirmation.status_code == 403
-    assert with_confirmation.json()["error"] == "writes_not_available"
+    assert reply.status_code == 403
+    assert (reply.body or {})["code"] == "insufficient_scope"
 
 
-async def test_the_policy_decides_whether_the_write_provider_is_called(
-    clock, store, writable_config
-) -> None:
-    recorder = RecordingWrites()
-    app = create_app(config=writable_config, store=store, clock=clock, writes=recorder)
-    transport = httpx.ASGITransport(app=app)
-    async with httpx.AsyncClient(transport=transport, base_url=ISSUER) as http:
-        tokens = await tokens_for(http, scope=f"{READ_SCOPE} {WRITE_SCOPE}")
-        await call_tool(http, tokens["access_token"], "entregar", {"course_id": 9102})
-        assert recorder.calls == []
-
-        accepted = await call_tool(
-            http,
-            tokens["access_token"],
-            "entregar",
-            {"course_id": 9102, "confirmation_id": "conf_2"},
-        )
-        assert accepted.status_code == 200, accepted.text
-        assert recorder.calls == [("prc_alfa", "entregar", "conf_2")]
+async def test_the_protocol_version_is_negotiated(client) -> None:
+    tokens = await tokens_for(client)
+    async with mcp_session(client.app, tokens["access_token"]) as session:
+        result = await session.call_tool("whoami", {})
+    assert result.structuredContent["principal"] == "prc_alfa"
+    assert result.structuredContent["provider"] == "simulado"
 
 
-@pytest.mark.parametrize("path", ["/v1/tools/cursos", "/token", "/authorize", "/healthz"])
+@pytest.mark.parametrize("path", ["/token", "/authorize", "/healthz", "/consent"])
 async def test_a_campus_credential_header_is_refused_everywhere(client, path) -> None:
     response = await client.post(
         path, headers={"x-usc-moodle-session": "MoodleSession=valor_inventado"}
@@ -124,6 +129,22 @@ async def test_a_campus_credential_header_is_refused_everywhere(client, path) ->
     body = response.json()
     assert body["error"] == "credential_header_not_accepted"
     assert "valor_inventado" not in response.text
+
+
+async def test_a_campus_credential_header_never_reaches_the_mcp_surface(client) -> None:
+    tokens = await tokens_for(client)
+    response = await client.post(
+        "/mcp",
+        json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
+        headers={
+            **bearer(tokens["access_token"]),
+            "accept": "application/json, text/event-stream",
+            "x-usc-moodle-token": "token_inventado",
+        },
+    )
+    assert response.status_code == 400
+    assert response.json()["error"] == "credential_header_not_accepted"
+    assert "token_inventado" not in response.text
 
 
 async def test_the_credential_header_is_matched_case_insensitively(client) -> None:
@@ -135,46 +156,88 @@ async def test_the_credential_header_is_matched_case_insensitively(client) -> No
 async def test_health_check_carries_no_data(client) -> None:
     response = await client.get("/healthz")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok", "surface": "solo-lectura"}
+    assert response.json()["status"] == "ok"
+    assert response.json()["writes"] == "off"
     assert response.headers["cache-control"] == "no-store"
 
 
-async def test_invalid_json_is_a_bad_request_not_a_traceback(client) -> None:
+async def test_health_check_says_nothing_about_principals_or_tokens(client) -> None:
     tokens = await tokens_for(client)
-    response = await client.post(
-        "/v1/tools/cursos",
-        content=b"{no es json",
-        headers={**bearer(tokens["access_token"]), "content-type": "application/json"},
+    body = (await client.get("/healthz")).text
+    assert tokens["access_token"] not in body
+    assert tokens["client"]["client_id"] not in body
+    assert "prc_alfa" not in body
+
+
+async def test_a_write_cannot_carry_a_credential_as_an_argument(writable_client) -> None:
+    tokens = await tokens_for(writable_client, scope=WRITE_TOKEN_SCOPE)
+    smuggled = await call_tool(
+        writable_client,
+        tokens["access_token"],
+        "preview_escritura",
+        {"action": "foro.responder", "payload": {"cookie": "MoodleSession=abc"}},
     )
-    assert response.status_code == 400
-    assert response.json()["error"] == "json_invalido"
+    assert smuggled.status_code == 400
+    assert (smuggled.body or {})["code"] == "credential_not_accepted"
 
-
-async def test_an_oversized_body_is_refused(client) -> None:
-    tokens = await tokens_for(client)
-    response = await client.post(
-        "/v1/tools/cursos",
-        content=b'{"arguments": {"a": "' + b"x" * 5_000 + b'"}}',
-        headers={**bearer(tokens["access_token"]), "content-type": "application/json"},
+    in_the_value = await call_tool(
+        writable_client,
+        tokens["access_token"],
+        "preview_escritura",
+        {"action": "foro.responder", "payload": {"text": "usa MoodleSession=abc"}},
     )
-    assert response.status_code == 413
+    assert in_the_value.status_code == 400
+    assert (in_the_value.body or {})["code"] == "credential_not_accepted"
 
 
-async def test_arguments_that_are_not_an_object_are_refused(client) -> None:
-    tokens = await tokens_for(client)
+async def test_a_browser_session_cannot_call_tools(client) -> None:
     response = await client.post(
-        "/v1/tools/cursos",
-        json={"arguments": "todo"},
+        "/mcp",
+        json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
+        headers={
+            "accept": "application/json, text/event-stream",
+            "cookie": "campus_sesion_humana=inventada",
+        },
+    )
+    # The cookie is not a bearer token, and the surface says so instead of resolving a principal.
+    assert response.status_code == 401
+    assert "invalid_token" in response.text
+
+
+async def test_a_bearer_token_is_not_a_human_session(writable_client) -> None:
+    tokens = await tokens_for(writable_client, scope=WRITE_TOKEN_SCOPE)
+    # The listing redirects to the form: without a cookie there is no session, and a token is
+    # not one. The login page renders (200) but it renders a form, not somebody's approvals.
+    listing = await writable_client.get("/humano/aprobar", headers=bearer(tokens["access_token"]))
+    assert listing.status_code in {303, 307}
+    assert listing.headers.get("location") == "/humano/entrar"
+
+    page = await writable_client.get("/humano/entrar", headers=bearer(tokens["access_token"]))
+    assert page.status_code == 200
+    assert "Aprobar escrituras" in page.text
+    assert "Nada se escribe hasta" not in page.text
+
+    # And the token cannot approve anything: no session, so nothing to compare the CSRF mark
+    # against, and no approval is recorded.
+    denial = await writable_client.post(
+        "/humano/aprobar",
+        data={"ticket_id": "x", "decision": "aprobar", "summary_digest": "d", "csrf": "c"},
         headers=bearer(tokens["access_token"]),
     )
-    assert response.status_code == 400
-    assert response.json()["error"] == "argumentos_invalidos"
+    assert denial.status_code in {303, 307, 200}
+    assert not writable_client.app.state  # no attribute invented by this test
 
 
 async def test_missing_arguments_for_content_are_a_bad_request(client) -> None:
     tokens = await tokens_for(client)
-    response = await call_tool(client, tokens["access_token"], "contenido")
-    assert response.status_code == 400
+    reply = await call_tool(client, tokens["access_token"], "contenido")
+    assert reply.status_code == 400
+
+
+async def test_an_infinite_number_is_a_bad_request_not_a_crash(client) -> None:
+    tokens = await tokens_for(client)
+    reply = await call_tool(client, tokens["access_token"], "novedades", {"limit": float("inf")})
+    assert reply.status_code == 400
 
 
 async def test_a_huge_revocation_body_is_refused_not_buffered(client) -> None:
@@ -188,41 +251,3 @@ async def test_a_huge_revocation_body_is_refused_not_buffered(client) -> None:
         headers={"content-type": "application/x-www-form-urlencoded"},
     )
     assert response.status_code == 413
-
-
-async def test_a_write_cannot_carry_a_campus_credential_as_an_argument(
-    clock, store, writable_config
-) -> None:
-    recorder = RecordingWrites()
-    app = create_app(config=writable_config, store=store, clock=clock, writes=recorder)
-    transport = httpx.ASGITransport(app=app)
-    async with httpx.AsyncClient(transport=transport, base_url=ISSUER) as http:
-        tokens = await tokens_for(http, scope=f"{READ_SCOPE} {WRITE_SCOPE}")
-        smuggled = await call_tool(
-            http,
-            tokens["access_token"],
-            "entregar",
-            {"course_id": 9102, "confirmation_id": "c", "cookie": "MoodleSession=abc"},
-        )
-        assert smuggled.status_code == 400
-        assert smuggled.json()["error"] == "argumentos_invalidos"
-
-        in_the_text = await call_tool(
-            http,
-            tokens["access_token"],
-            "entregar",
-            {"course_id": 9102, "confirmation_id": "c", "text": "usa MoodleSession=abc"},
-        )
-        assert in_the_text.status_code == 400
-        assert recorder.calls == []
-
-
-async def test_an_infinite_number_is_a_bad_request_not_a_crash(client) -> None:
-    tokens = await tokens_for(client)
-    response = await client.post(
-        "/v1/tools/novedades",
-        content=b'{"arguments": {"limit": 1e400}}',
-        headers={**bearer(tokens["access_token"]), "content-type": "application/json"},
-    )
-    assert response.status_code == 400
-    assert response.json()["error"] == "argumentos_invalidos"

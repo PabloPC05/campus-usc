@@ -1,8 +1,9 @@
-"""A provider over the fictional fixtures, and the writes implementation that refuses.
+"""A read provider over the fictional fixtures — no network, no credential, no engine.
 
 The simulated provider is not a stub: it filters by principal on every call, so the tests above
 it prove the gateway passes the right principal instead of proving a hard-coded return value.
-It never opens a socket and never reads a credential, because it has none to read.
+It never opens a socket and never reads a credential, because it has none to read. Writes live
+in :mod:`campus_usc_remote.provider`, which owns the synthetic resources and their versions.
 """
 
 from __future__ import annotations
@@ -12,13 +13,29 @@ from typing import Any
 from campus_usc_core.domain import normalise_course, normalise_event
 
 from . import fixtures
-from .contract import Principal, PrincipalNotFound, ResourceNotFound, WriteIntent, WriteRefused
+from .contract import Principal, PrincipalNotFound, ResourceNotFound
 
 
 class SimulatedReadProvider:
-    """Reads from ``fixtures`` for the principal the caller names, and for nobody else."""
+    """Reads from ``fixtures`` for the principal the caller names, and for nobody else.
+
+    ``namespace`` is the provider id reported to the registry and used to key anything that
+    must not be shared between namespaces. ``datasets`` exists so a test can register a second
+    fictitious provider whose ``prc_alfa`` is a different person with different data: that is
+    what proves a token cannot cross namespaces, instead of proving a dict lookup.
+    """
 
     name = "simulado"
+    fictitious = True
+
+    def __init__(
+        self,
+        namespace: str = "simulado",
+        *,
+        datasets: dict[str, dict[str, Any]] | None = None,
+    ) -> None:
+        self.name = namespace
+        self._datasets = datasets
 
     def courses(self, principal: Principal) -> list[dict[str, Any]]:
         return [normalise_course(course) for course in self._dataset(principal)["courses"]]
@@ -44,24 +61,12 @@ class SimulatedReadProvider:
         return [normalise_event(event) for event in raw[:limit]]
 
     def _dataset(self, principal: Principal) -> dict[str, Any]:
+        if self._datasets is not None:
+            dataset = self._datasets.get(principal.principal_id)
+            if dataset is None:
+                raise PrincipalNotFound("ese principal no tiene datos aquí")
+            return dataset
         try:
             return fixtures.dataset(principal.principal_id)
         except KeyError as exc:  # fail closed: no dataset means no data, never a default
             raise PrincipalNotFound("ese principal no tiene datos aquí") from exc
-
-
-class SimulatedWrites:
-    """The prototype's only write implementation: a refusal with a stable reason.
-
-    Writes are a separate piece of work. Keeping the refusal here — behind the same protocol a
-    real implementation will satisfy — is what makes the gateway's write path testable today:
-    it must answer "not available" without inventing an intent, without confirming anything and
-    without touching the provider's data.
-    """
-
-    name = "sin-escrituras"
-
-    def apply(
-        self, principal: Principal, intent: WriteIntent, *, confirmation_id: str
-    ) -> dict[str, Any]:
-        raise WriteRefused("este prototipo no escribe: la superficie remota es de solo lectura")

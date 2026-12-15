@@ -12,17 +12,18 @@ from campus_usc_remote.contract import (
     PrincipalNotFound,
     ReadProvider,
     ResourceNotFound,
-    WriteIntent,
     WriteProvider,
-    WriteRefused,
+    parse_subject,
 )
+from campus_usc_remote.inventory import Forbidden
 from campus_usc_remote.isolation import (
     IsolationError,
     PrincipalCache,
     PrincipalRegistry,
     cache_key,
 )
-from campus_usc_remote.simulated import SimulatedReadProvider, SimulatedWrites
+from campus_usc_remote.provider import NoWrites
+from campus_usc_remote.simulated import SimulatedReadProvider
 
 from .conftest import FORBIDDEN_PARAMETERS
 
@@ -96,18 +97,28 @@ def test_simulated_provider_filters_events_by_principal() -> None:
     assert {event["course_id"] for event in beta} == {9201}
 
 
-def test_simulated_writes_refuse_and_say_why() -> None:
-    writes = SimulatedWrites()
-    with pytest.raises(WriteRefused):
-        writes.apply(
-            Principal(fixtures.ALFA, "Alfa"), WriteIntent(action="entregar"), confirmation_id="c"
-        )
+def test_a_read_only_deployment_refuses_every_write() -> None:
+    writes = NoWrites()
+    with pytest.raises(Forbidden):
+        writes.snapshot(Principal(fixtures.ALFA, "Alfa"), "course:9101/forum:5001")
+    with pytest.raises(Forbidden):
+        writes.apply(Principal(fixtures.ALFA, "Alfa"), expected_version=1)
+
+
+def test_identity_is_a_pair_and_a_bare_subject_is_refused() -> None:
+    assert parse_subject("simulado/prc_alfa") == ("simulado", "prc_alfa")
+    with pytest.raises(ValueError):
+        parse_subject("prc_alfa")
+    with pytest.raises(ValueError):
+        parse_subject("simulado/prc_alfa/otro")
+    with pytest.raises(ValueError):
+        Principal("prc_alfa", "Alfa", provider="Simulado Con Espacios")
 
 
 def test_cache_refuses_a_lookup_without_a_principal() -> None:
     cache = PrincipalCache()
     with pytest.raises(IsolationError):
-        cache.get(None, "http://127.0.0.1:9080/v1", "k")  # type: ignore[arg-type]
+        cache.get(None, "http://127.0.0.1:9080/mcp", "k")  # type: ignore[arg-type]
 
 
 def test_cache_keys_are_stable_and_argument_order_insensitive() -> None:

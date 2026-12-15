@@ -16,7 +16,6 @@ from .conftest import (
     ISSUER,
     REDIRECT,
     RESOURCE,
-    bearer,
     call_tool,
     consent,
     exchange,
@@ -24,6 +23,7 @@ from .conftest import (
     query_of,
     register,
     start_authorization,
+    subject_of,
     tokens_for,
 )
 
@@ -42,7 +42,7 @@ async def test_authorization_server_metadata_is_standard(client) -> None:
 
 
 async def test_protected_resource_metadata_points_at_our_issuer(client) -> None:
-    response = await client.get("/.well-known/oauth-protected-resource/v1")
+    response = await client.get("/.well-known/oauth-protected-resource/mcp")
     assert response.status_code == 200
     body = response.json()
     assert body["resource"] == RESOURCE
@@ -90,15 +90,15 @@ async def test_full_flow_reaches_the_read_tool(client) -> None:
     response = await call_tool(client, tokens["access_token"], "cursos")
     assert response.status_code == 200, response.text
     body = response.json()
-    assert body["principal"] == ALFA
-    courses = body["result"]
+    assert body["result"]["principal"] == ALFA
+    courses = body["result"]["courses"]
     assert [course["id"] for course in courses] == [9101, 9102]
     assert all(course["content_is_untrusted"] for course in courses)
 
 
 async def test_whoami_reports_the_principal_the_token_belongs_to(client) -> None:
     tokens = await tokens_for(client)
-    response = await client.post("/v1/whoami", json={}, headers=bearer(tokens["access_token"]))
+    response = await call_tool(client, tokens["access_token"], "whoami")
     assert response.status_code == 200, response.text
     assert response.json()["result"]["principal"] == ALFA
     assert response.json()["result"]["audience"] == RESOURCE
@@ -214,7 +214,9 @@ async def test_consent_request_is_single_use(client) -> None:
     _, challenge = pkce()
     request_id = await start_authorization(client, registered["client_id"], challenge=challenge)
     await consent(client, request_id)
-    second = await client.post("/consent", data={"request_id": request_id, "subject": ALFA})
+    second = await client.post(
+        "/consent", data={"request_id": request_id, "subject": subject_of(ALFA)}
+    )
     assert second.status_code == 410
 
 
@@ -268,7 +270,7 @@ async def test_a_cross_site_consent_post_is_refused_and_issues_no_code(client) -
     request_id = await start_authorization(client, registered["client_id"], challenge=challenge)
     response = await client.post(
         "/consent",
-        data={"request_id": request_id, "subject": ALFA},
+        data={"request_id": request_id, "subject": subject_of(ALFA)},
         headers={"origin": "https://atacante.example", "sec-fetch-site": "cross-site"},
     )
     assert response.status_code == 403
@@ -277,7 +279,7 @@ async def test_a_cross_site_consent_post_is_refused_and_issues_no_code(client) -
     # The legitimate same-origin submission still works afterwards.
     location = await client.post(
         "/consent",
-        data={"request_id": request_id, "subject": ALFA},
+        data={"request_id": request_id, "subject": subject_of(ALFA)},
         headers={"origin": ISSUER, "sec-fetch-site": "same-origin"},
     )
     assert location.status_code == 303
