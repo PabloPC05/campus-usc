@@ -223,6 +223,8 @@ jobs:
         run: |
           "$PY" -m ruff check remote/e2e remote/validar_paquete.py remote/empaquetar_paquete.py
           "$PY" -m ruff format --check remote/e2e remote/validar_paquete.py remote/empaquetar_paquete.py
+          "$PY" -m ruff check infra
+          "$PY" -m ruff format --check infra
 
       # Neither package may describe a gateway other than the one in remote/manifiestos/, and
       # neither may carry `auth.type: none`, an approval tool, a credential parameter, real
@@ -244,3 +246,11 @@ jobs:
       - name: End-to-end with the official MCP client, from the package manifest
         run: |
           "$PY" -m pytest remote/e2e
+
+      # Estas pruebas importan `campus_usc_remote`, así que solo pueden correr en un job donde
+      # el gateway esté instalado. En `tests/` rompían el job de la CLI, que no lo instala:
+      # el `ModuleNotFoundError` no era del producto, era de haberlas puesto en el sitio
+      # equivocado. Viven en `infra/tests/` y se ejecutan aquí.
+      - name: Infrastructure and cost, against the real gateway
+        run: |
+          "$PY" -m pytest infra/tests

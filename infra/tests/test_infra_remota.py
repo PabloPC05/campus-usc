@@ -50,7 +50,9 @@ from infra.costes.modelo import (
     veredictos,
 )
 
-RAIZ = Path(__file__).resolve().parents[1]
+# Este fichero vive en `infra/tests/`, así que la raíz del repositorio está dos niveles
+# arriba. Antes estaba en `tests/` y esa era la razón de que un `parents[1]` bastara.
+RAIZ = Path(__file__).resolve().parents[2]
 INFRA = RAIZ / "infra"
 DOCUMENTO = RAIZ / "INFRA_REMOTO.md"
 
@@ -339,7 +341,12 @@ def test_no_queda_un_segundo_servidor_que_finja_ser_moodle() -> None:
     """El PR #27 traía `infra/simulador/moodle_falso.py`; el #35 sirve datos en proceso."""
 
     assert not (INFRA / "simulador").exists()
+    # Se revisa el código de infraestructura, no estas pruebas: si no, el propio guardián se
+    # encuentra a sí mismo (esta prueba nombra justo los términos que prohíbe) y la suite se
+    # rompe por haberse mudado de directorio, que no es un defecto del producto.
     for fichero in INFRA.rglob("*.py"):
+        if "tests" in fichero.parts:
+            continue
         texto = fichero.read_text(encoding="utf-8")
         for prohibido in ("HTTPServer", "serve_forever", "http.server", "mock de Moodle"):
             assert prohibido not in texto, f"{fichero}: {prohibido}"

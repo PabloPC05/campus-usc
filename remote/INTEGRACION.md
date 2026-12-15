@@ -60,7 +60,7 @@ quedó el del gateway, porque es el que se ejecuta.
 | `infra/sondas/*` | Se integra como medición de lo que mide; no demuestra que el gateway corra en Workers |
 | `infra/simulador/moodle_falso.py` | **Retirado**: un segundo servidor HTTP que finge ser Moodle contradice el diseño del gateway, cuyo proveedor es en proceso y sin red |
 | `INFRA_REMOTO.md` | Se integra **corregido** en coste, límites, arranques en frío y protección |
-| `tests/test_infra_remota.py` | Se integra adaptado a las correcciones |
+| `infra/tests/test_infra_remota.py` | Se integra adaptado a las correcciones |
 | `mcp/README.md` (5 líneas) | **Fuera**: no aporta |
 
 ## Lo que no se toca

@@ -52,7 +52,7 @@ Herramientas locales de este equipo, comprobadas antes de escribir nada:
 
 Lo que sí se ha ejecutado:
 
-1. **El gateway de verdad, en proceso** (`tests/test_infra_remota.py`): `campus_usc_remote.app.
+1. **El gateway de verdad, en proceso** (`infra/tests/test_infra_remota.py`): `campus_usc_remote.app.
    create_app` construido desde el mismo entorno que documenta `infra/compose.yaml`, servido por
    un transporte ASGI en memoria (sin sockets). `/healthz` devuelve **solo**
    `status`, `surface`, `writes` y `state` — ni versión ni modo—; `/mcp` responde **401** sin
@@ -199,7 +199,7 @@ el mes— y con 12 ms de CPU (`tabla_abuso()`):
   **259.200.000**, diez veces más;
 - y la causa era la de siempre: la tabla estaba escrita a mano. Ahora **cada tabla de este
   documento la imprime `infra/costes/modelo.py`** (`tablas()`), y
-  `tests/test_infra_remota.py` compara el texto del documento con esa salida. Una tabla editada a
+  `infra/tests/test_infra_remota.py` compara el texto del documento con esa salida. Una tabla editada a
   mano rompe la prueba.
 
 Recomendación que sale de esas filas: **60 peticiones por minuto y 2.000 al día por cuenta**,
@@ -373,7 +373,7 @@ para su veredicto (uno está en 0,22 EUR, el otro en 9,57 USD).
 | `infra/cloudflare/worker.py` y `wrangler.jsonc` | forma de la vía WASM, etiquetada como no validada | no | **no**: sin `wrangler` ni cuenta |
 | `infra/sondas/sonda_pyodide.mjs` y `pyodide-314.json` | medición de 2026-12-15 sobre **otro** servidor, con su alcance declarado | no | medición conservada; no re-ejecutada |
 | `infra/costes/modelo.py` | precios con fuente y fecha, recibos, capacidad, abuso, contenedor 24/7, arranque en frío y **todas las tablas de este documento** | no | sí: se ejecuta y se compara con el documento |
-| `tests/test_infra_remota.py` | pruebas de todo lo anterior | — | sí |
+| `infra/tests/test_infra_remota.py` | pruebas de todo lo anterior | — | sí |
 
 ```bash
 # coste: imprime las tablas de §5–§9
