@@ -1,0 +1,16 @@
+//! El contrato MCP del piloto: qué herramientas se anuncian, con qué esquema y qué contestan.
+//!
+//! Aquí no hay `rmcp`. El crate habla en valores JSON —el mismo JSON que viaja por el cable— y
+//! es `campus-cli` quien lo envuelve en el SDK. Así el contrato se puede probar sin arrancar un
+//! servidor y sin depender de la versión del SDK.
+//!
+//! Solo se anuncian las cuatro herramientas implementadas. El ledger de paridad
+//! (`docs/PARITY-LEDGER.md`) dice cuáles de las 100 del oráculo faltan y en qué orden.
+
+#![forbid(unsafe_code)]
+
+pub mod despacho;
+pub mod herramientas;
+
+pub use despacho::{ErrorInvocacion, Pedido, Respuesta, invocar};
+pub use herramientas::{HERRAMIENTAS_IMPLEMENTADAS, herramienta, herramientas};

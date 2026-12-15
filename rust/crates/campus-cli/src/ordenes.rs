@@ -1,0 +1,193 @@
+//! Las órdenes del binario: `serve` (por defecto), `manifest`, `call`, `doctor`.
+//!
+//! El análisis de argumentos está escrito a mano porque son cuatro órdenes y una dependencia de
+//! análisis de argumentos pesa más que ellas. Todo lo que imprime va a stdout salvo los errores,
+//! que van a stderr: stdout queda limpio para el protocolo cuando se arranca como servidor.
+
+use std::process::ExitCode;
+
+use campus_auth::TransporteCampus;
+use campus_auth::sintetico::Sintetico;
+use campus_protocol::despacho::{Pedido, invocar};
+use serde_json::{Value, json};
+
+use crate::reloj;
+use crate::servidor::ServidorCampus;
+
+const AYUDA: &str = "\
+campus-mcp-rs — servidor MCP del piloto Rust del Campus USC (solo lectura, Campus simulado)
+
+Uso:
+  campus-mcp-rs                 arranca el servidor MCP por stdio
+  campus-mcp-rs serve           lo mismo, explícito
+  campus-mcp-rs manifest        imprime las herramientas que se anuncian, en JSON
+  campus-mcp-rs call <tool> [json] [--humano]
+                                ejecuta una herramienta y escribe su respuesta
+                                (`--humano` la pinta como texto de terminal)
+  campus-mcp-rs doctor          dice con qué transporte y qué reloj arranca
+  campus-mcp-rs --help          esta ayuda
+
+Variables de entorno:
+  CAMPUS_USC_RS_AHORA=<segundos>  congela el reloj (pruebas y arnés de paridad)
+
+No hace red, no abre ventanas y no lee credenciales: el transporte es sintético y los datos
+salen de fixtures compilados dentro del binario.";
+
+/// Ejecuta la orden que toque y devuelve el código de salida.
+pub(crate) fn ejecutar(argumentos: &[String]) -> ExitCode {
+    match argumentos.first().map(String::as_str) {
+        None | Some("serve") => servir(),
+        Some("--help" | "-h" | "ayuda") => {
+            println!("{AYUDA}");
+            ExitCode::SUCCESS
+        }
+        Some("--version" | "-V") => {
+            println!("{} {}", crate::servidor::NOMBRE, crate::servidor::VERSION);
+            ExitCode::SUCCESS
+        }
+        Some("manifest") => manifiesto(),
+        Some("call") => llamar(&argumentos[1..]),
+        Some("doctor") => doctor(),
+        Some(otra) => {
+            eprintln!("orden desconocida: {otra}\n\n{AYUDA}");
+            ExitCode::from(64)
+        }
+    }
+}
+
+fn servir() -> ExitCode {
+    let servidor = ServidorCampus::nuevo();
+    let runtime = match tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+    {
+        Ok(runtime) => runtime,
+        Err(error) => {
+            eprintln!("no se pudo arrancar el runtime: {error}");
+            return ExitCode::from(70);
+        }
+    };
+    runtime.block_on(async move {
+        use rmcp::ServiceExt;
+
+        let (lector, escritor) = rmcp::transport::stdio();
+        match servidor.serve((lector, escritor)).await {
+            Ok(corriendo) => match corriendo.waiting().await {
+                Ok(_) => ExitCode::SUCCESS,
+                Err(error) => {
+                    eprintln!("el servicio terminó con error: {error}");
+                    ExitCode::from(70)
+                }
+            },
+            // Un cliente puede arrancar el servidor y cerrarle la entrada sin saludar
+            // (pasa al abrir y cerrar la ventana de configuración). Eso no es un fallo del
+            // servidor: se sale con 0 y sin escribir en stdout.
+            Err(rmcp::service::ServerInitializeError::ConnectionClosed(_)) => ExitCode::SUCCESS,
+            Err(error) => {
+                eprintln!("no se pudo iniciar el protocolo: {error}");
+                ExitCode::from(70)
+            }
+        }
+    })
+}
+
+fn manifiesto() -> ExitCode {
+    let documento = json!({
+        "server": {
+            "name": crate::servidor::NOMBRE,
+            "version": crate::servidor::VERSION,
+            "transport": "stdio",
+            "source": "synthetic",
+        },
+        "tools": campus_protocol::herramientas(),
+    });
+    match serde_json::to_string_pretty(&documento) {
+        Ok(texto) => {
+            println!("{texto}");
+            ExitCode::SUCCESS
+        }
+        Err(error) => {
+            eprintln!("no se pudo escribir el manifiesto: {error}");
+            ExitCode::from(70)
+        }
+    }
+}
+
+fn llamar(resto: &[String]) -> ExitCode {
+    let humano = resto.iter().any(|argumento| argumento == "--humano");
+    let posicionales: Vec<&String> = resto
+        .iter()
+        .filter(|argumento| !argumento.starts_with("--"))
+        .collect();
+    let Some(nombre) = posicionales.first().map(|nombre| nombre.as_str()) else {
+        eprintln!("falta el nombre de la herramienta\n\n{AYUDA}");
+        return ExitCode::from(64);
+    };
+    let argumentos: Value = match posicionales.get(1) {
+        None => Value::Object(serde_json::Map::new()),
+        Some(texto) => match serde_json::from_str(texto) {
+            Ok(valor) => valor,
+            Err(error) => {
+                eprintln!("los argumentos no son JSON válido: {error}");
+                return ExitCode::from(64);
+            }
+        },
+    };
+    let transporte = Sintetico::nuevo();
+    let pedido = Pedido {
+        nombre,
+        argumentos: &argumentos,
+    };
+    match invocar(&pedido, &transporte, reloj::ahora()) {
+        Ok(respuesta) => {
+            if humano {
+                for bloque in bloques(nombre, &respuesta.valor) {
+                    println!("{}", bloque.texto());
+                    println!();
+                }
+            } else {
+                println!("{}", respuesta.texto);
+            }
+            ExitCode::SUCCESS
+        }
+        Err(error) => {
+            eprintln!("{}", error.texto_wire());
+            ExitCode::from(1)
+        }
+    }
+}
+
+/// Los bloques de presentación de `campus-ui`, que es lo que una ventana futura pintará.
+fn bloques(nombre: &str, valor: &Value) -> Vec<campus_ui::Bloque> {
+    match nombre {
+        "list_courses" => campus_ui::cursos(valor),
+        "list_pending_work" => campus_ui::pendientes(valor),
+        "get_my_grades" => campus_ui::notas(valor),
+        "simulate_grade" => campus_ui::simulacion(valor),
+        _ => Vec::new(),
+    }
+}
+
+fn doctor() -> ExitCode {
+    let transporte = Sintetico::nuevo();
+    let identidad = transporte.identidad();
+    let mut lineas = vec![
+        "transporte: sintético (sin red, sin credenciales)".to_owned(),
+        format!("reloj: {}", reloj::ahora()),
+        format!(
+            "herramientas: {} de las 100 del oráculo",
+            campus_protocol::HERRAMIENTAS_IMPLEMENTADAS.len()
+        ),
+        format!(
+            "identidades: {}",
+            identidad.map_or_else(|error| error.to_string(), |quien| quien.user_id.to_string())
+        ),
+    ];
+    for nombre in campus_protocol::HERRAMIENTAS_IMPLEMENTADAS {
+        lineas.push(format!("  - {nombre}"));
+    }
+    for linea in lineas {
+        println!("{linea}");
+    }
+    ExitCode::SUCCESS
+}

@@ -1,0 +1,20 @@
+[package]
+name = "campus-protocol"
+description = "Contrato MCP del piloto: esquemas de las herramientas y despacho, sin transporte"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+campus-auth = { path = "../campus-auth" }
+campus-core = { path = "../campus-core" }
+rust_decimal.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true

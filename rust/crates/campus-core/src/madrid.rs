@@ -1,0 +1,109 @@
+//! La hora de Madrid en ISO 8601, sin tzdb y con una ventana declarada.
+//!
+//! Port de `_timestamp` (`datetime.fromtimestamp(valor, tz=ZoneInfo("Europe/Madrid")).isoformat()`).
+//!
+//! Se calcula con la regla europea vigente —último domingo de marzo y último domingo de octubre,
+//! ambos a la 01:00 UTC— en vez de arrastrar una base de datos de husos horarios al binario: son
+//! dos fechas por año y la regla es la que aplica desde 1996. Fuera de la ventana
+//! [`DESDE`]..[`HASTA`] la función devuelve `None` en lugar de inventar un desfase; el oráculo
+//! devolvería una hora con la regla histórica. Está anotado en `docs/PARITY-LEDGER.md`.
+
+/// Primer instante con la regla europea actual: 1996-01-01T00:00:00Z.
+pub const DESDE: i64 = 820_454_400;
+/// Primer instante fuera de la ventana soportada: 2200-01-01T00:00:00Z.
+pub const HASTA: i64 = 7_258_118_400;
+
+const SEGUNDOS_DIA: i64 = 86_400;
+const HORARIO_INVIERNO: i64 = 3_600;
+const HORARIO_VERANO: i64 = 7_200;
+
+/// `datetime.fromtimestamp(valor, tz=MADRID).isoformat()`, o `None` si el valor no se puede
+/// representar con la ventana soportada.
+#[must_use]
+pub fn isoformat(marca: i64) -> Option<String> {
+    if !(DESDE..HASTA).contains(&marca) {
+        return None;
+    }
+    let desfase = desfase_madrid(marca)?;
+    let local = marca.checked_add(desfase)?;
+    let dias = local.div_euclid(SEGUNDOS_DIA);
+    let resto = local.rem_euclid(SEGUNDOS_DIA);
+    let (anio, mes, dia) = civil_de_dias(dias);
+    let hora = resto / 3_600;
+    let minuto = (resto % 3_600) / 60;
+    let segundo = resto % 60;
+    let signo = if desfase < 0 { '-' } else { '+' };
+    let absoluto = desfase.abs();
+    Some(format!(
+        "{anio:04}-{mes:02}-{dia:02}T{hora:02}:{minuto:02}:{segundo:02}{signo}{:02}:{:02}",
+        absoluto / 3_600,
+        (absoluto % 3_600) / 60
+    ))
+}
+
+/// El desfase de Madrid en ese instante: +02:00 en horario de verano, +01:00 el resto del año.
+#[must_use]
+pub fn desfase_madrid(marca: i64) -> Option<i64> {
+    if !(DESDE..HASTA).contains(&marca) {
+        return None;
+    }
+    let (anio, _, _) = civil_de_dias(marca.div_euclid(SEGUNDOS_DIA));
+    let empieza = ultimo_domingo(anio, 3)? + 3_600;
+    let termina = ultimo_domingo(anio, 10)? + 3_600;
+    Some(if (empieza..termina).contains(&marca) {
+        HORARIO_VERANO
+    } else {
+        HORARIO_INVIERNO
+    })
+}
+
+/// El último domingo de `mes` (1-12) a las 00:00 UTC, en segundos desde la época.
+fn ultimo_domingo(anio: i64, mes: i64) -> Option<i64> {
+    let ultimo = ultimo_dia_del_mes(anio, mes);
+    let dias = dias_de_civil(anio, mes, ultimo);
+    // 1970-01-01 fue jueves: con lunes = 0, el jueves es 3.
+    let dia_semana = (dias + 3).rem_euclid(7);
+    let domingo = dias - dia_semana;
+    domingo.checked_mul(SEGUNDOS_DIA)
+}
+
+fn ultimo_dia_del_mes(anio: i64, mes: i64) -> i64 {
+    let siguiente = if mes == 12 {
+        dias_de_civil(anio + 1, 1, 1)
+    } else {
+        dias_de_civil(anio, mes + 1, 1)
+    };
+    siguiente - dias_de_civil(anio, mes, 1)
+}
+
+/// Algoritmo civil-from-days de Howard Hinnant, en días desde 1970-01-01.
+#[must_use]
+pub fn civil_de_dias(dias: i64) -> (i64, i64, i64) {
+    let desplazado = dias + 719_468;
+    let era = desplazado.div_euclid(146_097);
+    let dia_de_era = desplazado.rem_euclid(146_097);
+    let anio_de_era =
+        (dia_de_era - dia_de_era / 1_460 + dia_de_era / 36_524 - dia_de_era / 146_096) / 365;
+    let anio = anio_de_era + era * 400;
+    let dia_del_anio = dia_de_era - (365 * anio_de_era + anio_de_era / 4 - anio_de_era / 100);
+    let mes_aproximado = (5 * dia_del_anio + 2) / 153;
+    let dia = dia_del_anio - (153 * mes_aproximado + 2) / 5 + 1;
+    let mes = if mes_aproximado < 10 {
+        mes_aproximado + 3
+    } else {
+        mes_aproximado - 9
+    };
+    let anio = if mes <= 2 { anio + 1 } else { anio };
+    (anio, mes, dia)
+}
+
+/// Días desde 1970-01-01 para una fecha civil (prolepsis gregoriana).
+#[must_use]
+pub fn dias_de_civil(anio: i64, mes: i64, dia: i64) -> i64 {
+    let anio_ajustado = if mes <= 2 { anio - 1 } else { anio };
+    let era = anio_ajustado.div_euclid(400);
+    let anio_de_era = anio_ajustado - era * 400;
+    let dia_del_anio = (153 * (if mes > 2 { mes - 3 } else { mes + 9 }) + 2) / 5 + dia - 1;
+    let dia_de_era = anio_de_era * 365 + anio_de_era / 4 - anio_de_era / 100 + dia_del_anio;
+    era * 146_097 + dia_de_era - 719_468
+}
