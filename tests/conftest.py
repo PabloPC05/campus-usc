@@ -29,6 +29,23 @@ def _no_personal_profile(tmp_path_factory: pytest.TempPathFactory, monkeypatch) 
 
 
 @pytest.fixture(autouse=True)
+def _never_a_real_browser(monkeypatch) -> None:
+    """`campus abrir` (and `entrar pegar`) hand an address to the system browser.
+
+    In a test that is never the real browser: a URL invented in a fixture, opened on
+    cv.usc.es, is a request against the Campus with the person's own session. Tests that
+    need the address set `webbrowser.open` themselves; that patch is applied after this
+    fixture, so it wins.
+    """
+
+    def refused(*args: object, **kwargs: object) -> bool:
+        raise AssertionError("un test no puede abrir el navegador de verdad: simúlalo")
+
+    monkeypatch.setattr("webbrowser.open", refused)
+    monkeypatch.setattr("webbrowser.open_new_tab", refused)
+
+
+@pytest.fixture(autouse=True)
 def _core_alone(monkeypatch):
     """The core's tests see no installed module (modulos/horarios has its own tests)."""
 
