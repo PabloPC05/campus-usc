@@ -1,0 +1,32 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "campus-usc",
+  "version": "0.11.0",
+  "description": "El Campus Virtual de la USC en ChatGPT: horario, tareas, avisos y calificaciones, desde tu propio ordenador.",
+  "author": {
+    "name": "PabloPC05",
+    "url": "https://github.com/PabloPC05/campus-usc"
+  },
+  "homepage": "https://github.com/PabloPC05/campus-usc",
+  "repository": "https://github.com/PabloPC05/campus-usc",
+  "license": "MIT",
+  "keywords": ["usc", "moodle", "campus-virtual", "universidad", "estudiantes"],
+  "extensions": {
+    "com.openai": {
+      "onboardingSkill": "./skills/configuracion/SKILL.md",
+      "interface": {
+        "displayName": "Campus USC",
+        "shortDescription": "Tu Campus Virtual, en el escritorio, sin servidores intermedios.",
+        "longDescription": "Habla con el Campus Virtual de la USC desde ChatGPT Desktop. El paquete no reimplementa nada: arranca el servidor MCP local del proyecto (mcp-usc), ya instalado en tu ordenador, y reenvía sus herramientas. La sesión se abre con el flujo de acceso oficial en tu navegador; ChatGPT nunca ve tu contrasinal.",
+        "developerName": "PabloPC05",
+        "category": "Education",
+        "capabilities": ["Read", "Write"],
+        "websiteURL": "https://github.com/PabloPC05/campus-usc",
+        "defaultPrompt": [
+          "Usa Campus USC para enseñarme el horario de esta semana.",
+          "Usa Campus USC para ver qué entregas tengo pendientes y cuándo vencen."
+        ]
+      }
+    }
+  }
+}
