@@ -1,8 +1,8 @@
 # Referencias externas: qué se leyó, con qué licencia y qué se adoptó
 
-Se consultaron tres referencias. Ninguna se ejecutó ni se instaló: se leyó su contenido, se fijó la
+Se consultaron cuatro referencias. Ninguna se ejecutó ni se instaló: se leyó su contenido, se fijó la
 revisión con la que se trabajó y se adaptó la metodología. No hay código copiado de ninguna de las
-tres; el único código de terceros que entra en el binario son las dependencias de `Cargo.lock`.
+cuatro; el único código de terceros que entra en el binario son las dependencias de `Cargo.lock`.
 
 ## 1. `google/skills` — skill `migrate-to-rust`
 
@@ -78,6 +78,49 @@ Qué se adoptó:
 Qué **no** se adoptó: `schemars`, `macros` y las extensiones (tasks, skills, elicitation). El piloto
 solo necesita `tools/list` y `tools/call`.
 
+## 4. `keyring` — el llavero del sistema operativo
+
+- Repositorio: <https://github.com/hwchen/keyring-rs> (la `homepage` del manifiesto apunta a
+  `keyring-rs`; el `repository` declarado es `https://github.com/hwchen/keyring-rs.git`)
+- Licencia declarada: **MIT OR Apache-2.0**
+- Versión usada: **`keyring = "=3.6.3"`** desde crates.io, fijada en `rust/Cargo.toml`
+- `checksum` en `Cargo.lock`: `eebcc3aff044e5944a8fbaf69eb277d11986064cba30c468730e8b9909fb551c`
+- `rust-version` del manifiesto de la crate: 1.75; el workspace fija 1.88
+- Qué se leyó: el manifiesto publicado (features y dependencias por plataforma) y, del código, las
+  líneas de `src/lib.rs` que deciden qué backend se enlaza (`default` y los `cfg` por plataforma) y
+  la cabecera de `src/keyutils_persistent.rs`. El resto de la implementación no se ha leído.
+
+Qué se adoptó:
+
+- los **backends nativos**, uno por plataforma, en vez de hablar con el sistema por FFI propio:
+  `apple-native` (Keychain, con `security-framework`), `windows-native` (Administrador de
+  credenciales, con `windows-sys`) y `linux-native-sync-persistent`, que en esta versión resuelve
+  `default` al módulo `keyutils_persistent`: escribe una entrada en keyutils y otra en Secret Service,
+  y la segunda es la que sobrevive al reinicio;
+- **las cuatro features y ninguna más**, con `default-features = false` delante. La opción es inerte
+  en esta versión —`keyring` 3.6.3 no declara ninguna feature `default`— pero las features sí deciden
+  el árbol: `crypto-rust` frente a `crypto-openssl` (la segunda mete OpenSSL), y `apple-native` y
+  `windows-native` sin las cuales `keyring` resuelve `default` a `mock` y no guarda nada;
+- la **detección del almacén de mentira** por tipo de credencial
+  (`get_credential().is::<keyring::mock::MockCredential>()`), que es lo que permite que un cambio de
+  features no haga que «guardado» signifique «guardado en ninguna parte»;
+- la traducción de `keyring::Error::NoStorageAccess` a «el llavero no está disponible» y del resto a
+  «el llavero falló», porque `keyring::Error` es `#[non_exhaustive]` y su `Display` es suyo.
+
+Qué **no** se adoptó, y por qué:
+
+- `crypto-openssl` y `vendored`: la primera cambia `crypto-rust` por OpenSSL del sistema y la segunda
+  compila una copia de OpenSSL dentro del binario. Las dos son pilas TLS/criptográficas que este
+  piloto no admite;
+- `linux-native` a secas y `linux-native-async-persistent`: la primera es el llavero del núcleo sin
+  respaldo, que no persiste entre reinicios, y la segunda entra con la variante asíncrona de Secret
+  Service, que arrastra un runtime que este crate no necesita;
+- `tokio` y `async-io`: son features de `zbus` para el camino asíncrono. Este crate es síncrono.
+
+Lo que queda fuera del alcance de esta referencia, dicho para que nadie se fíe de más: la licencia de
+`libdbus-1` —el código del sistema con el que enlaza el camino de Linux— no la cubre
+`tools/licencias.py`, y `keyring` no la declara.
+
 ## Dependencias directas (todas desde crates.io, versión exacta)
 
 | Crate | Versión | Licencia | Para qué |
@@ -89,6 +132,12 @@ solo necesita `tools/list` y `tools/call`.
 | `unicode-normalization` | `=0.1.26` | MIT OR Apache-2.0 | NFKD para comparar nombres |
 | `caseless` | `=0.2.2` | MIT | `casefold` completo (`ß` → `ss`) |
 | `thiserror` | `=2.0.21` | MIT OR Apache-2.0 | errores con mensaje por capa |
+| `keyring` | `=3.6.3` | MIT OR Apache-2.0 | el llavero del sistema, con un backend por plataforma |
+
+Ocho directas y todas desde crates.io. `keyring` es la que entró en la fase de sesión y es la única
+que arrastra dependencias con `cfg(target_os)`: `security-framework` en macOS, `windows-sys` en
+Windows y `dbus-secret-service` más `linux-keyutils` en Linux. `Cargo.lock` pasa de 112 a 217
+paquetes con ella.
 
 ## Lo que no se usó
 
@@ -96,6 +145,8 @@ solo necesita `tools/list` y `tools/call`.
   y el resultado coincide con el oráculo en los 22 casos del dorado. Si la fase 3 necesita
   formularios HTML (sesskey), se reevalúa.
 - `reqwest`: el piloto no tiene red. Entra en la fase 2 con la bandera de siempre: fijado, con
-  `rustls` y sin registrar cabeceras.
+  `rustls` y sin registrar cabeceras. Con un aviso: el paso de CI de hoy prohíbe `rustls` en el
+  árbol, así que al juntar esa rama el paso fallará a propósito hasta que alguien decida y justifique
+  qué pila TLS se admite. Está contado en el delta de integración de [`AUTH-SESION.md`](AUTH-SESION.md).
 - `chrono`/`chrono-tz`: la regla europea de horario de verano con ventana declarada cuesta 90 líneas
   y evita arrastrar una base de datos de husos horarios al binario.

@@ -6,9 +6,12 @@
 #   test       — todo el workspace: paridad contra los dorados del oráculo, protocolo por stdio,
 #                dominio, sesión, escrituras, correo, fuentes públicas y la ventana sin abrirla.
 #   build      — release con --locked, para que lo que se mide sea lo que se compila.
-#   dependencias — el árbol normal puede tener cliente HTTP (reqwest/hyper/rustls) pero no la
-#                  pila TLS del sistema (openssl, native-tls): el binario sigue siendo portátil.
+#   dependencias — el árbol normal lleva cliente HTTP con TLS propio (reqwest/rustls) y llavero
+#                  del sistema, pero ni la pila TLS del sistema (openssl, native-tls, schannel) ni
+#                  red fuera de esa ruta.
+#   licencias  — ningún paquete del grafo, transitivas incluidas, fuera de la lista blanca.
 #   artefactos — un binario por sistema y arquitectura, con su sha256, sin publicar nada.
+#   motor      — el binario de la ventana contesta `state` con el contrato #40.
 #   interfaz   — la ventana nativa se prueba sin abrirla y contesta por `--resumen` en los tres
 #                sistemas, en modo cerrado y en modo de demostración; es lo que demuestra que el
 #                binario de escritorio arranca de verdad y que no ofrece lo que no puede cumplir.
@@ -67,6 +70,19 @@ jobs:
           rustc --version
           cargo --version
 
+      # `keyring`, con la feature `linux-native-sync-persistent`, compila `dbus-secret-service` para
+      # hablar con el Secret Service del escritorio. Esa crate enlaza con `libdbus-1` por FFI a
+      # través de `libdbus-sys`, que resuelve la biblioteca con `pkg-config` en tiempo de
+      # compilación: sin cabeceras y sin `pkg-config`, Clippy muere antes de compilar una línea
+      # nuestra. Esto no es infraestructura del piloto ni una herramienta de CI: es la biblioteca
+      # de desarrollo del sistema con la que el llavero de Linux enlaza, y el equivalente existe
+      # ya en macOS (Keychain) y en Windows (Credential Manager), donde no hay nada que instalar.
+      - name: Bibliotecas del sistema para el llavero (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libdbus-1-dev pkg-config
+
       - name: Format
         run: cargo fmt --all --check
 
@@ -108,50 +124,121 @@ jobs:
           if [ -f "$binario.exe" ]; then binario="$binario.exe"; fi
           CAMPUS_USC_RS_FIXTURES=1 "$binario" call list_courses | head -5
 
-      - name: El árbol de dependencias no lleva la pila TLS del sistema
+      - name: El árbol de dependencias habla por TLS propio y lleva llavero
         run: |
-          arboles=$(cargo tree --workspace -e normal --prefix none | sort -u)
-          # Fase 2: el transporte HTTP es `reqwest` con `rustls` y las raíces dentro del binario.
-          # Lo que sigue prohibido es OpenSSL del sistema: rompería «cero infraestructura» en
-          # Windows y Linux y ataría el binario a lo que tenga instalado cada máquina.
-          if echo "$arboles" | grep -Eq '^(openssl|openssl-sys|native-tls|hyper-tls|schannel|security-framework) '; then
+          arbol=$(cargo tree --workspace -e normal --locked --prefix none | sort -u)
+
+          # Prohibido en los tres sistemas: la pila TLS del sistema, que rompería «cero
+          # infraestructura» en Windows y Linux y ataría el binario a lo que tenga cada máquina.
+          # `schannel` es la de Windows, `openssl-sys` el enlace con OpenSSL que `keyring` sólo
+          # mete si se le pide `crypto-openssl` en vez de `crypto-rust`, y `hyper-tls`/
+          # `native-tls` los adaptadores que las arrastran.
+          casos='openssl|openssl-sys|native-tls|hyper-tls|schannel'
+
+          # `security-framework` (macOS) envuelve las APIs del Keychain: no cifra tráfico, no abre
+          # sockets ni tiene nada que ver con TLS. Es lo que `keyring` pide detrás de
+          # `cfg(target_os = "macos")` con la feature `apple-native`, así que en macOS se permite y
+          # sólo en macOS: en los otros dos sistemas, verla en el árbol sería un error.
+          if [ "$RUNNER_OS" != "macOS" ]; then
+            casos="$casos|security-framework"
+          fi
+
+          if echo "$arbol" | grep -Eq "^($casos) "; then
             echo "el piloto no puede depender de la pila TLS del sistema:" >&2
-            echo "$arboles" | grep -E '^(openssl|openssl-sys|native-tls|hyper-tls|schannel|security-framework) ' >&2
+            echo "$arbol" | grep -E "^($casos) " >&2
             exit 1
           fi
+
+          # Y la otra mitad: el Campus se lee por `https://cv.usc.es` con `reqwest` + `rustls` y
+          # las raíces dentro del binario. Si eso desaparece, alguien cambió la ruta de red sin
+          # decirlo y la lectura real dejaría de tener política TLS propia.
           for esperada in reqwest rustls webpki-roots; do
-            echo "$arboles" | grep -Eq "^$esperada " \
+            echo "$arbol" | grep -Eq "^$esperada " \
               || { echo "falta $esperada en el árbol normal" >&2; exit 1; }
           done
-          echo "$arboles" | grep -E '^(reqwest|rustls|webpki-roots|hyper) '
-          echo "$arboles" | head -40
+          echo "$arbol" | grep -E '^(reqwest|rustls|webpki-roots|hyper) '
 
-      - name: Empaquetar el binario
+
+          # Y la otra mitad de la política: la de REQUIRED dice que la credencial vive en el
+          # llavero del sistema, cada uno con su backend detrás de `cfg(target_os)`. Si `keyring`
+          # desaparece del árbol, o desaparece el backend de este sistema, todo compila igual y el
+          # binario se queda guardando la credencial en memoria: la política REQUIRED se quedaría
+          # sin llavero y nadie se enteraría hasta el lanzamiento. Por eso se comprueba aquí.
+          case "$RUNNER_OS" in
+            macOS)   requeridos='keyring security-framework' ;;
+            Windows) requeridos='keyring windows-sys' ;;
+            *)       requeridos='keyring dbus-secret-service linux-keyutils' ;;
+          esac
+
+          faltan=""
+          for crate in $requeridos; do
+            echo "$arbol" | grep -E "^${crate} " > /dev/null || faltan="$faltan $crate"
+          done
+          if [ -n "$faltan" ]; then
+            echo "el llavero no está completo en este sistema; falta:$faltan" >&2
+            echo "sin eso, la política REQUIRED se quedaría sin llavero" >&2
+            exit 1
+          fi
+          echo "llavero presente con su backend de $RUNNER_OS: $requeridos"
+          echo "$arbol" | head -40
+
+      # Con `--pruebas` el binario no toca el llavero del sistema: contesta con el almacén de
+      # prueba y no pide ninguna credencial. Lo que se comprueba es el contrato #40: una orden por
+      # línea, una respuesta por línea, y el estado con su protocolo declarado.
+      - name: El motor contesta el estado (#40)
+        run: |
+          binario="target/release/campus-motor"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            binario="$binario.exe"
+          fi
+          if [ ! -x "$binario" ]; then
+            echo "no se construyó campus-motor: falta crates/campus-cli/src/bin/campus-motor.rs" >&2
+            exit 1
+          fi
+          if ! salida=$(printf '%s\n' '{"command":"state"}' | "./$binario" --pruebas); then
+            echo "el motor falló al contestar la orden state" >&2
+            exit 1
+          fi
+          echo "$salida"
+          case "$salida" in
+            *'"protocol":1'*) ;;
+            *) echo "la respuesta de estado no declara \"protocol\":1" >&2; exit 1 ;;
+          esac
+          case "$salida" in
+            *'"type":"state"'*) ;;
+            *) echo "la respuesta de estado no es de tipo \"state\"" >&2; exit 1 ;;
+          esac
+
+      - name: Empaquetar los binarios
         run: |
           mkdir -p dist
+          sufijo=""
           if [ "$RUNNER_OS" = "Windows" ]; then
-            destino="dist/campus-mcp-rs-${{ matrix.target }}.exe"
-            cp target/release/campus-mcp-rs.exe "$destino"
-            ( cd dist && sha256sum campus-mcp-rs-* > "SHA256SUMS-${{ matrix.target }}.txt" )
+            sufijo=".exe"
+          fi
+          nombres=""
+          for bin in campus-mcp-rs campus-motor; do
+            nombre="$bin-${{ matrix.target }}$sufijo"
+            cp "target/release/$bin$sufijo" "dist/$nombre"
+            nombres="$nombres $nombre"
+          done
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            ( cd dist && sha256sum $nombres > "SHA256SUMS-${{ matrix.target }}.txt" )
           else
-            destino="dist/campus-mcp-rs-${{ matrix.target }}"
-            cp target/release/campus-mcp-rs "$destino"
-            ( cd dist && shasum -a 256 campus-mcp-rs-* > "SHA256SUMS-${{ matrix.target }}.txt" )
+            ( cd dist && shasum -a 256 $nombres > "SHA256SUMS-${{ matrix.target }}.txt" )
           fi
           ls -l dist
 
-      - name: Tamaño del binario
+      - name: Tamaño de los binarios
         run: |
-          if [ "$RUNNER_OS" = "Windows" ]; then
-            ls -l "dist/campus-mcp-rs-${{ matrix.target }}.exe"
-          else
-            ls -l "dist/campus-mcp-rs-${{ matrix.target }}"
-          fi
+          for fichero in dist/campus-*; do
+            ls -l "$fichero"
+          done
 
-      - name: Publicar el binario como artefacto
+      - name: Publicar los binarios como artefacto
         uses: actions/upload-artifact@v4
         with:
-          name: campus-mcp-rs-${{ matrix.target }}
+          name: campus-binarios-${{ matrix.target }}
           path: rust/dist/*
           retention-days: 7
           if-no-files-found: error
@@ -225,8 +312,11 @@ jobs:
 
   # Un solo trabajo extra que confirma que el workspace se puede compilar con el mínimo declarado
   # y que el ledger sigue teniendo las 100 herramientas del oráculo.
+  # Un solo trabajo extra que confirma que el workspace se puede compilar con el mínimo declarado,
+  # que el ledger sigue teniendo las 100 herramientas del oráculo y que ninguna dependencia se ha
+  # colado con una licencia que no toca.
   consistencia:
-    name: Ledger y versiones fijadas
+    name: Ledger, versiones fijadas y licencias
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -266,6 +356,12 @@ jobs:
               raise SystemExit(f"dependencias directas sin versión exacta: {sin_fijar}")
           print(f"dependencias directas externas, todas fijadas: {total}")
           PY
+
+      # El grafo entero, no sólo las directas: una transitiva con licencia rara también acaba
+      # dentro del binario que se distribuye. El script no sustituye a una revisión legal; sirve
+      # para que la revisión se haga sobre lo raro y no sobre doscientas líneas de MIT/Apache-2.0.
+      - name: Licencias del grafo completo
+        run: python3 tools/licencias.py
 
       - name: Hay Cargo.lock y el ledger cubre las 100 herramientas
         run: |

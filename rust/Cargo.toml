@@ -55,6 +55,23 @@ eframe = { version = "=0.38.1", default-features = false, features = [
   "x11",
 ] }
 
+# El llavero del sistema, con un backend por plataforma y ninguno de más. Lo que importa de verdad
+# son las features: `apple-native` (Keychain), `windows-native` (Administrador de credenciales) y
+# `linux-native-sync-persistent` (keyutils para el testigo y Secret Service para lo que persiste), y
+# `crypto-rust`, que es lo que deja a OpenSSL fuera del árbol (lo comprueba CI en `Cargo.lock`). Sin
+# `apple-native`/`windows-native`, keyring resuelve su backend por defecto al almacén de mentira y
+# «guardado» no querría decir guardado: por eso `LlaveroSistema::backend_compilado` lo detecta.
+# `default-features = false` no cambia nada hoy (3.6.3 no declara features por defecto) y está puesto
+# para que una versión futura que las declare no meta backends sin que nadie lo pida. Las features de
+# cada sistema son aditivas, pero sus dependencias van detrás de `cfg(target_os)`: esta única línea
+# sirve para los tres y no añade nada en los que no aplica.
+keyring = { version = "=3.6.3", default-features = false, features = [
+  "apple-native",
+  "windows-native",
+  "linux-native-sync-persistent",
+  "crypto-rust",
+] }
+
 [workspace.lints.rust]
 unsafe_code = "forbid"
 missing_debug_implementations = "warn"
