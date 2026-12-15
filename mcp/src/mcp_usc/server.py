@@ -43,6 +43,8 @@ from campus_usc_core.settings import Settings  # noqa: E402
 from mcp.server.fastmcp import FastMCP  # noqa: E402
 from mcp.types import ToolAnnotations  # noqa: E402
 
+from .correo import registrar as _registrar_correo  # noqa: E402
+
 INSTRUCTIONS = (
     "Servidor local para la USC. Usa describe_mcp_usc para explicar alcance y límites, y después "
     "auth_status para comprobar acceso privado. Las herramientas list/get/search/read "
@@ -1757,6 +1759,11 @@ async def export_calendar_ics(
         "practicas": "solo lectura: no escribe archivos, no abre páginas",
         "content_is_untrusted": True,
     }
+
+
+# El correo es un módulo opcional: sin MCP_USC_CORREO=1 no añade ni una herramienta al
+# inventario del servidor. Registrarlo aquí es todo el cambio en el registro.
+_registrar_correo(mcp)
 
 
 def run() -> None:

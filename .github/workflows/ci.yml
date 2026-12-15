@@ -48,6 +48,12 @@ jobs:
           uv pip install -c constraints.txt -e "./core[dev]"
           uv pip install -c constraints.txt "mcp>=1.29,<2"
           uv pip install -c constraints.txt --no-deps -e ./mcp -e . -e ./modulos/horarios
+          # El módulo opcional de correo necesita MSAL, que no es dependencia del servidor. Se
+          # instala para que su prueba de verdad (PKCE y ámbitos que MSAL acepta) corra en macOS,
+          # Windows y Linux. El rango está acotado aquí mismo (`>=1.31,<2`) en vez de en
+          # `constraints.txt`, que no se toca desde esta rama: no forma parte de la combinación
+          # publicada mientras no exista el extra.
+          uv pip install "msal>=1.31,<2"
           if [ -f .venv/bin/python ]; then PY="$(pwd)/.venv/bin/python"; else PY="$(pwd)/.venv/Scripts/python"; fi
           echo "PY=$PY" >> "$GITHUB_ENV"
 

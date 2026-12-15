@@ -6,6 +6,86 @@ Primera versión, separada de mcp-usc en su propio repositorio. Las cuatro pieza
 (`campus-usc-core`), el servidor MCP (`mcp-usc`) y el módulo de horarios— comparten esta versión:
 se publican juntas y se piden entre sí con `==0.11.0`.
 
+### Correo universitario: módulo opcional, y solo el acceso
+
+- **Cinco herramientas nuevas, apagadas por defecto.** `correo_usc_estado`,
+  `correo_usc_conectar_cuenta`, `correo_usc_elegir_cuenta`, `correo_usc_previsualizar_desconexion`
+  y `correo_usc_desconectar_cuenta`, solo con `MCP_USC_CORREO=1`. Sin esa variable el servidor
+  publica el mismo inventario congelado de cien herramientas, y las pruebas de contrato del
+  inventario no cambian. El registro cambia en una línea: `server.py` llama a `registrar(mcp)`.
+- **Lo que hace, y lo que no.** Consigue el permiso delegado con una aplicación que registra el
+  alumno, lo guarda en el llavero del sistema y lo retira. No lee mensajes, no descarga adjuntos y
+  no envía nada: el motor de correo que ya funciona no se puede redistribuir (no declara licencia,
+  es JavaScript atado a su servidor y su acceso a Microsoft 365 usa el cliente público de
+  Thunderbird), y copiarlo habría sido duplicar un motor y usar el consentimiento de otro programa.
+  El informe `docs/CORREO-REUTILIZACION.md` lo deja por escrito con rutas, commits, licencias y el
+  escaneo de secretos de los ficheros candidatos: no se ha copiado ninguno.
+- **Ningún identificador de cliente de otro programa.** Sin `MCP_USC_CORREO_CLIENT_ID` el módulo no
+  conecta y explica qué falta; si se le pasa el cliente de Thunderbird, el de Office o el de una CLI
+  de Microsoft, lo rechaza con el motivo. El consentimiento se pide al tenant que corresponda
+  (`organizations`, el del centro o su dominio) y un `AADSTS65001` se enseña con su código y con lo
+  que significa: lo tiene que aprobar quien administra, no hay atajo.
+- **OAuth como manda Microsoft, sin atajos.** Cliente público con código de autorización y PKCE,
+  navegador del sistema, vuelta a un puerto de bucle local en `127.0.0.1` con
+  `response_mode=form_post` (el código no queda en la barra del navegador), `state` comprobado y
+  cuenta comprobada contra la que se pidió. Nada de contraseñas, de leer cookies de otro cliente,
+  de automatizar el formulario de entrada ni de esquivar el segundo factor.
+- **macOS, Windows y Linux al mismo nivel, con el llavero del sistema.** El mismo código en los
+  tres; lo único que cambia es el almacén, que se comprueba **por nombre** antes de escribir nada:
+  Keychain, Administrador de credenciales, Secret Service o KWallet. Se rechazan el backend que
+  solo existe para que `keyring` no falle y el que guarda en un archivo (`keyrings.*`, el que más
+  se cuela al instalar dependencias). Sin llavero utilizable el módulo **falla cerrado**: es una
+  diferencia deliberada con la sesión del Campus, que sí tiene archivo privado para un servidor sin
+  llavero, porque aquí lo guardado son tokens de un buzón. Nada de NixOS, de systemd ni del
+  servidor de nadie.
+- **Ámbitos incrementales y separados.** Lectura pide `IMAP.AccessAsUser.All` (o `Mail.Read`);
+  envío añade `SMTP.Send` (o `Mail.Send`) y **no** trae `Mail.ReadWrite`, que es su propio alcance.
+  Nunca un permiso de aplicación, nunca un buzón compartido. La prueba con MSAL de verdad encontró
+  un fallo que el motor falso no podía ver: `offline_access` es un ámbito reservado y MSAL lo
+  rechaza si se lo pides (lo añade él). Está corregido y hay una prueba que lo fija.
+- **Ninguna herramienta devuelve un token**, ni lo escribe en un registro: el código de la vuelta
+  del navegador tampoco, porque el servidor de una sola vez no registra la línea de la petición.
+  La cuenta elegida vive en el llavero, así que el módulo no escribe ningún archivo con identidad.
+- **Desconexión independiente y con confirmación.** `previsualizar` enseña qué se borra y da un
+  token de un solo uso; `desconectar` no hace nada sin él ni con otro parámetro. No toca la sesión
+  del Campus, y una fixture de las pruebas hace fallar cualquier lectura o escritura del almacén de
+  credenciales del Campus para que siga siendo verdad.
+- **107 pruebas sintéticas, sin red, sin Microsoft y sin navegador**, en `mcp/tests/correo/`, más la
+  matriz de CI que ya corre `mcp` en macOS, Windows y Linux (ahora instala MSAL para la prueba de la
+  biblioteca real). Y la documentación del contrato de capacidades para las tres ramas de escritorio,
+  que no se tocan desde aquí: `docs/CORREO-CONTRATO-CAPACIDADES.md`.
+- **El motor, auditado y con contrato, sin escribirlo dos veces.** `docs/CORREO-CONTRATO-MOTOR.md`
+  audita la lógica genérica del motor que ya funciona (traducción de búsqueda a criterios IMAP, hilo
+  por `References`, adjunto frente a firma incrustada, cortafuegos del proxy de imágenes, topes) con
+  fichero y líneas, separa lo que es del servidor de Pablo de lo que es del protocolo, y fija el
+  contrato de datos que un motor tendría que cumplir. El contrato es ejecutable
+  (`campus_usc_core/correo/contrato.py`): siete operaciones, alias de carpeta estables, campos
+  cerrados, `content_is_untrusted` obligatorio al leer, paginación por `siguiente_pagina`, un solo
+  reintento cortés y códigos de error cerrados. Un campo de más se rechaza, que es lo que impide que
+  se cuele un token en una respuesta.
+- **Fixtures sintéticas que valen de arnés.** `docs/correo/fixtures/correo_sintetico.json` trae
+  carpetas, una búsqueda paginada con su última página, un mensaje con HTML y firma incrustada, un
+  hilo, una descarga de adjunto, un borrador, un envío, un `throttled` y un `sin_permiso`, todo con
+  el dominio reservado `.test` y con una prueba que falla si alguien copia un buzón real. Son lo que
+  el piloto en Rust (autorizado, **no** escrito) tendría que cumplir, y lo que evita una segunda
+  implementación con formas distintas.
+- **Revisión independiente aplicada, y lo que encontró.** Seis defectos reales, corregidos con su
+  prueba: el alcance `escritura` pedía `Mail.ReadWrite` sin que hubiera nada que escribir (fuera);
+  la raíz de una respuesta del motor no estaba cerrada, así que un `access_token` o un campo
+  `instrucciones` colado en ella se aceptaba; en Windows el backend relanza su propio error —no
+  `KeyringError`— y el tope de la caché (8000 bytes) no cabía en el Administrador de credenciales
+  (ahora 2400, y la caché se guarda sin tokens de acceso, que caducan en una hora); desconectar una
+  cuenta que no estaba podía borrar la caché guardada; el `state` se comprobaba solo si venía; y la
+  escucha no se comprobaba por su dirección real. Además: `webbrowser.open` que falla ya se cuenta
+  en vez de esperar cinco minutos, el bucle local escucha en IPv4 **y** IPv6 en el mismo puerto
+  (``localhost`` resuelve a ``::1`` en macOS y Windows) y una cola sin tope evita que el cierre se
+  quede esperando.
+- **Rust: se porta el comportamiento, no el código.** El repositorio del motor de referencia no
+  declara licencia, así que el piloto sería una implementación nueva a partir de la especificación y
+  las fixtures de aquí, no una traducción del JavaScript. Lo que se reutiliza tal cual es el contrato,
+  las fixtures y la autenticación ya probada; el motor recibe un token de acceso y no hace OAuth, que
+  es lo que lo mantiene portable y fuera del llavero.
+
 ### Autenticación única: una escalera y un contrato (fase 2 de la hoja de ruta)
 
 - **El orden de los intentos está una vez.** Vivía en `src/campus_usc/auth.py`, así que el
