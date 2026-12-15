@@ -3,9 +3,11 @@
 ## Línea final de herramientas Rust (sin publicar)
 
 Rama `rust/final-tools`, PR draft contra `integration/rust-base` (`#54`, base
-`876c615`). Reutiliza dos entregas en vez de reimplementarlas: las 37 lecturas de
-`#59` (`29a64b0`) y las 16 de escritura de `#55` (`79ed65f`). 670 pruebas verdes,
-`cargo fmt --check` y `clippy --all-targets` sin avisos en macOS arm64.
+`876c615`). Reutiliza dos entregas en vez de reimplementarlas: las lecturas P1 de `#59`
+(`29a64b0`), que dejan el registro en 37, y las 16 de escritura de `#55` (`79ed65f`).
+Con `read_course_resource` el registro llega a 38 (4 del piloto y 34 lecturas P1);
+670 pruebas verdes, `cargo fmt --check` y `clippy --all-targets` sin avisos en macOS
+arm64.
 
 ### Unido
 
@@ -15,8 +17,8 @@ Rama `rust/final-tools`, PR draft contra `integration/rust-base` (`#54`, base
   `campus-protocol` (registro, P1, recursos y la guarda de alcance). Cuatro conflictos
   resueltos a mano: la lista de módulos se suma, el despacho conserva
   `Registro::por_entorno` y añade `alcance`, el `doctor` del CLI gana `--alcance` sin
-  perder los tres modos de acceso, y el reloj de Madrid se queda como estaba porque la
-  base ya lo había corregido.
+  perder `acceso::transporte()` de la base, y el reloj de Madrid se queda como estaba
+  porque la base ya lo había corregido.
 - **Las 16 de escritura de `#55`**, con la allowlist 2025/2026 y el lote 2. Siguen
   **fuera** del servidor MCP: una prueba comprueba que ninguna está en el registro del
   servidor.
@@ -38,6 +40,21 @@ Rama `rust/final-tools`, PR draft contra `integration/rust-base` (`#54`, base
   del oráculo se reproducen por el registro, byte a byte.
 - **PDF y Office, declarados ilegibles** en vez de fingir: no hay extractor en esta
   fase y el resultado lo dice (`readable: false` con su motivo).
+
+### Corregido tras la revisión independiente
+
+- **El reloj del servidor estaba congelado al arrancar**, así que las referencias firmadas de
+  `resource_token` no caducaban en un proceso de vida larga. Ahora se pregunta en cada llamada, con
+  fuente inyectable y prueba que adelanta el reloj entre dos llamadas.
+- **`Debug` de `BytesDescargados` y `Descarga`** redactaba ni la URL ni el cuerpo: ahora las dos, y
+  queda el tamaño y el tipo.
+- **Una redirección relativa al login** (`login/index.php`, sin barra) se seguía en vez de tratarse
+  como sesión caducada.
+- **El documento del inventario** ahora tiene generador (`tools/inventario/make_inventory_doc.py`),
+  y las cifras de casos dorados se leen de los fixtures en vez de escribirse a mano: eran 34 de
+  mensajería y 27 de búsqueda, no 33 y 26.
+- **Las dieciséis escrituras** tienen además una prueba de que el despacho efectivo las conoce, no
+  solo el catálogo anunciado.
 
 ### Pendiente, y por qué
 

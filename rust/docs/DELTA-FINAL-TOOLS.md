@@ -2,7 +2,8 @@
 
 Rama `rust/final-tools`, PR draft contra `integration/rust-base` (`#54`, base `876c615`).
 No es una entrega nueva desde cero: **junta dos que ya existían** y añade la pieza de
-descarga que faltaba para que la última lectura P1 se pueda registrar.
+descarga que faltaba para que la última lectura P1 se pueda registrar. El registro pasa
+de 22 a 38 herramientas y el binario sigue anunciando cuatro.
 
 ## Qué se reutiliza, y de dónde
 
@@ -27,8 +28,11 @@ base ya tenía.
    `alcance: None`, que es el campo nuevo de `#59`. En el binario, `None` es el modo
    sintético; un servidor de validación pasa `Some(&alcance)`.
 3. **`campus-cli/src/ordenes.rs`**: `doctor` gana `--alcance <fichero>` de `#59` pero
-   mantiene `acceso::transporte()` de la base (los tres modos de acceso de `#58`), en
-   vez del `Sintetico::nuevo()` de la línea de `#59`, que se habría comido el modo real.
+   mantiene `acceso::transporte()` de la base, que elige entre el Campus sintético
+   (`CAMPUS_USC_RS_FIXTURES`) y el transporte que falla cerrado. La línea de `#59` lo
+   sustituía por un `Sintetico::nuevo()` fijo, que habría dejado el binario siempre en
+   datos inventados. El modo con token de `#58` no está en esta base: `acceso.rs` no
+   cambia en este PR.
 4. **`campus-core/src/madrid.rs`**: se queda **la base**. `#59` traía su propia versión
    del arreglo del último domingo; la base lo corrigió en `b56e845` y sus pruebas
    pasan. Reescribirlo habría sido cambiar una regla ya probada por otra equivalente.
@@ -73,6 +77,29 @@ base ya tenía.
    las pruebas de `campus-protocol/tests/alcance.rs`. El fichero de allowlist y su
    bloqueo de 2026/2027 están implementados y probados; conectarlos al arranque del
    binario es una línea, y es del integrador porque cambia el modo de producción.
+
+## Lo que la revisión independiente encontró, y qué se hizo
+
+- **El reloj estaba congelado al arrancar** (`ServidorCampus::nuevo` guardaba `reloj::ahora()`):
+  en un servidor de vida larga una referencia firmada no caducaba nunca, porque el vencimiento se
+  compara contra ese instante. Ahora el reloj se pregunta **en cada llamada**, por una fuente
+  inyectable, y hay una prueba que emite una referencia en `t0` y comprueba que la misma deja de
+  valer en `t0 + VIGENCIA + 1` llamando por la puerta real (`llamar`).
+- **`Debug` de los tipos de descarga** enseñaba la URL y el cuerpo. `BytesDescargados` y `Descarga`
+  ahora redactan las dos cosas y dejan solo el tamaño y el tipo, con prueba.
+- **La detección del login miraba solo `/login/`**: un `Location: login/index.php` relativo se
+  seguía. Ahora se reconoce `login/index.php` con y sin barra, `logout.php` y `/logout`, con prueba.
+- **El inventario infería el despacho de las escrituras del catálogo.** Sigue leyendo el catálogo,
+  pero ahora `campus-writes/tests/paridad.rs` comprueba además que el despacho efectivo
+  (`registro::peticion_de`) conoce las dieciséis: un despacho roto con el catálogo intacto falla
+  allí.
+- **El documento del inventario decía «lo genera» y no tenía generador.** Ahora lo pinta
+  `rust/tools/inventario/make_inventory_doc.py` desde el JSON, y las cifras de casos dorados se
+  leen de `fixtures/golden/`.
+
+Lo que **no** se cambia, a propósito: `read_course_resource` sigue devolviendo `source_url` porque
+el oráculo lo devuelve y el dorado lo compara byte a byte; lo que se redacta es el `Debug`. La URL
+viene del propio JSON de Moodle y pasa por la política de destinos antes de pedirse.
 
 ## Cómo comprobarlo sin la USC
 

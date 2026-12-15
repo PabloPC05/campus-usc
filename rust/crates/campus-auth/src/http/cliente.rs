@@ -59,7 +59,7 @@ pub const MAX_IDENTIDADES: usize = 32;
 pub const MAX_REDIRECCIONES: usize = 3;
 
 /// Los bytes de un fichero descargado, con lo que dijo el servidor.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct BytesDescargados {
     /// El cuerpo, ya completo y dentro del techo pedido.
     pub contenido: Vec<u8>,
@@ -67,6 +67,22 @@ pub struct BytesDescargados {
     pub media_type: Option<String>,
     /// La URL de la última respuesta. Puede llevar un token: no se enseña en errores.
     pub url_final: String,
+}
+
+/// El `Debug` no enseña ni la URL ni el cuerpo.
+///
+/// Una URL de `pluginfile.php` puede llevar el token de la sesión dentro, y el cuerpo es el
+/// contenido de un curso: las dos cosas se redactan. Lo que queda —cuántos bytes y de qué tipo— es
+/// lo único que hace falta para depurar una descarga.
+impl std::fmt::Debug for BytesDescargados {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("BytesDescargados")
+            .field("bytes", &self.contenido.len())
+            .field("media_type", &self.media_type)
+            .field("url_final", &"[REDACTED]")
+            .finish()
+    }
 }
 
 /// Cuánto se espera y cuánto se acepta de una respuesta.
@@ -869,6 +885,22 @@ fn espera_pedida(headers: &reqwest::header::HeaderMap) -> Option<Duration> {
     Some(Duration::from_secs(segundos))
 }
 
+/// Si una ruta es la página de entrada o la de salida, en cualquiera de sus formas.
+///
+/// El `Location` de Moodle no siempre es absoluto: un despliegue puede contestar `login/index.php`
+/// sin la barra delante. Comparar solo con `/login/` dejaba pasar ese caso, y entonces la descarga
+/// seguía adelante en vez de decir que la sesión caducó.
+fn parece_login_o_salida(destino: &str) -> bool {
+    let destino = destino.to_lowercase();
+    let ruta = destino.split('?').next().unwrap_or_default();
+    ruta.ends_with("/login/index.php")
+        || ruta == "login/index.php"
+        || ruta.contains("/login/")
+        || ruta.ends_with("/logout.php")
+        || ruta == "logout.php"
+        || ruta.ends_with("/logout")
+}
+
 fn redirige_al_login(respuesta: &reqwest::Response) -> bool {
     if !respuesta.status().is_redirection() {
         return false;
@@ -879,10 +911,7 @@ fn redirige_al_login(respuesta: &reqwest::Response) -> bool {
     let Ok(destino) = destino.to_str() else {
         return false;
     };
-    let destino = destino.to_lowercase();
-    destino.contains("/login/")
-        || destino.contains("/logout")
-        || destino.contains("login.microsoftonline.com")
+    parece_login_o_salida(destino) || destino.to_lowercase().contains("login.microsoftonline.com")
 }
 
 /// El camino barato de `_looks_like_login`: dos marcas que solo tiene la página de entrada.

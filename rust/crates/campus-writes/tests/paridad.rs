@@ -195,3 +195,35 @@ fn en_solo_lectura_el_anuncio_no_tiene_escrituras() {
         );
     }
 }
+
+/// El catálogo anunciado y el despacho efectivo son el mismo conjunto.
+///
+/// El inventario de las 100 clasifica estas dieciséis como «registradas» leyendo el catálogo
+/// (`fixtures/herramientas.json`, que es lo que este crate compila). Eso sería una inferencia si el
+/// despacho pudiera dejar de conocer alguna: esta prueba lo comprueba contra
+/// [`registro::peticion_de`], que contesta exactamente `Unknown tool: <nombre>` cuando el nombre no
+/// es de este lote. Un despacho roto con el catálogo intacto falla aquí y no en el inventario.
+#[test]
+fn las_dieciséis_del_catalogo_las_despacha_el_registro() {
+    let catalogo = registro::todas();
+    assert_eq!(catalogo.len(), 16, "el catálogo son las dieciséis de P2");
+    for entrada in catalogo {
+        let nombre = entrada["name"].as_str().expect("cada entrada tiene nombre");
+        // Sin argumentos: lo que importa es que el nombre se reconozca. Una herramienta conocida
+        // falla por sus argumentos, nunca con el «unknown» del despacho.
+        match registro::peticion_de(nombre, &json!({})) {
+            Ok(_) => {}
+            Err(error) => {
+                let texto = error.to_string();
+                assert!(
+                    !texto.contains("Unknown tool"),
+                    "{nombre} está en el catálogo y el despacho no la conoce: {texto}"
+                );
+            }
+        }
+    }
+    // Y el control: un nombre que no es de este lote sí contesta «unknown».
+    let error = registro::peticion_de("get_my_grades", &json!({}))
+        .expect_err("una lectura no es una escritura");
+    assert!(error.to_string().contains("Unknown tool"));
+}

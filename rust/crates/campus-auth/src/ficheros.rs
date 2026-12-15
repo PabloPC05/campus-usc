@@ -272,7 +272,7 @@ impl Referencias {
 }
 
 /// Los bytes de un fichero ya descargados por el transporte, con lo que dijo el servidor.
-#[derive(Debug, Clone, Copy)]
+#[derive(Clone, Copy)]
 pub struct Descarga<'a> {
     /// El cuerpo del fichero.
     pub contenido: &'a [u8],
@@ -280,6 +280,19 @@ pub struct Descarga<'a> {
     pub media_type: Option<&'a str>,
     /// La URL final de la descarga, que es la que se enseña como `source_url`.
     pub source_url: &'a str,
+}
+
+/// El `Debug` no enseña ni la URL ni el cuerpo, igual que [`Referencia`]: los dos pueden llevar un
+/// token o el contenido del curso.
+impl std::fmt::Debug for Descarga<'_> {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("Descarga")
+            .field("bytes", &self.contenido.len())
+            .field("media_type", &self.media_type)
+            .field("source_url", &"[REDACTED]")
+            .finish()
+    }
 }
 
 /// Comprueba los tres topes con los textos del oráculo.

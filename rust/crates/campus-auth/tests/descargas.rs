@@ -24,7 +24,7 @@ use std::sync::Arc;
 use campus_auth::TransporteError;
 use campus_auth::credencial::{CredencialFija, FuenteDeCredencial};
 use campus_auth::http::cliente::{Configuracion, MAX_REDIRECCIONES};
-use campus_auth::http::{ClienteHttp, PoliticaDestinos};
+use campus_auth::http::{BytesDescargados, ClienteHttp, PoliticaDestinos};
 use soporte::servidor::{MoodleFicticio, Respuesta};
 
 const COOKIE: &str = "MoodleSession=cookie-de-prueba";
@@ -279,4 +279,40 @@ async fn el_error_no_repite_la_url_que_puede_llevar_token() {
     let texto = error.to_string();
     assert!(!texto.contains("pluginfile.php"), "{texto}");
     assert!(!texto.contains(COOKIE), "{texto}");
+}
+
+#[tokio::test]
+async fn una_redireccion_relativa_al_login_tambien_es_sesion_caducada() {
+    // El `Location` de Moodle no siempre lleva la barra delante; con la comprobación vieja, este
+    // caso seguía adelante en vez de decir que la sesión caducó.
+    let servidor = MoodleFicticio::arrancar(vec![
+        Respuesta::estado(302).con("Location", "login/index.php"),
+    ]);
+    let url = format!(
+        "{}/pluginfile.php/9/mod_resource/content/1/apuntes.pdf",
+        servidor.base()
+    );
+    let error = cliente(&servidor)
+        .descargar(&url, 1_024)
+        .await
+        .expect_err("el login relativo no es un fichero");
+    assert_eq!(error, TransporteError::SesionCaducada);
+    assert_eq!(servidor.peticiones().len(), 1, "no se siguió el salto");
+}
+
+#[test]
+fn el_debug_de_una_descarga_no_lleva_ni_la_url_ni_el_cuerpo() {
+    let descargado = BytesDescargados {
+        contenido: b"contenido-privado-del-curso".to_vec(),
+        media_type: Some("application/pdf".to_owned()),
+        url_final: "https://cv.usc.es/webservice/pluginfile.php/9/apuntes.pdf?token=secreto123"
+            .to_owned(),
+    };
+    let texto = format!("{descargado:?}");
+    assert!(!texto.contains("pluginfile.php"), "{texto}");
+    assert!(!texto.contains("secreto123"), "{texto}");
+    assert!(!texto.contains("contenido-privado"), "{texto}");
+    // Lo útil para depurar sigue estando.
+    assert!(texto.contains("27"), "{texto}");
+    assert!(texto.contains("application/pdf"), "{texto}");
 }
