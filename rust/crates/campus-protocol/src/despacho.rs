@@ -1,4 +1,10 @@
-//! El despacho de una llamada: argumentos JSON dentro, texto de `content[0].text` fuera.
+//! El despacho de una llamada: argumentos JSON dentro, los bloques de `content` y el
+//! `structuredContent` que pondría el oráculo fuera.
+//!
+//! El empaquetado no es decoración: el oráculo manda un bloque por elemento en las listas y
+//! `structuredContent` con `outputSchema` declarado. Un cliente que lea `content[0].text`
+//! esperando la lista entera se rompe si aquí sale otra forma, y por eso las dos cosas
+//! (contenido y empaquetado) se prueban por separado.
 //!
 //! Los mensajes de error se copian del oráculo **incluido el prefijo** que pone FastMCP
 //! (`Error executing tool <nombre>: …` y `Unknown tool: …`), porque un cliente que muestre el
@@ -30,8 +36,19 @@ pub struct Pedido<'a> {
 pub struct Respuesta {
     /// El valor estructurado, por si la interfaz quiere pintarlo.
     pub valor: Value,
-    /// El texto exacto que hay que poner en `content[0].text`.
-    pub texto: String,
+    /// Los textos de `content`, en orden.
+    ///
+    /// El oráculo (FastMCP) manda **un bloque por elemento** cuando la herramienta devuelve
+    /// una lista, y un solo bloque cuando devuelve un objeto. Un cliente que haga
+    /// `json.loads(content[0].text)` obtiene el primer curso, no la lista: el número de
+    /// bloques es parte del contrato, no una elección de estilo.
+    pub bloques: Vec<String>,
+    /// `structuredContent`, cuando el contrato lo declara.
+    ///
+    /// Las listas van envueltas como `{"result": [...]}`, que es lo que manda FastMCP. Las
+    /// herramientas que devuelven un objeto no lo envían porque el oráculo tampoco lo envía:
+    /// inventarlo aquí sería prometer un campo que el contrato congelado no tiene.
+    pub estructurado: Option<Value>,
 }
 
 /// Por qué no se pudo contestar.
@@ -95,11 +112,35 @@ pub fn invocar(
         nombre: pedido.nombre.to_owned(),
         mensaje,
     })?;
-    let texto = serde_json::to_string_pretty(&valor).map_err(|error| ErrorInvocacion::Fallo {
+    respuesta(valor).map_err(|error| ErrorInvocacion::Fallo {
         nombre: pedido.nombre.to_owned(),
         mensaje: error.to_string(),
-    })?;
-    Ok(Respuesta { valor, texto })
+    })
+}
+
+/// Envuelve el valor en los bloques y el `structuredContent` que pondría FastMCP.
+///
+/// La regla es la del oráculo y está medida, no copiada de la documentación: una lista sale
+/// como **un bloque por elemento** más `structuredContent: {"result": [...]}`; un objeto sale
+/// como un bloque y sin `structuredContent`.
+fn respuesta(valor: Value) -> Result<Respuesta, serde_json::Error> {
+    let Value::Array(elementos) = &valor else {
+        return Ok(Respuesta {
+            bloques: vec![serde_json::to_string_pretty(&valor)?],
+            estructurado: None,
+            valor,
+        });
+    };
+    let mut bloques = Vec::with_capacity(elementos.len());
+    for elemento in elementos {
+        bloques.push(serde_json::to_string_pretty(elemento)?);
+    }
+    let estructurado = Some(json!({ "result": &valor }));
+    Ok(Respuesta {
+        valor,
+        bloques,
+        estructurado,
+    })
 }
 
 fn simulate_grade(argumentos: &Value) -> Result<Value, String> {

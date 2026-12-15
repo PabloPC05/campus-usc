@@ -1,14 +1,15 @@
 //! El adaptador fino entre `campus-protocol` y `rmcp`.
 //!
-//! Todo lo que hay aquí es traducción: los `Value` de `campus-protocol` a los tipos del SDK y
-//! el texto de la respuesta a un bloque de contenido. La lógica —qué se contesta y con qué
-//! palabras— está en el crate de protocolo, y el transporte en `campus-auth`.
+//! Todo lo que hay aquí es traducción: los `Value` de `campus-protocol` a los tipos del SDK,
+//! los bloques de `content` y el `structuredContent` a los del SDK. La lógica —qué se contesta
+//! y con qué palabras— está en el crate de protocolo, el transporte en `campus-auth` y el
+//! estado de sesión en [`crate::sesion`].
 
 use std::sync::Arc;
 
 use campus_auth::TransporteCampus;
 use campus_auth::sintetico::Sintetico;
-use campus_protocol::despacho::{Pedido, Respuesta, invocar};
+use campus_protocol::despacho::{Pedido, invocar};
 use rmcp::ErrorData as McpError;
 use rmcp::ServerHandler;
 use rmcp::model::{
@@ -20,6 +21,7 @@ use rmcp::service::{RequestContext, RoleServer};
 use serde_json::Value;
 
 use crate::reloj;
+use crate::sesion;
 
 /// El nombre con el que el servidor se presenta a un cliente.
 pub(crate) const NOMBRE: &str = "USC Campus (Rust, piloto)";
@@ -46,10 +48,14 @@ pub(crate) struct ServidorCampus {
 
 impl ServidorCampus {
     /// Un servidor con el transporte sintético y el reloj del sistema (o el congelado).
+    ///
+    /// La credencial no se inventa: se lee del entorno con [`crate::sesion`], así que sin
+    /// sesión el servidor contesta lo mismo que el oráculo en vez de servir fixtures como si
+    /// estuviera autenticado.
     #[must_use]
     pub(crate) fn nuevo() -> Self {
         Self {
-            transporte: Arc::new(Sintetico::nuevo()),
+            transporte: Arc::new(Sintetico::con_credencial(sesion::credencial_de_entorno())),
             ahora: reloj::ahora(),
         }
     }
@@ -58,21 +64,21 @@ impl ServidorCampus {
     ///
     /// Un fallo de la herramienta se devuelve como resultado de error de la herramienta
     /// (`isError: true`), que es lo que hace el oráculo: el cliente enseña el mensaje.
-    fn llamar(&self, nombre: &str, argumentos: &Value) -> (CallToolResult, Respuesta) {
+    fn llamar(&self, nombre: &str, argumentos: &Value) -> CallToolResult {
         let pedido = Pedido { nombre, argumentos };
         match invocar(&pedido, self.transporte.as_ref(), self.ahora) {
             Ok(respuesta) => {
-                let resultado =
-                    CallToolResult::success(vec![ContentBlock::text(respuesta.texto.clone())]);
-                (resultado, respuesta)
+                let mut resultado = CallToolResult::success(
+                    respuesta
+                        .bloques
+                        .iter()
+                        .map(|texto| ContentBlock::text(texto.clone()))
+                        .collect(),
+                );
+                resultado.structured_content = respuesta.estructurado;
+                resultado
             }
-            Err(error) => (
-                CallToolResult::error(vec![ContentBlock::text(error.texto_wire())]),
-                Respuesta {
-                    valor: Value::Null,
-                    texto: error.texto_wire(),
-                },
-            ),
+            Err(error) => CallToolResult::error(vec![ContentBlock::text(error.texto_wire())]),
         }
     }
 }
@@ -128,8 +134,7 @@ impl ServerHandler for ServidorCampus {
         let argumentos = request
             .arguments
             .map_or_else(|| Value::Object(JsonObject::new()), Value::Object);
-        let (resultado, _) = self.llamar(&request.name, &argumentos);
-        Ok(resultado.into())
+        Ok(self.llamar(&request.name, &argumentos).into())
     }
 }
 

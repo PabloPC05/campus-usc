@@ -12,6 +12,11 @@ y mide.
 - Nada de esto habla con la USC: el Campus es sintético, en `127.0.0.1`, y los tokens son
   `fixture-…`.
 
+**Segunda pasada.** Las cuatro condiciones del §8 están cerradas o declaradas por escrito: la
+primera medición dio 10 diferencias graves y 8 avisos, y las de esta rama dan **0 graves y 4
+avisos**, los cuatro declarados en el ledger. Lo que se corrigió, con su prueba, está en §4bis;
+lo que sigue abierto está en §8 y en §9, sin rebajar el listón.
+
 ## 1. El hallazgo que ordena todo lo demás: los dos PR no se hablan
 
 `benchmarks/rust_parity/CONTRATO-PILOTO.md` §1 pide:
@@ -88,18 +93,19 @@ devuelve cuatro. No rompe a quien sólo use herramientas, pero es contrato, no a
 ## 4. Diferencial: 19 casos, los dos servidores, el mismo Campus
 
 19 casos aplicables (14 del corpus quedan fuera porque tocan herramientas no implementadas;
-se listan, no se cuentan como fallo). Veredicto: **10 diferencias graves, 8 avisos**.
+se listan, no se cuentan como fallo). Veredicto de la primera pasada: **10 diferencias graves,
+8 avisos**. Veredicto de esta rama: **0 graves, 4 avisos** (§4bis).
 
-| herramienta | casos | resultado |
-| --- | --- | --- |
-| `get_my_grades` (sin args y con `course_id`) | 2 | contenido idéntico; sólo efectos no observables |
-| `simulate_grade` | 2 | contenido idéntico; validación declarada en el ledger (aviso) |
-| `list_courses` | 3 | **contenido idéntico**, pero falta `structuredContent` y cambia el empaquetado |
-| `list_pending_work` | 3 | **contenido idéntico**, mismo problema de empaquetado |
-| sesión: sin token y con token inválido | 2 | **diferencia de comportamiento real** |
-| sondas de protocolo (8) | 8 | **iguales**: `-32602` para método desconocido, línea no-JSON, cancelación, cierre a media petición, 1 MiB, dos en vuelo |
+| herramienta | casos | primera pasada | ahora |
+| --- | --- | --- | --- |
+| `get_my_grades` (sin args y con `course_id`) | 2 | contenido idéntico; sólo efectos no observables | igual |
+| `simulate_grade` | 2 | contenido idéntico; validación declarada en el ledger (aviso) | igual, y el aviso ya está declarado de verdad |
+| `list_courses` | 3 | contenido idéntico, sin `structuredContent`, otro empaquetado | igual en contenido, en bloques y en `structuredContent` |
+| `list_pending_work` | 3 | contenido idéntico, mismo problema de empaquetado | igual en las tres cosas |
+| sesión: sin token y con token inválido | 2 | **diferencia de comportamiento real** | **iguales**: los dos fallan cerrados, con el texto del oráculo |
+| sondas de protocolo (8) | 8 | **iguales**: `-32602` para método desconocido, línea no-JSON, cancelación, cierre a media petición, 1 MiB, dos en vuelo | igual |
 
-Lo que sale, en orden de gravedad real:
+Lo que salió en la primera pasada, en orden de gravedad real:
 
 1. **Sesión (grave, 6 diferencias).** Sin token, el oráculo contesta
    `No hay una sesión del Campus Virtual` y el piloto devuelve los cursos. Con un token que el
@@ -121,49 +127,78 @@ Lo que sale, en orden de gravedad real:
    contesta `parts necesita al menos una parte con su peso`: **la declaración no se cumple**.
    Eso es un defecto de documentación y está anotado como tal en `declaradas.py`.
 
+## 4bis. Lo que se corrigió, y cómo consta
+
+Cuatro huecos, cuatro arreglos localizados, y ninguno se declara cerrado sin una prueba que lo
+pise:
+
+| Hueco | Arreglo | Prueba que lo pisa |
+| --- | --- | --- |
+| El transporte sintético siempre estaba autenticado: el camino de error de sesión **no existía** | `campus_auth::sintetico::Credencial` (`Valida` / `Ausente` / `Rechazada`); `TransporteError::CredencialInvalida` con el texto del oráculo; estado leído de `USC_MOODLE_TOKEN`, la misma variable que usa el oráculo, en `campus-cli/src/sesion.rs` | tres pruebas por stdio (sin token, token que el Campus no conoce, sesión válida) y dos del transporte; el caso diferencial `sin-sesion-list-courses` y `token-invalido` pasan a `igual` |
+| `structuredContent` ausente donde el contrato declara `outputSchema` | `Respuesta` lleva `bloques` y `estructurado`; el adaptador rellena `CallToolResult.structured_content` con `{"result": [...]}` | prueba por stdio que compara bloques y estructurado con el dorado, y una que exige que un error **no** lleve `structuredContent` |
+| Empaquetado: un bloque con un array donde el oráculo manda uno por elemento | un bloque por elemento, con el texto que produce `FastMCP`; los dorados se generan llamando a `FastMCP.call_tool`, no a `json.dumps` de la lista | el dorado pasa a guardar `bloques` y `estructurado`, y la prueba de protocolo los compara uno a uno |
+| `events.json` desordenado por `timesort`, con ids que no seguían al reloj | fixture regenerado en orden de `timesort` y con los ids alineados (`5001`…`5004`); dorados regenerados | dos pruebas del transporte: el timeline viene ordenado, y paginar por `aftereventid` avanza sin repetir ni saltarse eventos (antes, la segunda página salía vacía) |
+
+Y un defecto de documentación, que era el aviso 4: el ledger decía que `simulate_grade` usaba
+«el mensaje del oráculo para el caso equivalente» y no era cierto. **No se copia el texto de
+pydantic** —incrusta un `repr` de Python de los argumentos del cliente, que una implementación
+en Rust no puede reproducir sin reescribir el `repr` de Python—; el ledger ahora dice lo que
+pasa. Ese aviso sigue ahí, medido y declarado, y no se disfraza de paridad.
+
+Números medidos después de los arreglos: **19 casos, 0 graves, 4 avisos** (`igual_con_avisos`,
+antes `con_diferencias`). Los cuatro avisos son las cuatro rutas del caso de validación de
+`simulate_grade`, todas declaradas.
+
 ## 5. Fixtures: el Campus de mentira tampoco es fiel
 
-Dos defectos que cambian resultados y que no son del producto:
+Dos defectos que cambian resultados y que no son del producto. El primero está corregido; el
+segundo sigue abierto y se queda a la vista:
 
-- **`events.json` no está ordenado por `timesort`** (`[5002, 5004, 5001, 5003]` frente a
-  `[5004, 5001, 5002, 5003]`). Moodle devuelve el timeline ordenado y pagina con
-  `aftereventid`, que supone ids crecientes en el tiempo. El transporte del piloto recorre el
-  fichero tal cual, así que **hereda un orden que Moodle no daría**, y los dorados de #43
-  también. La paginación por `aftereventid` sobre datos desordenados no está probando nada.
-- **El fixture del arnés no cubre lo que el piloto pide**: le faltan
-  `gradereport_overview_get_course_grades` y `core_calendar_get_calendar_event_by_id`. Por eso
-  hubo que construir el Campus desde los payloads del piloto en vez de reutilizar
-  `sesion_ada.json`; sin eso, la diferencia que se ve es del fixture.
+- **`events.json` no estaba ordenado por `timesort`** (`[5002, 5004, 5001, 5003]`) **ni tenía
+  ids que siguieran al reloj**: el evento más antiguo llevaba el id más alto. Moodle devuelve el
+  timeline ordenado y pagina con `aftereventid`, así que el transporte heredaba un orden que
+  Moodle no daría y la segunda página salía **vacía**. Corregido en el generador
+  (`make_synthetic.py`) y en el fixture: orden por `timesort` e ids `5001`…`5004` en el mismo
+  sentido. Dos pruebas nuevas fijan las dos propiedades para que no vuelvan.
+- **El fixture del arnés no cubre lo que el piloto pide** (sigue abierto): le faltan
+  `gradereport_overview_get_course_grades` y `core_calendar_get_calendar_event_by_id`. Es la
+  única diferencia grave que queda en `auditoria.cli fixtures` (`fixture_del_arnes_incompleto`).
+  No cambia ninguna medición porque el Campus de esta auditoría se construye desde los payloads
+  del piloto, pero es cobertura que falta en #44 y se reporta como tal, no se parchea aquí.
 
-Nota menor: el comentario de `make_golden.py` dice `1765000000 = 2025-12-15T10:26:40Z`; es
-`2025-12-06T05:46:40Z`. Nueve días de diferencia en la documentación de un instante que sí
-importa.
+Nota menor, también corregida: el comentario de `make_golden.py` decía
+`1765000000 = 2025-12-15T10:26:40Z`; el instante real es `2025-12-06T05:46:40Z`.
 
 ## 6. Medido, con el mismo perfil en los dos lados
 
 macOS arm64, 5 repeticiones, mismo Campus sintético, mismo reloj, mismo `ps`, 3 s de reposo
 antes de leer memoria (la definición que publica #43, para que el número sea comparable).
 
-| | oráculo Python (#34) | piloto Rust (#43) | razón |
+| | oráculo Python (#34) | piloto Rust (#43+esta rama) | razón |
 | --- | --- | --- | --- |
-| arranque hasta `initialize` | 1 026 ms | 7 ms | ~143× |
-| RSS en reposo | 87,8 MB | 2,7 MB | ~32× |
-| `tools/list` mediana | 5,18 ms | 0,17 ms | ~30× |
-| llamada a herramienta, mediana | 11,48 ms | 0,14 ms | ~82× |
-| sesión de 20 llamadas | 164,5 ms | 6,3 ms | ~26× |
-| RSS pico en esa sesión | 88,3 MB | 3,4 MB | ~26× |
+| arranque hasta `initialize` | 1 688 ms | 6 ms | ~281× |
+| RSS en reposo | 79,8 MB | 2,7 MB | ~30× |
+| `tools/list` mediana | 5,37 ms | 0,15 ms | ~36× |
+| llamada a herramienta, mediana | 8,26 ms | 0,16 ms | ~52× |
+| sesión de 20 llamadas | 176 ms | 5 ms | ~35× |
+| RSS pico en esa sesión | 80,6 MB | 3,6 MB | ~22× |
 | procesos hijos en reposo | 0 | 0 | — |
 | tamaño en disco | 59 MB (intérprete + ruedas) | 2,1 MB (binario) | no comparable sin decidir qué cuenta |
 
+Tanda de esta rama: `auditoria.cli medir --repeticiones 5`, misma máquina, mismo Campus
+sintético, mismo reloj, misma definición de reposo (3 s) y el mismo `ps` en los dos lados. Los
+números de arriba son de esa tanda, no de la primera.
+
 Dos avisos sobre estos números, porque una tabla sin ellos se lee mal:
 
-- **La máquina estaba cargada** (otras ramas compilando en paralelo). Sirven para comparar los
-  dos lados **dentro de la misma tanda**, no como valor absoluto. El `tools/list` de 5,18 ms
-  no contradice el 1,4 ms publicado por #44 por una razón de diseño: son tandas distintas.
+- **La máquina no está en reposo absoluto** (otras ramas del repositorio pueden estar
+  compilando). Sirven para comparar los dos lados **dentro de la misma tanda**, no como valor
+  absoluto: el «arranque» del oráculo se movió de 1 026 ms a 1 688 ms entre tandas sin que
+  cambiara una línea suya.
 - **«Reposo» significa lo mismo en los tres sitios o no significa nada.** Con 3 s de espera,
-  mi medición da 87,8 MB y coincide con los 87,4 MB publicados; `arnes.cli medir` dio 105,9 MB
-  en esta misma sesión. La diferencia está en cuándo se lee, no en el servidor. Cualquier
-  comparación entre herramientas tiene que fijar la definición.
+  `auditoria.cli medir` da 79,8 MB y `arnes.cli medir` dio 105,9 MB en la primera sesión. La
+  diferencia está en cuándo se lee, no en el servidor. Cualquier comparación entre herramientas
+  tiene que fijar la definición, y esta la fija.
 
 ## 7. Seguridad y dependencias
 
@@ -171,7 +206,8 @@ Dos avisos sobre estos números, porque una tabla sin ellos se lee mal:
   sola aparición de `unsafe` en `crates/*/src`.
 - **Sin red ni credenciales en el piloto.** El árbol normal no arrastra `reqwest`, `hyper`,
   `rustls` ni `openssl`; el CI de #43 lo comprueba y esta auditoría lo confirma leyendo el
-  código: la única lectura de entorno es `CAMPUS_USC_RS_AHORA`.
+  código: las dos únicas lecturas de entorno son `CAMPUS_USC_RS_AHORA` (congelar el reloj) y
+  `USC_MOODLE_TOKEN` (estado de sesión, con dos tokens `fixture-…` como únicos aceptados).
 - **107 dependencias externas, todas con licencia permisiva** (MIT, Apache-2.0, BSD, Zlib,
   Unlicense; las dos `r-efi` son `MIT OR Apache-2.0 OR LGPL-2.1-or-later`, disyuntiva con
   permisiva). Ninguna GPL-only, compatible con el MIT del repositorio.
@@ -180,23 +216,26 @@ Dos avisos sobre estos números, porque una tabla sin ellos se lee mal:
 
 ## 8. Go / no-go
 
-La decisión la calcula `auditoria.cli criterios()`, no la prosa. Hoy sale **no-go**:
+La decisión la calcula `auditoria.cli criterios()`, no la prosa. Con lo medido en esta rama
+sale **«go con condiciones»**: ningún bloqueante, y cinco condiciones escritas.
 
-- bloqueante: 10 diferencias graves en 19 casos diferenciales (las 6 de sesión y las 4 de
-  `structuredContent`).
-- condiciones: 4 recursos y 4 prompts sin publicar; cobertura 4/100 declarada; 8 avisos; efectos
-  no observables.
+- **Bloqueantes: ninguno.** No hay diferencias graves, lo publicado coincide con lo declarado,
+  no hay herramientas sobrantes y el binario es nativo.
+- **Condiciones:** 4 recursos y 4 prompts sin publicar; cobertura declarada 4 de 100; 4 avisos no
+  graves (todos declarados en el ledger); efectos del piloto no observables.
 
-**No es un no-go a la migración; es un no-go a decir que hay paridad.** Para pasar a
-«go con condiciones» bastan cuatro cosas pequeñas y localizadas:
+Las cuatro que la primera pasada pedía están cerradas: `structuredContent` y empaquetado (§4bis),
+el error de sesión con su prueba (§4bis), el orden del timeline (§5) y la declaración escrita de
+`simulate_grade` (§4bis). La cuarta —recursos y prompts— queda **declarada por escrito y
+medida**, no resuelta: el piloto no los sirve, y `auditoria.cli superficie` lo cuenta como
+bloqueante de superficie (0 de 4 y 0 de 4) para que nadie lo confunda con paridad.
 
-1. Devolver `structuredContent` en las herramientas que declaran `outputSchema`, y decidir el
-   empaquetado del texto (un bloque por elemento, como el oráculo, o cambiar el contrato y
-   decirlo).
-2. Añadir al trait el error de sesión y una prueba con las fixtures de «sin token» y «token
-   caducado»: hoy el piloto no puede fallar cerrado porque nunca se autentica.
-3. Ordenar `events.json` por `timesort` (o regenerarlo ordenado) y volver a generar los dorados.
-4. Publicar los 4 recursos y los 4 prompts, o declarar por escrito que el piloto no los sirve.
+**Qué significa «go con condiciones», y qué no.** Significa que el piloto reproduce las cuatro
+herramientas que publica contra el mismo Campus sintético. **No** significa que se pueda empezar
+el flujo real: eso tiene sus propias puertas, más estrictas, en `PROTOCOLO-REAL.md` §1
+(integración, sesión legítima de Pablo, catálogo de asignaturas 2025/2026 y aprobación humana por
+acción). `fase_2_puede_empezar` es una casilla del criterio de paridad; la autorización para
+tocar el Campus no la da este documento.
 
 ## 9. Lo que esta auditoría **no** ha verificado
 
@@ -205,7 +244,14 @@ La decisión la calcula `auditoria.cli criterios()`, no la prosa. Hoy sale **no-
   y una ruta POSIX en una prueba—; los tres están corregidos y verificados en CI. Los números
   de §6, en cambio, son de una sola máquina macOS: no se extrapolan a los otros dos sistemas.
 - **La USC de verdad**: ni una petición real, ni una credencial, ni un llavero, ni un perfil de
-  navegador. Todo el Campus es sintético y está declarado.
+  navegador. Todo el Campus es sintético y está declarado. El protocolo para hacerlo está escrito
+  en `PROTOCOLO-REAL.md` y **no se ha ejecutado**: no hay sesión de Pablo, ni catálogo de
+  asignaturas, ni aprobaciones.
+- **La integración de las ramas Rust**: `rust/consolidation` no está publicada; en local apunta
+  al mismo commit que `rust/pilot-core` (`4a1d2cd`) y no tiene contenido propio. `origin/rust/…`
+  publicadas son siete, y esta auditoría mide contra el piloto de #43, no contra la integración.
+- **Los recursos y los prompts del oráculo**: se cuentan, no se comparan en contenido. Publicarlos
+  o declararlos es trabajo de la superficie, no de esta prueba.
 - **Los efectos del piloto**: no observables (§2). La paridad de peticiones al webservice queda
   sin verificar por diseño, no por falta de tiempo.
 - **Las escrituras**: son 42 herramientas que el piloto no implementa; no hay nada que auditar
@@ -214,6 +260,10 @@ La decisión la calcula `auditoria.cli criterios()`, no la prosa. Hoy sale **no-
   estado de hoy con 1 651 avisos cargados, no una garantía.
 - **El resto de ramas**: se leen sus `Cargo.toml`, su registro y sus ficheros tocados
   (`auditoria.cli integracion`), pero no se ejecutan sus pruebas ni se revisa su código Python.
+  La lectura estática de #43 y #45–#52, con lo que hay que decidir antes de mezclar, está en
+  `REVISION-RAMAS.md`: dice, entre otras cosas, que #47 invierte la puerta de red de `rust.yml`
+  y que #45 y #52 añaden lecturas de entorno, así que «sin red» y «una sola variable de entorno»
+  valen para `4a1d2cd` y no para la integración.
 
 ## 10. Reproducirlo
 
@@ -221,7 +271,7 @@ La decisión la calcula `auditoria.cli criterios()`, no la prosa. Hoy sale **no-
 cd rust && cargo build --release --locked
 
 cd benchmarks/rust_parity
-../../.venv/bin/python -m pytest tests -q          # 49 pruebas, incluidas las de esta auditoría
+../../.venv/bin/python -m pytest tests -q          # 82 pruebas: arnés, auditoría y guardas
 ../../.venv/bin/python -m auditoria.cli capacidades # qué acepta el binario, ejecutándolo
 ../../.venv/bin/python -m auditoria.cli superficie
 ../../.venv/bin/python -m auditoria.cli fixtures
@@ -229,5 +279,28 @@ cd benchmarks/rust_parity
 ../../.venv/bin/python -m auditoria.cli medir --repeticiones 5
 ../../.venv/bin/python -m auditoria.cli todo       # todo lo anterior y el informe en markdown
 ```
+
+Las guardas del flujo real no necesitan binario ni Campus:
+
+```sh
+../../.venv/bin/python -m pytest tests/test_guardas.py -q   # curso, catálogo y aprobación humana
+```
+
+## 11. Delta para el integrador
+
+Lo que cambia respecto de `rust/independent-audit` en `ceb5b81`, en una lista que se pueda
+accionar:
+
+| Qué | Dónde | Qué tiene que hacer el integrador |
+| --- | --- | --- |
+| Seis diferencias graves de sesión cerradas | `rust/crates/campus-auth/src/{lib,sintetico}.rs`, `rust/crates/campus-cli/src/sesion.rs` | nada: el piloto falla cerrado, y la sesión real de la fase 2 entra por la misma costura (`Credencial`) |
+| `structuredContent` y un bloque por elemento | `rust/crates/campus-protocol/src/despacho.rs`, `rust/crates/campus-cli/src/servidor.rs` | revisar que el cliente que consuma el piloto use `structuredContent` cuando exista, y `content[0]` como primer elemento |
+| Dorados con `bloques` y `estructurado` | `rust/fixtures/golden/pilot_cases.json`, `rust/tools/python-oracle/make_golden.py` | regenerar sólo con `make_golden.py`; no editar a mano (la prueba de protocolo compara byte a byte) |
+| `events.json` con orden e ids alineados | `rust/fixtures/synthetic/events.json`, `rust/tools/python-oracle/make_synthetic.py` | regenerar con `make_synthetic.py` y volver a generar dorados en el mismo commit |
+| Capa nueva de guardas | `benchmarks/rust_parity/auditoria/guardas.py`, `tests/test_guardas.py` | nada: es la puerta del flujo real, y su catálogo (`guardas.json`) lo da Pablo |
+| Protocolo real | `benchmarks/rust_parity/auditoria/PROTOCOLO-REAL.md` | no abrir la fase real hasta cumplir sus seis puertas |
+
+**Lo que este delta no autoriza**: publicar una release, desplegar, tocar `main`, ni tocar las
+ramas originales de Lisa. Todo sigue en el worktree aislado y en PR draft.
 
 Los informes se escriben en `resultados/auditoria/` (no se versionan: se reproducen).

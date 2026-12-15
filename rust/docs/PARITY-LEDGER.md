@@ -145,7 +145,7 @@ Ninguna afecta a un caso de uso real del Campus, y todas están probadas en
 | Qué | Motivo | Qué hace Rust |
 | --- | --- | --- |
 | Horas de Madrid anteriores a 1996 | España cambió de regla ese año y portar la base de datos de husos horarios cuesta cientos de KiB | devuelve `null` en vez de inventar el desfase (`desde` 1996, `hasta` 2200) |
-| Campo obligatorio ausente o de tipo equivocado (`parts`, `course_id`, `days`) | el mensaje lo produce pydantic, con texto propio | se usa el mensaje del oráculo para el caso equivalente |
+| Campo obligatorio ausente o de tipo equivocado (`parts`, `course_id`, `days`) | el mensaje lo produce pydantic en el oráculo | **no se copia**: el piloto contesta su propio mensaje, con la misma clase de error, la misma familia y el mismo campo. El del oráculo incrusta un `repr` de Python de los argumentos que envió el cliente (`input_value={'scale': 10}`), que una implementación en Rust no puede reproducir sin reescribir el `repr` de Python. Diferencia declarada y medida: sale como aviso en la prueba diferencial, no como grave |
 | Entidades HTML5 que no aparecen en el Campus | se portó la tabla de las que sí aparecen | deja el `&nombre;` tal cual |
 | Guiones bajos en un número (`1_000`) | Python los acepta en `Decimal` desde 3.6 | lo rechaza como número inválido |
 | Recodificación de URL al sanear con `%XX` raros | se replica `urlencode` para los parámetros redactados | mismo resultado en los casos probados |
