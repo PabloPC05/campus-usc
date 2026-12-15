@@ -34,13 +34,27 @@ hay ruedas: el binario nativo cubre Intel sin depender de nadie.
 
 ## Qué se ha medido, y cómo
 
-En macOS arm64 (Apple Silicon, `rustc 1.100.1`) con el binario del piloto `0.1.0`:
+Los seis destinos se han construido, empaquetado y verificado en sus propios runners, y el
+`SHA256SUMS` conjunto comprobó los seis archivos. Estos son los artefactos que salieron
+(`rustc 1.100.1`, piloto `0.1.0`, fecha `1765000000`):
+
+| Destino | Bytes del binario | sha256 |
+| --- | --- | --- |
+| `macos-arm64` | 2.177.792 | `a42dbaae7df0671ffc4d476921daf516ef0a261bda0dbb90cafe04b281714736` |
+| `macos-x64` | 2.362.264 | `6f4b4dd80d8d9c3fb906567cfb0e59fe72b351af6f63e94cf1b9f84dfcdb1a4c` |
+| `windows-x64` | 2.218.496 | `49ac9ec68ccf2567edeb4cd6fa96661f2e6edb0e3465e8039f26d642ef2f71e7` |
+| `windows-arm64` | 1.995.776 | `7bf106f03eef505094a4c48c8c3b1055d15fe3ad1e6014016a5417184bc39876` |
+| `linux-x64` | 2.590.352 | `c165676d34dd26123c3171b0780c3e66502a99e5fbf8363f4311a37a81abf503` |
+| `linux-arm64` | 2.300.064 | `d7d9e2cc6b920992c14bc065035421eee7825201eea6196e7a129c9510e118e2` |
+
+Y esto es lo que se comprobó, en local (macOS arm64) y en los seis runners:
 
 | Cosa | Resultado | Cómo se comprobó |
 | --- | --- | --- |
 | Empaquetado reproducible | **Sí**: dos ejecuciones dan el mismo sha256 del archivo | `empaquetar` dos veces, misma fecha → mismo `.sha256` |
-| Recompilación reproducible | **Sí, en el mismo directorio**: borrar `campus-cli`, recompilar → mismo sha256. Confirmado en CI en macOS arm64, Linux x64 y Linux ARM64 | `cargo clean -p campus-cli` y volver a construir |
-| Windows | **No sin banderas**: el enlazador de MSVC incrusta firmas del PDB que cambian en cada enlace. CI compila con `-C link-arg=/Brepro` | Dos compilaciones en el runner de Windows, medidas |
+| Recompilación reproducible | **Sí, en el mismo directorio y en los seis destinos**: borrar `campus-cli`, recompilar → mismo sha256 | `cargo clean -p campus-cli` y volver a construir |
+| Windows sin `/Brepro` | **No reproduce**: `8a2421f6…` y `0250025d…` en dos enlaces del mismo código | Dos compilaciones en el runner de Windows |
+| Windows con `/Brepro` | **Sí reproduce**: `49ac9ec6…` dos veces y el manifiesto | `-C link-arg=/Brepro` en el matriz, medido |
 | Extracción con `tar` | **Sí**: `tar -xf` deja el binario con `0755` | `tar -tf`, `tar -xf`, `ls -l` |
 | Extracción con `unzip` | **Sí**: `unzip -t` no encuentra errores y lista los cinco ficheros con su fecha fija | `unzip -t`, `unzip -l` del `.zip` de Windows |
 | sha256 propio frente al del sistema | **Coinciden** | `shasum -a 256 -c` sobre el `.sha256` y sobre `SHA256SUMS` |
@@ -64,14 +78,12 @@ reconstruya en su propio directorio obtendrá el mismo tamaño y los mismos cont
 distinto en macOS; en Linux y Windows el flujo de trabajo lo mide por destino y lo dirá con sus
 números, no con esta suposición.
 
-En **Windows** la cosa era peor y también está medida: sin banderas, dos compilaciones del mismo
-código en el mismo directorio daban binarios distintos (`8a2421f6…` y `0250025d…`), porque el
-enlazador de MSVC incrusta en el ejecutable la firma de un PDB que se genera en cada enlace. CI
-compila Windows con `-C link-arg=/Brepro`, que hace determinista esa firma. La bandera no es
-redundante: `strings "$(rustc --print sysroot)/bin/rustc" | grep -c Brepro` da 0, o sea que `rustc`
-no la pasa por su cuenta. El paso «recalcular» sigue siendo estricto: es el que dice si basta, en
-cada ejecución. Quien compile a mano para Windows
-y quiera el mismo sha256 necesita la misma bandera.
+En **Windows** había un segundo motivo, y también está medido: sin banderas, dos compilaciones del
+mismo código en el mismo directorio daban binarios distintos (`8a2421f6…` y `0250025d…`), porque el
+enlazador de MSVC incrusta en el ejecutable la firma de un PDB que se genera en cada enlace. Con
+`-C link-arg=/Brepro` —que `rustc` **no** pone por su cuenta: `strings "$(rustc --print sysroot)/bin/rustc"
+| grep -c Brepro` da 0— las dos compilaciones dan `49ac9ec6…`, el mismo número que declara el
+manifiesto. Quien compile a mano para Windows y quiera el mismo sha256 necesita la misma bandera.
 
 Las cabeceras del archivo llevan fecha fija (`--epoch`, por defecto `SOURCE_DATE_EPOCH` o 1980-01-01),
 de modo que el contenido del `.tar`/`.zip` no depende del reloj. Se comprobó que `SOURCE_DATE_EPOCH`
@@ -230,8 +242,10 @@ paquete sigue sin firmar; en Linux manda el preview del cliente, no el binario.
 
 - **No se ha instalado en un Claude Desktop ni en un ChatGPT Desktop reales.** No se ha tocado la
   aplicación ni la configuración de nadie. Todo lo de arriba es contrato de stdio y de formato.
-- **Windows y Linux no se han ejecutado en esta máquina.** El flujo de trabajo los construye en sus
-  propios runners y verifica allí; hasta que ese trabajo corra, su estado es «escrito, sin ejecutar».
+- **Windows y Linux se han ejecutado, pero en los runners de CI, no en esta máquina.** Allí se
+  descomprime, se verifica el contrato stdio, se instala, se arranca desde la carpeta instalada, se
+  desinstala y se recompila para comparar. Eso es ejecución real en cada sistema; lo que sigue sin
+  hacerse es abrirlo en un cliente real.
 - **Los runners ARM64 e Intel** (`macos-15-intel`, `windows-11-arm`, `ubuntu-24.04-arm`) son las
   etiquetas que ya usa #38. Si no están disponibles para el repositorio, ese trabajo de la matriz no
   arranca y lo dice con un error de runner; no se finge que el destino existe.
@@ -290,14 +304,13 @@ runners. El flujo de trabajo no usa credenciales ni secretos.
 
 ## Pendientes, en orden
 
-1. Ejecutar `rust-dist.yml` de verdad y sustituir en este documento los estados «escrito, sin
-   ejecutar» por sus números por destino.
-2. Probar un `.mcpb` de #41 montado sobre este binario y abrirlo en un Claude Desktop, con permiso de
+1. Probar un `.mcpb` de #41 montado sobre este binario y abrirlo en un Claude Desktop, con permiso de
    la persona dueña de la máquina. Es el único paso que convierte «contrato de stdio» en
-   «compatibilidad con el cliente».
-3. Decidir la firma: certificado de Apple y de Windows, secretos en CI, y actualizar el manifiesto y la
+   «compatibilidad con el cliente», y no se puede dar por hecho desde aquí.
+2. Decidir la firma: certificado de Apple y de Windows, secretos en CI, y actualizar el manifiesto y la
    comprobación de «no presume de firma».
-4. Si Linux tiene que llegar a distribuciones con glibc vieja, añadir un destino `linux-*-musl`
+3. Si Linux tiene que llegar a distribuciones con glibc vieja, añadir un destino `linux-*-musl`
    (estático) con su propio runner y su propia fila en la tabla.
-5. Decidir si los artefactos se publican en una *release* fijada por etiqueta (como quiere #30 para el
-   Python) o se quedan en artefactos de CI.
+4. Decidir si los artefactos se publican en una *release* fijada por etiqueta (como quiere #30 para el
+   Python) o se quedan en artefactos de CI. Hoy caducan en siete días: lo que hay en este PR es una
+   prueba reproducible de que se pueden construir, no una entrega.
