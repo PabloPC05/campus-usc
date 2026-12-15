@@ -23,7 +23,9 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from .. import ics, modulos, plano, sources
+from campus_usc_core import calendar_ics as ics
+
+from .. import modulos, plano, sources
 from ..style import (
     AMBER,
     BLUE,
@@ -491,45 +493,6 @@ def _module_ready() -> bool:
     )
 
 
-def _seconds(value: Any) -> int:
-    try:
-        return max(0, int(float(value or 0)))
-    except (TypeError, ValueError):
-        return 0
-
-
-def _delivery_events(
-    events: list[dict[str, Any]] | None, first: date, last: date
-) -> list[ics.Event]:
-    """The Campus's own events (deliveries, quizzes…) that fall inside the window."""
-
-    found = []
-    for item in events or []:
-        moment = parse_moment(item.get("sort_at") or item.get("starts_at"))
-        if moment is None or not first <= moment.date() <= last:
-            continue
-        name = activity_name(item)
-        seconds = _seconds(item.get("duration_seconds"))
-        # A due moment at midnight is a day, not an hour: all-day, with no invented time.
-        all_day = (moment.hour, moment.minute, moment.second) == (0, 0, 0) and not seconds
-        # Moodle's own event id identifies the event; the moment is only the fallback, so
-        # moving a deadline updates the event in the calendar instead of duplicating it.
-        identity = item.get("event_id") or moment.isoformat()
-        found.append(
-            ics.Event(
-                uid=ics.uid("entrega", identity, item.get("course_id") or "", fold(name)),
-                start=moment,
-                end=moment + timedelta(seconds=seconds) if seconds else None,
-                summary=f"Entrega: {name}",
-                description=course_title(item.get("course_name")) or "",
-                url=item.get("url") or "",
-                categories=course_title(item.get("course_name")) or "",
-                all_day=all_day,
-            )
-        )
-    return found
-
-
 def _write(target: str, calendar_text: str, *, force: bool) -> int:
     """stdout (default or «-») or a file, in bytes: CRLF must stay CRLF on Windows too."""
 
@@ -607,7 +570,7 @@ def export(args: argparse.Namespace) -> int:
         return fail("No puedo exportar el calendario, faltan datos: " + "; ".join(sorted(problems)))
     events: list[ics.Event] = []
     if "entregas" in pieces:
-        events += _delivery_events(results["pendientes"].data, first, last)
+        events += ics.delivery_events(results["pendientes"].data, first, last)
         horizon = _today() + timedelta(days=_AHEAD)
         if last > horizon:
             _warn(

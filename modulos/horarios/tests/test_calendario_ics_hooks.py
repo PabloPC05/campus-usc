@@ -7,9 +7,10 @@ from __future__ import annotations
 
 from datetime import date, datetime
 
+from campus_usc_core import calendar_ics as ics
 from campus_usc_horarios import calendar_ics_events, calendar_ics_keys
 
-from campus_usc import ics, sources
+from campus_usc import sources
 
 START = date(2026, 11, 16)  # a Monday
 END = date(2026, 11, 29)

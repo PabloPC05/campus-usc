@@ -158,7 +158,7 @@ def calendar_ics_keys(pieces: Any, start: date, end: date) -> list[str]:
 
 
 def _class_event(block: horario.Block) -> Any:
-    from campus_usc import ics
+    from campus_usc_core import calendar_ics as ics
 
     midnight = datetime.combine(block.day, datetime.min.time())
     detail = " · ".join(
@@ -184,7 +184,7 @@ def _class_event(block: horario.Block) -> Any:
 
 
 def _exam_event(call: examenes.Call) -> Any:
-    from campus_usc import ics
+    from campus_usc_core import calendar_ics as ics
 
     return ics.Event(
         uid=ics.uid("examen", call.code, call.start.isoformat(), call.name),
