@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Preguntas frecuentes · campus-usc</title>
+<meta name="description" content="Las dudas reales: si es oficial, si guarda la contraseña, qué se puede hacer desde el móvil y qué no, y qué pasa si la USC cambia su Campus.">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../iconos/apple-touch-icon.png">
+<meta name="theme-color" content="#0f6b62">
+<link rel="manifest" href="../manifest.json">
+<link rel="stylesheet" href="../estilos/estilo.css">
+</head>
+<body>
+<a class="salto" href="#contenido">Saltar al contenido</a>
+
+<header class="cabecera">
+  <div class="envoltorio cabecera__interior">
+    <a class="marca" href="../index.html">
+      <img src="../favicon.svg" alt="" width="24" height="24">
+      campus-usc <span>no oficial</span>
+    </a>
+    <nav class="navegacion" aria-label="Principal">
+      <ul>
+        <li><a href="../index.html">Inicio</a></li>
+        <li><a href="../conectar/">Conectar</a></li>
+        <li><a href="../permisos/">Permisos</a></li>
+        <li><a href="../demo/">Demo</a></li>
+        <li><a href="../movil/">En el móvil</a></li>
+        <li><a href="../claude/">Claude</a></li>
+        <li><a href="../chatgpt/">ChatGPT</a></li>
+        <li><a href="../ordenador/">Ordenador</a></li>
+        <li><a href="../cli/">CLI</a></li>
+      </ul>
+    </nav>
+    <nav class="idioma" aria-label="Idioma">
+      <a href="../faq/" aria-current="true" lang="es" hreflang="es">ES<span class="oculto-visual"> Castellano</span></a>
+      <a href="../gl/faq/" lang="gl" hreflang="gl">GL<span class="oculto-visual"> Galego</span></a>
+    </nav>
+  </div>
+</header>
+
+<main id="contenido" class="envoltorio">
+<h1>Preguntas frecuentes</h1>
+  <p class="entradilla">Respuestas cortas a lo que más se pregunta, incluido lo que el proyecto no
+    hace.</p>
+
+  <h2>¿Esto es oficial de la USC?</h2>
+  <p>No. Lo hace y lo mantiene un estudiante, sin permiso ni convenio institucional. La
+    Universidade de Santiago de Compostela no respalda el proyecto y no tiene relación con estas
+    páginas. «Campus Virtual» y «USC» se nombran solo para decir de qué web lee los datos.</p>
+
+  <h2>¿Le tengo que dar mi contraseña de la USC?</h2>
+  <p>No. El programa abre una ventana del navegador y entras ahí, en la web de la USC, como
+    siempre. Lo que se guarda es la cookie de sesión del Campus, en el llavero del sistema. La
+    contraseña no se guarda nunca.</p>
+
+  <h2>¿Puedo usarlo solo con un iPhone o un iPad?</h2>
+  <p>Hoy solo la parte que no toca el Campus: la guía sin conexión y tu lista. Leer entregas,
+    notas o avisos necesita un ordenador, porque hace falta un programa que no se puede ejecutar en
+    iOS. Está explicado en <a href="../movil/">En el móvil</a>.</p>
+
+  <h2>¿Cuándo se podrá usar el Campus desde el móvil?</h2>
+  <p>No hay fecha. El flujo está diseñado —<a href="../conectar/">conectar</a>,
+    <a href="../permisos/">permisos</a> y <a href="../demo/">pantallas de demostración</a>— y falta lo
+    que no depende de este proyecto: un mecanismo autorizado para acceder al Campus en tu nombre.
+    Mientras no exista, nadie debería prometerte que funciona.</p>
+
+  <h2>¿Y una web que lea mi Campus desde el navegador, sin instalar nada?</h2>
+  <p>No es posible. La cookie de sesión del Campus solo viaja hacia el dominio del Campus, así que
+    ninguna web de otro dominio puede leerla. Si algún sitio lo promete, o te pide la contraseña o
+    te está engañando.</p>
+
+  <h2>¿Por qué no hay una versión para descargar?</h2>
+  <p>Porque no se ha publicado ninguna. El repositorio tiene preparado el flujo que construye una
+    versión a partir de una etiqueta, pero crear esa etiqueta es una decisión aparte, y hasta que
+    exista no hay archivos. <a href="../descargas/">Descargas</a> lo cuenta sin rodeos.</p>
+
+  <h2>¿Se conecta con ChatGPT o con Claude?</h2>
+  <p>Con Claude, en un ordenador, sí: hay un servidor local que se configura con un comando. Con
+    ChatGPT no hay nada, y la versión remota —la que serviría desde el móvil— no está desplegada.
+    Está en <a href="../claude/">Claude</a> y en <a href="../chatgpt/">ChatGPT</a>.</p>
+
+  <h2>¿Guarda mis notas o mis materiales?</h2>
+  <p>El programa guarda en tu ordenador lo que necesita para ir rápido, y lo separa por cuenta:
+    al cambiar de cuenta se borra lo de la anterior. No sube nada a ningún servidor del proyecto,
+    porque no hay servidor. Lo que le pidas al asistente sí viaja al proveedor de ese asistente: eso
+    lo decide cada servicio, no este proyecto.</p>
+
+  <h2>¿Qué pasa si la USC cambia su Campus?</h2>
+  <p>Algo puede dejar de funcionar hasta que se arregle. El proyecto no tiene ningún acuerdo que le
+    garantice acceso, así que se adapta cuando cambia la web. Cuando algo falla, el programa lo dice
+    en lugar de inventar datos.</p>
+
+  <h2>¿Usarlo me puede meter en un problema?</h2>
+  <p>Hace lo mismo que harías tú en el navegador con tu cuenta, y no intenta eludir ninguna
+    restricción. Aun así, es un proyecto sin autorización institucional: si necesitas una garantía
+    oficial, esta no lo es. Cada persona decide si lo usa.</p>
+
+  <h2>¿Puedo ayudar?</h2>
+  <p>Sí, de tres formas: contando qué falla en
+    <a href="https://github.com/PabloPC05/campus-usc/issues">las incidencias</a>, leyendo el código
+    en <a href="https://github.com/PabloPC05/campus-usc">el repositorio</a>, o apuntándote a la
+    <a href="../beta/">beta voluntaria</a> si estudias desde el móvil.</p>
+
+  <h2>¿Estas páginas usan cookies o analítica?</h2>
+  <p>No. Ni cookies, ni analítica, ni fuentes o scripts de otros servidores. El detalle está en
+    <a href="../privacidad/">privacidad</a>.</p>
+</main>
+
+<footer class="pie">
+  <div class="envoltorio">
+    <ul>
+      <li><a href="../descargas/">Descargas</a></li>
+      <li><a href="../faq/">FAQ</a></li>
+      <li><a href="../privacidad/">Privacidad</a></li>
+      <li><a href="../accesibilidad/">Accesibilidad</a></li>
+      <li><a href="../beta/">Beta voluntaria</a></li>
+      <li><a href="../app/">App sin conexión</a></li>
+      <li><a href="https://github.com/PabloPC05/campus-usc">Repositorio</a></li>
+      <li><a href="https://github.com/PabloPC05/campus-usc/issues">Incidencias</a></li>
+    </ul>
+    <p>Proyecto no oficial, hecho por un estudiante. No está afiliado a la Universidade de Santiago de Compostela ni cuenta con su respaldo. «Campus Virtual» y «USC» se nombran solo para decir de qué web habla. Licencia MIT.</p>
+    <p>Estas páginas no usan cookies, analítica ni recursos externos.</p>
+  </div>
+</footer>
+<script src="../pwa.js" data-sw="../sw.js" defer></script>
+</body>
+</html>

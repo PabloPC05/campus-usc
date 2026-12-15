@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Claude y el Campus: local hoy, remoto en diseño · campus-usc</title>
+<meta name="description" content="El servidor MCP local funciona en un ordenador. La vía remota para iPhone o iPad está en diseño, con permisos y confirmación: qué existe hoy y qué no.">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../iconos/apple-touch-icon.png">
+<meta name="theme-color" content="#0f6b62">
+<link rel="manifest" href="../manifest.json">
+<link rel="stylesheet" href="../estilos/estilo.css">
+</head>
+<body>
+<a class="salto" href="#contenido">Saltar al contenido</a>
+
+<header class="cabecera">
+  <div class="envoltorio cabecera__interior">
+    <a class="marca" href="../index.html">
+      <img src="../favicon.svg" alt="" width="24" height="24">
+      campus-usc <span>no oficial</span>
+    </a>
+    <nav class="navegacion" aria-label="Principal">
+      <ul>
+        <li><a href="../index.html">Inicio</a></li>
+        <li><a href="../conectar/">Conectar</a></li>
+        <li><a href="../permisos/">Permisos</a></li>
+        <li><a href="../demo/">Demo</a></li>
+        <li><a href="../movil/">En el móvil</a></li>
+        <li><a href="../claude/" aria-current="page">Claude</a></li>
+        <li><a href="../chatgpt/">ChatGPT</a></li>
+        <li><a href="../ordenador/">Ordenador</a></li>
+        <li><a href="../cli/">CLI</a></li>
+      </ul>
+    </nav>
+    <nav class="idioma" aria-label="Idioma">
+      <a href="../claude/" aria-current="true" lang="es" hreflang="es">ES<span class="oculto-visual"> Castellano</span></a>
+      <a href="../gl/claude/" lang="gl" hreflang="gl">GL<span class="oculto-visual"> Galego</span></a>
+    </nav>
+  </div>
+</header>
+
+<main id="contenido" class="envoltorio">
+<h1>Claude y el Campus</h1>
+  <p class="entradilla">Dos vías distintas, y solo una funciona: el servidor local en un ordenador.
+    La remota, la que serviría desde un iPhone o un iPad, tiene diseño y demostración, y ninguna
+    conexión.</p>
+
+  <div class="tabla-desplazable" role="region" aria-label="Estado de cada vía" tabindex="0">
+    <table>
+      <caption>Las dos vías, sin mezclarlas</caption>
+      <thead>
+        <tr>
+          <th scope="col">Vía</th>
+          <th scope="col">Estado</th>
+          <th scope="col">Dónde funciona</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row">MCP local</th>
+          <td><span class="estado estado--hoy">En el repositorio</span></td>
+          <td>macOS, Linux o Windows, con Python instalado. Nunca en un iPhone o iPad.</td>
+        </tr>
+        <tr>
+          <th scope="row">Conector remoto</th>
+          <td><span class="estado estado--futuro">Diseño</span></td>
+          <td>En ningún sitio: hay flujo, permisos y contrato, y no hay servidor desplegado.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Lo que funciona hoy, en un ordenador</h2>
+  <p>El proyecto trae un servidor MCP, <code>mcp-usc</code>, que expone el Campus como herramientas
+    para un asistente. Se instala con el mismo instalador que el programa de terminal. Después:</p>
+  <pre><code>mcp-usc setup          # guiado: sesión, perfil de estudios y registro en tu cliente
+mcp-usc client-config  # las órdenes y el JSON, para pegarlos a mano</code></pre>
+  <p><code>setup</code> no escribe nada en ningún cliente sin que digas que sí, y todo se queda en
+    tu ordenador: la sesión del Campus en el llavero del sistema y el perfil de estudios en un
+    archivo local. El registro se llama <code>usc-campus</code> y cubre Claude Code, Codex y Claude
+    Desktop —el JSON va en <code>claude_desktop_config.json</code>—.</p>
+
+  <h3>Qué le puedes pedir</h3>
+  <ul>
+    <li>Lecturas: cursos, entregas, notas, avisos, foros, mensajes, notificaciones, materiales y
+      calendario.</li>
+    <li>Acciones sobre el Campus, siempre con previsualización y un testigo de confirmación de un
+      solo uso: no hay forma de entregar, escribir o marcar algo sin pasar por ese paso.</li>
+    <li>Recursos y guías que se leen sin red, como el contrato de seguridad o la matriz de
+      compatibilidad.</li>
+  </ul>
+
+  <h2>La vía remota, para el móvil</h2>
+  <p>Un iPhone o un iPad no puede ejecutar el servidor local: no ejecuta Python ni tiene terminal
+    donde dejarlo corriendo. Para que el asistente del móvil vea el Campus hace falta un conector
+    remoto, y eso está diseñado, no construido. El diseño es un único servidor MCP con
+    <strong>dos permisos</strong> (<code>campus.lectura</code> y <code>campus.escritura</code>) y
+    <strong>siete herramientas</strong>. El flujo y la revocación están en
+    <a href="../conectar/">conectar</a> y en <a href="../permisos/">permisos</a>, con las pantallas en
+    <a href="../demo/">la demostración</a>.</p>
+  <p>La diferencia con el servidor local es dónde se aprueba. Aquí, la escritura se describe desde el
+    asistente y se aprueba <strong>en el navegador</strong>, en una página del servidor; aprobar no es
+    una herramienta. El asistente puede pedir, pero no puede autorizarse a sí mismo.</p>
+  <p>Y no hay disponibilidad universal: el alta en Claude sería personalizada, sujeta al plan, a la
+    cuenta y a la aprobación del proveedor. Que Claude publique que admite conectores MCP no
+    significa que acepte este, ni que lo acepte en tu plan.</p>
+  <p>Lo que falta no es interfaz: falta un mecanismo autorizado para que un tercero acceda al Campus
+    en tu nombre. Mientras no exista, nada de esto se anuncia como disponible, y el
+    <code>login</code> del conector no se presenta como autorización de la USC.</p>
+
+  <h2>Lo que no va a pasar</h2>
+  <ul>
+    <li>Estas páginas no te van a pedir la contraseña de la USC ni a leer tu sesión.</li>
+    <li>No habrá un botón de «conectar con el Campus» mientras no haya algo publicado detrás.</li>
+    <li>El asistente no recibe más datos que los que pides en cada pregunta, y eso se explica en
+      <a href="../privacidad/">privacidad</a>.</li>
+  </ul>
+</main>
+
+<footer class="pie">
+  <div class="envoltorio">
+    <ul>
+      <li><a href="../descargas/">Descargas</a></li>
+      <li><a href="../faq/">FAQ</a></li>
+      <li><a href="../privacidad/">Privacidad</a></li>
+      <li><a href="../accesibilidad/">Accesibilidad</a></li>
+      <li><a href="../beta/">Beta voluntaria</a></li>
+      <li><a href="../app/">App sin conexión</a></li>
+      <li><a href="https://github.com/PabloPC05/campus-usc">Repositorio</a></li>
+      <li><a href="https://github.com/PabloPC05/campus-usc/issues">Incidencias</a></li>
+    </ul>
+    <p>Proyecto no oficial, hecho por un estudiante. No está afiliado a la Universidade de Santiago de Compostela ni cuenta con su respaldo. «Campus Virtual» y «USC» se nombran solo para decir de qué web habla. Licencia MIT.</p>
+    <p>Estas páginas no usan cookies, analítica ni recursos externos.</p>
+  </div>
+</footer>
+<script src="../pwa.js" data-sw="../sw.js" defer></script>
+</body>
+</html>

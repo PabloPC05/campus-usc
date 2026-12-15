@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tu lista, sin conexión y sin cuenta · campus-usc</title>
+<meta name="description" content="Una lista de entregas y estudio que se queda en tu dispositivo: sin cuenta, sin servidor y sin leer nada del Campus.">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../iconos/apple-touch-icon.png">
+<meta name="theme-color" content="#0f6b62">
+<link rel="manifest" href="../manifest.json">
+<link rel="stylesheet" href="../estilos/estilo.css">
+</head>
+<body>
+<a class="salto" href="#contenido">Saltar al contenido</a>
+
+<header class="cabecera">
+  <div class="envoltorio cabecera__interior">
+    <a class="marca" href="../index.html">
+      <img src="../favicon.svg" alt="" width="24" height="24">
+      campus-usc <span>no oficial</span>
+    </a>
+    <nav class="navegacion" aria-label="Principal">
+      <ul>
+        <li><a href="../index.html">Inicio</a></li>
+        <li><a href="../conectar/">Conectar</a></li>
+        <li><a href="../permisos/">Permisos</a></li>
+        <li><a href="../demo/">Demo</a></li>
+        <li><a href="../movil/">En el móvil</a></li>
+        <li><a href="../claude/">Claude</a></li>
+        <li><a href="../chatgpt/">ChatGPT</a></li>
+        <li><a href="../ordenador/">Ordenador</a></li>
+        <li><a href="../cli/">CLI</a></li>
+      </ul>
+    </nav>
+    <nav class="idioma" aria-label="Idioma">
+      <a href="../app/" aria-current="true" lang="es" hreflang="es">ES<span class="oculto-visual"> Castellano</span></a>
+      <a href="../gl/app/" lang="gl" hreflang="gl">GL<span class="oculto-visual"> Galego</span></a>
+    </nav>
+  </div>
+</header>
+
+<main id="contenido" class="envoltorio">
+<h1>Tu lista de la semana</h1>
+  <p class="entradilla">Un cuaderno, no una integración. Escribes lo que tienes que entregar o
+    estudiar y se queda en este dispositivo. No hay cuenta, no hay servidor y no se lee nada del
+    Campus.</p>
+
+  <div class="aviso">
+    <p><strong>Qué guarda y dónde.</strong> Solo el texto que escribas, en el almacenamiento de
+      este navegador. Si borras los datos de Safari o pulsas «Borrar todo», desaparece. En un
+      dispositivo compartido, quien lo abra verá la lista.</p>
+  </div>
+
+  <section class="lista" id="lista" aria-labelledby="lista-titulo"
+           data-vacio="Todavía no hay nada apuntado."
+           data-borrar="Quitar"
+           data-borrar-todo="Borrar todo"
+           data-confirmar="¿Seguro? Se borra todo y no se puede deshacer."
+           data-compartir="Compartir la lista"
+           data-copiado="Lista copiada al portapapeles."
+           data-anadido="Apuntado."
+           data-quitado="Quitado."
+           data-error="No se pudo guardar en este dispositivo.">
+    <h2 id="lista-titulo">Apuntar algo</h2>
+    <form class="lista__alta" id="lista-alta">
+      <label for="lista-texto">Qué tienes que hacer</label>
+      <input id="lista-texto" name="texto" type="text" autocomplete="off"
+             maxlength="200" placeholder="Práctica 4 de Redes, el martes">
+      <button type="submit">Apuntar</button>
+    </form>
+
+    <p id="lista-aviso" class="lista__aviso" role="status" aria-live="polite"></p>
+
+    <ul id="lista-elementos" class="lista__elementos"></ul>
+    <p id="lista-vacia" class="lista__vacia">Todavía no hay nada apuntado.</p>
+
+    <div class="lista__acciones">
+      <button type="button" id="lista-compartir">Compartir la lista</button>
+      <button type="button" id="lista-borrar">Borrar todo</button>
+    </div>
+  </section>
+
+  <noscript>
+    <p>Sin JavaScript no se puede usar la lista, porque no hay servidor que la guarde. Todo lo
+      demás de esta web funciona igual; si quieres la lista, activa JavaScript en Safari.</p>
+  </noscript>
+
+  <h2>Para qué sirve, y para qué no</h2>
+  <p>Sirve para lo que ya sabes: copiar a mano una fecha que has visto en el Campus, ordenar la
+    semana y compartirla contigo mismo por correo o por mensajes. No sirve para leer el Campus, y no
+    lo intenta: una web en otro dominio no puede acceder a tu sesión.</p>
+
+  <h2>Cómo la llevas contigo</h2>
+  <p>Añade esta web a la pantalla de inicio desde Safari —está explicado en
+    <a href="../movil/">En el móvil</a>— y ábrela desde el icono. Al quedar guardada en el
+    dispositivo, la lista y la guía se abren sin conexión.</p>
+
+  <h2>Compartir sin exponer nada</h2>
+  <p>El botón de compartir usa la hoja del sistema y manda solo el texto de tu lista. No incluye
+    enlaces del Campus, ni tu nombre, ni ninguna credencial. Si prefieres no compartir, el botón de
+    copiar hace lo mismo sin salir de la app.</p>
+
+  <script src="../app/lista.js" defer></script>
+</main>
+
+<footer class="pie">
+  <div class="envoltorio">
+    <ul>
+      <li><a href="../descargas/">Descargas</a></li>
+      <li><a href="../faq/">FAQ</a></li>
+      <li><a href="../privacidad/">Privacidad</a></li>
+      <li><a href="../accesibilidad/">Accesibilidad</a></li>
+      <li><a href="../beta/">Beta voluntaria</a></li>
+      <li><a href="../app/">App sin conexión</a></li>
+      <li><a href="https://github.com/PabloPC05/campus-usc">Repositorio</a></li>
+      <li><a href="https://github.com/PabloPC05/campus-usc/issues">Incidencias</a></li>
+    </ul>
+    <p>Proyecto no oficial, hecho por un estudiante. No está afiliado a la Universidade de Santiago de Compostela ni cuenta con su respaldo. «Campus Virtual» y «USC» se nombran solo para decir de qué web habla. Licencia MIT.</p>
+    <p>Estas páginas no usan cookies, analítica ni recursos externos.</p>
+  </div>
+</footer>
+<script src="../pwa.js" data-sw="../sw.js" defer></script>
+</body>
+</html>

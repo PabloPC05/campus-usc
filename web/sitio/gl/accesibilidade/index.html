@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="gl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Accesibilidade do sitio e dos programas · campus-usc</title>
+<meta name="description" content="Que se fixo para que o sitio funcione con lector de pantalla, texto grande e sen rato, e que límites seguen abertos.">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../iconos/apple-touch-icon.png">
+<meta name="theme-color" content="#0f6b62">
+<link rel="manifest" href="../../manifest.json">
+<link rel="stylesheet" href="../../estilos/estilo.css">
+</head>
+<body>
+<a class="salto" href="#contenido">Ir ao contido</a>
+
+<header class="cabecera">
+  <div class="envoltorio cabecera__interior">
+    <a class="marca" href="../../gl/index.html">
+      <img src="../../favicon.svg" alt="" width="24" height="24">
+      campus-usc <span>non oficial</span>
+    </a>
+    <nav class="navegacion" aria-label="Principal">
+      <ul>
+        <li><a href="../../gl/index.html">Inicio</a></li>
+        <li><a href="../../gl/conectar/">Conectar</a></li>
+        <li><a href="../../gl/permisos/">Permisos</a></li>
+        <li><a href="../../gl/demo/">Demo</a></li>
+        <li><a href="../../gl/movil/">No móbil</a></li>
+        <li><a href="../../gl/claude/">Claude</a></li>
+        <li><a href="../../gl/chatgpt/">ChatGPT</a></li>
+        <li><a href="../../gl/ordenador/">Ordenador</a></li>
+        <li><a href="../../gl/cli/">CLI</a></li>
+      </ul>
+    </nav>
+    <nav class="idioma" aria-label="Idioma">
+      <a href="../../accesibilidad/" lang="es" hreflang="es">ES<span class="oculto-visual"> Castelán</span></a>
+      <a href="../../gl/accesibilidade/" aria-current="true" lang="gl" hreflang="gl">GL<span class="oculto-visual"> Galego</span></a>
+    </nav>
+  </div>
+</header>
+
+<main id="contenido" class="envoltorio">
+<h1>Accesibilidade</h1>
+  <p class="entradilla">O obxectivo é WCAG 2.2 nivel AA nestas páxinas, e que o programa de
+    terminal sexa lexible sen cor. Hai cousas feitas e cousas pendentes, e as dúas cóntanse.</p>
+
+  <h2>O que xa está no sitio</h2>
+  <ul>
+    <li>Idioma declarado en cada páxina (<code>lang</code>), e cada ligazón ao outro idioma declárao
+      tamén.</li>
+    <li>Estrutura con cabeceira, navegación, contido principal e pé; un só <code>h1</code> por
+      páxina e encabezados en orde.</li>
+    <li>Ligazón de «ir ao contido» como primeira parada do teclado.</li>
+    <li>Foco visible en todos os elementos interactivos, cun contorno de tres píxeles.</li>
+    <li>Áreas de toque de polo menos 44 píxeles de alto, pensadas para o dedo.</li>
+    <li>Tamaños en unidades relativas: se sobes o texto nos axustes do sistema, o texto sobe.</li>
+    <li>Modo claro e escuro segundo o sistema, con contraste por riba de 4,5:1.</li>
+    <li>Os estados non se distinguen só pola cor: cada un leva a súa palabra escrita.</li>
+    <li>Táboas con título, encabezados e unha rexión desprazable á que se pode chegar co
+      teclado.</li>
+    <li>A páxina actual da navegación anúnciase con <code>aria-current</code>.</li>
+    <li>Respecto de «reducir movemento»: non hai animacións nin desprazamentos suaves.</li>
+    <li>Sen imaxes de contido, así que non hai texto alternativo que poida faltar; a icona
+      decorativa leva <code>alt</code> baleiro.</li>
+    <li>O sitio funciona sen JavaScript. A app da lista é a única parte que o usa, e sen el a páxina
+      explica que se perde.</li>
+  </ul>
+
+  <h2>O que falta, e díxose</h2>
+  <ul>
+    <li>Non hai aínda unha auditoría formal nin probas con VoiceOver e TalkBack en dispositivos
+      reais. É o primeiro que pide a beta.</li>
+    <li>Nunha pantalla moi estreita, as táboas desprázanse en horizontal dentro da súa caixa. É
+      lexible, pero incómodo con texto moi grande.</li>
+    <li>O programa de terminal depende do lector de pantalla do terminal que uses; o proxecto evita
+      depender da cor e ofrece <code>--plano</code> e <code>--sin-color</code>.</li>
+    <li>A app sen conexión non ten aínda atallos de teclado nin xestión de foco ao engadir
+      elementos.</li>
+  </ul>
+
+  <h2>Como avisar dun problema</h2>
+  <p>Cóntao nas <a href="https://github.com/PabloPC05/campus-usc/issues">incidencias</a>, co
+    dispositivo, a versión do sistema e que esperabas que pasase. Se prefires non escribir en
+    público, díxoo na <a href="../beta/">beta</a> e búscase outra forma.</p>
+</main>
+
+<footer class="pie">
+  <div class="envoltorio">
+    <ul>
+      <li><a href="../../gl/descargas/">Descargas</a></li>
+      <li><a href="../../gl/faq/">FAQ</a></li>
+      <li><a href="../../gl/privacidade/">Privacidade</a></li>
+      <li><a href="../../gl/accesibilidade/">Accesibilidade</a></li>
+      <li><a href="../../gl/beta/">Beta voluntaria</a></li>
+      <li><a href="../../gl/app/">App sen conexión</a></li>
+      <li><a href="https://github.com/PabloPC05/campus-usc">Repositorio</a></li>
+      <li><a href="https://github.com/PabloPC05/campus-usc/issues">Incidencias</a></li>
+    </ul>
+    <p>Proxecto non oficial, feito por un estudante. Non está vencellado á Universidade de Santiago de Compostela nin conta co seu aval. «Campus Virtual» e «USC» nómbranse só para dicir de que web fala. Licenza MIT.</p>
+    <p>Estas páxinas non usan cookies, analítica nin recursos externos.</p>
+  </div>
+</footer>
+<script src="../../pwa.js" data-sw="../../sw.js" defer></script>
+</body>
+</html>

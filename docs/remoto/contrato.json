@@ -1,0 +1,231 @@
+{
+  "version": "0.2.0",
+  "estado": "diseno",
+  "procedencia": {
+    "fuente_unica": "../../remote/manifiestos/connector.json",
+    "relacion": "vista derivada",
+    "regla": "Este fichero NO declara scopes ni operaciones propias. Repite los del manifiesto del gateway MCP único; si los dos discrepan, manda el manifiesto y lo que hay que corregir es esto. No es una segunda fuente de verdad.",
+    "alcances_declarados": 2,
+    "herramientas_declaradas": 7,
+    "como_se_deriva": {
+      "alcances": "auth.scopes del manifiesto, en el mismo orden. No hay más y no se añade ninguno.",
+      "operaciones": "tools del manifiesto, en el mismo orden y con el mismo nombre. No hay más.",
+      "titulo": "el campo title de cada herramienta del manifiesto.",
+      "alcance_de_cada_operacion": "readOnlyHint verdadero lleva a campus.lectura; falso, a campus.escritura.",
+      "confirmacion": "previa para campus.escritura, porque writes.requires_human_approval es verdadero; ninguna para campus.lectura.",
+      "irreversible": "no viene del manifiesto: es una lectura de este documento. escribir se marca irreversible porque aplica un cambio en el Campus que el conector no puede deshacer; cancelar_escritura no, porque solo retira un ticket que todavía no se ha usado.",
+      "limite_por_hora": "tampoco viene del manifiesto. Es un tope de diseño de esta web, por debajo del límite que fije el gateway."
+    }
+  },
+  "nota": "Contrato de diseño para el acceso privado desde iPhone/iPad, con proveedor ficticio y datos inventados: nada de esto se conecta con el Campus ni con ninguna cuenta real. No sustituye a una autorización de la USC, que no existe. Es una vista derivada de remote/manifiestos/connector.json, que es la fuente única.",
+  "proveedor": {
+    "id": "proveedor-ficticio",
+    "nombre": "Campus de Exemplo",
+    "real": false,
+    "emisor_de_ejemplo": "https://gateway.example.invalid",
+    "nota": "Identidad de mentira para las pantallas de demostración. Nunca pide contraseña ni sesión: no las necesita para enseñar el flujo. El host es reservado y no resuelve. Un único emisor y una única audiencia: el propio gateway."
+  },
+  "asistentes": [
+    {
+      "id": "claude",
+      "nombre": "Claude",
+      "estado": "diseno",
+      "nota": "Conector remoto contra el gateway MCP. Sujeto a los planes, límites y condiciones del proveedor, y a un alta personalizada: no es disponibilidad universal."
+    },
+    {
+      "id": "chatgpt",
+      "nombre": "ChatGPT",
+      "estado": "pendiente",
+      "nota": "Plugin o conector sujeto a aprobación y disponibilidad del proveedor. Alta personalizada, no un botón público. Sin fecha."
+    }
+  ],
+  "gateway": {
+    "transporte": "streamable-http",
+    "ruta": "/mcp",
+    "url_de_ejemplo": "https://gateway.example.invalid/mcp",
+    "emisor": "https://gateway.example.invalid",
+    "audiencia": "https://gateway.example.invalid/mcp",
+    "un_solo_servidor": true,
+    "endpoints": {
+      "recurso_protegido": "/.well-known/oauth-protected-resource/mcp",
+      "servidor_de_autorizacion": "/.well-known/oauth-authorization-server",
+      "registro_dinamico": "POST /register (DCR, RFC 7591)",
+      "autorizacion": "GET /authorize (PKCE S256 y parámetro resource obligatorio, RFC 8707)",
+      "token": "POST /token",
+      "revocacion": "POST /revoke (RFC 7009)",
+      "salud": "GET /healthz"
+    }
+  },
+  "alcances": [
+    {
+      "id": "campus.lectura",
+      "titulo": "Leer tu Campus",
+      "descripcion": "Identidad del token, asignaturas, contenido de un curso y novedades, siempre con datos sintéticos.",
+      "escritura": false,
+      "confirmacion": "ninguna",
+      "por_defecto": true
+    },
+    {
+      "id": "campus.escritura",
+      "titulo": "Escribir en tu Campus",
+      "descripcion": "Describir una escritura, aplicarla si una persona la aprobó y cancelar una confirmación propia. Se concede aparte y no viene activada.",
+      "escritura": true,
+      "confirmacion": "previa",
+      "por_defecto": false
+    }
+  ],
+  "operaciones": [
+    {
+      "id": "whoami",
+      "alcance": "campus.lectura",
+      "titulo": "Identidad del token",
+      "confirmacion": "ninguna",
+      "irreversible": false
+    },
+    {
+      "id": "cursos",
+      "alcance": "campus.lectura",
+      "titulo": "Asignaturas ficticias",
+      "confirmacion": "ninguna",
+      "irreversible": false
+    },
+    {
+      "id": "contenido",
+      "alcance": "campus.lectura",
+      "titulo": "Contenido de un curso ficticio",
+      "confirmacion": "ninguna",
+      "irreversible": false
+    },
+    {
+      "id": "novedades",
+      "alcance": "campus.lectura",
+      "titulo": "Eventos ficticios",
+      "confirmacion": "ninguna",
+      "irreversible": false
+    },
+    {
+      "id": "preview_escritura",
+      "alcance": "campus.lectura",
+      "titulo": "Describir una escritura",
+      "confirmacion": "ninguna",
+      "irreversible": false
+    },
+    {
+      "id": "escribir",
+      "alcance": "campus.escritura",
+      "titulo": "Aplicar una escritura aprobada",
+      "confirmacion": "previa",
+      "irreversible": true,
+      "limite_por_hora": 10
+    },
+    {
+      "id": "cancelar_escritura",
+      "alcance": "campus.escritura",
+      "titulo": "Cancelar una confirmación propia",
+      "confirmacion": "previa",
+      "irreversible": false,
+      "limite_por_hora": 20
+    }
+  ],
+  "aprobacion": {
+    "no_es_una_herramienta": true,
+    "donde": "en la superficie humana del servidor: /humano/entrar y /humano/aprobar, con cookie y CSRF",
+    "consecuencia": "las escrituras se confirman EN EL NAVEGADOR, no en el chat. El asistente puede describir y pedir una escritura, pero no puede aprobarla: /humano/* responde 400 a un bearer.",
+    "por_que": "si aprobar fuera una herramienta, el modelo podría aprobarse a sí mismo y la confirmación humana sería decorativa.",
+    "herramientas_prohibidas": [
+      "aprobar",
+      "deny",
+      "grant",
+      "login",
+      "pegar_sesion"
+    ]
+  },
+  "confirmacion": {
+    "mecanismo": "preview_escritura describe; una persona aprueba en el navegador; escribir aplica solo con ese ticket",
+    "campos_de_la_vista_previa": [
+      "operación",
+      "asignatura",
+      "tarea o destinatario",
+      "archivo o texto",
+      "efecto",
+      "si tiene vuelta atrás"
+    ],
+    "testigo": {
+      "un_solo_uso": true,
+      "validez_segundos": 300,
+      "ligado_a": "resumen criptográfico del contenido exacto que se va a ejecutar",
+      "maximo_activo_por_operacion": 1,
+      "se_invalida_": [
+        "al usarse",
+        "al caducar",
+        "al cambiar los permisos",
+        "al revocar el acceso"
+      ]
+    },
+    "reglas": [
+      "Toda escritura exige que una persona la apruebe en el navegador; sin ticket no se ejecuta.",
+      "Aprobar no es una herramienta y no se le ofrece al modelo.",
+      "El ticket no se enseña al modelo ni se puede reutilizar en otra operación.",
+      "Si la vista previa no se puede mostrar, no hay operación.",
+      "Las lecturas no piden confirmación, pero quedan en el registro local.",
+      "preview_escritura no escribe y no aprueba: solo describe."
+    ]
+  },
+  "revocacion": {
+    "desde": [
+      "los ajustes del conector",
+      "el propio asistente",
+      "el registro de la cuenta"
+    ],
+    "granularidad": [
+      "todos los permisos",
+      "un permiso concreto"
+    ],
+    "efecto": [
+      "deja de haber acceso desde el asistente en el acto",
+      "se borran los tickets de confirmación pendientes",
+      "se invalidan los tokens del conector y la familia de refresco",
+      "el registro local del estudiante se conserva y se puede exportar"
+    ],
+    "endpoint": "POST /revoke (RFC 7009)",
+    "no_borra": "lo que ya ocurrió en el Campus: una escritura aplicada sigue ahí. Revocar cierra la puerta, no rebobina."
+  },
+  "auditoria": {
+    "donde": "en el dispositivo del estudiante",
+    "que": [
+      "operación",
+      "alcance",
+      "fecha",
+      "confirmación usada",
+      "resultado"
+    ],
+    "conservacion_dias": 90,
+    "exportable": true,
+    "se_envia_al_mantenedor": false
+  },
+  "identidad": {
+    "contrasenas": "nunca",
+    "sesiones_del_campus": "nunca se copian ni se guardan en un servidor",
+    "login_de_la_usc": "no está resuelto ni se promete",
+    "oauth_del_conector": "identifica al estudiante ante el conector; no da permisos en la USC",
+    "bloqueador": "No existe un mecanismo autorizado para que un tercero lea el Campus en nombre del estudiante. Moodle tiene desactivado el servicio web para aplicaciones y la USC no ofrece OAuth.",
+    "tokens_en_la_url": "nunca",
+    "tokens_de_terceros_para_moodle": "nunca se aceptan",
+    "host_del_gateway": "debe estar libre de credenciales del Campus: si hay alguna, el arranque se rechaza"
+  },
+  "limites": {
+    "estado": "un nodo: memoria o SQLite. Sin coordinación entre máquinas, sin multiinstancia.",
+    "modo_engine": "no existe. El interruptor que lo insinúa se rechaza al arrancar, porque daría acceso al motor real con identidad sintética.",
+    "acceso_real_al_campus": "bloqueado (R1). No hay mecanismo autorizado y esta web no lo sustituye por datos públicos.",
+    "por_operacion_y_hora": "ver cada operación",
+    "https": "el cliente en la nube conecta desde fuera: el servidor necesita HTTPS en el 443",
+    "backoff": "429 con espera creciente; nunca reintentos en silencio sobre escrituras"
+  },
+  "pendiente_de_otras_lineas": {
+    "remoto-2": "aislamiento multiusuario y OAuth: el gateway único ya fija DCR, PKCE S256, resource obligatorio y revocación. Falta el despliegue, que no existe.",
+    "remoto-4": "escrituras seguras: superficie humana con cookie y CSRF, tickets de un solo uso y aprobación en el navegador. Hecho en el diseño; sin desplegar.",
+    "remoto-5": "ChatGPT: qué alcances permite pedir un plugin y qué exige su revisión, y si admite el flujo con aprobación en navegador. Sin respuesta del proveedor.",
+    "remoto-6": "Claude: registro del conector remoto y texto del consentimiento, con alta personalizada sujeta a plan y cuenta.",
+    "remoto-7": "este contrato y las pantallas de onboarding en el móvil (esta línea)"
+  }
+}

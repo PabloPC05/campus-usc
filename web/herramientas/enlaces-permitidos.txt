@@ -1,0 +1,13 @@
+# Enlaces externos que el sitio tiene permitido.
+#
+# Una línea por dirección exacta. Cualquier enlace externo que no esté aquí hace
+# fallar `web/herramientas/comprobar.py`: así no se cuela una dirección inventada
+# ni un «próximamente» que apunte a ninguna parte.
+#
+# Solo direcciones reales y comprobables del repositorio del proyecto o de la
+# documentación de su instalador.
+
+https://github.com/PabloPC05/campus-usc
+https://github.com/PabloPC05/campus-usc/issues
+https://github.com/PabloPC05/campus-usc/releases
+https://docs.astral.sh/uv/

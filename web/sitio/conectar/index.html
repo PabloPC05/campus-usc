@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Conectar tu Campus desde el iPhone: diseño, todavía no disponible · campus-usc</title>
+<meta name="description" content="Cómo se conectará el Campus a Claude o ChatGPT desde un iPhone o un iPad: autorización individual, permisos por separado y revocación. Diseño con proveedor ficticio.">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../iconos/apple-touch-icon.png">
+<meta name="theme-color" content="#0f6b62">
+<link rel="manifest" href="../manifest.json">
+<link rel="stylesheet" href="../estilos/estilo.css">
+</head>
+<body>
+<a class="salto" href="#contenido">Saltar al contenido</a>
+
+<header class="cabecera">
+  <div class="envoltorio cabecera__interior">
+    <a class="marca" href="../index.html">
+      <img src="../favicon.svg" alt="" width="24" height="24">
+      campus-usc <span>no oficial</span>
+    </a>
+    <nav class="navegacion" aria-label="Principal">
+      <ul>
+        <li><a href="../index.html">Inicio</a></li>
+        <li><a href="../conectar/" aria-current="page">Conectar</a></li>
+        <li><a href="../permisos/">Permisos</a></li>
+        <li><a href="../demo/">Demo</a></li>
+        <li><a href="../movil/">En el móvil</a></li>
+        <li><a href="../claude/">Claude</a></li>
+        <li><a href="../chatgpt/">ChatGPT</a></li>
+        <li><a href="../ordenador/">Ordenador</a></li>
+        <li><a href="../cli/">CLI</a></li>
+      </ul>
+    </nav>
+    <nav class="idioma" aria-label="Idioma">
+      <a href="../conectar/" aria-current="true" lang="es" hreflang="es">ES<span class="oculto-visual"> Castellano</span></a>
+      <a href="../gl/conectar/" lang="gl" hreflang="gl">GL<span class="oculto-visual"> Galego</span></a>
+    </nav>
+  </div>
+</header>
+
+<main id="contenido" class="envoltorio">
+<h1>Conectar tu Campus desde el iPhone</h1>
+  <p class="entradilla">Este es el objetivo principal del proyecto: que puedas usar tu Campus
+    privado —entregas, notas, avisos, materiales— desde un iPhone o un iPad, sin ordenador y sin
+    terminal. Hoy es un <strong>diseño</strong>: hay pantallas, permisos y un contrato, y todavía no
+    hay conexión.</p>
+
+  <div class="aviso">
+    <p><strong>Esto no está disponible.</strong> Todo lo que cuenta esta sección se ha diseñado y
+      probado con un <strong>proveedor ficticio</strong> y datos inventados. No hay ninguna forma
+      autorizada de conectar tu Campus desde el móvil, y esta web no la va a simular.</p>
+  </div>
+
+  <p><a class="boton" href="../demo/">Ver las pantallas de demostración</a></p>
+
+  <h2>Los cinco pasos que tendrá</h2>
+  <ol>
+    <li><strong>Elegir asistente</strong>: Claude o ChatGPT. Se puede cambiar después.</li>
+    <li><strong>Autorizar</strong> con tu cuenta, en una pantalla del proveedor. El asistente nunca
+      ve tu contraseña.</li>
+    <li><strong>Elegir permisos</strong>: son dos. Solo <code>campus.lectura</code> viene activada;
+      <code>campus.escritura</code> la activas tú, aparte.</li>
+    <li><strong>Usar el Campus</strong> desde el asistente. Cuando algo escribe, lo apruebas
+      <em>en el navegador</em>, no en el chat.</li>
+    <li><strong>Revocar</strong> cuando quieras, entero o permiso a permiso.</li>
+  </ol>
+  <p>El asistente tiene siete herramientas y ninguna más: cinco leen (<code>whoami</code>,
+    <code>cursos</code>, <code>contenido</code>, <code>novedades</code>,
+    <code>preview_escritura</code>) y dos escriben (<code>escribir</code>,
+    <code>cancelar_escritura</code>).</p>
+
+  <h2>Aprobar pasa en el navegador, no en el chat</h2>
+  <p>Es la consecuencia que más se malinterpreta, así que va sin rodeos: <strong>las escrituras se
+    confirman en el navegador, no en el chat.</strong> Aprobar no es una herramienta; si lo fuera, el
+    modelo podría aprobarse a sí mismo y la confirmación humana no valdría nada.</p>
+  <ul>
+    <li>El asistente describe la escritura con <code>preview_escritura</code>. No escribe nada.</li>
+    <li>Tú la apruebas en una página del servidor, en tu navegador, con tu sesión de esa página y su
+      protección contra peticiones falsificadas.</li>
+    <li>Solo entonces <code>escribir</code> la aplica, con ese ticket y con ningún otro.</li>
+  </ul>
+  <p>El token del conector no sirve en esa página: se le responde con un error, a propósito. Por eso
+    ningún conector de este proyecto puede prometerte «pídelo y listo». Si te lo promete, miente.</p>
+  <p>Los pasos están dibujados en <a href="../demo/">la demostración</a>, y las reglas de cada
+    permiso en <a href="../permisos/">permisos y confirmación</a>.</p>
+
+  <div class="tabla-desplazable" role="region" aria-label="Estado de cada asistente" tabindex="0">
+    <table>
+      <caption>Los dos asistentes previstos, con su estado real</caption>
+      <thead>
+        <tr>
+          <th scope="col">Asistente</th>
+          <th scope="col">Estado</th>
+          <th scope="col">Qué significa</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row">Claude</th>
+          <td><span class="estado estado--futuro">Diseño</span></td>
+          <td>Conector remoto contra el gateway. Alta <strong>personalizada</strong>: sujeta al plan,
+            a la cuenta y a la aprobación del proveedor, y a un servidor que hoy no existe.</td>
+        </tr>
+        <tr>
+          <th scope="row">ChatGPT</th>
+          <td><span class="estado estado--pendiente">Sin fecha</span></td>
+          <td>Requiere aprobación y disponibilidad por su parte, y decidir qué admite un plugin.
+            También sería un alta personalizada, no un botón público.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>Conviene separar dos cosas que se mezclan a menudo. Que un proveedor <em>publique</em> que su
+    producto admite conectores o servidores MCP es un hecho suyo, que puede cambiar y que no
+    controlamos. Que <em>tú</em> puedas dar de alta este conector es otra: depende de tu plan, de tu
+    cuenta y de que el proveedor lo apruebe. No hay disponibilidad universal, ni siquiera en los
+    planes gratuitos ni de pago más habituales, y desde aquí no se promete ninguna. Tampoco se promete
+    que llegar a un iPhone o a un iPad sea cuestión de tiempo: eso lo decide el proveedor, no este
+    repositorio.</p>
+
+  <h2>Por qué todavía no se puede</h2>
+  <p>El bloqueo no es de interfaz, es de permiso. Para que un asistente lea tu Campus en tu nombre
+    hace falta un mecanismo <em>autorizado</em> de acceso delegado, y hoy no lo hay:</p>
+  <ul>
+    <li>Moodle tiene desactivado el servicio web para aplicaciones en la USC, así que no existe una
+      vía de API para un cliente sin tu sesión.</li>
+    <li>La USC no ofrece un OAuth para estudiantes que un tercero pueda usar.</li>
+    <li>La sesión del Campus no se puede copiar a un servidor: eso sería justo lo que el proyecto
+      no hace.</li>
+  </ul>
+  <p>Mientras eso siga así, esta sección será un diseño con demostración. Si algún día hay acuerdo
+    institucional o un mecanismo autorizado, las piezas ya estarán pensadas; la web dirá
+    «disponible» el mismo día que lo esté, y no antes.</p>
+
+  <h2>Lo que nunca te va a pedir</h2>
+  <ul>
+    <li>Tu contraseña de la USC, en ninguna pantalla, ni para «verificar» ni para «migrar».</li>
+    <li>Una captura de tus cookies, tu sesión o tu `MoodleSession`.</li>
+    <li>Instalar un certificado ni aceptar un proxy que lea tu tráfico.</li>
+  </ul>
+  <p>Si algo te pide eso y dice ser este proyecto, no es este proyecto. Está explicado también en
+    <a href="../privacidad/">privacidad</a>.</p>
+
+  <h2>Qué no confundir</h2>
+  <p>Que un conector te pida iniciar sesión <em>en el conector</em> no significa que tengas permiso
+    en tu Campus: ese inicio de sesión solo dice quién eres ante el servicio. Es la confusión más
+    fácil de provocar, y por eso las pantallas de demostración lo dicen en voz alta.</p>
+
+  <h2>Cuándo se podrá contar como avance real</h2>
+  <ul>
+    <li>Un mecanismo autorizado de acceso al Campus, con revisión de seguridad y de protección de
+      datos.</li>
+    <li>Consentimiento que se entienda, con permisos separados y revocación que funcione de verdad.</li>
+    <li>Pruebas con datos ficticios que demuestren que una escritura no se ejecuta sin confirmación
+      humana.</li>
+    <li>Coste y límites medidos, no prometidos.</li>
+  </ul>
+  <p>No hay fecha. El estado se actualiza en la <a href="../index.html">portada</a> y en el
+    repositorio antes que en cualquier otro sitio.</p>
+</main>
+
+<footer class="pie">
+  <div class="envoltorio">
+    <ul>
+      <li><a href="../descargas/">Descargas</a></li>
+      <li><a href="../faq/">FAQ</a></li>
+      <li><a href="../privacidad/">Privacidad</a></li>
+      <li><a href="../accesibilidad/">Accesibilidad</a></li>
+      <li><a href="../beta/">Beta voluntaria</a></li>
+      <li><a href="../app/">App sin conexión</a></li>
+      <li><a href="https://github.com/PabloPC05/campus-usc">Repositorio</a></li>
+      <li><a href="https://github.com/PabloPC05/campus-usc/issues">Incidencias</a></li>
+    </ul>
+    <p>Proyecto no oficial, hecho por un estudiante. No está afiliado a la Universidade de Santiago de Compostela ni cuenta con su respaldo. «Campus Virtual» y «USC» se nombran solo para decir de qué web habla. Licencia MIT.</p>
+    <p>Estas páginas no usan cookies, analítica ni recursos externos.</p>
+  </div>
+</footer>
+<script src="../pwa.js" data-sw="../sw.js" defer></script>
+</body>
+</html>
