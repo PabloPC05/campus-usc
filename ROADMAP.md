@@ -1,0 +1,22 @@
+# Hoja de ruta: Campus USC para todos los estudiantes
+
+Objetivo: una conexión no oficial, gratuita o de coste mínimo, entre Campus Virtual y los asistentes de IA que los estudiantes ya utilizan. No construir otra plataforma académica ni exigir conocimientos técnicos. CLI, MCP local y futuro MCP remoto comparten campus-usc-core. No se presupone autorización institucional ni acceso a nuevas APIs.
+
+## Fases y criterios de aceptación
+
+1. **Cerrar la versión integrada.** PR #13 incorpora #3–#11; integrar #12 (artefactos versionados) y #14 (abrir recursos), adaptar upgrade a artefactos verificados, revisar hallazgos de auditoría, CI y pruebas de instalación limpias. Sin publicar release antes de revisión.
+2. **Autenticación única y sencilla.** Investigar vías oficiales documentadas sin solicitar credenciales ni depender de permisos de USC; si no existen, mantener login en la web oficial con navegador aislado, MFA y renovación soportada. Unificar CLI/MCP, almacenamiento seguro, separación de cuentas y cierre. No extraer sesiones del navegador personal por defecto ni intentar eludir restricciones. Headless como opción avanzada. Pruebas sintéticas.
+3. **Paridad MCP útil.** Auditar las herramientas existentes; exponer búsqueda, cambios, simulación y calendario cuando sean útiles, reutilizando lógica del núcleo. No envolver la CLI ni duplicar scraping. Priorizar herramientas de lectura, fuentes, enlaces, resultados parciales y errores claros; mutaciones solo locales con confirmación.
+4. **Instalación gráfica para Claude Desktop.** Evaluar formato MCPB y runtime empaquetado compatible macOS/Windows; prototipo con datos ficticios, asistente de inicio de sesión local, instalación/desinstalación sin terminal y sin secrets en configuración de texto. Validar distribución y firmas antes de publicar.
+5. **Web estática de presentación.** Páginas accesibles en castellano/gallego, proyecto no oficial, descarga de versiones verificadas, guías para Claude, ChatGPT (solo cuando disponible) y CLI, privacidad, FAQ y soporte. Sin rastreadores, sin login en la web, sin recopilar credenciales. GitHub Pages o Cloudflare Pages.
+6. **Beta voluntaria.** Estudiantes de Medicina, Enfermería, Derecho y otras titulaciones; probar onboarding, materiales y horarios sin presuponer que todos los datos están disponibles. Medir instalación sin ayuda, errores y satisfacción; no recopilar calificaciones, materiales o credenciales para telemetría.
+7. **MCP remoto y eventual plugin de ChatGPT.** Investigar compatibilidad de planes y publicación; prototipo de solo lectura con fixtures. Separar OAuth del MCP de la sesión Moodle: OAuth propio no otorga permisos USC. Comparar puente local individual y alojamiento remoto multiusuario, con aislamiento, consentimiento, revocación, minimización, límites, privacidad y coste. No desplegar públicamente ni centralizar sesiones reales sin revisión de seguridad, normativa y autorización expresa. Priorizar una arquitectura que deje credenciales en el dispositivo.
+
+## Dependencias
+Fase 1 antes de integrar código de 2/3/4. Fases 2 y 3 pueden diseñarse en paralelo; 4 depende del contrato de login. 5 y plan de 6 pueden desarrollarse independientemente. 7 solo investigación/prototipo sintético hasta resolver autenticación, privacidad y términos. Todas las ramas por separado, PR y CI, sin publicar releases ni despliegues sin autorización. 
+
+## Presupuesto
+Preferir web estática gratuita, MCP local sin servidor ni gasto de inferencia del mantenedor, y usar el asistente del alumno. Evaluar Cloudflare Workers/Pages y alternativas para el remoto; objetivo inicial 0–5 EUR/mes, no promesa de tarifa ni escala. Medir solicitudes, CPU, navegador, almacenamiento, tráfico, costes de IA y límites. No asumir que una plataforma Python ASGI funcionará sin adaptación en Workers. No contratar servicios automáticamente.
+
+## Principios
+No pedir contraseña universitaria a la aplicación. Nunca compartir sesiones entre cuentas. No subir datos académicos o secretos a repos públicos. No escribir en Moodle en pruebas. La integración con IA transmite al proveedor los datos solicitados por el usuario: explicarlo. Mantener el proyecto ligero y modular, sin dependencia obligatoria de modelos de pago.
