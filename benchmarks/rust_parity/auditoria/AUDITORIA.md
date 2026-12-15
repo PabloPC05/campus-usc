@@ -260,6 +260,10 @@ tocar el Campus no la da este documento.
   estado de hoy con 1 651 avisos cargados, no una garantía.
 - **El resto de ramas**: se leen sus `Cargo.toml`, su registro y sus ficheros tocados
   (`auditoria.cli integracion`), pero no se ejecutan sus pruebas ni se revisa su código Python.
+  La lectura estática de #43 y #45–#52, con lo que hay que decidir antes de mezclar, está en
+  `REVISION-RAMAS.md`: dice, entre otras cosas, que #47 invierte la puerta de red de `rust.yml`
+  y que #45 y #52 añaden lecturas de entorno, así que «sin red» y «una sola variable de entorno»
+  valen para `4a1d2cd` y no para la integración.
 
 ## 10. Reproducirlo
 
