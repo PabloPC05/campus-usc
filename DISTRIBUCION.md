@@ -166,11 +166,12 @@ Lo que el rollback **no** hace, y conviene saber:
   índice está comprometido la garantía es la de unos pins exactos, no la de una instalación sin
   red.
 
-## Relación con `campus upgrade` (PR #11, `50a55bd`)
+## Relación con `campus upgrade` (PR #11, `50a55bd`, adaptado en #13)
 
-`campus upgrade` no está en esta rama y **aquí no se toca**. Lo que sí está es el contrato que
-necesita: `src/campus_usc/artefactos.py` (leer y validar el manifiesto, sacar el requisito exacto,
-comprobar bytes y construir el argv de uv) y el manifiesto que produce la release.
+En esta rama `campus upgrade` **ya instala con este modelo**: lo que sigue es el diagnóstico que se
+hizo al separar la distribución del comando, y debajo, el estado de cada punto. El contrato que
+necesitaba está en `src/campus_usc/artefactos.py` (leer y validar el manifiesto, sacar el requisito
+exacto, comprobar bytes y construir el argv de uv) y en el manifiesto que produce la release.
 
 Lo que `50a55bd` ya hace bien: no instala desde una rama; resuelve la etiqueta a un commit y exige
 40 hex; valida el origen de la API; un 404 es un estado, no un error; `subprocess` con lista de
@@ -220,6 +221,20 @@ Adaptación, en este orden (sin tocar este repositorio):
 7. **Rollback:** la versión anterior desde su manifiesto (`--version`), y si no hay artefactos
    guardados, decirlo y dar el comando en texto. Un `TimeoutExpired` no es «no he cambiado nada»:
    el entorno pudo quedar a medias, y eso se dice.
+
+### Estado en la integración (#13)
+
+Hecho: el target es la versión exacta (1), el manifiesto se lee y se ata al commit de la etiqueta
+(2), los ficheros se verifican **contra el manifiesto y contra `SHA256SUMS`** antes de instalar y se
+guardan ya comprobados en `artefactos/<versión>` (3), el argv sale de `artefactos.argv` y conserva
+los extras (4), `Plan.installs` exige manifiesto completo, `SHA256SUMS` coherente y `requires_python`
+satisfecho (5) y el rollback reinstala esos ficheros sin red o dice que no puede, con `TimeoutExpired`
+contado como «el entorno pudo quedar a medias» (6 y 7).
+
+Pendiente: el **recibo** de la instalación (punto 6 de la lista): tras instalar no se releen las
+cuatro versiones del entorno nuevo con su python ni se guarda un recibo, así que los extras se
+siguen adivinando con `find_spec`. Y el índice sigue participando para el mundo de fuera: la
+garantía es la de `constraints.txt`, no la de una instalación sin red.
 
 Pruebas que habría que cambiar en `tests/test_upgrade.py`: el argv esperado (con `-c`/`-f` y
 `==versión`, sin `archive/`), `test_only_a_commit_is_ever_executed` →

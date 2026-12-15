@@ -39,7 +39,7 @@ import re
 import shutil
 import subprocess
 import sys
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -63,6 +63,7 @@ _MAX_ASSET = 64_000_000  # one wheel; the bundled browser is not downloaded here
 # A version tag, a commit, the main branch. Anything else is refused before reaching a URL.
 _TAG = re.compile(r"^v?(\d+\.\d+\.\d+)(-[0-9A-Za-z][0-9A-Za-z.-]*)?$")
 _SHA = re.compile(r"^[0-9a-f]{40}$")
+_SHA256 = re.compile(r"^[0-9a-f]{64}$")
 _VERSION = re.compile(r"(\d+)\.(\d+)\.(\d+)")
 # What can appear after `==`: the same shape `artefactos` accepts as a version.
 _EXACT = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+[0-9A-Za-z.+-]*\Z")
@@ -90,6 +91,7 @@ class Release:
     preliminary: bool = False
     manifest: dict[str, Any] | None = None  # artefactos.json, validated
     assets: tuple[tuple[str, str], ...] = ()  # (file name, download URL under our releases)
+    checksums: dict[str, str] = field(default_factory=dict)  # SHA256SUMS: name → sha256
 
 
 @dataclass(frozen=True, slots=True)
@@ -327,6 +329,31 @@ def _tag_commit(tag: str, timeout: float) -> str:
     return sha if _SHA.match(sha) else ""
 
 
+def _checksums(body: bytes) -> dict[str, str]:
+    """``SHA256SUMS`` as ``name → sha256``, the way `sha256sum -c` reads it.
+
+    A line that is not ``<64 hex><two spaces><name>`` is ignored: this file is only a second
+    opinion about the manifest, never the one that decides what a wheel is called.
+    """
+
+    found: dict[str, str] = {}
+    for line in str(body or b"", "utf-8", "replace").splitlines():
+        digest, _, name = line.strip().partition(" ")
+        name = name.strip().lstrip("*")
+        if name and _SHA256.match(digest):
+            found[name] = digest.lower()
+    return found
+
+
+def _agrees(manifest: dict[str, Any], checksums: dict[str, str]) -> bool:
+    """Whether ``SHA256SUMS`` says the same as the manifest about every file it names."""
+
+    if not checksums:
+        return False
+    ficheros = manifest.get("ficheros") or {}
+    return all(checksums.get(name) == digest for name, digest in ficheros.items())
+
+
 def _complete(manifest: dict[str, Any]) -> bool:
     """Whether the manifest names a wheel *with a hash* for all four pieces."""
     from . import artefactos
@@ -383,18 +410,29 @@ def manifest_for(release: Release, timeout: float = TIMEOUT_CHECK) -> Release:
     """
     from . import artefactos
 
-    url = dict(release.assets).get(artefactos.NOMBRE)
-    if url is None:
+    urls = dict(release.assets)
+    if artefactos.NOMBRE not in urls or artefactos.CHECKSUMS not in urls:
         return replace(release, pinned=False)
+    body = _download(urls[artefactos.NOMBRE], timeout)
     try:
-        manifest = artefactos.leer(_download(url, timeout))
+        manifest = artefactos.leer(body)
     except ValueError as exc:
         raise UpgradeError(f"{release.tag}: {exc}") from exc
+    checksums = _checksums(_download(urls[artefactos.CHECKSUMS], timeout))
+    import hashlib
+
+    # The manifest is trusted only as far as `SHA256SUMS` — another file of the same release,
+    # written by the publishing tools — says the same about it and about every file it names.
+    ours = hashlib.sha256(body).hexdigest()
+    same_manifest = checksums.get(artefactos.NOMBRE) == ours
     agrees = bool(release.ref) and str(manifest.get("commit") or "") == release.ref
     return replace(
         release,
         manifest=manifest,
-        pinned=bool(agrees and _complete(manifest)),
+        checksums=checksums,
+        pinned=bool(
+            agrees and same_manifest and _agrees(manifest, checksums) and _complete(manifest)
+        ),
     )
 
 
@@ -490,6 +528,8 @@ def materialize(release: Release, timeout: float = TIMEOUT_CHECK) -> Path:
         url = urls.get(name)
         if url is None:
             raise UpgradeError(f"La versión no publica «{name}»: no he instalado nada.")
+        if release.checksums.get(name) != expected:
+            raise UpgradeError(f"«{name}» no coincide con SHA256SUMS: no he instalado nada.")
         destino = folder / name
         if destino.exists() and _digest(destino) == expected:
             continue  # already here, from an attempt that verified it
@@ -525,6 +565,7 @@ def command(
     """
     from . import artefactos
 
+    target(version, extras)  # the same validation as the manual line: nothing else is a target
     return artefactos.argv(uv, version, extras, carpeta_=folder)
 
 
