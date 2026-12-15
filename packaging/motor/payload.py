@@ -388,6 +388,7 @@ def write_launchers(server: Path, one: t.Target, python: str) -> None:
             "@echo off\r\n"
             "rem Servidor MCP de la USC por stdio (lo genera packaging/motor/payload.py).\r\n"
             'set "DIR=%~dp0"\r\n'
+            'set "PYTHONHOME=%DIR%python"\r\n'
             'set "PYTHONPATH=%DIR%site"\r\n'
             'set "PYTHONNOUSERSITE=1"\r\n'
             'set "PYTHONDONTWRITEBYTECODE=1"\r\n'
@@ -402,10 +403,15 @@ def write_launchers(server: Path, one: t.Target, python: str) -> None:
             "# Ejecuta el servidor MCP de la USC por stdio. Lo genera packaging/motor/payload.py.\n"
             "set -eu\n"
             'DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)\n'
+            # PYTHONHOME se fija al intérprete de al lado. Si el cliente exporta el suyo, el
+            # de este paquete busca la biblioteca estándar donde no está y muere con
+            # "No module named 'encodings'". Comprobado: sin esta línea, arrancar con
+            # PYTHONHOME=/basura no llega ni a `initialize`.
+            'PYTHONHOME="$DIR/python"\n'
             'PYTHONPATH="$DIR/site"\n'
             "PYTHONNOUSERSITE=1\n"
             "PYTHONDONTWRITEBYTECODE=1\n"
-            "export PYTHONPATH PYTHONNOUSERSITE PYTHONDONTWRITEBYTECODE\n"
+            "export PYTHONHOME PYTHONPATH PYTHONNOUSERSITE PYTHONDONTWRITEBYTECODE\n"
             f'exec "$DIR/{interpreter.split("server/", 1)[1]}" "$DIR/entry.py" "$@"\n',
             encoding="utf-8",
             newline="",
