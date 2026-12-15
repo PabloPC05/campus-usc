@@ -139,7 +139,7 @@ mod tests {
     fn entradas() -> Vec<Entrada<'static>> {
         vec![
             Entrada {
-                nombre: "campus-usc-mcp.exe",
+                nombre: "campus-mcp-rs.exe",
                 modo: 0o755,
                 contenido: b"binario falso",
             },
