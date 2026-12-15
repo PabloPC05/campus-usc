@@ -53,8 +53,8 @@ jobs:
 
       - name: Lint
         run: |
-          "$PY" -m ruff check core/src mcp/src mcp/tests src tests modulos instalar.py ci benchmarks
-          "$PY" -m ruff format --check core/src mcp/src mcp/tests src tests modulos instalar.py ci benchmarks
+          "$PY" -m ruff check core/src mcp/src mcp/tests src tests modulos instalar.py ci benchmarks remote/src remote/tests
+          "$PY" -m ruff format --check core/src mcp/src mcp/tests src tests modulos instalar.py ci benchmarks remote/src remote/tests
 
       # The four pieces are published together: one version in all four, and exact pins between
       # them (`campus-usc-core==0.11.0`). A branch or the zip of a commit is an error.
@@ -128,3 +128,63 @@ jobs:
       # with no index for them: the release is installable, or the PR does not pass.
       - name: Install from the artifacts built here
         run: "$PY ci/probar_instalacion.py"
+
+  # The remote gateway is not published, not deployed and not reachable from the product, but it
+  # is the code that would guard several students at once, so it gets its own job: the `mcp`
+  # library's authorization server and MCP transport, `httpx` for in-process requests, and the
+  # engine from this checkout (only for its normalised shapes). Everything it tests uses
+  # fictional data, starts no socket and refuses to boot on a host with Campus credentials.
+  remoto:
+    name: Gateway MCP remoto (datos ficticios, sin acceso real)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Install uv and Python
+        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          python-version: "3.14"
+
+      - name: Install the gateway and its test dependencies
+        run: |
+          # A Campus credential in the environment would make the configuration check refuse to
+          # build, which is the behaviour under test: clear them explicitly so the job is about
+          # the gateway and not about the runner.
+          unset USC_MOODLE_SESSION USC_MOODLE_TOKEN USC_MOODLE_TOKEN_FILE USC_CREDENTIALS_FILE
+          uv venv
+          uv pip install -c constraints.txt -e ./core
+          uv pip install -c constraints.txt "mcp>=1.29,<2"
+          uv pip install -c constraints.txt --no-deps -e ./remote
+          uv pip install -c constraints.txt pytest pytest-asyncio httpx ruff
+          echo "PY=$(pwd)/.venv/bin/python" >> "$GITHUB_ENV"
+
+      - name: Lint the gateway
+        run: |
+          "$PY" -m ruff check remote/src remote/tests
+          "$PY" -m ruff format --check remote/src remote/tests
+
+      # The protocol is exercised with the official SDK client over an in-process ASGI transport:
+      # initialize, tools/list and tools/call, with the same code a connector would use.
+      - name: Test the gateway (OAuth, MCP, escrituras, estado)
+        run: |
+          "$PY" -m pytest remote/tests
+
+      # Behaviours that must stay visible: it explains itself instead of serving, it refuses a
+      # configuration weaker than it claims, and it refuses the rejected engine mode.
+      - name: It refuses the engine mode and a host with Campus credentials
+        run: |
+          export REMOTE_ISSUER_URL=https://remoto.invalid
+          export REMOTE_RESOURCE_URL=https://remoto.invalid/mcp
+          "$PY" -m campus_usc_remote --check
+          ! REMOTE_ALLOW_ENGINE=1 "$PY" -m campus_usc_remote --check
+          ! USC_MOODLE_SESSION=x "$PY" -m campus_usc_remote --check
+          ! REMOTE_RESOURCE_URL=http://remoto.invalid/mcp "$PY" -m campus_usc_remote --check

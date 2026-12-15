@@ -11,7 +11,13 @@ from __future__ import annotations
 import sys
 
 from . import fixtures
-from .config import KNOWN_SCOPES, READ_SCOPE, ConfigError, RemoteConfig
+from .config import (
+    KNOWN_SCOPES,
+    READ_SCOPE,
+    ConfigError,
+    RemoteConfig,
+    reject_engine_environment,
+)
 from .gateway import TOOLS
 from .inventory import describe_inventory
 
@@ -27,6 +33,9 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     try:
+        # Before anything else, and before reading the configuration: a host that can act as a
+        # real student is not a host this server runs on.
+        reject_engine_environment()
         config = RemoteConfig.from_environment()
     except ConfigError as error:
         print(f"Configuración no válida: {error}", file=sys.stderr)

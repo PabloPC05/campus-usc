@@ -23,10 +23,17 @@ Todo lo remoto consume esto; ninguna línea reimplementa motor, caché ni format
 | Acción genérica del alumno | `UscService.student_action(function, arguments, confirmation_token)` | lista cerrada `GENERIC_ACTIONS`; argumentos validados y ligados a la cuenta |
 | Lectura pública de `usc.gal` | `campus_usc_core.public_web.PublicUscClient` | solo lectura, anónima, sin sesión |
 | Distribución verificable | [`artefactos`](src/campus_usc/artefactos.py), [`upgrade`](src/campus_usc/upgrade.py) | versión exacta + manifiesto + `SHA256SUMS`; nada desde `main` |
-| Transporte MCP | `mcp_usc.http_app`, `mcp_usc.server` | `/mcp` exige `Authorization: Bearer` y responde 503 si no hay token configurado; 8 herramientas; escrituras solo con `MCP_USC_ALLOW_WRITES` en proceso persistente |
+| Transporte MCP local | `mcp_usc.http_app`, `mcp_usc.server` | `/mcp` exige `Authorization: Bearer` y responde 503 si no hay token configurado; 8 herramientas; escrituras solo con `MCP_USC_ALLOW_WRITES` en proceso persistente |
+| Transporte MCP **remoto** | [`remote/src/campus_usc_remote`](remote/) | Streamable HTTP con el SDK oficial, OAuth propio del conector, identidad por `(proveedor, principal)` y estado transaccional; ver [`remote/README.md`](remote/README.md) |
 
-Hoy el transporte es **de un solo proceso**: las confirmaciones viven en memoria, y por eso una
-plataforma serverless no puede ofrecer escrituras. Cualquier diseño remoto parte de ese límite.
+Los dos transportes son procesos distintos y con identidades distintas: el local usa la sesión de
+la máquina, el remoto **no puede** tenerla (se niega a arrancar en un host con credenciales del
+Campus). Lo que comparten es el catálogo de formas normalizadas del motor, no un segundo cliente
+de Moodle.
+
+El estado remoto es **de un solo nodo** —memoria o SQLite—, con transacciones y expiración. Las
+confirmaciones y las aprobaciones viven ahí, así que una plataforma serverless sigue sin poder
+ofrecer escrituras, y no se promete multiinstancia: `state.describe()` dice `instancias: 1`.
 
 ## 2. Las ocho líneas: interfaz, dependencia y puerta
 
@@ -35,9 +42,9 @@ plataforma serverless no puede ofrecer escrituras. Cualquier diseño remoto part
 | # | Línea | Interfaz que consume | Depende de | Gate |
 |---|---|---|---|---|
 | 1 | Acceso delegado USC | `session_state` + el contrato de login (§3.1) | — | un mecanismo autorizado y documentado; hoy **no existe** |
-| 2 | Aislamiento multiusuario y OAuth | §1 completo + token por cuenta | 1 | auditoría de §3.4 y prueba «ningún camino lee una credencial de la petición» |
+| 2 | Aislamiento multiusuario y OAuth | §1 completo + token por cuenta | 1 | **prototipado** en `remote/` (§5): auditoría de §3.4 y prueba «ningún camino lee una credencial de la petición», ambas ya presentes; sigue sin acceso real porque 1 está bloqueada |
 | 3 | Infraestructura y coste | ninguna de código; mide §1 y el ASGI | 1, 2 | modelo de coste ≤ 5 EUR/mes verificado, sin contratar |
-| 4 | Escrituras seguras | `student_action` + `confirmations` + `store.publish` | 1, 2 | §3.3 con previsualización y token de un uso probados en simulado |
+| 4 | Escrituras seguras | `student_action` + `confirmations` + `store.publish` | 1, 2 | **prototipado** en `remote/` con aprobación humana fuera del alcance del modelo, CAS y idempotencia con adjuntos (§5); falta la revisión independiente y el acceso real |
 | 5 | Distribución ChatGPT | superficie pública + §3.2 | 2, 3 | términos y revisión de plataforma; instalación por cuenta y plan |
 | 6 | Distribución Claude | superficie pública + §3.2 + metadatos del conector | 2, 3 | publicación compatible revisada; nunca presentar el OAuth del conector como autorización Moodle |
 | 7 | Onboarding móvil | distribución de 5/6 + `ACCESO-MOVIL.md` | 5, 6 | criterio de la hoja de ruta: iPhone/iPad sin ordenador encendido |
@@ -114,6 +121,9 @@ dependen de código nuevo, solo de lo que ya hay en §1.
 | #19 | `e06e825` | borrador | revisión; no es prototipo remoto, pero no se integra sin ella |
 | #20 | `97b6ea4` | borrador, **en conflicto**, sin CI (GitHub no lanza workflows con conflictos) | rebase, CI verde y revisión |
 | #21 | `28b3cda` | borrador | revisión; es documentación de la vía móvil |
+| #24 | `c752cbb` | borrador, REST `/v1/tools` | **consolidado** en `stabilize/remote-unified`: su OAuth, aislamiento y proveedor simulado, con el transporte MCP estándar en lugar del REST |
+| #25 | `076547c` | borrador | **consolidado** con los hallazgos de auditoría cerrados: TOCTOU, adjuntos en la idempotencia, aprobación server-side, prefijo de permiso obligatorio y auditoría sin pérdida |
+| #26 | `81d3ef4` | borrador | **no se integra su modo `engine`** (identidad sintética sobre el motor real). Su `connector.json` sí encaja con el gateway único; ver [`remote/CONECTORES.md`](remote/CONECTORES.md) |
 
 Motivo del «no» a #18 y #20 en esta integración: son borradores **sin revisión**, en conflicto con
 la base, y #18 tiene CI en rojo. Integrarlos hoy sería fusionar ~4.900 líneas sin puerta y sin
@@ -136,11 +146,30 @@ head de #13, CI completo en verde, revisión aprobada y las suites de §6 ejecut
 | R1 | mecanismo autorizado de acceso a Moodle | línea 1 | **bloqueada**: sin él no hay remoto privado |
 | R2 | contrato `auth_flow` (§3.1) | #20 | en revisión |
 | R3 | superficie de lectura remota (§3.2) | #18 | en revisión |
-| R4 | escrituras con confirmación (§3.3) | línea 4 | diseño |
-| R5 | prueba de la propiedad «sin credenciales en la petición» (§3.4) | línea 2 | diseño |
+| R4 | escrituras con confirmación (§3.3) | línea 4 | **prototipo con aprobación humana separada**; falta revisión independiente |
+| R5 | prueba de la propiedad «sin credenciales en la petición» (§3.4) | línea 2 | **hecha**: firma del contrato, cabecera rechazada con 400 y argumento rechazado en cualquier profundidad |
 | R6 | modelo de coste ≤ 5 EUR/mes | línea 3 | diseño |
 | R7 | distribución por plataforma (5 y 6) | líneas 5, 6 | bloqueada por R1 |
 | R8 | informe de auditoría independiente | línea 8 | pendiente |
 
 Cualquier agente que cierre una de estas interfaces lo anota aquí en su PR y avisa a los demás en
 el cuerpo: este documento es el contrato, y cambiarlo sin decirlo rompe a quien lo consume.
+
+## 8. Estado de la consolidación remota (rama `stabilize/remote-unified`)
+
+Lo que hay, comprobado en local con `pytest remote/tests` (**197 pruebas**) y `ruff` limpio:
+
+| Propiedad | Cómo se sostiene |
+|---|---|
+| Un solo gateway MCP | `mcp_server.py` monta Streamable HTTP con el SDK; el REST `/v1/tools` de #24 desaparece |
+| Identidad por principal **y** proveedor | El sujeto del token es `proveedor/principal` y el registro resuelve el par, no el id |
+| Sin credenciales del Campus | Contrato sin parámetros de credencial, 400 por cabecera, rechazo de argumentos con forma de credencial, y ningún import del motor real (prueba por AST) |
+| Sin modo `engine` | `config.reject_engine_environment`: el arranque falla con las variables de #26 o con `USC_MOODLE_*` en el entorno |
+| Consentimiento que el modelo no puede fabricar | La aprobación la escribe `/humano/aprobar` (cookie + CSRF); no hay herramienta ni argumento de aprobación |
+| Sin TOCTOU | `provider.apply(expected_version=…)` compara e incrementa en la misma transacción |
+| Idempotencia que no miente | La clave cubre payload **y** adjuntos; un rechazo previo al proveedor la deja usable |
+| Estado honesto | Una interfaz transaccional con expiración; memoria o SQLite de un nodo; `instancias: 1` |
+
+Lo que **no** está hecho, y no se finge: no hay despliegue, no hay dominio, no hay acceso real
+(R1 sigue bloqueada), no hay multiinstancia y la revisión independiente está en curso. El informe
+de ese trabajo es el que decide si esto puede pasar de prototipo.

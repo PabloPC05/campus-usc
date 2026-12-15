@@ -1,132 +1,104 @@
-# Prototipo multiusuario del MCP remoto (fase 7)
+# Gateway MCP remoto (prototipo, datos ficticios)
 
-Base de prototipo para un servicio remoto que atienda a **varios estudiantes a la vez** sin
-custodiar nada suyo: OAuth estándar del conector, separación estricta por principal, y un
-contrato de proveedor que **no tiene por dónde** pedir una credencial universitaria.
+Un solo servidor MCP remoto para campus-usc: **Streamable HTTP con el SDK oficial**, OAuth
+propio del conector, identidad por `(proveedor, principal)`, escrituras con aprobación humana en
+una superficie aparte, y un estado transaccional con expiración. Nada de esto está desplegado,
+no se contrata nada y **ninguna prueba ni ruta toca el Campus real**.
 
-Esto no es la fase 7 terminada. Es la parte que se puede construir y probar hoy, con datos
-ficticios, mientras el acceso real sigue bloqueado por los motivos de
-[`MCP_REMOTO.md`](../../MCP_REMOTO.md) (PR #16): la única credencial que existe para el Campus es
-una cookie de sesión que necesita a una persona delante y que este proyecto no va a centralizar.
+Este paquete consolida lo que había en dos prototipos: la base multiusuario de #24 (OAuth,
+aislamiento, proveedor simulado) y la capa de escrituras de #25. El transporte REST `/v1/tools`
+de #24 se sustituye por el transporte MCP estándar; el modo `engine` de #26 **no** se incorpora y
+su interruptor se rechaza en el arranque (ver «Lo que se rechaza»).
 
-## Lo que hay, en una tabla
+## Qué hay
 
 | Pieza | Fichero | Qué garantiza |
 |---|---|---|
-| Contrato de proveedor | [`contract.py`](src/campus_usc_remote/contract.py) | Lectura y escritura separadas; ninguna firma acepta sesión, cookie, token ni contraseña |
-| Proveedor simulado | [`simulated.py`](src/campus_usc_remote/simulated.py) | Datos ficticios, filtrados por principal, sin red y sin Moodle |
-| Registro y caché | [`isolation.py`](src/campus_usc_remote/isolation.py) | Principal desconocido → error; la caché se namespacea por principal y audiencia o falla |
-| Almacén de concesiones | [`store.py`](src/campus_usc_remote/store.py) | Códigos y tokens guardados **solo** como SHA-256; un solo uso; familias que mueren juntas |
-| Servidor de autorización | [`oauth.py`](src/campus_usc_remote/oauth.py) | PKCE S256, audiencia (RFC 8707), scopes cerrados, expiración, rotación y revocación |
-| Costura de identidad | [`identity.py`](src/campus_usc_remote/identity.py) | Único punto que un despliegue real debe sustituir; aquí son estudiantes inventados |
-| Verificación de tokens | [`tokens.py`](src/campus_usc_remote/tokens.py) | Falla cerrado y no distingue motivos en la respuesta |
-| Aplicación ASGI | [`app.py`](src/campus_usc_remote/app.py) | Endpoints OAuth, consentimiento sin scripts y puerta de solo lectura |
+| Estado compartido | [`state.py`](src/campus_usc_remote/state.py) | Una sola interfaz transaccional con expiración: memoria o SQLite, **un nodo** |
+| Contrato | [`contract.py`](src/campus_usc_remote/contract.py) | Identidad `(proveedor, principal)`; ninguna firma acepta sesión, cookie, token ni contraseña |
+| Lectura simulada | [`simulated.py`](src/campus_usc_remote/simulated.py) | Fixtures ficticias filtradas por principal; sin red |
+| Escritura simulada | [`provider.py`](src/campus_usc_remote/provider.py) | Propiedad del recurso y **compare-and-set** en la misma transacción |
+| Inventario cerrado | [`inventory.py`](src/campus_usc_remote/inventory.py) | Cinco acciones declaradas; el resto no existe para el remoto |
+| Adjuntos | [`attachments.py`](src/campus_usc_remote/attachments.py) | Conjunto declarado, digest independiente del orden, solo sintéticos |
+| Tickets | [`tickets.py`](src/campus_usc_remote/tickets.py) | HMAC, claims con identificadores y digests, nonce de un solo uso, revocación re-verificada al gastar |
+| Aprobación | [`approvals.py`](src/campus_usc_remote/approvals.py) | Consentimiento escrito **solo** por la superficie humana, ligado campo a campo |
+| Superficie humana | [`human.py`](src/campus_usc_remote/human.py) | Sesión de cookie con CSRF; no es un token y el token no es una sesión |
+| Escrituras | [`writes.py`](src/campus_usc_remote/writes.py) | previsualizar → aprobar → aplicar; idempotencia que cubre los adjuntos |
+| Auditoría | [`audit.py`](src/campus_usc_remote/audit.py) | Una fila por decisión, con expiración y lectura por principal, sin contenido del Campus |
+| Gateway | [`gateway.py`](src/campus_usc_remote/gateway.py) | Un catálogo y un despacho; ninguna herramienta de aprobación |
+| Transporte MCP | [`mcp_server.py`](src/campus_usc_remote/mcp_server.py) | Streamable HTTP, stateless, identidad resuelta por petición |
+| OAuth | [`oauth.py`](src/campus_usc_remote/oauth.py), [`store.py`](src/campus_usc_remote/store.py), [`tokens.py`](src/campus_usc_remote/tokens.py) | PKCE S256, audiencia (RFC 8707), rotación, revocación por familia |
+| App | [`app.py`](src/campus_usc_remote/app.py) | `/mcp`, `/humano/...`, endpoints OAuth y `/healthz`; los dos tipos de credencial no se mezclan |
 
-Los endpoints OAuth (metadatos RFC 8414, `/authorize`, `/token`, registro RFC 7591 y revocación
-RFC 7009) los sirve la librería mantenida `mcp`, que ya es dependencia del servidor local. Aquí
-está el *provider* que hay detrás, no una segunda implementación del protocolo.
+## El orden de una escritura, y por qué ese orden
 
-## El contrato, en una frase
+1. `preview_escritura` (herramienta MCP) resuelve la acción, valida el payload y el conjunto de
+   adjuntos, lee la versión del recurso y **registra** una vista previa. No escribe nada y no
+   crea consentimiento.
+2. `POST /humano/aprobar` (formulario HTML, cookie propia, CSRF) muestra esa vista previa con el
+   **texto completo** y su digest; si la persona pulsa aprobar, se escribe una aprobación que
+   repite principal, acción, payload, adjuntos, recurso, versión y huella de permisos.
+3. `escribir` (herramienta MCP) verifica y gasta ticket, aprobación, nonce e idempotencia en una
+   transacción, y solo después aplica con `expected_version`: la comparación y el incremento
+   ocurren en la misma transacción.
 
-`ReadProvider` recibe el `Principal` y devuelve **sus** datos o un error; `WriteProvider`
-recibe un `WriteIntent` ya aceptado por la política. Ni un método de ninguno de los dos tiene un
-parámetro llamado `session`, `cookie`, `token`, `password` o `sesskey`, y una prueba recorre
-todas las firmas para que siga siendo verdad. La propiedad que se sostiene no es «filtramos
-cabeceras raras»: es que **no hay ningún camino por el que una credencial del Campus entre en
-este proceso**.
+No hay ninguna herramienta, argumento ni ruta accesible al modelo que pueda aprobar. Esa es la
+propiedad que la auditoría de #25 encontró ausente, y aquí es estructural.
 
-## Coordinación con las otras piezas
+## Lo que se rechaza, y dónde está el rechazo
 
-Cada rama toca sus ficheros; esta no edita las demás y las demás no necesitan editar estas.
+| Rechazo | Dónde |
+|---|---|
+| Modo `engine` (#26): herramientas reales con identidad sintética | [`config.reject_engine_environment`](src/campus_usc_remote/config.py); el arranque falla con `REMOTE_ALLOW_ENGINE`, `REMOTE_ENGINE_MODE`, `MCP_USC_CONNECTOR_MODE=engine`… |
+| Arrancar en un host con credenciales del Campus | mismo módulo: `USC_MOODLE_SESSION`, `USC_MOODLE_TOKEN`, `USC_CREDENTIALS_FILE`… son un error de configuración |
+| Importar el motor real | [`test_no_engine.py`](tests/test_no_engine.py) recorre el AST: solo se admite `campus_usc_core.domain` |
+| Proveedor no ficticio | [`isolation.PrincipalRegistry`](src/campus_usc_remote/isolation.py) exige `fictitious is True` |
+| Permisos que se autoconceden | No existe `grant(...)` en ejecución: los permisos son configuración y un prefijo de recurso vacío es un error de construcción |
+| Escrituras por defecto | `writes_enabled=False`; activarlas exige `ticket_secret` de 32+ caracteres |
 
-| Trabajo | Dónde vive | Relación con este prototipo |
-|---|---|---|
-| **Escrituras** (agente de escrituras) | `remote/src/campus_usc_remote/writes.py`, sus pruebas | Implementa `WriteProvider` y se pasa en `create_app(writes=...)`. La política (scope `campus.escritura`, confirmación de un solo uso, sin Moodle) se queda aquí y no cambia |
-| Diseño y bloqueador | `MCP_REMOTO.md` (PR #16) | Este trabajo implementa su punto 3 sin reabrir sus decisiones |
-| Transporte MCP del conector | paquetes de #17–#19 | Se apoyan en `Gateway.dispatch(principal, scopes, tool, arguments)`; aquí no hay un segundo MCP |
-| Login de fase 2 | `campus_usc_core.auth_flow` (PR #20) | No se consume: este prototipo no abre navegador ni sesión |
-| Móvil | `ACCESO-MOVIL.md` (PR #21) | Nada de esto exige un ordenador encendido, y nada promete leer el Campus |
+## Pruebas
 
-Lo único que este paquete comparte con el resto son los tipos normalizados del motor
-(`campus_usc_core.domain`): el proveedor simulado devuelve la forma que el motor ya devuelve, en
-vez de un modelo paralelo.
+```bash
+.venv/bin/python -m pytest remote/tests          # 197 pruebas
+.venv/bin/python -m ruff check remote/src remote/tests
+.venv/bin/python -m ruff format --check remote/src remote/tests
+```
 
-## Qué se prueba, y con qué
-
-Todo con datos ficticios y en proceso: `pytest` dentro de `remote/` — **126 pruebas**.
+Todas las pruebas usan fixtures sintéticas y el cliente **oficial** del SDK sobre un transporte
+ASGI en proceso: `initialize`, `tools/list` y `tools/call` de verdad, sin abrir un socket.
 
 | Prueba | Qué intenta romper |
 |---|---|
-| `test_contract.py` | Que alguien añada un parámetro de credencial o un método sin principal |
-| `test_config.py` | Arrancar con HTTP fuera de loopback, sin audiencia, con scopes inventados o sin identidad |
-| `test_oauth_flow.py` | PKCE ausente o incorrecta, cliente no registrado, scope no concedido, código reutilizado |
-| `test_audience.py` | Usar un token emitido para otra audiencia (y el token sin `resource`) |
-| `test_expiration.py` | Access y refresh caducados; reloj que avanza |
-| `test_revocation.py` | Revocar y seguir entrando; revocar el refresh y que el access siga vivo; rotación reutilizada |
-| `test_isolation.py` | Dos principales, tokens cruzados, curso de otro, caché compartida |
-| `test_concurrency.py` | Peticiones intercaladas de dos principales y canje simultáneo del mismo código |
-| `test_sensitive_logs.py` | Que un token, un código o un secreto de cliente acabe en un log, también desde un logger hijo, y en `repr()` de los objetos |
-| `test_gateway.py` | Herramientas desconocidas, escrituras (incluido un intento de colar una sesión como argumento), cabeceras de sesión del Campus, `Infinity` en los números |
+| `test_gateway.py` | catálogo, scopes, herramientas desconocidas, credencial del Campus como cabecera y como argumento, cookie contra bearer |
+| `test_writes_approval.py` | que el modelo pueda aprobar; aprobación de otro principal, de otro payload, de otros adjuntos, de otro recurso; un solo uso; caducidad; CSRF; texto completo en la página |
+| `test_writes_toctou.py` | escritura ajena entre vista previa y ejecución; dos ejecuciones simultáneas del mismo ticket; liberación del nonce tras conflicto |
+| `test_writes_idempotency.py` | reuso de clave con otros adjuntos u otro payload; clave liberada tras rechazo; espacio de claves por principal |
+| `test_state.py` | commit/rollback, anidamiento, expiración en lectura, barrido, persistencia real de SQLite, `instancias: 1` |
+| `test_no_engine.py` | los cuatro niveles de rechazo del motor y de un host con credenciales |
+| `test_oauth_flow.py`, `test_audience.py`, `test_expiration.py`, `test_revocation.py`, `test_isolation.py`, `test_concurrency.py`, `test_sensitive_logs.py`, `test_config.py`, `test_contract.py` | el contrato OAuth de #24, con el sujeto ahora `proveedor/principal` |
 
-## Lo que cambió tras una revisión independiente
+## Límites, dichos sin adornos
 
-Se pidió a un revisor aparte que intentara refutar estas propiedades con código, no con prosa.
-Aguantaron el aislamiento, PKCE, audiencia, rotación, revocación y el gate de escritura. Lo que
-no aguantó está corregido aquí, con su prueba:
+- **Una instancia.** El estado es un proceso (memoria) o un fichero (SQLite, `BEGIN IMMEDIATE`)
+  en **un nodo**. Dos máquinas con el mismo fichero no es un despliegue soportado: no hay
+  coordinación distribuida, ni líder, ni replicación. Si se quiere multiinstancia, el backend del
+  estado es lo que hay que sustituir, y los llamadores no cambian.
+- **Sin acceso real.** R1 de [`REMOTO.md`](../REMOTO.md) sigue bloqueada: no hay mecanismo
+  autorizado para el acceso real, así que este servidor no puede leer ni escribir el Campus.
+- **Sin desplegar.** No hay fichero de despliegue, ni dominio, ni credenciales de terceros. El
+  `connector.json` de [`manifiestos/`](manifiestos) apunta a `example.invalid` a propósito.
+- **El login es ficticio.** [`identity.py`](src/campus_usc_remote/identity.py) y el formulario de
+  `/humano/entrar` eligen un estudiante inventado. Es la costura que un despliegue real debe
+  sustituir, y es la única.
+- **El rechazo de cabeceras de credencial es por nombre**, no un detector de cookies: es la
+  defensa documentada de #16 y no pretende ser más.
 
-* **La redacción de secretos no se aplicaba.** `addFilter` en `logging.getLogger("campus_usc_remote")`
-  no ve los registros de `campus_usc_remote.app` ni `…tokens`: Python aplica filtros en el logger
-  emisor y en los handlers, nunca en los ancestros. Ahora se instala una *factoría de registros*
-  (`logging.setLogRecordFactory`), que reescribe cada registro al crearse. Además la regla cubre
-  JSON entrecomillado (`"access_token": "…"`), `Cookie:`, `sesskey`, `x-usc-moodle-session` y un
-  token suelto `ars_…`.
-* **El POST de consentimiento no tenía defensa cross-site.** Se rechaza `Sec-Fetch-Site:
-  cross-site` y un `Origin` que no sea el nuestro (403, sin código). Hoy la identidad es ficticia;
-  el día que `identity.py` mire una sesión real, sin esto un POST de otro sitio emitiría un código
-  a nombre de la víctima.
-* **`/authorize` crecía sin límite** y nadie llamaba a `sweep()`. Ahora hay tope por cliente (20) y
-  global, se barren los caducados en cada inserción y se responde `temporarily_unavailable` en vez
-  de asignar más memoria.
-* **Los argumentos de `entregar` llegaban íntegros al `WriteProvider`.** Hay lista blanca de
-  argumentos y se rechaza cualquier clave con forma de credencial, además de un valor que parezca
-  una sesión del Campus: el `WriteProvider` no puede recibir lo que la política no ha visto.
-* **`1e400` en un número era un 500.** Ahora es un 400.
-* **`repr(TokenPair)` imprimía los tokens.** Ya no.
+## Coordinación con los demás paquetes
 
-## Configuración, y por qué falla cerrada
-
-`RemoteConfig.from_environment()` lee `REMOTE_ISSUER_URL`, `REMOTE_RESOURCE_URL`,
-`REMOTE_SCOPES`, los TTL y `REMOTE_ALLOW_SIMULATED_IDENTITIES`. Se niega a construir si falta el
-emisor o la audiencia, si no comparten origen, si la URL no es HTTPS (salvo loopback), si un
-scope no está en el conjunto conocido o si los TTL se salen de rango. Las identidades sintéticas
-están **desactivadas por defecto**: sin una aserción de identidad real, `create_app` no arranca.
-
-## Cómo se ejecuta
-
-```bash
-cd remote
-python -m pytest            # pruebas, con datos ficticios
-python -m campus_usc_remote --check
-```
-
-No hay `--serve`. Servir esto a alguien exige la revisión de seguridad, la respuesta
-institucional y la decisión de despliegue que este trabajo no toma.
-
-## Bloqueadores y límites (sin adornos)
-
-0. **El almacén es de un proceso** y el tope de `/authorize` es una defensa local: no sustituye a
-   un almacén compartido ni a un rate limit de borde.
-1. **El acceso real sigue bloqueado.** Nada aquí lee `cv.usc.es` ni puede: no hay credencial que
-   este servicio pueda obtener legítimamente. El prototipo lo demuestra en vez de esquivarlo.
-2. **El OAuth es nuestro, no del Campus.** Identifica al cliente (Claude, ChatGPT, la PWA) ante
-   nuestro servidor; no otorga permisos en Moodle y no se presenta como si lo hiciera.
-3. **Un solo proceso.** Clientes, códigos y revocaciones viven en memoria: dos réplicas no se
-   ven. Un despliegue real necesita un almacén compartido (Durable Object, Redis, SQLite) y eso
-   cambia el modelo de coste.
-4. **El secreto de cliente se guarda en claro en memoria** porque el autenticador de la librería
-   compara en tiempo constante contra el valor registrado. Un servidor real guardaría un hash
-   (Argon2) y usaría su propio handler de `/token`. Los *tokens* y *códigos* sí se guardan solo
-   como digest.
-5. **Sin revisión de seguridad externa** y sin autorización institucional. El PR queda en draft.
-6. **Coste**: el objetivo de 0–5 EUR/mes se mantiene porque no se contrata ni se despliega nada;
-   el análisis de plataformas está en `MCP_REMOTO.md` y no se repite aquí.
+| Trabajo | Relación |
+|---|---|
+| #16 diseño del MCP remoto | Implementa su superficie de lectura; **no** usa su `RemoteGateway` (era una segunda frontera de autenticación) |
+| #23 paquete ChatGPT | Su `mcp.json` debe apuntar al **mismo** `/mcp` con `oauth_dcr`; ver [`CONECTORES.md`](CONECTORES.md) |
+| #26 conector Claude | Su `connector.json` encaja sin cambios de identidad; su modo `engine` se rechaza aquí |
+| #20 login unificado | No se consume: este servidor no abre navegador ni sesión del Campus |
+| #18 paridad MCP local | Sin cambios: el servidor local sigue siendo otro proceso, con su propia sesión |
