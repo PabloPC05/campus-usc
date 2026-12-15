@@ -290,24 +290,26 @@ mod tests {
 
     #[test]
     fn una_herramienta_repetida_se_rechaza() {
-        let registro = Registro::del_piloto();
-        let transporte = Sintetico::nuevo();
-        let contexto = Contexto {
-            transporte: &transporte,
-            ahora: 0,
-        };
-        let error = registro
-            .invocar(
-                &Pedido {
-                    nombre: "auth_status",
-                    argumentos: &Value::Null,
-                },
-                &contexto,
-            )
-            .err()
-            .map(|error| error.texto_wire());
-        // `auth_status` con el transporte sintético contesta el estado del sitio sintético.
-        assert!(error.is_none() || error.as_deref() == Some("Unknown tool: auth_status"));
+        // El registro del piloto ya trae las veintiuna: volver a añadir la primera tiene que
+        // fallar en vez de sustituirla en silencio, que es lo que este nombre promete.
+        let mut registro = Registro::del_piloto();
+        let repetida = crate::p1::registradas()
+            .into_iter()
+            .next()
+            .expect("el piloto registra sus herramientas");
+        let nombre = repetida.nombre();
+        let error = registro.anadir(repetida).expect_err("ya estaba registrada");
+        assert_eq!(
+            error,
+            ErrorRegistro::Duplicada {
+                nombre: nombre.to_owned()
+            }
+        );
+        assert_eq!(
+            registro.nombres().len(),
+            21,
+            "no se añadió una vigésima segunda"
+        );
     }
 
     #[test]

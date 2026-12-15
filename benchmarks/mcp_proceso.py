@@ -1355,7 +1355,23 @@ def _comparar(antes: Path, despues: Path) -> int:
     return 0
 
 
+def _salida_utf8() -> None:
+    """La salida de este programa es UTF-8, también en Windows.
+
+    El runner de Windows habla cp1252. El informe se escribía en esa codificación mientras
+    `ci/resumen_recursos.py` lo leía como UTF-8, así que en la primera `Í` el resumen reventaba
+    (`UnicodeDecodeError: byte 0xe1`) y la tabla de recursos no se publicaba en Windows. Los
+    mensajes del propio banco salían además como `FUERA DE L\\xcdMITE` en el registro de CI.
+    Forzar UTF-8 aquí arregla las dos cosas sin tocar lo que se mide.
+    """
+
+    for flujo in (sys.stdout, sys.stderr):
+        with contextlib.suppress(AttributeError, ValueError, OSError):
+            flujo.reconfigure(encoding="utf-8")
+
+
 def main(argv: list[str] | None = None) -> int:
+    _salida_utf8()
     argumentos = sys.argv[1:] if argv is None else argv
     if "--servidor" in argumentos:
         return _servidor()
