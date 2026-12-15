@@ -71,6 +71,17 @@ jobs:
           rustup default stable
           rustc --version
 
+      # El llavero de Linux (`keyring` con `linux-native-sync-persistent`) compila
+      # `dbus-secret-service`, que enlaza con `libdbus-1` vía `libdbus-sys` y resuelve la
+      # biblioteca con `pkg-config` en tiempo de compilación. Sin estas dos, el build del piloto se
+      # cae en una dependencia y la auditoría no llega a medir nada. La ventana no se compila aquí
+      # (sólo el binario MCP), así que no hacen falta las de `eframe`.
+      - name: Las dependencias de sistema del llavero (sólo Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends pkg-config libdbus-1-dev
+
       # El binario del piloto es el que se audita: sin él, la auditoría diría «no medido».
       - name: Build the pilot (release, locked)
         working-directory: rust

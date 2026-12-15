@@ -106,11 +106,15 @@ jobs:
       # Aquí también compila `campus-ui-desktop`, así que hacen falta las mismas dos bibliotecas de
       # desarrollo que en el trabajo de Linux de la matriz. El detalle de cuáles y por qué está en el
       # paso equivalente de `artefactos`.
-      - name: Las dependencias de sistema que eframe necesita
+      # La ventana (eframe) necesita sus `pkg-config` y el llavero de Linux (`keyring` con
+      # `linux-native-sync-persistent`) compila `dbus-secret-service`, que enlaza con `libdbus-1` a
+      # través de `libdbus-sys` y resuelve la biblioteca con `pkg-config` en tiempo de compilación.
+      # Sin las dos cosas, este trabajo se cae compilando dependencias y no código nuestro.
+      - name: Las dependencias de sistema de la ventana y del llavero
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            pkg-config libxkbcommon-dev libwayland-dev libx11-dev libgl1-mesa-dev
+            pkg-config libdbus-1-dev libxkbcommon-dev libwayland-dev libx11-dev libgl1-mesa-dev
 
       - name: Format
         working-directory: rust/empaquetado
