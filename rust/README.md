@@ -8,7 +8,8 @@ Campus **sintético**: sin red, sin credenciales y sin tocar la USC.
 cargo build --release
 ./target/release/campus-mcp-rs          # servidor MCP por stdio
 ./target/release/campus-mcp-rs doctor   # qué transporte, qué reloj, qué herramientas
-cargo test                              # 18 pruebas: paridad, stdio y dominio
+./target/release/campus-usc-ui --demostracion   # la ventana nativa, con datos inventados
+cargo test                              # paridad, stdio, dominio y la ventana sin abrirla
 ```
 
 | Documento | Qué cuenta |
@@ -20,20 +21,23 @@ cargo test                              # 18 pruebas: paridad, stdio y dominio
 | [`docs/MIGRATION-PRIORITIES.md`](docs/MIGRATION-PRIORITIES.md) | por dónde seguir, y cuándo parar |
 | [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) | arranque, latencia, memoria y tamaño, medidos |
 | [`docs/SECURITY.md`](docs/SECURITY.md) | lo que este piloto no toca y cómo se garantiza |
+| [`docs/UI-NATIVA.md`](docs/UI-NATIVA.md) | la ventana nativa: decisión medida, contrato y límites |
 | [`docs/REFERENCES.md`](docs/REFERENCES.md) | referencias externas, licencias y revisiones fijadas |
 
-## Los cinco crates
+## Los siete crates
 
 ```
-campus-core      dominio puro: texto, fechas, cursos, eventos, notas, saneado
-campus-auth      transporte inyectable, transporte sintético y la capa que sabe cómo se pide
-campus-protocol  contrato MCP: esquemas copiados del oráculo y despacho
-campus-ui        modelos de vista (sin toolkit) para la futura ventana
-campus-cli       el binario: adaptador rmcp, órdenes y reloj inyectable
+campus-core        dominio puro: texto, fechas, cursos, eventos, notas, saneado
+campus-auth        transporte inyectable, transporte sintético y la capa que sabe cómo se pide
+campus-protocol    contrato MCP: esquemas copiados del oráculo y despacho
+campus-ui          modelos de vista (sin toolkit) para la terminal
+campus-cli         el binario MCP: adaptador rmcp, órdenes y reloj inyectable
+campus-ui-state    estados, textos, permisos, aprobación, teclado y contraste (sin toolkit)
+campus-ui-desktop  la ventana nativa (egui/eframe): se abre a demanda y no deja procesos
 ```
 
-`#![forbid(unsafe_code)]` en los cinco. Siete dependencias directas, todas fijadas, con
-`Cargo.lock` commiteado.
+`#![forbid(unsafe_code)]` en los siete. Las dependencias directas van fijadas por versión exacta,
+con `Cargo.lock` commiteado, y `cargo tree` no tiene ningún cliente HTTP.
 
 ## Los dorados
 

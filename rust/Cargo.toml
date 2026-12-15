@@ -5,6 +5,8 @@ members = [
   "crates/campus-auth",
   "crates/campus-protocol",
   "crates/campus-ui",
+  "crates/campus-ui-state",
+  "crates/campus-ui-desktop",
   "crates/campus-cli",
 ]
 # The parity harness lives on its own branch and its own workspace. Excluding it here
@@ -29,6 +31,14 @@ unicode-normalization = { version = "=0.1.26", default-features = false }
 caseless = "=0.2.2"
 tokio = { version = "=1.54.2", features = ["rt", "macros", "io-std", "io-util", "sync", "time"] }
 rmcp = { version = "=3.14.0", default-features = false, features = ["server", "transport-io"] }
+# La ventana nativa: `glow` (OpenGL) en vez de `wgpu`, y sin WebView de ninguna clase.
+eframe = { version = "=0.38.1", default-features = false, features = [
+  "accesskit",
+  "default_fonts",
+  "glow",
+  "wayland",
+  "x11",
+] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
