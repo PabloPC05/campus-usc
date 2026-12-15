@@ -16,3 +16,4 @@ workspace = true
 campus-core = { path = "../campus-core" }
 serde_json.workspace = true
 thiserror.workspace = true
+keyring.workspace = true

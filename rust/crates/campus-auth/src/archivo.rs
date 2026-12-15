@@ -12,14 +12,16 @@
 //! * solo entonces ocupa su sitio, con `rename`, que es atómico;
 //! * si algo falla, el archivo anterior sigue como estaba y no queda basura.
 //!
-//! En Windows no hay bits de permiso POSIX (`chmod` solo mueve el de solo lectura), así que allí se
-//! hace lo que se puede y el resto lo decide la ACL de NTFS: la escritura atómica es la misma.
+//! Los permisos no se ponen aquí sino en [`crate::permisos`], que sí sabe lo que es un archivo
+//! 0600 en Unix y qué herencia hay que cerrar con `icacls` en Windows. La escritura atómica es la
+//! misma en los dos.
 
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use crate::azar;
+use crate::permisos::{preparar_directorio, proteger_archivo};
 
 /// Crea un archivo nuevo y exclusivo, 0600 donde eso signifique algo.
 pub(crate) fn crear_exclusivo(ruta: &Path) -> std::io::Result<fs::File> {
@@ -39,32 +41,19 @@ fn aplicar_modo(opciones: &mut fs::OpenOptions) {
 #[cfg(not(unix))]
 fn aplicar_modo(_opciones: &mut fs::OpenOptions) {}
 
-/// Deja `ruta` con `modo` (0700 en carpetas, 0600 en archivos), ignorando el fallo: la escritura
-/// atómica y el 0600 de creación ya protegen el contenido.
-pub(crate) fn permisos_de(ruta: &Path, modo: u32) {
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt as _;
-
-        let _ = fs::set_permissions(ruta, fs::Permissions::from_mode(modo));
-    }
-    #[cfg(not(unix))]
-    {
-        let _ = (ruta, modo);
-    }
-}
-
 /// Escribe `texto` en `ruta` de una vez y legible solo por su dueño.
 pub(crate) fn escribir_privado(ruta: &Path, texto: &str) -> std::io::Result<()> {
     let Some(carpeta) = ruta.parent() else {
         return Err(std::io::Error::other("sin carpeta"));
     };
     fs::create_dir_all(carpeta)?;
-    permisos_de(carpeta, 0o700);
+    preparar_directorio(carpeta)?;
     let temporal = carpeta.join(format!(".{}-{}.tmp", nombre_de(ruta), azar::hex(8)));
+    // El 0600 de `crear_exclusivo` depende del `umask`; esto lo deja exacto, y en Windows es lo que
+    // cierra la herencia de la ACL. El temporal nunca llega a existir con más permisos que estos.
     let mut fichero = crear_exclusivo(&temporal)?;
-    let escrito = fichero
-        .write_all(texto.as_bytes())
+    let escrito = proteger_archivo(&temporal)
+        .and_then(|()| fichero.write_all(texto.as_bytes()))
         .and_then(|()| fichero.sync_all());
     drop(fichero);
     if let Err(error) = escrito {

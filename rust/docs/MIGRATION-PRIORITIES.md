@@ -8,13 +8,33 @@ Cada fase tiene que poder pararse sin dejar al usuario peor que con el Python.
 El mismo transporte del piloto, pero con red de verdad. Es la fase que decide si el trait
 `TransporteCampus` aguanta:
 
-1. **`campus-auth::rest`**: cliente del webservice de Moodle con `reqwest`, token de mínimo
+1. **`campus-auth::http`**: cliente del webservice de Moodle con `reqwest`, token de mínimo
    privilegio, URL base inyectable, tiempos de espera y `Retry-After`. Sin `println!`, sin trazas
    con headers: el logging seguro del oráculo (`httpx`/`httpcore` silenciados) se traduce en no
-   registrar nada que lleve token.
-2. **Sesión y credenciales**: siguen siendo del Python hasta que exista un plan de llavero por
-   plataforma (Keychain en macOS, Credential Manager en Windows, Secret Service en Linux). El
-   piloto **no** abre esa puerta.
+   registrar nada que lleve token. Es la rama `rust/academic-http` (#47), y trae una decisión
+   pendiente: entra con `rustls`, y el paso de CI que hoy prohíbe `rustls` fallará a propósito hasta
+   que alguien justifique qué pila TLS se admite. Ver el delta de integración de
+   [`AUTH-SESION.md`](AUTH-SESION.md).
+2. **Sesión y credenciales: ya no están en Python.** Esta parte de la fase 2 está hecha y es lo que
+   cuenta [`AUTH-SESION.md`](AUTH-SESION.md):
+   - el **llavero por plataforma** existe (`keyring =3.6.3` con Keychain, Administrador de
+     credenciales y Secret Service), y la política de serie es el llavero o nada;
+   - la **cookie y su `sesskey`** se guardan en el mismo almacén, en dos entradas
+     (`moodle-session` y `moodle-sesskey`), y se borran juntas;
+   - los **permisos** son `0600`/`0700` en Unix y el cierre de la herencia con `icacls` en Windows;
+   - la **fuente de credencial** que el transporte pregunta en cada petición está escrita
+     (`campus-auth::fuente`), con su tabla de correspondencia con #47;
+   - el **acceso oficial interactivo** está compuesto y acotado (`campus-auth::flujo`): tres piezas
+     inyectadas, tope de espera, cancelación, separación de cuenta y validación antes de guardar;
+   - **entrar y cerrar sesión reservan el estado** con un cerrojo entre procesos
+     (`<config>/sesion.json.lock`), con la comprobación de generación dentro, y fallan cerrado con
+     `MOTIVO_ESTADO_OCUPADO` si no lo consiguen. Es lo que hace verdad que una sesión cerrada no
+     reviva.
+
+   Lo que falta para cerrarlo del todo, y son dos cosas distintas: el **proveedor oficial real**, que
+   sigue bloqueado porque la USC no publica un mecanismo que esta aplicación pueda usar, y **quien
+   escriba las tres piezas** que hablan con el navegador y lean el perfil dedicado. Ninguna de las
+   dos se ha hecho.
 3. **Las 34 lecturas P1**, empezando por las que un agente usa en cada conversación:
    `list_assignments`, `list_quizzes`, `list_announcements`, `list_notifications`,
    `list_course_contents`, `get_work_item`, `search_campus_content`.
@@ -70,8 +90,12 @@ que su salida es texto y su caché es lo único con estado.
 Nada obliga a migrar el 100 %. Los candidatos razonables a quedarse:
 
 - el asistente de instalación (`setup_wizard.py`), que es texto y preguntas;
-- el lanzador del navegador del sistema (`system_browser.py`, `safari_*`), que depende de
-  integraciones del escritorio distintas en cada plataforma;
+- el lanzador del navegador del sistema (`system_browser.py`), que depende de integraciones del
+  escritorio distintas en cada plataforma; en Rust sería el adaptador inyectado
+  `flujo::AbrirOficial`, que este crate no trae;
+- `safari_cookies.py` y `safari_session.py` no son «pendientes»: están **fuera por política**. No se
+  lee el navegador personal de nadie, ni con opt-in, y `contrato` deja `safari_exporter` y
+  `safari_allowed` en `false` siempre;
 - cualquier herramienta cuyo valor esté en `pypdf` o en un parser de PDF.
 
 El ledger marcaría esas herramientas como «fuera de alcance» en vez de «pendiente», y el servidor

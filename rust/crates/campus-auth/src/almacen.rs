@@ -5,7 +5,9 @@
 //!
 //! * Con un llavero utilizable (macOS, Windows, un Linux de escritorio) el valor va allí.
 //! * Sin llavero (un servidor, una VM por SSH, un GNOME Keyring bloqueado) el valor va a un
-//!   archivo privado: 0600 dentro de una carpeta 0700, bajo la configuración del usuario.
+//!   archivo privado: 0600 dentro de una carpeta 0700, bajo la configuración del usuario. Esto
+//!   solo pasa si la política lo permite —[`politica_desde`]—, y de serie **no** lo permite: la
+//!   instalación normal falla cerrada en vez de escribir una credencial en claro.
 //!
 //! El caso interesante es un equipo que no tenía llavero y luego lo tiene: el archivo guarda una
 //! sesión obtenida **después** de la última escritura del llavero, y leer el llavero primero
@@ -36,6 +38,7 @@ use serde_json::{Map, Value, json};
 
 use crate::archivo::{escribir_privado, expandir_inicio};
 use crate::cerrojo::Cerrojo;
+use crate::llavero::LlaveroSistema;
 use crate::reloj::{Reloj, RelojSistema};
 use crate::secreto::Secreto;
 
@@ -51,7 +54,8 @@ pub const VARIABLE_SESION: &str = "USC_MOODLE_SESSION";
 /// Dónde se guarda el archivo privado cuando no hay llavero.
 pub const VARIABLE_ARCHIVO: &str = "USC_CREDENTIALS_FILE";
 
-/// `required` (o `obligatorio`) convierte la política en «el llavero o nada».
+/// La variable de entorno que decide la política: `optional` (o `file`, `0`, …) vuelve a permitir
+/// el archivo privado; ausente, `required` o cualquier otra cosa dejan el llavero o nada.
 pub const VARIABLE_LLAVERO: &str = "USC_CREDENTIALS_KEYRING";
 
 /// La versión del formato de los dos archivos; la misma que escribió #34.
@@ -99,11 +103,27 @@ impl Origen {
 }
 
 /// Qué se hace cuando el llavero no se puede usar.
+///
+/// # Una divergencia deliberada con el oráculo (#40)
+///
+/// En el oráculo #40 el valor por defecto era el archivo privado y el llavero se pedía con
+/// `USC_CREDENTIALS_KEYRING=required`. Aquí es al revés: [`Politica::SoloLlavero`] es la política
+/// de serie y [`Politica::Consistente`] hay que pedirla explícitamente (`optional`, `file`, …).
+///
+/// El motivo es la distribución de escritorio. Una credencial de sesión en un archivo en claro,
+/// aunque sea 0600 dentro de una carpeta 0700, sobrevive a los respaldos, a un `rsync` a otra
+/// máquina y a cualquier copia de la carpeta de configuración; el llavero del sistema la custodia
+/// el sistema operativo, con su bloqueo y su cuenta. Así que la instalación normal no escribe
+/// texto plano **nunca**: si no hay llavero, se falla cerrado con el texto de [`TEXTO_SIN_LLAVERO`]
+/// y se le dice a la persona qué hacer. Quien de verdad quiera el archivo —un servidor sin llavero,
+/// una prueba manual— lo pide, y entonces sí se comporta como #40.
+///
+/// Un valor que no se reconozca no cambia nada: ver [`politica_desde`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Politica {
-    /// La de siempre: se cae al archivo privado (#34).
+    /// La de siempre: se cae al archivo privado (#34). Hay que pedirla.
     Consistente,
-    /// La de la distribución de escritorio: el llavero o nada, sin tocar el archivo (#40).
+    /// La de la distribución de escritorio, y la de serie: el llavero o nada (#40).
     SoloLlavero,
 }
 
@@ -125,9 +145,10 @@ pub enum LlaveroError {
 
 /// Lo que este crate necesita de un llavero: tres operaciones y un nombre.
 ///
-/// El trait existe para que las pruebas usen un llavero de mentira y para que el integrador pueda
-/// enchufar el de verdad sin tocar nada más: [`LlaveroBloqueado`] documenta por qué el de este
-/// binario todavía no lo es.
+/// El trait existe para que las pruebas usen un llavero de mentira ([`LlaveroMemoria`], o
+/// [`LlaveroBloqueado`] cuando lo que se quiere reproducir es que no hay ninguno) y para que el
+/// llavero de verdad se pueda enchufar sin tocar nada más: el de este binario es
+/// [`crate::llavero::LlaveroSistema`].
 pub trait Llavero: Send + Sync {
     /// Cómo se llama esta plataforma, para un mensaje que se lee.
     fn plataforma(&self) -> &'static str;
@@ -142,41 +163,31 @@ pub trait Llavero: Send + Sync {
     fn borrar(&self, servicio: &str, nombre: &str) -> Result<(), LlaveroError>;
 }
 
-/// El llavero del sistema de este binario: **bloqueado a propósito, con un error explícito**.
+/// Un llavero que no hay: el doble de pruebas de «este equipo no tiene llavero».
 ///
-/// Keychain en macOS, el Administrador de credenciales (DPAPI) en Windows y Secret Service/KWallet
-/// en Linux son las tres únicas respuestas correctas por plataforma, y ninguna se puede dar aquí
-/// sin romper una regla del proyecto: hablar con ellas exige o bien FFI con `unsafe` propio, que
-/// el workspace prohíbe (`unsafe_code = "forbid"`), o bien una dependencia (`keyring`) que arrastra
-/// un árbol entero —`security-framework`, `windows-sys`, `zbus`/`secret-service`— incompatible con
-/// «dependencias mínimas» y con la comprobación de CI que mira `cargo tree`.
-///
-/// Así que este adaptador no finge: dice qué llavero sería y por qué no está, falla cerrado, y la
-/// política [`Politica::SoloLlavero`] convierte ese fallo en el error de #40 en vez de escribir la
-/// sesión en texto plano. `docs/AUTH-SESION.md` deja escrito qué hay que decidir para enchufar el
-/// de verdad; el resto del crate ya está probado con un llavero inyectado.
+/// No es lo que usa el binario —[`Almacen::desde_entorno`] enchufa
+/// [`crate::llavero::LlaveroSistema`], el llavero de verdad—, sino el doble con el que se reproduce
+/// el caso de un servidor, de una VM por SSH o de un escritorio con el llavero bloqueado: las tres
+/// operaciones fallan con [`LlaveroError::NoDisponible`] y la política
+/// [`Politica::SoloLlavero`] convierte ese fallo en el texto de #40 en vez de escribir la sesión en
+/// texto plano. Es el llavero que nunca miente: no guarda nada.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct LlaveroBloqueado;
 
 impl LlaveroBloqueado {
-    /// El adaptador bloqueado de esta plataforma.
+    /// El doble de «no hay llavero».
     #[must_use]
     pub fn nuevo() -> Self {
         Self
     }
 
-    /// El nombre del llavero que le tocaría a este sistema operativo.
+    /// El nombre del llavero que le toca a este sistema operativo.
+    ///
+    /// Es el mismo que diría [`crate::llavero::Backend::nombre`], y se delega para que la lista de
+    /// plataformas esté escrita una sola vez.
     #[must_use]
     pub fn plataforma_de_sistema() -> &'static str {
-        if cfg!(target_os = "macos") {
-            "Keychain (macOS)"
-        } else if cfg!(target_os = "windows") {
-            "Administrador de credenciales (Windows)"
-        } else if cfg!(target_os = "linux") {
-            "Secret Service / KWallet (Linux)"
-        } else {
-            "llavero del sistema"
-        }
+        crate::llavero::Backend::de_sistema().nombre()
     }
 }
 
@@ -207,8 +218,9 @@ impl Llavero for LlaveroBloqueado {
     }
 }
 
-/// Por qué el adaptador de este binario está bloqueado. Se lee en un mensaje y en un documento.
-const MOTIVO_BLOQUEADO: &str = "el adaptador de esta plataforma no está implementado todavía: hablar con el Keychain, con el Administrador de credenciales/DPAPI o con Secret Service exige FFI con `unsafe` propio (prohibido en este workspace) o una dependencia grande, y esa decisión es del integrador";
+/// Por qué el doble de pruebas de «no hay llavero» no contesta. Se lee en un mensaje.
+const MOTIVO_BLOQUEADO: &str =
+    "este equipo no tiene llavero del sistema: lo dice un doble de pruebas, que no guarda nada";
 
 /// Un llavero en memoria: para las pruebas y para una ventana que quiera funcionar sin llavero.
 ///
@@ -405,12 +417,12 @@ impl std::fmt::Debug for Almacen {
 }
 
 impl Almacen {
-    /// El almacén que describe el entorno: llavero del sistema, archivo por defecto y política.
+    /// El almacén que describe el entorno: el llavero del sistema, archivo por defecto y política.
     #[must_use]
     pub fn desde_entorno() -> Self {
         Self {
             servicio: SERVICIO.to_owned(),
-            llavero: Arc::new(LlaveroBloqueado::nuevo()),
+            llavero: Arc::new(LlaveroSistema::nuevo()),
             politica: politica_desde_entorno(),
             archivo: ruta_archivo_privado(),
             reloj: Arc::new(RelojSistema),
@@ -795,15 +807,29 @@ pub fn ruta_cerrojo(archivo: &Path) -> PathBuf {
     ))
 }
 
-/// La política que pide el entorno: `required`/`obligatorio` es la de escritorio (#40).
+/// La política que pide el entorno: por defecto, el llavero del sistema o nada.
 #[must_use]
 pub fn politica_desde_entorno() -> Politica {
-    let valor = std::env::var(VARIABLE_LLAVERO).unwrap_or_default();
-    let pedida = valor.trim().to_lowercase();
-    if pedida == "required" || pedida == "obligatorio" {
-        Politica::SoloLlavero
-    } else {
-        Politica::Consistente
+    politica_desde(std::env::var(VARIABLE_LLAVERO).ok().as_deref())
+}
+
+/// La política que corresponde a un valor de [`VARIABLE_LLAVERO`] ya leído.
+///
+/// Solo baja a [`Politica::Consistente`] —el archivo privado vuelve a estar permitido— si el valor
+/// dice explícitamente que se puede usar el archivo: `optional`, `opcional`, `file`, `archivo`,
+/// `false` o `0`, sin distinguir mayúsculas ni espacios de alrededor.
+///
+/// `required`, `obligatorio`, la variable sin definir y **cualquier valor que no se reconozca**
+/// dejan [`Politica::SoloLlavero`]. Una errata no puede degradar la política en silencio: se falla
+/// cerrado, y el valor desconocido se comporta como la instalación normal.
+///
+/// Recibe el valor ya leído para poder probarse sin tocar el entorno del proceso.
+#[must_use]
+pub fn politica_desde(valor: Option<&str>) -> Politica {
+    let pedida = valor.map(|valor| valor.trim().to_lowercase());
+    match pedida.as_deref() {
+        Some("optional" | "opcional" | "file" | "archivo" | "false" | "0") => Politica::Consistente,
+        _ => Politica::SoloLlavero,
     }
 }
 
