@@ -63,7 +63,12 @@ fn ultimo_domingo(anio: i64, mes: i64) -> Option<i64> {
     let dias = dias_de_civil(anio, mes, ultimo);
     // 1970-01-01 fue jueves: con lunes = 0, el jueves es 3.
     let dia_semana = (dias + 3).rem_euclid(7);
-    let domingo = dias - dia_semana;
+    // Del último día del mes hay que retroceder hasta el domingo **anterior o igual**:
+    // `dia_semana` cuenta desde el lunes, así que el domingo de esa semana está a
+    // `dia_semana + 1` días (y ninguno si el último día ya es domingo). Restar solo
+    // `dia_semana` devolvía el lunes de esa semana, seis días antes del domingo real, y con él
+    // los dos cambios de hora salían desplazados una semana.
+    let domingo = dias - (dia_semana + 1).rem_euclid(7);
     domingo.checked_mul(SEGUNDOS_DIA)
 }
 
@@ -106,4 +111,62 @@ pub fn dias_de_civil(anio: i64, mes: i64, dia: i64) -> i64 {
     let dia_del_anio = (153 * (if mes > 2 { mes - 3 } else { mes + 9 }) + 2) / 5 + dia - 1;
     let dia_de_era = anio_de_era * 365 + anio_de_era / 4 - anio_de_era / 100 + dia_del_anio;
     era * 146_097 + dia_de_era - 719_468
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 2024-03-31T01:00:00Z: el último domingo de marzo de 2024, a la 01:00 UTC.
+    const EMPIEZA_2024: i64 = 1_711_846_800;
+    /// 2024-10-27T01:00:00Z: el último domingo de octubre de 2024, a la 01:00 UTC.
+    const TERMINA_2024: i64 = 1_729_990_800;
+
+    #[test]
+    fn los_cambios_de_hora_caen_en_el_ultimo_domingo_de_marzo_y_octubre() {
+        assert_eq!(ultimo_domingo(2024, 3), Some(EMPIEZA_2024 - 3_600));
+        assert_eq!(ultimo_domingo(2024, 10), Some(TERMINA_2024 - 3_600));
+        assert_eq!(ultimo_domingo(2026, 3), Some(1_774_746_000 - 3_600));
+        assert_eq!(ultimo_domingo(2026, 10), Some(1_792_890_000 - 3_600));
+    }
+
+    #[test]
+    fn alrededor_del_cambio_de_marzo_el_desfase_es_el_del_oraculo() {
+        // Un día antes se sigue en invierno (+01:00) y un día después ya es verano (+02:00).
+        assert_eq!(desfase_madrid(EMPIEZA_2024 - 86_400), Some(3_600));
+        assert_eq!(desfase_madrid(EMPIEZA_2024 - 1), Some(3_600));
+        assert_eq!(desfase_madrid(EMPIEZA_2024), Some(7_200));
+        assert_eq!(desfase_madrid(EMPIEZA_2024 + 86_400), Some(7_200));
+    }
+
+    #[test]
+    fn alrededor_del_cambio_de_octubre_el_desfase_es_el_del_oraculo() {
+        assert_eq!(desfase_madrid(TERMINA_2024 - 86_400), Some(7_200));
+        assert_eq!(desfase_madrid(TERMINA_2024 - 1), Some(7_200));
+        assert_eq!(desfase_madrid(TERMINA_2024), Some(3_600));
+        assert_eq!(desfase_madrid(TERMINA_2024 + 86_400), Some(3_600));
+    }
+
+    #[test]
+    fn el_ultimo_dia_del_mes_que_ya_es_domingo_no_retrocede_una_semana() {
+        // 2024-03-31 y 2024-10-27 fueron domingo: el último domingo es ese mismo día.
+        let (_, mes, dia) = civil_de_dias(EMPIEZA_2024.div_euclid(SEGUNDOS_DIA));
+        assert_eq!((mes, dia), (3, 31));
+        let (_, mes, dia) = civil_de_dias(TERMINA_2024.div_euclid(SEGUNDOS_DIA));
+        assert_eq!((mes, dia), (10, 27));
+    }
+
+    #[test]
+    fn isoformat_da_el_desfase_de_madrid_y_no_el_de_utc() {
+        assert_eq!(
+            isoformat(EMPIEZA_2024 + 3_600).as_deref(),
+            Some("2024-03-31T04:00:00+02:00")
+        );
+        assert_eq!(
+            isoformat(TERMINA_2024 + 3_600).as_deref(),
+            Some("2024-10-27T03:00:00+01:00")
+        );
+        assert_eq!(isoformat(DESDE - 1), None);
+        assert_eq!(isoformat(HASTA), None);
+    }
 }
