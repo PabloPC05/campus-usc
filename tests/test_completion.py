@@ -557,8 +557,12 @@ def test_a_tab_never_imports_the_engine_or_the_browser() -> None:
     code = (
         "import sys; from campus_usc import completion;"
         "completion.candidates('campus entregas --');"
-        "heavy = [name for name in ('httpx', 'playwright', 'campus_usc_core.campus',"
-        " 'campus_usc_core.service', 'campus_usc_core.session_auth') if name in sys.modules];"
+        # `asyncio` is listed on purpose: on Windows it imports `_overlapped`, which needs
+        # the system provider and dies in a stripped environment. It took a Windows-only CI
+        # failure to notice; with it here, the mistake fails on every OS.
+        "heavy = [name for name in ('asyncio', '_overlapped', 'httpx', 'playwright',"
+        " 'campus_usc_core.campus', 'campus_usc_core.service',"
+        " 'campus_usc_core.session_auth') if name in sys.modules];"
         "print(heavy)"
     )
     checked = subprocess.run(  # noqa: S603 - our own interpreter, our own code
