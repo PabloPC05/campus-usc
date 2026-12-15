@@ -205,16 +205,17 @@ jobs:
 
       - name: Descomprimir con la herramienta del sistema
         run: |
+          # Rutas desde la raíz del repositorio y sin `cd`: el intento anterior subía dos niveles
+          # desde `rust/target/artefactos` y acababa en `rust/`, donde no hay ningún artefacto.
           mkdir -p rust/target/extraido
-          cd rust/target/artefactos
-          archivo=$(ls | grep -E '\.(tar|zip)$' | head -1)
-          cd ../..
+          archivo=$(ls rust/target/artefactos | grep -E '\.(tar|zip)$' | head -1)
+          echo "artefacto: $archivo"
           if [ "$RUNNER_OS" = "Windows" ]; then
-            powershell -NoProfile -Command "Expand-Archive -Path 'artefactos/*.zip' -DestinationPath 'extraido' -Force"
+            powershell -NoProfile -Command "Expand-Archive -Path 'rust/target/artefactos/*.zip' -DestinationPath 'rust/target/extraido' -Force"
           else
-            tar -xf "artefactos/$archivo" -C extraido
+            tar -xf "rust/target/artefactos/$archivo" -C rust/target/extraido
           fi
-          find extraido -maxdepth 2 | sort
+          find rust/target/extraido -maxdepth 2 | sort
 
       - name: Verificar el artefacto descomprimido
         run: |
