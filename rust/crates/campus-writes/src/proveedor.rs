@@ -24,9 +24,44 @@ use std::collections::{BTreeMap, VecDeque};
 use std::sync::{Mutex, MutexGuard};
 
 use campus_auth::{Identidad, TransporteCampus, TransporteError};
-use serde_json::Value;
+use serde_json::{Value, json};
 
+use crate::adjuntos::AdjuntoVerificado;
 use crate::error::ErrorEscritura;
+
+/// El conjunto de archivos ya verificado que el proveedor sube y guarda.
+///
+/// Lleva los bytes **exactos** que se aprobaron: el motor los pidió a la fuente de contenido y los
+/// comparó con el tamaño y el SHA-256 del token justo antes de llamar aquí. La ruta de origen no
+/// viaja, y por eso el motor nunca abre un fichero.
+#[derive(Debug, Clone)]
+pub struct EntregaArchivos {
+    assignment_id: i64,
+    archivos: Vec<AdjuntoVerificado>,
+}
+
+impl EntregaArchivos {
+    /// Empaqueta la entrega verificada.
+    #[must_use]
+    pub fn nuevo(assignment_id: i64, archivos: Vec<AdjuntoVerificado>) -> Self {
+        Self {
+            assignment_id,
+            archivos,
+        }
+    }
+
+    /// La tarea de Moodle.
+    #[must_use]
+    pub fn assignment_id(&self) -> i64 {
+        self.assignment_id
+    }
+
+    /// Los archivos, con sus bytes comprobados.
+    #[must_use]
+    pub fn archivos(&self) -> &[AdjuntoVerificado] {
+        &self.archivos
+    }
+}
 
 /// Quién es la cuenta y en qué generación de sesión.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -106,6 +141,31 @@ pub trait ProveedorEscrituras: Send + Sync {
     /// [`FalloProveedor`] con [`ClaseFallo::Incierto`] si el envío pudo ocurrir y no hay respuesta
     /// que lo aclare. El motor **no** reintenta en ese caso.
     fn escribir(&self, funcion: &str, argumentos: &Value) -> Result<Value, FalloProveedor>;
+
+    /// Sube el conjunto verificado y guarda la entrega, **una sola vez** por confirmación.
+    ///
+    /// Moodle no tiene una llamada que haga esto de una vez: hay que reservar un área de borrador
+    /// (`core_files_get_unused_draft_itemid`), subir cada fichero (`core_files_upload`) y guardar
+    /// la entrega (`mod_assign_save_submission`). Esa secuencia es del proveedor, no del motor, y
+    /// por eso es un método aparte: el motor lo llama una vez, no reintenta nunca y, si la
+    /// implementación no sabe si terminó, responde [`ClaseFallo::Incierto`] y el resultado queda
+    /// como desconocido. La implementación **tiene** que parar en el primer fallo y no repetir
+    /// pasos: un borrador a medias no es una entrega, y dos subidas son dos ficheros.
+    ///
+    /// Por defecto no está disponible: un transporte que no sube archivos lo dice así y no se
+    /// envía nada.
+    ///
+    /// # Errors
+    ///
+    /// [`FalloProveedor`] si no se pudo empezar, si Moodle rechazó la subida, o si pudo aplicarse
+    /// sin respuesta interpretable.
+    fn entregar(&self, entrega: &EntregaArchivos) -> Result<Value, FalloProveedor> {
+        let _ = entrega;
+        Err(FalloProveedor::nuevo(
+            ClaseFallo::NoDisponible,
+            "Este transporte no sabe subir archivos de entrega; no se envió nada.",
+        ))
+    }
 }
 
 /// El proveedor que envuelve el transporte del agente 3.
@@ -172,6 +232,9 @@ fn traducir(error: TransporteError) -> FalloProveedor {
             ClaseFallo::SinSesion,
             "No hay una sesión del Campus Virtual. Ejecuta `mcp-usc login`.",
         ),
+        // La credencial existe y el Campus la rechaza: tampoco salió nada, así que el token se puede
+        // volver a usar. Es `SinSesion` para el modelo de confirmación —reconectar lo arregla— pero el
+        // texto lo distingue, que es lo que necesita quien lo lee.
         TransporteError::FuncionNoDisponible { funcion } => FalloProveedor::nuevo(
             ClaseFallo::NoDisponible,
             format!("Moodle no expuso la función {funcion}."),
@@ -427,6 +490,38 @@ impl ProveedorEscrituras for Simulado {
                 format!("Moodle no expuso la función {funcion}."),
             )
         })
+    }
+
+    fn entregar(&self, entrega: &EntregaArchivos) -> Result<Value, FalloProveedor> {
+        let mut estado = self.estado();
+        // Una entrada de intento por operación: el motor llama una sola vez y así se puede contar.
+        estado.intentos.push(Escritura {
+            funcion: "mod_assign_save_submission".to_owned(),
+            argumentos: json!({
+                "assignmentid": entrega.assignment_id(),
+                "files": entrega
+                    .archivos()
+                    .iter()
+                    .map(|archivo| archivo.adjunto().json())
+                    .collect::<Vec<Value>>(),
+            }),
+        });
+        if let Some(clase) = estado.fallos_escritura.pop_front() {
+            return Err(FalloProveedor::nuevo(clase, "fallo simulado de escritura"));
+        }
+        let cuenta = estado.cuentas.get(&estado.cuenta).ok_or_else(|| {
+            FalloProveedor::nuevo(ClaseFallo::SinSesion, "no hay una cuenta simulada activa")
+        })?;
+        cuenta
+            .escrituras
+            .get("mod_assign_save_submission")
+            .cloned()
+            .ok_or_else(|| {
+                FalloProveedor::nuevo(
+                    ClaseFallo::NoDisponible,
+                    "Moodle no expuso la función mod_assign_save_submission.".to_owned(),
+                )
+            })
     }
 }
 

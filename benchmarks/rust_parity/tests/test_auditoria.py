@@ -359,6 +359,29 @@ def test_el_timeline_desordenado_se_detecta(
     assert "timeline_sin_ordenar" in tipos
 
 
+def test_los_identificadores_que_no_crecen_con_el_tiempo_se_denuncian(tmp_path: Path) -> None:
+    # El fichero va ordenado por `timesort`, pero el evento más antiguo lleva el id mayor: la
+    # segunda página del timeline (`aftereventid`) sale vacía y se pierde el resto sin error.
+    eventos = [{"id": 4, "timesort": 100}, {"id": 1, "timesort": 200}]
+    _payloads(
+        tmp_path / "rust" / "fixtures" / "synthetic",
+        eventos,
+        {
+            "in": [{"id": 1}],
+            "all": [{"id": 1}],
+            "hidden": [],
+        },
+    )
+    (tmp_path / "benchmarks" / "rust_parity" / "fixtures").mkdir(parents=True)
+    (tmp_path / "benchmarks" / "rust_parity" / "fixtures" / "sesion_ada.json").write_text(
+        json.dumps({"funciones": {}}), encoding="utf-8"
+    )
+    documento = fixtures.revisar(tmp_path)
+    tipos = [hallazgo["tipo"] for hallazgo in documento["hallazgos"]]
+    assert "identificadores_no_crecen_con_el_tiempo" in tipos
+    assert "timeline_sin_ordenar" not in tipos
+
+
 def test_el_timeline_ordenado_no_se_denuncia(tmp_path: Path) -> None:
     eventos = [{"id": 1, "timesort": 100}, {"id": 2, "timesort": 200}]
     _payloads(

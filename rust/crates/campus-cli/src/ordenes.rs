@@ -20,15 +20,21 @@ Uso:
   campus-mcp-rs                 arranca el servidor MCP por stdio
   campus-mcp-rs serve           lo mismo, explícito
   campus-mcp-rs manifest        imprime las herramientas que se anuncian, en JSON
-  campus-mcp-rs call <tool> [json] [--humano]
+  campus-mcp-rs call <tool> [json] [--humano] [--acceso]
                                 ejecuta una herramienta y escribe su respuesta
-                                (`--humano` la pinta como texto de terminal)
+                                (`--humano` la pinta como texto de terminal; `--acceso` añade la
+                                pantalla de acceso y configuración, solo con la herramienta del
+                                correo)
   campus-mcp-rs doctor          dice con qué transporte y qué reloj arranca
+  campus-mcp-rs doctor --alcance <fichero>
+                                comprueba una autorización de validación y la resume,
+                                sin leer nada y sin hablar con nadie
   campus-mcp-rs --help          esta ayuda
 
 Variables de entorno:
   CAMPUS_USC_RS_FIXTURES=1        sirve el Campus sintético de las fixtures (por defecto: cerrado)
   CAMPUS_USC_RS_AHORA=<segundos>  congela el reloj (pruebas y arnés de paridad)
+  CAMPUS_USC_RS_CORREO=1          enciende la herramienta de estado del correo
 
 Por defecto **no hay sesión y no hay datos**: toda llamada falla cerrada con el mensaje del
 oráculo. El Campus inventado solo se sirve en modo fixtures, y hay que pedirlo. No hace red, no
@@ -48,7 +54,7 @@ pub(crate) fn ejecutar(argumentos: &[String]) -> ExitCode {
         }
         Some("manifest") => manifiesto(),
         Some("call") => llamar(&argumentos[1..]),
-        Some("doctor") => doctor(),
+        Some("doctor") => doctor(&argumentos[1..]),
         Some(otra) => {
             eprintln!("orden desconocida: {otra}\n\n{AYUDA}");
             ExitCode::from(64)
@@ -93,6 +99,9 @@ fn servir() -> ExitCode {
 }
 
 fn manifiesto() -> ExitCode {
+    let herramientas = campus_protocol::herramientas_por_entorno();
+    let recursos = campus_protocol::recursos::anunciados();
+    let prompts = campus_protocol::prompts::anunciados();
     let documento = json!({
         "server": {
             "name": crate::servidor::NOMBRE,
@@ -100,7 +109,17 @@ fn manifiesto() -> ExitCode {
             "transport": "stdio",
             "source": if acceso::modo_fixtures() { "synthetic" } else { "closed" },
         },
-        "tools": campus_protocol::herramientas_por_entorno(),
+        // El manifiesto dice lo que el binario anuncia, no lo que el oráculo tiene: cuatro
+        // herramientas, dos de sus cuatro recursos y sus cuatro prompts. Las 100 herramientas del
+        // oráculo y los dos recursos que enumeran su inventario no salen de aquí.
+        "counts": {
+            "tools": herramientas.len(),
+            "resources": recursos.len(),
+            "prompts": prompts.len(),
+        },
+        "tools": herramientas,
+        "resources": recursos,
+        "prompts": prompts,
     });
     match serde_json::to_string_pretty(&documento) {
         Ok(texto) => {
@@ -116,6 +135,9 @@ fn manifiesto() -> ExitCode {
 
 fn llamar(resto: &[String]) -> ExitCode {
     let humano = resto.iter().any(|argumento| argumento == "--humano");
+    // La pantalla de acceso y configuración es la única interfaz de esta fase, y sin esta bandera
+    // solo la verían las pruebas. No inventa nada: se pinta con lo que el estado ya publica.
+    let acceso = resto.iter().any(|argumento| argumento == "--acceso");
     let posicionales: Vec<&String> = resto
         .iter()
         .filter(|argumento| !argumento.starts_with("--"))
@@ -146,8 +168,16 @@ fn llamar(resto: &[String]) -> ExitCode {
                     println!("{}", bloque.texto());
                     println!();
                 }
+                // `--acceso` es la pantalla del correo: con otra herramienta no se pinta, porque
+                // pintaría siete filas de «no configurado» que no significan nada.
+                if acceso && nombre == "correo_motor_estado" {
+                    for bloque in campus_ui::correo::acceso(&respuesta.valor) {
+                        println!("{}", bloque.texto());
+                        println!();
+                    }
+                }
             } else {
-                println!("{}", respuesta.texto);
+                println!("{}", respuesta.bloques.join("\n"));
             }
             ExitCode::SUCCESS
         }
@@ -165,11 +195,31 @@ fn bloques(nombre: &str, valor: &Value) -> Vec<campus_ui::Bloque> {
         "list_pending_work" => campus_ui::pendientes(valor),
         "get_my_grades" => campus_ui::notas(valor),
         "simulate_grade" => campus_ui::simulacion(valor),
+        // La herramienta del correo solo existe con el módulo encendido, pero cuando llega aquí
+        // llega como cualquier otra: el binario no sabe nada del motor, solo pinta sus bloques.
+        "correo_motor_estado" => campus_ui::correo::correo_estado(valor),
         _ => Vec::new(),
     }
 }
 
-fn doctor() -> ExitCode {
+fn doctor(resto: &[String]) -> ExitCode {
+    let ruta_alcance = match resto {
+        [] => None,
+        [bandera, ruta] if bandera == "--alcance" => Some(ruta.as_str()),
+        [otra, ..] => {
+            eprintln!(
+                "orden desconocida para doctor: {otra}
+
+{AYUDA}"
+            );
+            return ExitCode::from(64);
+        }
+    };
+    if let Some(ruta) = ruta_alcance {
+        return resumir_alcance(ruta);
+    }
+    // El transporte es el que el binario sirve de verdad, no uno sintético de conveniencia: si no
+    // hay credencial, `doctor` dice «cerrado» porque es lo que contesta a cualquier llamada.
     let transporte = acceso::transporte();
     let identidad = transporte.identidad();
     let descripcion = if acceso::modo_fixtures() {
@@ -195,5 +245,50 @@ fn doctor() -> ExitCode {
     for linea in lineas {
         println!("{linea}");
     }
+    ExitCode::SUCCESS
+}
+
+/// Lee una autorización de alcance y dice lo que abre, sin abrir nada.
+///
+/// Esto existe porque el modo de validación se aprueba leyendo el fichero que lo autoriza: si el
+/// tope está mal o se coló el curso que está en marcha, se ve aquí y no dentro de una lectura.
+fn resumir_alcance(ruta: &str) -> ExitCode {
+    let texto = match std::fs::read_to_string(ruta) {
+        Ok(texto) => texto,
+        Err(error) => {
+            eprintln!("no se pudo leer {ruta}: {error}");
+            return ExitCode::from(66);
+        }
+    };
+    let alcance = match campus_core::alcance::Alcance::desde_json(&texto) {
+        Ok(alcance) => alcance,
+        // 78 es EX_CONFIG: el fichero se ha leído y no vale.
+        Err(error) => {
+            eprintln!("la autorización no vale: {error}");
+            return ExitCode::from(78);
+        }
+    };
+    println!("transporte: sintético (esta orden no lee nada ni habla con nadie)");
+    match alcance.maximo_autorizado() {
+        Some(maximo) => println!("curso académico máximo autorizado: {maximo}"),
+        None => println!("curso académico máximo autorizado: (ninguno)"),
+    }
+    let declaraciones: Vec<String> = alcance
+        .declaraciones()
+        .map(|declaracion| {
+            format!(
+                "  - curso {} · {} · {}",
+                declaracion.course_id, declaracion.curso_academico, declaracion.etiqueta
+            )
+        })
+        .collect();
+    println!("cursos declarados: {}", declaraciones.len());
+    for linea in declaraciones {
+        println!("{linea}");
+    }
+    println!(
+        "lecturas sin curso declarado: rechazadas ({} herramientas no dependen de una asignatura)",
+        campus_protocol::alcance::SIN_CURSO.len()
+    );
     ExitCode::SUCCESS
 }

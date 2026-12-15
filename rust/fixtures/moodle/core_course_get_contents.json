@@ -1,0 +1,124 @@
+{
+  "sections": [
+    {
+      "id": 101,
+      "name": "Tema 1: <b>Fundamentos</b>",
+      "section": 1,
+      "visible": 1,
+      "summary": "<p>Introducción a la materia</p>",
+      "modules": [
+        {
+          "id": 5001,
+          "instance": 9001,
+          "modname": "resource",
+          "name": "Guía docente",
+          "description": "<p>La guía del curso</p>",
+          "url": "https://cv.usc.es/mod/resource/view.php?id=5001",
+          "visible": 1,
+          "uservisible": true,
+          "availabilityinfo": "",
+          "contents": [
+            {
+              "type": "file",
+              "filename": "guia.pdf",
+              "filepath": "/",
+              "mimetype": "application/pdf",
+              "filesize": 1024,
+              "fileurl": "https://cv.usc.es/webservice/pluginfile.php/777/mod_resource/content/0/guia.pdf?forcedownload=1",
+              "timecreated": 1765000000,
+              "timemodified": 1765001000,
+              "isexternalfile": false
+            }
+          ]
+        },
+        {
+          "id": 5002,
+          "instance": 0,
+          "modname": "url",
+          "name": "Enlace <i>externo</i>",
+          "description": "",
+          "url": "https://cv.usc.es/mod/url/view.php?id=5002",
+          "visible": 0,
+          "contents": []
+        },
+        {
+          "id": 5003,
+          "instance": 9003,
+          "modname": "page",
+          "name": "Página de apuntes",
+          "url": "https://cv.usc.es/mod/page/view.php?id=5003",
+          "contents": []
+        },
+        {
+          "id": 5004,
+          "instance": 9004,
+          "modname": "folder",
+          "name": "Materiales",
+          "url": "https://evilejemplo.example/mod/folder/view.php?id=5004",
+          "availabilityinfo": "<b>Solo</b> para el grupo A",
+          "contents": [
+            {
+              "type": "file",
+              "filename": "apuntes.html",
+              "filepath": "/tema1/",
+              "mimetype": "text/html",
+              "filesize": 2048,
+              "fileurl": "https://cv.usc.es/webservice/pluginfile.php/778/mod_folder/content/0/tema1/apuntes.html",
+              "timecreated": 0,
+              "timemodified": 1765002000,
+              "isexternalfile": false
+            },
+            {
+              "type": "file",
+              "filename": "con-token.txt",
+              "filepath": "/",
+              "mimetype": "text/plain",
+              "filesize": 12,
+              "fileurl": "https://cv.usc.es/webservice/pluginfile.php/779/mod_folder/content/0/con-token.txt?token=no-debe-salir",
+              "timecreated": 1765000000,
+              "timemodified": 1765000000,
+              "isexternalfile": true
+            }
+          ]
+        },
+        {
+          "id": 5005,
+          "instance": 9005,
+          "modname": "forum",
+          "name": "Foro de dudas",
+          "url": "https://cv.usc.es/mod/forum/view.php?id=5005",
+          "wstoken": "no-debe-salir"
+        }
+      ]
+    },
+    {
+      "id": 102,
+      "name": "Tema 2",
+      "section": 2,
+      "visible": 0,
+      "modules": [
+        {
+          "id": 5006,
+          "instance": 9006,
+          "modname": "book",
+          "name": "Libro de prácticas",
+          "url": "https://cv.usc.es/mod/book/view.php?id=5006",
+          "contents": null
+        }
+      ]
+    },
+    {
+      "id": 103,
+      "name": null,
+      "section": 3
+    }
+  ],
+  "warnings": [
+    {
+      "item": "Materiales",
+      "itemid": 5004,
+      "warningcode": "oculto",
+      "message": "<b>Un módulo no está disponible</b>"
+    }
+  ]
+}

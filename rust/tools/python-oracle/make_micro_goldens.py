@@ -56,6 +56,25 @@ MARCAS = [
     2000000000,
     4102444800,
     -86400,
+    # Los cambios de hora, al segundo: el que entra en verano y el que vuelve al invierno, de
+    # 2024 a 2026. Son los instantes donde una regla mal calculada se ve, y los dorados los
+    # resuelve la base de husos horarios del oráculo, no la regla de Rust.
+    1711846799,  # 2024-03-31T00:59:59Z
+    1711846800,  # 2024-03-31T01:00:00Z, entra el verano
+    1729990799,  # 2024-10-27T00:59:59Z
+    1729990800,  # 2024-10-27T01:00:00Z, vuelve el invierno
+    1743296399,  # 2025-03-30T00:59:59Z
+    1743296400,  # 2025-03-30T01:00:00Z
+    1761440399,  # 2025-10-26T00:59:59Z
+    1761440400,  # 2025-10-26T01:00:00Z
+    1774745999,  # 2026-03-29T00:59:59Z
+    1774746000,  # 2026-03-29T01:00:00Z
+    1792889999,  # 2026-10-25T00:59:59Z
+    1792890000,  # 2026-10-25T01:00:00Z
+    # Días que la regla anterior daba por verano sin serlo.
+    1711324800,  # 2024-03-25T00:00:00Z
+    1711929600,  # 2024-04-01T00:00:00Z
+    1761264240,  # 2025-10-24T00:04:00Z
 ]
 
 CLAVES = [

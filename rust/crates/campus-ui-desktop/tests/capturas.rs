@@ -15,7 +15,7 @@
 use campus_ui_desktop::escrituras::{Demostracion, SoloLectura};
 use campus_ui_desktop::motor::Sintetico;
 use campus_ui_desktop::{Panel, Reloj};
-use campus_ui_state::{Documento, EstadoCorreo, Tema};
+use campus_ui_state::{Documento, EstadoCorreo, Modo, Tema};
 use eframe::egui;
 use egui_kittest::{Harness, SnapshotResults};
 
@@ -24,7 +24,13 @@ fn panel(
     escrituras: Box<dyn campus_ui_desktop::Escrituras>,
     tema: Tema,
 ) -> Panel {
-    Panel::nuevo(Box::new(motor), escrituras, tema, Reloj::fijo(1_500))
+    Panel::nuevo(
+        Box::new(motor),
+        escrituras,
+        Modo::Fixtures,
+        tema,
+        Reloj::fijo(1_500),
+    )
 }
 
 fn capturar(nombre: &str, panel: Panel, resultados: &mut SnapshotResults) {

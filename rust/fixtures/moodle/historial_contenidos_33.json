@@ -1,0 +1,22 @@
+{
+  "items": [
+    {
+      "module_id": 401,
+      "name": "Prácticas de Redes",
+      "visible": true,
+      "files": []
+    },
+    {
+      "module_id": 402,
+      "name": "Enunciado",
+      "visible": true,
+      "files": [
+        {
+          "file_name": "enunciado.pdf",
+          "file_size": 12,
+          "modified_at": 1765000200
+        }
+      ]
+    }
+  ]
+}

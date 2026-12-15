@@ -1,21 +1,35 @@
 # La ventana nativa del Campus: decisión, contrato y lo que falta
 
-Esta línea del piloto (fase 2, rama `rust/native-ui`) entrega **la primera interfaz gráfica real en
-Rust**: un binario aparte, `campus-usc-ui`, que se abre a demanda, enseña el estado de las dos
-conexiones (Campus Virtual y correo de la USC), pide las órdenes al motor y **pide aprobación
-humana antes de cualquier escritura**.
+Esta línea del piloto (fase 2, nacida en `rust/native-ui` y recuperada en `rust/distribution-completion`)
+entrega **la primera interfaz gráfica real en Rust**: un binario aparte, `campus-usc-ui`, que se abre a
+demanda —lo lanza una persona y nunca lo abre el servidor MCP—, enseña el estado de las dos conexiones
+(Campus Virtual y correo de la USC), pide las órdenes al motor y **pide aprobación humana antes de
+cualquier escritura**. Su alcance es acceso y configuración: no es un cliente académico.
 
 No es una maqueta: es la ventana que se pinta, con sus estados, su teclado, sus temas, su árbol
-accesible y sus capturas generadas desde el mismo código. Tampoco es la ventana que se empaqueta
-todavía: la que se distribuye sigue siendo la de Qt de #40, y cambiar eso exige lo que está en
-«Lo que falta» al final.
+accesible y sus capturas generadas desde el mismo código. Y desde esta fase **sí viaja en el artefacto
+nativo**: `campus-dist` la empaqueta como componente `ui` en los seis destinos, con su sha256, su
+`--version` y su `--resumen`, y CI la ejecuta sin pantalla. Lo que no hace todavía es sustituir a la
+ventana de Qt del producto Python (#40): el paquete que se distribuye hoy por Python sigue siendo ese,
+y este binario no se ha instalado ni abierto desde el artefacto en una máquina de nadie.
 
 ```sh
 cd rust
-cargo run --release -p campus-ui-desktop -- --demostracion   # datos inventados, ninguna red
-cargo run --release -p campus-ui-desktop -- --resumen        # la pantalla como texto, sin ventana
-cargo test -p campus-ui-state -p campus-ui-desktop           # 75 pruebas, sin abrir ventana
+cargo run --release -p campus-ui-desktop -- --resumen             # la pantalla como texto, sin ventana
+cargo run --release -p campus-ui-desktop -- --modo fixtures       # datos inventados, ninguna red
+cargo run --release -p campus-ui-desktop -- --version             # nombre y versión, sin ventana
+cargo test -p campus-ui-state -p campus-ui-desktop                # todas, sin abrir ventana
 ```
+
+Sin `--modo`, la ventana arranca en **modo cerrado**, igual que el servidor: sin sesión, sin datos y
+sin red, diciendo dónde va la credencial y cómo se borra. La demostración se pide (`--modo fixtures`,
+o su alias `--demostracion`) y lo dice en la propia ventana; `--motor` es el modo de acceso, y una
+combinación que se contradice —`--modo cerrado --motor …`, `--modo motor` sin `--motor`— no arranca:
+sale con 2 y lo explica.
+
+`--resumen` y `--version` contestan por la salida estándar y salen con 0 sin llegar a crear la
+ventana: `--version` imprime `campus-usc-ui <versión del workspace>`, la que fija
+`Cargo.toml` para todos los crates.
 
 ## 1. Qué hay, en dos crates
 
@@ -25,11 +39,16 @@ cargo test -p campus-ui-state -p campus-ui-desktop           # 75 pruebas, sin a
 | la ventana | `crates/campus-ui-desktop` | pintar, recoger teclas y ratón, hablar con el motor |
 | los estados sintéticos | `crates/campus-ui-desktop/fixtures/*.json` | seis documentos escritos a mano |
 | las capturas | `crates/campus-ui-desktop/tests/snapshots/*.png` | generadas por la propia ventana |
-| las sondas de medición | `evaluacion/` | lo que cuesta cada toolkit, medido |
+| el registro de la medición | `evaluacion/` | lo que costó cada toolkit y cómo se midió |
 
 Separarlo no es purismo: `campus-ui-state` no depende de `eframe`, así que sus 48 pruebas corren
 en cualquier sitio, sin GPU y sin pantalla, y si mañana se cambia de toolkit se reescribe la
 cáscara y no los estados. `campus-ui-desktop` no decide ni un texto.
+
+Las sondas de los cuatro toolkits (`evaluacion/egui`, `evaluacion/iced`, `evaluacion/slint` y
+`evaluacion/tauri`) no están en esta rama: se quedan en `rust/native-ui`, con sus revisiones y sus
+`Cargo.lock`. Aquí queda solo el registro de la medición —`evaluacion/README.md`, `medir.py` y
+`mediciones.json`— y el producto. Para repetir la medición se compilan las sondas en esa rama.
 
 ## 2. La decisión: egui/eframe, y por qué
 
@@ -117,8 +136,8 @@ prueba:
 - **nada de secretos**: un par cuyo nombre suena a credencial se muestra redactado.
 
 Lo que se envía por defecto es `SoloLectura`: no hay peticiones y cualquier decisión se rechaza, así
-que **con el binario de hoy es imposible provocar una escritura**. La demostración (`--demostracion`)
-enseña el diálogo con una petición inventada y lo dice en la propia ventana.
+que **con el binario de hoy es imposible provocar una escritura**. La demostración (`--modo
+fixtures`) enseña el diálogo con una petición inventada y lo dice en la propia ventana.
 
 ## 5. Teclado, foco y accesibilidad
 
@@ -158,8 +177,9 @@ un color y baja del umbral, falla una prueba.
 - **Ni Wayland ni GNOME/KDE reales.** egui usa winit; Wayland está compilado y no ejecutado.
 - **El contraste es una fórmula, no una pantalla.** No dice nada de reflejos, brillo bajo ni
   daltonismo más allá de la razón de contraste.
-- **La ventana del producto no es la que se empaqueta todavía** (sigue siendo Qt, #40) y no hay
-  firma, notarización ni instalador.
+- **La ventana ya se empaqueta, pero no se ha abierto desde el paquete.** Viaja en el artefacto
+  nativo con su instalador y su verificación sin pantalla, y no hay firma ni notarización. El
+  producto Python sigue distribuyendo la ventana de Qt (#40).
 
 ## 6. Convenciones por plataforma: lo que se sigue y lo que no
 
@@ -293,6 +313,8 @@ CI a propósito):
 3. **El motor de `local-auth`** de verdad, hablando el contrato de §7.1: hoy el único motor que hay
    es el sintético.
 4. **Ver la ventana en Windows y Linux**, y con Wayland.
-5. **Firma, notarización y empaquetado**, que es un problema de distribución y no de código.
-6. **Decidir si merece la pena**: en memoria no se gana frente a Qt; se gana en arranque, tamaño,
-   accesibilidad medible y no arrastrar Python.
+5. **Firma y notarización**, que siguen sin existir; el empaquetado ya está en
+   [`DISTRIBUTION.md`](DISTRIBUTION.md).
+6. **Abrirla desde el artefacto en una máquina que no sea esta**, y decidir si sustituye a la de Qt
+   en el producto. En memoria no se gana frente a Qt; se gana en arranque, tamaño, accesibilidad
+   medible y no arrastrar Python.

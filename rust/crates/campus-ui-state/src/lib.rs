@@ -19,22 +19,32 @@
 //!   ponerlo.
 //! * **Campus y correo son dos conexiones independientes.** Siempre hay dos filas, siempre en
 //!   ese orden, y el estado de una nunca se deriva del de la otra.
+//!
+//! Y una regla que vale para todo el crate: **los modos son la verdad del binario**, no una
+//! preferencia ([`Modo`]). El de por defecto es el cerrado y no ofrece nada que necesite una
+//! sesión; el de fixtures es una demostración y lo dice en la ventana; el de motor solo refleja lo
+//! que contesta un programa aparte. La pantalla de [`configuracion`] no necesita sesión en ninguno
+//! de los tres y por eso está siempre.
 
 #![forbid(unsafe_code)]
 
+pub mod configuracion;
 pub mod estado;
 pub mod fallos;
+pub mod modo;
 pub mod permisos;
 pub mod teclado;
 pub mod tema;
 pub mod vista;
 
+pub use configuracion::{Bloque, Configuracion, Conocimiento};
 pub use estado::{
     Accion, Conexion, Documento, Escrituras, EstadoCampus, EstadoCorreo, EstadoPantalla,
     IdConexion, Tono, UbicacionCredencial,
 };
 pub use fallos::{Arreglo, Fallo};
+pub use modo::Modo;
 pub use permisos::{Bandeja, Decision, IdPeticion, Momento, Peticion, Veredicto, Veto};
 pub use teclado::{AccionTecla, ClaveSecundaria, Foco, IdFoco, Tecla};
 pub use tema::{Color, Paleta, Rol, Tema};
-pub use vista::{Boton, Entrada, FilaVista, RolBoton, Vista, foco_de};
+pub use vista::{Boton, Entrada, FilaVista, Pantalla, RolBoton, Vista, foco_de};

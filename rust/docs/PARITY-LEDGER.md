@@ -5,7 +5,7 @@ Generado por `rust/tools/python-oracle/make_parity_ledger.py` a partir de
 el servidor Python de este mismo repositorio. No se copia a mano: si el oráculo añade
 una herramienta, este script falla y obliga a decidir su destino.
 
-Total: **100** herramientas. Implementadas y despachadas: **21** (4 del piloto y 17 lecturas P1 de la fase 2).
+Total: **100** herramientas. Implementadas y despachadas: **37** (4 del piloto y 33 lecturas P1 de la fase 2).
 
 | Prioridad | Cuántas | Qué significa |
 | --- | --- | --- |
@@ -19,12 +19,12 @@ Dos superficies, a propósito:
 - El **binario del piloto** anuncia cuatro herramientas, porque su transporte es
   sintético y solo conoce seis funciones webservice. Anunciar más sería prometer lo que
   ese transporte no puede servir.
-- El **registro** (`campus-protocol::registro`) despacha las 21 implementadas. Un
+- El **registro** (`campus-protocol::registro`) despacha las 37 implementadas. Un
   servidor con el transporte HTTP de la fase 2 las anuncia todas con una línea; ver
   `docs/HTTP-TRANSPORT.md`.
 
-Las 13 lecturas P1 restantes siguen aquí para que la migración total tenga un plan
-contable, no para prometerlas: no tienen código todavía.
+La única lectura P1 que queda sigue aquí para que la migración total
+tenga un plan contable, no para prometerla: no tiene código todavía.
 
 ## P0 — Implementada y con paridad verificada contra el oráculo.
 
@@ -39,9 +39,9 @@ contable, no para prometerlas: no tienen código todavía.
 
 | Herramienta | Tipo | Crate destino | Descripción del oráculo |
 | --- | --- | --- | --- |
-| `describe_mcp_usc` | lectura | campus-auth::servicio | Explica para qué sirve este MCP, sus límites y su modelo de seguridad, sin usar la red. |
+| `describe_mcp_usc` | lectura | campus-core::proyecto (implementada) | Explica para qué sirve este MCP, sus límites y su modelo de seguridad, sin usar la red. |
 | `auth_status` | lectura | campus-auth::lecturas (implementada) | Comprueba si la sesión local/token del Campus funciona, sin devolver secretos. |
-| `list_student_capabilities` | lectura | campus-auth::servicio | Cataloga APIs de alumno permitidas y, con token REST, cuáles están habilitadas. |
+| `list_student_capabilities` | lectura | campus-auth::capacidades (implementada) | Cataloga APIs de alumno permitidas y, con token REST, cuáles están habilitadas. |
 | `call_student_read` | lectura | campus-auth::lecturas (implementada) | Ejecuta una función Moodle incluida explícitamente en la lista blanca de lecturas. |
 | `get_my_profile` | lectura | campus-auth::lecturas (implementada) | Lee el perfil de la cuenta autenticada sin registrar una visita al perfil. |
 | `get_my_preferences` | lectura | campus-auth::lecturas (implementada) | Lee preferencias propias; no cambia idioma, avisos ni configuración de mensajes. |
@@ -49,30 +49,30 @@ contable, no para prometerlas: no tienen código todavía.
 | `list_my_groups` | lectura | campus-auth::lecturas (implementada) | Lista los grupos de la cuenta autenticada dentro de una materia. |
 | `get_my_completion` | lectura | campus-auth::lecturas (implementada) | Consulta progreso y finalización propios sin marcar actividades como completadas. |
 | `list_notifications` | lectura | campus-auth::lecturas (implementada) | Lista notificaciones sin marcarlas como leídas ni vaciar la cola de sesión. |
-| `list_calendar_events` | lectura | campus-auth::servicio | Lee todos los eventos visibles de un intervalo, no solo acciones del Timeline. |
+| `list_calendar_events` | lectura | campus-auth::calendario (implementada) | Lee todos los eventos visibles de un intervalo, no solo acciones del Timeline. |
 | `list_my_badges` | lectura | campus-auth::lecturas (implementada) | Lista únicamente las insignias visibles de la cuenta autenticada. |
 | `get_private_files_info` | lectura | campus-auth::lecturas (implementada) | Consulta cuotas y recuentos de archivos privados; no crea borradores ni descarga nada. |
 | `get_quiz_attempt_review` | lectura | campus-auth::lecturas (implementada) | Lee la revisión permitida de un intento finalizado sin registrar una visita. |
 | `get_quiz_best_grade` | lectura | campus-auth::lecturas (implementada) | Consulta la mejor calificación propia que Moodle permite mostrar para un cuestionario. |
-| `list_upcoming_events` | lectura | campus-auth::servicio | Lista próximos eventos accionables del calendario del Campus. |
-| `get_work_item` | lectura | campus-auth::servicio | Obtiene el detalle visible de un evento/tarea por su identificador Moodle. |
-| `list_announcements` | lectura | campus-auth::servicio | Lee avisos recientes de los foros de novedades/anuncios de las materias. |
+| `list_upcoming_events` | lectura | campus-auth::calendario (implementada) | Lista próximos eventos accionables del calendario del Campus. |
+| `get_work_item` | lectura | campus-auth::calendario (implementada) | Obtiene el detalle visible de un evento/tarea por su identificador Moodle. |
+| `list_announcements` | lectura | campus-auth::mensajeria (implementada) | Lee avisos recientes de los foros de novedades/anuncios de las materias. |
 | `list_conversations` | lectura | campus-auth::lecturas (implementada) | Compatibilidad: falla cerrado; usa list_messages para evitar un write oculto de Moodle. |
-| `list_messages` | lectura | campus-auth::servicio | Lee mensajes recibidos o enviados sin crear conversaciones ni marcarlos como leídos. |
-| `list_conversation_messages` | lectura | campus-auth::servicio | Lee mensajes y miembros visibles de una conversación; no envía ni borra nada. |
-| `list_forums` | lectura | campus-auth::servicio | Lista todos los foros visibles de las materias seleccionadas. |
-| `list_forum_discussions` | lectura | campus-auth::servicio | Lista discusiones de cualquier foro visible, no solo los anuncios. |
+| `list_messages` | lectura | campus-auth::mensajeria (implementada) | Lee mensajes recibidos o enviados sin crear conversaciones ni marcarlos como leídos. |
+| `list_conversation_messages` | lectura | campus-auth::mensajeria (implementada) | Lee mensajes y miembros visibles de una conversación; no envía ni borra nada. |
+| `list_forums` | lectura | campus-auth::mensajeria (implementada) | Lista todos los foros visibles de las materias seleccionadas. |
+| `list_forum_discussions` | lectura | campus-auth::mensajeria (implementada) | Lista discusiones de cualquier foro visible, no solo los anuncios. |
 | `list_discussion_posts` | lectura | campus-auth::lecturas (implementada) | Bloqueada: Moodle puede marcar posts; usa el flujo inspect confirmado. |
-| `list_course_contents` | lectura | campus-auth::servicio | Lista secciones, actividades, páginas, enlaces y archivos visibles de una materia. |
-| `list_course_resources` | lectura | campus-auth::servicio | Lista archivos descargables y crea referencias locales seguras para leerlos. |
+| `list_course_contents` | lectura | campus-auth::contenidos (implementada) | Lista secciones, actividades, páginas, enlaces y archivos visibles de una materia. |
+| `list_course_resources` | lectura | campus-auth::contenidos (implementada) | Lista archivos descargables y crea referencias locales seguras para leerlos. |
 | `read_course_resource` | lectura | campus-auth::servicio | Descarga por HTTP una referencia reciente y extrae texto de PDF, Office o texto. |
 | `list_assignments` | lectura | campus-auth::lecturas (implementada) | Lista tareas configuradas en Moodle, incluidos plazos y tipos de entrega. |
-| `get_submission_status` | lectura | campus-auth::servicio | Consulta borrador, archivos, texto, feedback y permisos actuales de una entrega. |
-| `search_message_contacts` | lectura | campus-auth::servicio | Busca destinatarios de mensajería Moodle y devuelve IDs; no envía nada. |
+| `get_submission_status` | lectura | campus-auth::contenidos (implementada) | Consulta borrador, archivos, texto, feedback y permisos actuales de una entrega. |
+| `search_message_contacts` | lectura | campus-auth::mensajeria (implementada) | Busca destinatarios de mensajería Moodle y devuelve IDs; no envía nada. |
 | `list_quizzes` | lectura | campus-auth::lecturas (implementada) | Lista cuestionarios visibles, fechas, límites y configuración; no inicia intentos. |
 | `list_quiz_attempts` | lectura | campus-auth::lecturas (implementada) | Lista los intentos propios de un cuestionario sin modificar su estado. |
-| `get_quiz_attempt_summary` | lectura | campus-auth::servicio | Bloqueada: Moodle puede procesar un timeout; usa el flujo inspect confirmado. |
-| `search_campus_content` | lectura | campus-auth::servicio | Busca un texto en los nombres, secciones, descripciones y materiales de tus asignaturas. |
+| `get_quiz_attempt_summary` | lectura | campus-auth::calendario (falla cerrada) (implementada) | Bloqueada: Moodle puede procesar un timeout; usa el flujo inspect confirmado. |
+| `search_campus_content` | lectura | campus-auth::busqueda (implementada) | Busca un texto en los nombres, secciones, descripciones y materiales de tus asignaturas. |
 
 ## P2 — Previsualización o escritura: necesita el modelo de confirmación y sesskey de formularios.
 
@@ -151,10 +151,17 @@ contable, no para prometerlas: no tienen código todavía.
 Ninguna afecta a un caso de uso real del Campus, y todas están probadas en
 `crates/campus-core/tests/micro_paridad.rs` o en la suite de protocolo.
 
+El **empaquetado del texto** no está en esta tabla porque ya no diverge: cuando una
+herramienta devuelve una lista, el oráculo manda un bloque de `content` por elemento y
+el piloto hace lo mismo desde que se midió el cable de verdad
+(`rust/tools/python-oracle/capturar_cable.py`, guardado en
+`rust/fixtures/golden/cable_listas.json`). Antes el piloto mandaba el array en un solo
+bloque, que es lo que `json.dumps` del valor daría, pero no lo que FastMCP escribe.
+
 | Qué | Motivo | Qué hace Rust |
 | --- | --- | --- |
 | Horas de Madrid anteriores a 1996 | España cambió de regla ese año y portar la base de datos de husos horarios cuesta cientos de KiB | devuelve `null` en vez de inventar el desfase (`desde` 1996, `hasta` 2200) |
-| Campo obligatorio ausente o de tipo equivocado (`parts`, `course_id`, `days`) | el mensaje lo produce pydantic, con texto propio | se usa el mensaje del oráculo para el caso equivalente |
+| Campo obligatorio ausente o de tipo equivocado (`parts`, `course_id`, `days`) | el mensaje lo produce pydantic en el oráculo | **no se copia**: el piloto contesta su propio mensaje, con la misma clase de error, la misma familia y el mismo campo. El del oráculo incrusta un `repr` de Python de los argumentos que envió el cliente (`input_value={'scale': 10}`), que una implementación en Rust no puede reproducir sin reescribir el `repr` de Python. Diferencia declarada y medida: sale como aviso en la prueba diferencial, no como grave |
 | Entidades HTML5 que no aparecen en el Campus | se portó la tabla de las que sí aparecen | deja el `&nombre;` tal cual |
 | Guiones bajos en un número (`1_000`) | Python los acepta en `Decimal` desde 3.6 | lo rechaza como número inválido |
 | Recodificación de URL al sanear con `%XX` raros | se replica `urlencode` para los parámetros redactados | mismo resultado en los casos probados |

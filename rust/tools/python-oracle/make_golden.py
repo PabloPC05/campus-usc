@@ -8,10 +8,13 @@ Qué hace:
 
 1. Copia de `mcp_usc.server.mcp.list_tools()` las cuatro herramientas implementadas, con su
    descripción, su esquema y sus anotaciones, tal cual.
-2. Llama a las cuatro funciones del servidor con un gateway falso que devuelve los payloads
-   sintéticos, y guarda el resultado y el texto que FastMCP pondría en el cable.
-3. Comprueba que el texto generado es exactamente el que el servidor real escribe: arranca el
-   servidor con `simulate_grade`, que no necesita sesión, y compara byte a byte.
+2. Llama a las cuatro herramientas a través de `FastMCP.call_tool` —el mismo camino que
+   construye la respuesta del cable— con un gateway falso que devuelve los payloads
+   sintéticos, y guarda los bloques de `content` y el `structuredContent` tal cual.
+3. Comprueba que lo generado es exactamente lo que el servidor real escribe: arranca el
+   servidor por stdio con `simulate_grade`, que no necesita sesión, y compara bloques y
+   `structuredContent`. Las listas las comprueba la auditoría diferencial, que sí puede darle
+   al oráculo el Campus sintético entero.
 
 Uso (con el entorno fijado por `constraints.txt`):
 
@@ -32,13 +35,31 @@ from typing import Any
 RAIZ = Path(__file__).resolve().parents[2]
 REPOSITORIO = RAIZ.parent
 DESTINO = RAIZ / "fixtures"
-AHORA = 1_765_000_000  # 2025-12-15T10:26:40Z, dentro del curso académico 2025-26
+AHORA = 1_765_000_000  # 2025-12-06T05:46:40Z (06:46:40 en Madrid), dentro del curso 2025-26
 IMPLEMENTADAS = ("simulate_grade", "list_courses", "list_pending_work", "get_my_grades")
 
 
 def texto_de(resultado: Any) -> str:
-    """El texto que FastMCP pone en `content[0].text`."""
+    """El texto serializado del valor, el que compara el dorado del producto (`texto`).
+
+    No es lo que va en `content[0].text` cuando la herramienta devuelve una lista —ahí FastMCP
+    reparte un bloque por elemento, y eso lo guarda `paquete_de`—, sino el valor entero tal cual,
+    que es lo que deja escrito `fixtures/golden/pilot_cases.json`.
+    """
     return json.dumps(resultado, indent=2, ensure_ascii=False)
+
+
+def paquete_de(resultado: Any) -> tuple[list[str], dict[str, Any] | None]:
+    """Lo que FastMCP pone en el cable: bloques y `structuredContent`.
+
+    `FastMCP.call_tool` devuelve una secuencia de bloques cuando la herramienta no declara
+    esquema de salida, y `(bloques, estructurado)` cuando sí. Es la fuente de verdad del
+    empaquetado: un bloque por elemento en las listas, `{"result": [...]}` en `structuredContent`.
+    """
+    if isinstance(resultado, tuple):
+        contenido, estructurado = resultado
+        return [bloque.text for bloque in contenido], estructurado
+    return [bloque.text for bloque in resultado], None
 
 
 def cargar_payload(nombre: str) -> Any:
@@ -316,38 +337,33 @@ async def main() -> int:
     async def registrar(nombre: str, herramienta: str, argumentos: dict[str, Any]) -> None:
         try:
             with RelojFalso(servicio_py):
-                resultado = await invocar(herramienta, argumentos)
+                resultado = await servidor.mcp.call_tool(herramienta, argumentos)
         except Exception as error:  # noqa: BLE001 - el dorado guarda el mensaje tal cual
+            # `FastMCP.call_tool` levanta `ToolError` con el texto exacto del cable, prefijo
+            # incluido; no se le añade otro encima.
+            prefijo = f"Error executing tool {herramienta}: "
+            mensaje = str(error)
             casos.append(
                 {
                     "nombre": nombre,
                     "herramienta": herramienta,
                     "argumentos": argumentos,
-                    "texto": f"Error executing tool {herramienta}: {error}",
+                    "texto": mensaje if mensaje.startswith(prefijo) else f"{prefijo}{mensaje}",
                     "es_error": True,
                 }
             )
             return
+        bloques, estructurado = paquete_de(resultado)
         casos.append(
             {
                 "nombre": nombre,
                 "herramienta": herramienta,
                 "argumentos": argumentos,
-                "texto": texto_de(resultado),
+                "bloques": bloques,
+                "estructurado": estructurado,
                 "es_error": False,
             }
         )
-
-    async def invocar(herramienta: str, argumentos: dict[str, Any]) -> Any:
-        if herramienta == "simulate_grade":
-            return await servidor.simulate_grade(**argumentos)
-        if herramienta == "list_courses":
-            return await servidor.list_courses(**argumentos)
-        if herramienta == "list_pending_work":
-            return await servidor.list_pending_work(**argumentos)
-        if herramienta == "get_my_grades":
-            return await servidor.get_my_grades(**argumentos)
-        raise AssertionError(herramienta)
 
     for caso in casos_de_simulacion():
         await registrar(caso["nombre"], "simulate_grade", caso["argumentos"])
@@ -425,13 +441,17 @@ def comprobar_cable(casos: list[dict[str, Any]]) -> None:
         respuesta = json.loads(proceso.stdout.readline())
     proceso.stdin.close()
     proceso.wait(timeout=30)
-    en_cable = respuesta["result"]["content"][0]["text"]
-    if en_cable != caso["texto"]:
+    bloques_en_cable = [
+        bloque["text"] for bloque in respuesta["result"]["content"] if bloque.get("type") == "text"
+    ]
+    if bloques_en_cable != caso["bloques"]:
         raise SystemExit(
-            "el texto del dorado no es el que el servidor escribe en el cable:\n"
-            f"--- dorado ---\n{caso['texto']}\n--- cable ---\n{en_cable}"
+            "los bloques del dorado no son los que el servidor escribe en el cable:\n"
+            f"--- dorado ---\n{caso['bloques']}\n--- cable ---\n{bloques_en_cable}"
         )
-    print("texto del cable comprobado contra simulate_grade")
+    if respuesta["result"].get("structuredContent") != caso["estructurado"]:
+        raise SystemExit("el `structuredContent` del dorado no es el del cable")
+    print("bloques y structuredContent del cable comprobados contra simulate_grade")
 
 
 if __name__ == "__main__":

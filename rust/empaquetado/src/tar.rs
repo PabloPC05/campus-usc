@@ -78,7 +78,7 @@ mod tests {
     fn entradas() -> Vec<Entrada<'static>> {
         vec![
             Entrada {
-                nombre: "campus-usc-mcp",
+                nombre: "campus-mcp-rs",
                 modo: 0o755,
                 contenido: b"binario falso",
             },
@@ -160,7 +160,7 @@ mod tests {
         let listado = String::from_utf8_lossy(&salida.stdout);
         std::fs::remove_file(&ruta).ok();
         assert!(salida.status.success(), "tar no abrió el archivo");
-        assert!(listado.contains("campus-usc-mcp"), "{listado}");
+        assert!(listado.contains("campus-mcp-rs"), "{listado}");
         assert!(listado.contains("LEEME.md"), "{listado}");
     }
 

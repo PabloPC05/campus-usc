@@ -14,8 +14,8 @@
 //! confirmación de `campus-writes`.
 //!
 //! ```sh
-//! cargo run -p campus-ui-desktop -- --demostracion   # datos inventados, ninguna red
-//! cargo run -p campus-ui-desktop -- --resumen        # la pantalla como texto, sin ventana
+//! cargo run -p campus-ui-desktop -- --resumen            # la pantalla como texto, sin ventana
+//! cargo run -p campus-ui-desktop -- --modo fixtures      # datos inventados, ninguna red
 //! ```
 
 #![forbid(unsafe_code)]

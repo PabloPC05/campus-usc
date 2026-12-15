@@ -1,0 +1,58 @@
+[
+  {
+    "name": "daily_briefing",
+    "title": "Resumen académico",
+    "description": "Prioriza pendientes, calendario, avisos y notificaciones mediante lecturas puras.",
+    "arguments": [
+      {
+        "name": "days",
+        "required": false
+      },
+      {
+        "name": "include_archived",
+        "required": false
+      }
+    ]
+  },
+  {
+    "name": "exam_planning",
+    "title": "Planificar exámenes",
+    "description": "Construye un calendario de exámenes con curso y fuentes oficiales explícitos.",
+    "arguments": [
+      {
+        "name": "academic_year",
+        "required": true
+      }
+    ]
+  },
+  {
+    "name": "assignment_review",
+    "title": "Revisar tareas",
+    "description": "Resume tareas y entregas sin abrir páginas potencialmente stateful.",
+    "arguments": [
+      {
+        "name": "course_query",
+        "required": false
+      },
+      {
+        "name": "days",
+        "required": false
+      }
+    ]
+  },
+  {
+    "name": "prepare_assignment_submission",
+    "title": "Preparar una entrega",
+    "description": "Guía una previsualización de entrega y obliga a detenerse antes del efecto.",
+    "arguments": [
+      {
+        "name": "assignment_id",
+        "required": true
+      },
+      {
+        "name": "intended_change",
+        "required": false
+      }
+    ]
+  }
+]

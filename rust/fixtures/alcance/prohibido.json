@@ -1,0 +1,11 @@
+{
+  "nota": "Autorización ficticia que declara el curso que está en marcha. No sirve para validar: el cargador la rechaza porque se pasa del curso máximo autorizado.",
+  "curso_maximo_autorizado": "2025/2026",
+  "cursos": [
+    {
+      "course_id": 92001,
+      "curso_academico": "2026/2027",
+      "etiqueta": "curso en marcha (ficticio, no se debe leer)"
+    }
+  ]
+}

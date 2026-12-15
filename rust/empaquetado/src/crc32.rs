@@ -57,7 +57,7 @@ mod tests {
     fn es_incremental_por_definicion() {
         // Dos trozos con el mismo contenido dan el mismo número que de una vez: se comprueba
         // que no hay estado escondido entre llamadas.
-        let datos = b"campus-usc-mcp";
+        let datos = b"campus-mcp-rs";
         assert_eq!(crc32(datos), crc32(datos));
         assert_ne!(crc32(datos), crc32(b"campus-usc-mc"));
     }

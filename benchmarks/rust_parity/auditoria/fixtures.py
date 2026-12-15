@@ -42,9 +42,14 @@ def revisar(raiz_repo: Path) -> dict[str, Any]:
         int(evento.get("id") or 0)
         for evento in sorted(eventos, key=lambda evento: int(evento.get("timesort") or 0))
     ]
-    timesort = [int(evento.get("timesort") or 0) for evento in eventos]
-    ids_con_timesort = list(zip(timesort, orden_fichero, strict=True))
-    ordenados_juntos = ids_con_timesort == sorted(ids_con_timesort)
+    # El timeline pagina por `aftereventid`, así que los ids tienen que crecer con el tiempo
+    # aunque el fichero esté ordenado por `timesort`: son dos cosas distintas y la primera no
+    # implica la segunda.
+    ids_por_timesort = [
+        int(evento.get("id") or 0)
+        for evento in sorted(eventos, key=lambda evento: int(evento.get("timesort") or 0))
+    ]
+    ids_crecen_con_el_tiempo = ids_por_timesort == sorted(ids_por_timesort)
 
     cursos = {
         nombre: _leer(sintetico / f"courses{nombre}.json").get("courses") or []
@@ -83,11 +88,24 @@ def revisar(raiz_repo: Path) -> dict[str, Any]:
             {
                 "orden_en_el_fichero": orden_fichero,
                 "orden_por_timesort": orden_timesort,
-                "ids_crecen_con_el_tiempo": ordenados_juntos,
+                "ids_crecen_con_el_tiempo": ids_crecen_con_el_tiempo,
                 "por_que_importa": (
                     "el transporte del piloto recorre el fichero tal cual y pagina por "
                     "aftereventid: con el fichero desordenado el orden de salida no es el de "
                     "Moodle, y la paginación por id no es monótona"
+                ),
+            },
+        )
+    if not ids_crecen_con_el_tiempo:
+        anotar(
+            "identificadores_no_crecen_con_el_tiempo",
+            "grave",
+            {
+                "ids_en_orden_de_timesort": ids_por_timesort,
+                "por_que_importa": (
+                    "la paginación del timeline es `aftereventid` sobre datos ordenados por "
+                    "`timesort`: si el primer evento por fecha lleva el id mayor, la página "
+                    "siguiente sale vacía y se pierde el resto del timeline sin ningún error"
                 ),
             },
         )

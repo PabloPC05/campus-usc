@@ -31,27 +31,46 @@
 //!   transporte y con la ventana: identidad, generación y vencimiento, sin secretos.
 //! * [`cerrojo`] — un cerrojo entre procesos, portable, para los dos archivos que se reescriben.
 //! * [`contrato`] — el JSON de #40 (`capacities`, `session`, `connections`, `error`), reutilizado.
+//! * [`llavero`] — el llavero de verdad de cada sistema operativo, a través de `keyring`: Keychain,
+//!   Administrador de credenciales y Secret Service, sin `unsafe` propio y con la política estricta
+//!   por defecto (el llavero o nada: esta distribución no escribe credenciales en claro).
+//! * [`permisos`] — `0600`/`0700` en Unix y el cierre de la ACL en Windows, con `icacls`.
+//! * [`flujo`] — el acceso oficial interactivo: la persona entra en la web de la USC, en su equipo y
+//!   en un perfil dedicado. Sin capturar contraseñas, sin leer el navegador personal y sin
+//!   automatizar MFA; donde no hay vía legítima, el flujo lo dice y no inventa una.
+//! * [`motor`] — el motor por líneas JSON que conduce la ventana nativa, y [`fuente`], la fuente de
+//!   credencial que pide el transporte HTTP.
 //!
-//! Y el contrato de credencial del transporte: [`credencial`] dice de dónde sale, [`secreto`] la
-//! mantiene opaca y [`redaccion`] la borra de cualquier mensaje antes de que llegue a una persona.
-//!
-//! Lo que este crate **no** hace, todavía y a propósito: no habla con la USC, no abre un navegador,
-//! no lee el llavero de esta plataforma y no tiene ningún flujo de acceso real. El adaptador del
-//! llavero ([`almacen::LlaveroBloqueado`]) y el del acceso ([`sesion::FlujoBloqueado`]) están
-//! bloqueados con un error explícito, y el resto está probado con un llavero y un flujo inyectados.
-//! `rust/docs/AUTH-SESION.md` dice qué hay que decidir para enchufar los de verdad.
+//! Lo que este crate **no** hace, a propósito: no habla con la USC por su cuenta (el cliente HTTP
+//! vive en [`http`] y sólo se construye cuando hay credencial), no abre ninguna ventana de
+//! navegador por su cuenta —eso lo hace el adaptador inyectado— y no tiene ninguna vía para sacar
+//! una sesión del navegador personal de nadie. El proveedor oficial real sigue bloqueado con su
+//! motivo escrito, y todo lo demás está probado con un llavero, un flujo y un proveedor de
+//! identidad inyectados.
 
 #![forbid(unsafe_code)]
 
 pub mod almacen;
 mod archivo;
 mod azar;
+pub mod busqueda;
+pub mod calendario;
+pub mod capacidades;
 pub mod cerrojo;
+pub mod contenidos;
 pub mod contrato;
 pub mod credencial;
+pub mod ficheros;
+pub mod flujo;
+pub mod fuente;
 pub mod generacion;
+pub mod historial;
 pub mod http;
 pub mod lecturas;
+pub mod llavero;
+pub mod mensajeria;
+pub mod motor;
+pub mod permisos;
 pub mod redaccion;
 pub mod reloj;
 pub mod secreto;
@@ -79,6 +98,11 @@ pub enum TransporteError {
     /// No hay sesión: el caso de un `campus` recién instalado.
     #[error("No hay una sesión del Campus Virtual. Ejecuta `mcp-usc login`.")]
     SinSesion,
+    /// Hay una credencial y el Campus la rechazó: caducada o inventada.
+    ///
+    /// Es el otro lado de [`TransporteError::SinSesion`]: «no hay sesión» y «la sesión que hay
+    /// ya no vale» son dos condiciones distintas, y una herramienta conectada de verdad tiene
+    /// que poder distinguirlas antes de decidir si pide volver a entrar.
     /// Moodle no expuso esa función webservice.
     #[error("La función de Moodle {funcion} no está disponible para esta cuenta o servidor.")]
     FuncionNoDisponible {
@@ -143,8 +167,9 @@ pub trait TransporteCampus: Send + Sync {
     ///
     /// # Errors
     ///
-    /// [`TransporteError::SinSesion`] cuando no hay sesión, [`TransporteError::IdentidadInvalida`]
-    /// cuando el `userid` no es un entero positivo.
+    /// [`TransporteError::SinSesion`] cuando no hay sesión,
+    /// [`TransporteError::CredencialRechazada`] cuando la que hay no vale,
+    /// [`TransporteError::IdentidadInvalida`] cuando el `userid` no es un entero positivo.
     fn identidad(&self) -> Result<Identidad, TransporteError>;
 
     /// Invoca una función webservice de Moodle y devuelve el JSON tal cual llegó.
@@ -152,7 +177,8 @@ pub trait TransporteCampus: Send + Sync {
     /// # Errors
     ///
     /// [`TransporteError::FuncionNoDisponible`] si esa función no está expuesta,
-    /// [`TransporteError::SinSesion`] si no hay sesión, y las del motor HTTP cuando lo hay.
+    /// [`TransporteError::SinSesion`] si no hay sesión, [`TransporteError::CredencialRechazada`]
+    /// si la credencial fue rechazada.
     fn invocar(&self, funcion: &str, argumentos: &Value) -> Result<Value, TransporteError>;
 
     /// El motor que hay debajo. Por defecto, el webservice REST.

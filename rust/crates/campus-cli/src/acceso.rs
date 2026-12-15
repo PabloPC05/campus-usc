@@ -18,6 +18,8 @@ use campus_auth::TransporteCampus;
 use campus_auth::sin_credencial::SinCredencial;
 use campus_auth::sintetico::Sintetico;
 
+use crate::sesion;
+
 /// La variable que enciende el Campus sintético.
 pub(crate) const VARIABLE_FIXTURES: &str = "CAMPUS_USC_RS_FIXTURES";
 
@@ -45,8 +47,13 @@ pub(crate) fn modo_fixtures_con(valor: Option<&str>) -> bool {
 #[must_use]
 pub(crate) fn transporte() -> Arc<dyn TransporteCampus> {
     if modo_fixtures() {
-        Arc::new(Sintetico::nuevo())
+        // En modo fixtures el Campus es inventado y la credencial también: `USC_MOODLE_TOKEN` es lo
+        // que usa el arnés de paridad para dar a los dos lados **el mismo** estado de sesión, y así
+        // el camino de error distingue «no hay credencial» de «el Campus la rechaza». Los tokens
+        // que se aceptan son `fixture-token-…`; ninguno es real.
+        Arc::new(Sintetico::con_credencial(sesion::credencial_de_entorno()))
     } else {
+        // Sin fixtures no hay datos ni credencial del entorno: el binario falla cerrado.
         Arc::new(SinCredencial::nuevo())
     }
 }

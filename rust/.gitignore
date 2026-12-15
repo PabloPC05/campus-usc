@@ -1,5 +1,3 @@
 # Rust pilot build output and local measurement artifacts.
 target/
 benches/out/
-# Lo que genera `tauri-build` al compilar su sonda: se regenera solo, no se versiona.
-evaluacion/tauri/gen/

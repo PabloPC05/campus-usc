@@ -191,7 +191,10 @@ def main() -> None:
         tiempo_restante="Faltan 11 días",
     )
     del_anio_pasado = evento(
-        identificador=5004,
+        # 5000 y no 5004: el timeline se ordena por `timesort` y pagina con `aftereventid`,
+        # así que el identificador tiene que crecer con el tiempo. Este evento es el más
+        # antiguo de los cuatro, y con el 5004 era el mayor: la segunda página salía vacía.
+        identificador=5000,
         nombre="Entrega antigua sin cerrar",
         descripcion="<p>De septiembre.</p>",
         tipo="assign",
@@ -203,9 +206,18 @@ def main() -> None:
         accion={"name": "Añadir entrega", "actionable": False},
         tiempo_restante="Retrasada",
     )
+    # Ordenados por `timesort`, que es el orden en que los devuelve Moodle: la auditoría
+    # (`benchmarks/rust_parity/auditoria/fixtures.py`) lo comprueba, y sin él la paginación por
+    # `aftereventid` no significa nada. Y como el timeline también pagina por id, el id crece con
+    # el tiempo: 5000 (septiembre) < 5001 (diciembre) < 5002 < 5003.
     escribir(
         "events.json",
-        {"events": [heredado_del_curso, del_anio_pasado, breve, sin_curso]},
+        {
+            "events": sorted(
+                [heredado_del_curso, del_anio_pasado, breve, sin_curso],
+                key=lambda evento: evento["timesort"],
+            )
+        },
     )
 
     escribir(

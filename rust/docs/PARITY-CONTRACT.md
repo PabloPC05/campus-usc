@@ -9,7 +9,7 @@ puede dar por hechos el arnés. **Nada de aquí autoriza a tocar la otra rama.**
 | Ruta | Dueño | Notas |
 | --- | --- | --- |
 | `rust/Cargo.toml`, `rust/Cargo.lock` | piloto | `members = ["crates/*"]`, `exclude = ["parity-harness"]` |
-| `rust/crates/**` | piloto | seis crates; el sexto, `campus-writes`, no está conectado al servidor |
+| `rust/crates/**` | piloto | once crates; `campus-writes` y `campus-transporte` no están conectados al servidor |
 | `rust/fixtures/**` | piloto | fixtures sintéticos, dorados y contratos de herramientas |
 | `rust/docs/**` | piloto | esta documentación |
 | `rust/tools/**` | piloto | generadores de dorados y de medidas (solo desarrollo) |
@@ -27,14 +27,18 @@ Todo lo que necesita ya está en el binario, sin red y sin variables raras:
 | --- | --- | --- |
 | `campus-mcp-rs serve` (o sin argumentos) | servidor MCP por stdio, JSON-RPC por línea | hablar protocolo de verdad |
 | `campus-mcp-rs manifest` | `{"server": {...}, "tools": [...]}` en JSON | comparar el anuncio con `fixtures/golden/tools_manifest.json` |
-| `campus-mcp-rs call <tool> [json]` | el texto exacto de `content[0].text` | comparar una respuesta sin montar el protocolo |
+| `campus-mcp-rs call <tool> [json]` | el valor del oráculo en JSON (el `texto` del dorado) | comparar una respuesta sin montar el protocolo |
 | `campus-mcp-rs doctor` | transporte, reloj y herramientas | comprobar el entorno |
 
-Contrato de salida de `call`: escribe en **stdout** exactamente el mismo texto que el servidor
-pondría en `content[0].text`, sin añadir nada. En **stderr** escribe el texto del error y sale con
-código 1 cuando la herramienta falla (con `isError` en el cable, el código de salida es 0 porque el
-protocolo funcionó). Un `--humano` cambia la salida a texto de terminal y **no** es lo que el arnés
-debe usar para comparar.
+Contrato de salida de `call`: escribe en **stdout** el valor entero del oráculo en JSON, sin
+añadir nada. En **stderr** escribe el texto del error y sale con código 1 cuando la herramienta
+falla (con `isError` en el cable, el código de salida es 0 porque el protocolo funcionó). Un
+`--humano` cambia la salida a texto de terminal y **no** es lo que el arnés debe usar para comparar.
+
+Ese texto **no siempre** es el de `content[0].text`: cuando la herramienta devuelve una lista, el
+oráculo (FastMCP) manda un bloque por elemento, así que `content[0].text` es el primer elemento y no
+el array. `call` imprime el array, que es lo que guardan los dorados; para comparar el cable, el
+arnés usa `fixtures/golden/cable_listas.json`, que es la respuesta literal medida.
 
 ## El reloj
 
@@ -62,12 +66,21 @@ Sin esa variable se usa el reloj del sistema. Los dorados del piloto se generaro
       "nombre": "pendiente_una_parte",
       "herramienta": "simulate_grade",
       "argumentos": {"parts": [ ... ]},
-      "texto": "<lo que el servidor Python pone en content[0].text>",
+      "texto": "<el valor del oráculo serializado en JSON>",
       "es_error": false
     }
   ]
 }
 ```
+
+`fixtures/golden/cable_listas.json` es la otra mitad de lo mismo, y la genera otro script porque se
+mide de otra forma: `rust/tools/python-oracle/capturar_cable.py` arranca el servidor Python por
+stdio, le manda `tools/call` y guarda el `result` de JSON-RPC tal cual. Ahí está lo que `texto` no
+puede decir: cuántos bloques lleva `content` y qué texto lleva cada uno. Un objeto va en un bloque;
+una lista, en uno por elemento; una lista vacía, en ninguno. `structuredContent` solo aparece en
+las herramientas que declaran `outputSchema`. Casos: `cursos_en_curso`, `cursos_con_archivados`,
+`pendientes_por_defecto`, `pendientes_limite_uno`, `pendientes_sin_resultados` (lista vacía) y
+`notas_globales` (objeto, de control).
 
 `fixtures/golden/micro_cases.json` guarda las piezas sueltas (`html`, `marcas`, `claves`,
 `numeros`, `saneados`), con la misma idea: entrada y salida esperada del oráculo.
@@ -81,7 +94,9 @@ implementada, copiada del oráculo con `exclude_none`. Es lo que se anuncia.
    `get_my_grades`, `list_courses`, `list_pending_work`, `simulate_grade`, en ese orden.
 2. Ninguna otra herramienta aparece en `tools/list`, y las instrucciones del saludo dicen que hay
    cuatro.
-3. Para cada caso del dorado, el texto de Rust es idéntico byte a byte al del oráculo.
+3. Para cada caso del dorado, el valor de Rust es idéntico byte a byte al del oráculo, y para los
+   casos de `cable_listas.json` también lo son el número de bloques de `content`, el texto de cada
+   uno y el `structuredContent`.
 4. stdout solo lleva mensajes JSON-RPC; ni avisos, ni banners, ni trazas.
 5. Cerrar la entrada termina el proceso con código 0, tanto tras el saludo como antes de él.
 6. En reposo no hay CPU, ni conexiones, ni procesos hijos.
@@ -99,10 +114,13 @@ implementada, copiada del oráculo con `exclude_none`. Es lo que se anuncia.
 ```bash
 python3 rust/tools/python-oracle/make_synthetic.py      # payloads de Moodle sintéticos
 PYTHONPATH=core/src:src:mcp/src python3 rust/tools/python-oracle/make_golden.py
+PYTHONPATH=core/src:src:mcp/src python3 rust/tools/python-oracle/capturar_cable.py
 PYTHONPATH=core/src:src:mcp/src python3 rust/tools/python-oracle/make_micro_goldens.py
 python3 rust/tools/python-oracle/make_parity_ledger.py  # docs/PARITY-LEDGER.md
 ```
 
-Los tres necesitan el entorno fijado por `constraints.txt`, no tocan la USC y no ejecutan código
-de terceros. `make_golden.py` además comprueba, arrancando el servidor Python, que el texto que
-genera es exactamente el que el servidor escribe en el cable.
+Los cuatro necesitan el entorno fijado por `constraints.txt`, no tocan la USC y no ejecutan código
+de terceros. `make_golden.py` comprueba además, arrancando el servidor Python, que el texto que
+genera es exactamente el que el servidor escribe en el cable para un objeto; `capturar_cable.py`
+hace lo mismo con una lista y guarda la respuesta literal, que es la que fija cuántos bloques van.
+Los dos corren con el gateway sintético y el reloj congelado, así que no piden sesión ni red.

@@ -121,7 +121,7 @@ cargo fmt --all --check
 cargo clippy --workspace --all-targets --locked -- -D warnings
 cargo test --workspace --locked
 cargo tree --workspace -e normal | grep -E '^(reqwest|hyper|openssl|native-tls|rustls) '   # nada
-git diff Cargo.lock | grep '^+name'                                                          # campus-mail
+git diff Cargo.lock | grep '^+name'                                                          # campus-mail y campus-transporte
 python3 tools/correo-paridad/make_golden.py   # regenera el dorado desde la rama de #39
 ```
 
@@ -134,17 +134,21 @@ Pruebas del crate, por lo que cubren:
 | `tests/graph_loopback.rs` | Graph contra un HTTP de `127.0.0.1`: carpetas, paginación, lectura saneada, adjunto a disco, `429`/`401`, cero conexiones en reposo |
 | `tests/imap_loopback.rs` | IMAP contra un socket de `127.0.0.1`: órdenes, literales, paginación por `UID`, `BODY.PEEK`, hilo, y que escribir no está disponible |
 | `../campus-protocol/tests/correo_opt_in.rs` | apagado son cuatro herramientas; encendido son cinco; la quinta no está en el manifiesto del oráculo |
+| `../campus-transporte/tests/{tls_politica,envio,adaptadores_tls}.rs` y sus unitarias | el transporte: canal TLS, aplicación propia, token, envío y los dos adaptadores sobre el canal. Ver `CORREO-TRANSPORTE.md` |
 
 Estado en esta rama (macOS arm64, Rust 1.100.1): `fmt` limpio, `clippy` con `-D warnings` limpio,
-`cargo test --workspace --locked` **124 pruebas, 0 fallos** con el módulo apagado **y también con
-`CAMPUS_USC_RS_CORREO=1`** (103 del crate de correo y su órbita: 84 unitarias, 6 diferenciales, 6 de
-Graph en bucle local, 6 de IMAP en bucle local y 1 doc-test; más las 21 que ya tenía el piloto),
-árbol de dependencias sin clientes de red. Windows y Linux los comprueba la matriz de CI; aquí solo
-hay toolchain de macOS.
+`cargo test --workspace --locked` **251 pruebas, 0 fallos** con el módulo apagado **y también con
+`CAMPUS_USC_RS_CORREO=1`**. El reparto, medido: 114 del crate de correo (94 unitarias, 7
+diferenciales, 6 de Graph en bucle local, 6 de IMAP en bucle local y 1 doc-test), 109 del transporte
+(35 unitarias, 11 de política TLS, 33 de envío y 30 de adaptadores), 8 del CLI, 6 de `campus-core`,
+6 de `campus-ui`, 3 de opt-in y 5 de paridad del protocolo. Árbol de dependencias sin clientes de
+red y `Cargo.lock` con una sola entrada nueva por crate. Windows y Linux los comprueba la matriz de
+CI; aquí solo hay toolchain de macOS.
 
 ## Lo que este crate no hace, dicho para que no se lea de más
 
-- No lee correo real: no hay permiso demostrado y no hay transporte real.
+- No lee correo real: no hay permiso demostrado y no hay transporte real. El contrato del transporte,
+  con lo que sí hay y lo que falta, está en `CORREO-TRANSPORTE.md`.
 - No envía ni guarda borradores: solo el motor sintético los simula, con aprobación humana.
 - No guarda tokens, ni cookies, ni sesiones.
 - No promete compatibilidad con el tenant de ninguna universidad: las pruebas son sintéticas y de

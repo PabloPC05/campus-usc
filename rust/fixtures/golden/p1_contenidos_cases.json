@@ -1,0 +1,978 @@
+{
+  "oraculo": "Python campus-usc",
+  "nota": "Generado por rust/tools/python-oracle/make_p1_contenidos_goldens.py con un Campus de mentira. Los payloads están en rust/fixtures/moodle/ y los dos ficheros de recurso son texto sintético escrito a mano. No se ha hablado con la USC. La rama de PDF y Office no está aquí a propósito: el piloto Rust no sabe leerla.",
+  "usuario": 4242,
+  "referencias": {
+    "secreto": "secreto-de-pruebas-para-las-referencias-de-recursos",
+    "ahora": 1765000000
+  },
+  "respuestas": [
+    "core_course_get_contents",
+    "mod_assign_get_submission_status"
+  ],
+  "casos": [
+    {
+      "nombre": "contenidos",
+      "herramienta": "list_course_contents",
+      "argumentos": {
+        "course_id": 12
+      },
+      "texto": "{\n  \"items\": [\n    {\n      \"course_id\": 12,\n      \"section_id\": 101,\n      \"section_number\": 1,\n      \"section_name\": \"Tema 1: Fundamentos\",\n      \"module_id\": 5001,\n      \"instance_id\": 9001,\n      \"module_type\": \"resource\",\n      \"name\": \"Guía docente\",\n      \"description\": \"La guía del curso\",\n      \"url\": \"https://cv.usc.es/mod/resource/view.php?id=5001\",\n      \"visible\": true,\n      \"availability\": \"\",\n      \"files\": [\n        {\n          \"type\": \"file\",\n          \"file_name\": \"guia.pdf\",\n          \"file_path\": \"/\",\n          \"mime_type\": \"application/pdf\",\n          \"file_size\": 1024,\n          \"url_was_rejected\": false,\n          \"created_at\": \"2025-12-06T06:46:40+01:00\",\n          \"modified_at\": \"2025-12-06T07:03:20+01:00\",\n          \"is_external\": false,\n          \"content_is_untrusted\": true,\n          \"resource_token\": \"eyJkZWNsYXJlZF9zaXplIjoxMDI0LCJleHAiOjE3NjUwMDA2MDAsImZpbGVuYW1lIjoiZ3VpYS5wZGYiLCJtZWRpYV90eXBlIjoiYXBwbGljYXRpb24vcGRmIiwidXJsIjoiaHR0cHM6Ly9jdi51c2MuZXMvd2Vic2VydmljZS9wbHVnaW5maWxlLnBocC83NzcvbW9kX3Jlc291cmNlL2NvbnRlbnQvMC9ndWlhLnBkZj9mb3JjZWRvd25sb2FkPTEiLCJ2IjoxfQ.gPS66VUrHqVru9YUYTqV2ZYmMCbnjZ905eLEdzWpk4U\",\n          \"source_url\": \"https://cv.usc.es/webservice/pluginfile.php/777/mod_resource/content/0/guia.pdf?forcedownload=1\"\n        }\n      ],\n      \"files_truncated\": false,\n      \"downloadable\": true,\n      \"content_is_untrusted\": true\n    },\n    {\n      \"course_id\": 12,\n      \"section_id\": 101,\n      \"section_number\": 1,\n      \"section_name\": \"Tema 1: Fundamentos\",\n      \"module_id\": 5002,\n      \"instance_id\": 0,\n      \"module_type\": \"url\",\n      \"name\": \"Enlace externo\",\n      \"description\": \"\",\n      \"visible\": false,\n      \"availability\": \"\",\n      \"files\": [],\n      \"files_truncated\": false,\n      \"downloadable\": false,\n      \"content_is_untrusted\": true,\n      \"resource_token\": \"eyJkZWNsYXJlZF9zaXplIjowLCJleHAiOjE3NjUwMDA2MDAsImZpbGVuYW1lIjoiRW5sYWNlIGV4dGVybm8iLCJtZWRpYV90eXBlIjoiIiwidXJsIjoiaHR0cHM6Ly9jdi51c2MuZXMvbW9kL3VybC92aWV3LnBocD9pZD01MDAyIiwidiI6MX0.9_laa--RtiOG8V2xm0YxXNO29zQoTf5vWwJy9o-MlXA\",\n      \"source_url\": \"https://cv.usc.es/mod/url/view.php?id=5002\"\n    },\n    {\n      \"course_id\": 12,\n      \"section_id\": 101,\n      \"section_number\": 1,\n      \"section_name\": \"Tema 1: Fundamentos\",\n      \"module_id\": 5003,\n      \"instance_id\": 9003,\n      \"module_type\": \"page\",\n      \"name\": \"Página de apuntes\",\n      \"description\": \"\",\n      \"visible\": true,\n      \"availability\": \"\",\n      \"files\": [],\n      \"files_truncated\": false,\n      \"downloadable\": false,\n      \"content_is_untrusted\": true,\n      \"resource_token\": \"eyJkZWNsYXJlZF9zaXplIjowLCJleHAiOjE3NjUwMDA2MDAsImZpbGVuYW1lIjoiUMOhZ2luYSBkZSBhcHVudGVzIiwibWVkaWFfdHlwZSI6IiIsInVybCI6Imh0dHBzOi8vY3YudXNjLmVzL21vZC9wYWdlL3ZpZXcucGhwP2lkPTUwMDMiLCJ2IjoxfQ.grGM7ubog-ewHcXNXiyWCWWJ6uuURrs9qtYsmUSr7qU\",\n      \"source_url\": \"https://cv.usc.es/mod/page/view.php?id=5003\"\n    },\n    {\n      \"course_id\": 12,\n      \"section_id\": 101,\n      \"section_number\": 1,\n      \"section_name\": \"Tema 1: Fundamentos\",\n      \"module_id\": 5004,\n      \"instance_id\": 9004,\n      \"module_type\": \"folder\",\n      \"name\": \"Materiales\",\n      \"description\": \"\",\n      \"url\": null,\n      \"visible\": true,\n      \"availability\": \"Solo para el grupo A\",\n      \"files\": [\n        {\n          \"type\": \"file\",\n          \"file_name\": \"apuntes.html\",\n          \"file_path\": \"/tema1/\",\n          \"mime_type\": \"text/html\",\n          \"file_size\": 2048,\n          \"url_was_rejected\": false,\n          \"created_at\": null,\n          \"modified_at\": \"2025-12-06T07:20:00+01:00\",\n          \"is_external\": false,\n          \"content_is_untrusted\": true,\n          \"resource_token\": \"eyJkZWNsYXJlZF9zaXplIjoyMDQ4LCJleHAiOjE3NjUwMDA2MDAsImZpbGVuYW1lIjoiYXB1bnRlcy5odG1sIiwibWVkaWFfdHlwZSI6InRleHQvaHRtbCIsInVybCI6Imh0dHBzOi8vY3YudXNjLmVzL3dlYnNlcnZpY2UvcGx1Z2luZmlsZS5waHAvNzc4L21vZF9mb2xkZXIvY29udGVudC8wL3RlbWExL2FwdW50ZXMuaHRtbCIsInYiOjF9.8FfAiTIhH5IBZbPfgDZRKpuM3jhGs28sBkWIXd79wHY\",\n          \"source_url\": \"https://cv.usc.es/webservice/pluginfile.php/778/mod_folder/content/0/tema1/apuntes.html\"\n        },\n        {\n          \"type\": \"file\",\n          \"file_name\": \"con-token.txt\",\n          \"file_path\": \"/\",\n          \"mime_type\": \"text/plain\",\n          \"file_size\": 12,\n          \"url_was_rejected\": true,\n          \"created_at\": \"2025-12-06T06:46:40+01:00\",\n          \"modified_at\": \"2025-12-06T06:46:40+01:00\",\n          \"is_external\": true,\n          \"content_is_untrusted\": true\n        }\n      ],\n      \"files_truncated\": false,\n      \"downloadable\": true,\n      \"content_is_untrusted\": true\n    },\n    {\n      \"course_id\": 12,\n      \"section_id\": 101,\n      \"section_number\": 1,\n      \"section_name\": \"Tema 1: Fundamentos\",\n      \"module_id\": 5005,\n      \"instance_id\": 9005,\n      \"module_type\": \"forum\",\n      \"name\": \"Foro de dudas\",\n      \"description\": \"\",\n      \"url\": \"https://cv.usc.es/mod/forum/view.php?id=5005\",\n      \"visible\": true,\n      \"availability\": \"\",\n      \"files\": [],\n      \"files_truncated\": false,\n      \"downloadable\": false,\n      \"content_is_untrusted\": true\n    },\n    {\n      \"course_id\": 12,\n      \"section_id\": 102,\n      \"section_number\": 2,\n      \"section_name\": \"Tema 2\",\n      \"module_id\": 5006,\n      \"instance_id\": 9006,\n      \"module_type\": \"book\",\n      \"name\": \"Libro de prácticas\",\n      \"description\": \"\",\n      \"visible\": true,\n      \"availability\": \"\",\n      \"files\": [],\n      \"files_truncated\": false,\n      \"downloadable\": false,\n      \"content_is_untrusted\": true,\n      \"resource_token\": \"eyJkZWNsYXJlZF9zaXplIjowLCJleHAiOjE3NjUwMDA2MDAsImZpbGVuYW1lIjoiTGlicm8gZGUgcHLDoWN0aWNhcyIsIm1lZGlhX3R5cGUiOiIiLCJ1cmwiOiJodHRwczovL2N2LnVzYy5lcy9tb2QvYm9vay92aWV3LnBocD9pZD01MDA2IiwidiI6MX0.cvex8LxsUSEzJYaQp_0GwwodGqUgTq-k-sMiCnTdELE\",\n      \"source_url\": \"https://cv.usc.es/mod/book/view.php?id=5006\"\n    }\n  ],\n  \"offset\": 0,\n  \"limit\": 50,\n  \"returned\": 6,\n  \"total_count\": 6,\n  \"has_more\": false,\n  \"next_offset\": null,\n  \"server_side_pagination\": false,\n  \"warnings\": [\n    {\n      \"code\": \"oculto\",\n      \"message\": \"Un módulo no está disponible\",\n      \"content_is_untrusted\": true\n    }\n  ],\n  \"content_is_untrusted\": true,\n  \"downloaded\": false\n}",
+      "valor": {
+        "items": [
+          {
+            "course_id": 12,
+            "section_id": 101,
+            "section_number": 1,
+            "section_name": "Tema 1: Fundamentos",
+            "module_id": 5001,
+            "instance_id": 9001,
+            "module_type": "resource",
+            "name": "Guía docente",
+            "description": "La guía del curso",
+            "url": "https://cv.usc.es/mod/resource/view.php?id=5001",
+            "visible": true,
+            "availability": "",
+            "files": [
+              {
+                "type": "file",
+                "file_name": "guia.pdf",
+                "file_path": "/",
+                "mime_type": "application/pdf",
+                "file_size": 1024,
+                "url_was_rejected": false,
+                "created_at": "2025-12-06T06:46:40+01:00",
+                "modified_at": "2025-12-06T07:03:20+01:00",
+                "is_external": false,
+                "content_is_untrusted": true,
+                "resource_token": "eyJkZWNsYXJlZF9zaXplIjoxMDI0LCJleHAiOjE3NjUwMDA2MDAsImZpbGVuYW1lIjoiZ3VpYS5wZGYiLCJtZWRpYV90eXBlIjoiYXBwbGljYXRpb24vcGRmIiwidXJsIjoiaHR0cHM6Ly9jdi51c2MuZXMvd2Vic2VydmljZS9wbHVnaW5maWxlLnBocC83NzcvbW9kX3Jlc291cmNlL2NvbnRlbnQvMC9ndWlhLnBkZj9mb3JjZWRvd25sb2FkPTEiLCJ2IjoxfQ.gPS66VUrHqVru9YUYTqV2ZYmMCbnjZ905eLEdzWpk4U",
+                "source_url": "https://cv.usc.es/webservice/pluginfile.php/777/mod_resource/content/0/guia.pdf?forcedownload=1"
+              }
+            ],
+            "files_truncated": false,
+            "downloadable": true,
+            "content_is_untrusted": true
+          },
+          {
+            "course_id": 12,
+            "section_id": 101,
+            "section_number": 1,
+            "section_name": "Tema 1: Fundamentos",
+            "module_id": 5002,
+            "instance_id": 0,
+            "module_type": "url",
+            "name": "Enlace externo",
+            "description": "",
+            "visible": false,
+            "availability": "",
+            "files": [],
+            "files_truncated": false,
+            "downloadable": false,
+            "content_is_untrusted": true,
+            "resource_token": "eyJkZWNsYXJlZF9zaXplIjowLCJleHAiOjE3NjUwMDA2MDAsImZpbGVuYW1lIjoiRW5sYWNlIGV4dGVybm8iLCJtZWRpYV90eXBlIjoiIiwidXJsIjoiaHR0cHM6Ly9jdi51c2MuZXMvbW9kL3VybC92aWV3LnBocD9pZD01MDAyIiwidiI6MX0.9_laa--RtiOG8V2xm0YxXNO29zQoTf5vWwJy9o-MlXA",
+            "source_url": "https://cv.usc.es/mod/url/view.php?id=5002"
+          },
+          {
+            "course_id": 12,
+            "section_id": 101,
+            "section_number": 1,
+            "section_name": "Tema 1: Fundamentos",
+            "module_id": 5003,
+            "instance_id": 9003,
+            "module_type": "page",
+            "name": "Página de apuntes",
+            "description": "",
+            "visible": true,
+            "availability": "",
+            "files": [],
+            "files_truncated": false,
+            "downloadable": false,
+            "content_is_untrusted": true,
+            "resource_token": "eyJkZWNsYXJlZF9zaXplIjowLCJleHAiOjE3NjUwMDA2MDAsImZpbGVuYW1lIjoiUMOhZ2luYSBkZSBhcHVudGVzIiwibWVkaWFfdHlwZSI6IiIsInVybCI6Imh0dHBzOi8vY3YudXNjLmVzL21vZC9wYWdlL3ZpZXcucGhwP2lkPTUwMDMiLCJ2IjoxfQ.grGM7ubog-ewHcXNXiyWCWWJ6uuURrs9qtYsmUSr7qU",
+            "source_url": "https://cv.usc.es/mod/page/view.php?id=5003"
+          },
+          {
+            "course_id": 12,
+            "section_id": 101,
+            "section_number": 1,
+            "section_name": "Tema 1: Fundamentos",
+            "module_id": 5004,
+            "instance_id": 9004,
+            "module_type": "folder",
+            "name": "Materiales",
+            "description": "",
+            "url": null,
+            "visible": true,
+            "availability": "Solo para el grupo A",
+            "files": [
+              {
+                "type": "file",
+                "file_name": "apuntes.html",
+                "file_path": "/tema1/",
+                "mime_type": "text/html",
+                "file_size": 2048,
+                "url_was_rejected": false,
+                "created_at": null,
+                "modified_at": "2025-12-06T07:20:00+01:00",
+                "is_external": false,
+                "content_is_untrusted": true,
+                "resource_token": "eyJkZWNsYXJlZF9zaXplIjoyMDQ4LCJleHAiOjE3NjUwMDA2MDAsImZpbGVuYW1lIjoiYXB1bnRlcy5odG1sIiwibWVkaWFfdHlwZSI6InRleHQvaHRtbCIsInVybCI6Imh0dHBzOi8vY3YudXNjLmVzL3dlYnNlcnZpY2UvcGx1Z2luZmlsZS5waHAvNzc4L21vZF9mb2xkZXIvY29udGVudC8wL3RlbWExL2FwdW50ZXMuaHRtbCIsInYiOjF9.8FfAiTIhH5IBZbPfgDZRKpuM3jhGs28sBkWIXd79wHY",
+                "source_url": "https://cv.usc.es/webservice/pluginfile.php/778/mod_folder/content/0/tema1/apuntes.html"
+              },
+              {
+                "type": "file",
+                "file_name": "con-token.txt",
+                "file_path": "/",
+                "mime_type": "text/plain",
+                "file_size": 12,
+                "url_was_rejected": true,
+                "created_at": "2025-12-06T06:46:40+01:00",
+                "modified_at": "2025-12-06T06:46:40+01:00",
+                "is_external": true,
+                "content_is_untrusted": true
+              }
+            ],
+            "files_truncated": false,
+            "downloadable": true,
+            "content_is_untrusted": true
+          },
+          {
+            "course_id": 12,
+            "section_id": 101,
+            "section_number": 1,
+            "section_name": "Tema 1: Fundamentos",
+            "module_id": 5005,
+            "instance_id": 9005,
+            "module_type": "forum",
+            "name": "Foro de dudas",
+            "description": "",
+            "url": "https://cv.usc.es/mod/forum/view.php?id=5005",
+            "visible": true,
+            "availability": "",
+            "files": [],
+            "files_truncated": false,
+            "downloadable": false,
+            "content_is_untrusted": true
+          },
+          {
+            "course_id": 12,
+            "section_id": 102,
+            "section_number": 2,
+            "section_name": "Tema 2",
+            "module_id": 5006,
+            "instance_id": 9006,
+            "module_type": "book",
+            "name": "Libro de prácticas",
+            "description": "",
+            "visible": true,
+            "availability": "",
+            "files": [],
+            "files_truncated": false,
+            "downloadable": false,
+            "content_is_untrusted": true,
+            "resource_token": "eyJkZWNsYXJlZF9zaXplIjowLCJleHAiOjE3NjUwMDA2MDAsImZpbGVuYW1lIjoiTGlicm8gZGUgcHLDoWN0aWNhcyIsIm1lZGlhX3R5cGUiOiIiLCJ1cmwiOiJodHRwczovL2N2LnVzYy5lcy9tb2QvYm9vay92aWV3LnBocD9pZD01MDA2IiwidiI6MX0.cvex8LxsUSEzJYaQp_0GwwodGqUgTq-k-sMiCnTdELE",
+            "source_url": "https://cv.usc.es/mod/book/view.php?id=5006"
+          }
+        ],
+        "offset": 0,
+        "limit": 50,
+        "returned": 6,
+        "total_count": 6,
+        "has_more": false,
+        "next_offset": null,
+        "server_side_pagination": false,
+        "warnings": [
+          {
+            "code": "oculto",
+            "message": "Un módulo no está disponible",
+            "content_is_untrusted": true
+          }
+        ],
+        "content_is_untrusted": true,
+        "downloaded": false
+      },
+      "es_error": false
+    },
+    {
+      "nombre": "contenidos_seccion",
+      "herramienta": "list_course_contents",
+      "argumentos": {
+        "course_id": 12,
+        "section_id": 102
+      },
+      "texto": "{\n  \"items\": [\n    {\n      \"course_id\": 12,\n      \"section_id\": 101,\n      \"section_number\": 1,\n      \"section_name\": \"Tema 1: Fundamentos\",\n      \"module_id\": 5001,\n      \"instance_id\": 9001,\n      \"module_type\": \"resource\",\n      \"name\": \"Guía docente\",\n      \"description\": \"La guía del curso\",\n      \"url\": \"https://cv.usc.es/mod/resource/view.php?id=5001\",\n      \"visible\": true,\n      \"availability\": \"\",\n      \"files\": [\n        {\n          \"type\": \"file\",\n          \"file_name\": \"guia.pdf\",\n          \"file_path\": \"/\",\n          \"mime_type\": \"application/pdf\",\n          \"file_size\": 1024,\n          \"url_was_rejected\": false,\n          \"created_at\": \"2025-12-06T06:46:40+01:00\",\n          \"modified_at\": \"2025-12-06T07:03:20+01:00\",\n          \"is_external\": false,\n          \"content_is_untrusted\": true,\n          \"resource_token\": \"eyJkZWNsYXJlZF9zaXplIjoxMDI0LCJleHAiOjE3NjUwMDA2MDAsImZpbGVuYW1lIjoiZ3VpYS5wZGYiLCJtZWRpYV90eXBlIjoiYXBwbGljYXRpb24vcGRmIiwidXJsIjoiaHR0cHM6Ly9jdi51c2MuZXMvd2Vic2VydmljZS9wbHVnaW5maWxlLnBocC83NzcvbW9kX3Jlc291cmNlL2NvbnRlbnQvMC9ndWlhLnBkZj9mb3JjZWRvd25sb2FkPTEiLCJ2IjoxfQ.gPS66VUrHqVru9YUYTqV2ZYmMCbnjZ905eLEdzWpk4U\",\n          \"source_url\": \"https://cv.usc.es/webservice/pluginfile.php/777/mod_resource/content/0/guia.pdf?forcedownload=1\"\n        }\n      ],\n      \"files_truncated\": false,\n      \"downloadable\": true,\n      \"content_is_untrusted\": true\n    },\n    {\n      \"course_id\": 12,\n      \"section_id\": 101,\n      \"section_number\": 1,\n      \"section_name\": \"Tema 1: Fundamentos\",\n      \"module_id\": 5002,\n      \"instance_id\": 0,\n      \"module_type\": \"url\",\n      \"name\": \"Enlace externo\",\n      \"description\": \"\",\n      \"visible\": false,\n      \"availability\": \"\",\n      \"files\": [],\n      \"files_truncated\": false,\n      \"downloadable\": false,\n      \"content_is_untrusted\": true,\n      \"resource_token\": \"eyJkZWNsYXJlZF9zaXplIjowLCJleHAiOjE3NjUwMDA2MDAsImZpbGVuYW1lIjoiRW5sYWNlIGV4dGVybm8iLCJtZWRpYV90eXBlIjoiIiwidXJsIjoiaHR0cHM6Ly9jdi51c2MuZXMvbW9kL3VybC92aWV3LnBocD9pZD01MDAyIiwidiI6MX0.9_laa--RtiOG8V2xm0YxXNO29zQoTf5vWwJy9o-MlXA\",\n      \"source_url\": \"https://cv.usc.es/mod/url/view.php?id=5002\"\n    },\n    {\n      \"course_id\": 12,\n      \"section_id\": 101,\n      \"section_number\": 1,\n      \"section_name\": \"Tema 1: Fundamentos\",\n      \"module_id\": 5003,\n      \"instance_id\": 9003,\n      \"module_type\": \"page\",\n      \"name\": \"Página de apuntes\",\n      \"description\": \"\",\n      \"visible\": true,\n      \"availability\": \"\",\n      \"files\": [],\n      \"files_truncated\": false,\n      \"downloadable\": false,\n      \"content_is_untrusted\": true,\n      \"resource_token\": \"eyJkZWNsYXJlZF9zaXplIjowLCJleHAiOjE3NjUwMDA2MDAsImZpbGVuYW1lIjoiUMOhZ2luYSBkZSBhcHVudGVzIiwibWVkaWFfdHlwZSI6IiIsInVybCI6Imh0dHBzOi8vY3YudXNjLmVzL21vZC9wYWdlL3ZpZXcucGhwP2lkPTUwMDMiLCJ2IjoxfQ.grGM7ubog-ewHcXNXiyWCWWJ6uuURrs9qtYsmUSr7qU\",\n      \"source_url\": \"https://cv.usc.es/mod/page/view.php?id=5003\"\n    },\n    {\n      \"course_id\": 12,\n      \"section_id\": 101,\n      \"section_number\": 1,\n      \"section_name\": \"Tema 1: Fundamentos\",\n      \"module_id\": 5004,\n      \"instance_id\": 9004,\n      \"module_type\": \"folder\",\n      \"name\": \"Materiales\",\n      \"description\": \"\",\n      \"url\": null,\n      \"visible\": true,\n      \"availability\": \"Solo para el grupo A\",\n      \"files\": [\n        {\n          \"type\": \"file\",\n          \"file_name\": \"apuntes.html\",\n          \"file_path\": \"/tema1/\",\n          \"mime_type\": \"text/html\",\n          \"file_size\": 2048,\n          \"url_was_rejected\": false,\n          \"created_at\": null,\n          \"modified_at\": \"2025-12-06T07:20:00+01:00\",\n          \"is_external\": false,\n          \"content_is_untrusted\": true,\n          \"resource_token\": \"eyJkZWNsYXJlZF9zaXplIjoyMDQ4LCJleHAiOjE3NjUwMDA2MDAsImZpbGVuYW1lIjoiYXB1bnRlcy5odG1sIiwibWVkaWFfdHlwZSI6InRleHQvaHRtbCIsInVybCI6Imh0dHBzOi8vY3YudXNjLmVzL3dlYnNlcnZpY2UvcGx1Z2luZmlsZS5waHAvNzc4L21vZF9mb2xkZXIvY29udGVudC8wL3RlbWExL2FwdW50ZXMuaHRtbCIsInYiOjF9.8FfAiTIhH5IBZbPfgDZRKpuM3jhGs28sBkWIXd79wHY\",\n          \"source_url\": \"https://cv.usc.es/webservice/pluginfile.php/778/mod_folder/content/0/tema1/apuntes.html\"\n        },\n        {\n          \"type\": \"file\",\n          \"file_name\": \"con-token.txt\",\n          \"file_path\": \"/\",\n          \"mime_type\": \"text/plain\",\n          \"file_size\": 12,\n          \"url_was_rejected\": true,\n          \"created_at\": \"2025-12-06T06:46:40+01:00\",\n          \"modified_at\": \"2025-12-06T06:46:40+01:00\",\n          \"is_external\": true,\n          \"content_is_untrusted\": true\n        }\n      ],\n      \"files_truncated\": false,\n      \"downloadable\": true,\n      \"content_is_untrusted\": true\n    },\n    {\n      \"course_id\": 12,\n      \"section_id\": 101,\n      \"section_number\": 1,\n      \"section_name\": \"Tema 1: Fundamentos\",\n      \"module_id\": 5005,\n      \"instance_id\": 9005,\n      \"module_type\": \"forum\",\n      \"name\": \"Foro de dudas\",\n      \"description\": \"\",\n      \"url\": \"https://cv.usc.es/mod/forum/view.php?id=5005\",\n      \"visible\": true,\n      \"availability\": \"\",\n      \"files\": [],\n      \"files_truncated\": false,\n      \"downloadable\": false,\n      \"content_is_untrusted\": true\n    },\n    {\n      \"course_id\": 12,\n      \"section_id\": 102,\n      \"section_number\": 2,\n      \"section_name\": \"Tema 2\",\n      \"module_id\": 5006,\n      \"instance_id\": 9006,\n      \"module_type\": \"book\",\n      \"name\": \"Libro de prácticas\",\n      \"description\": \"\",\n      \"visible\": true,\n      \"availability\": \"\",\n      \"files\": [],\n      \"files_truncated\": false,\n      \"downloadable\": false,\n      \"content_is_untrusted\": true,\n      \"resource_token\": \"eyJkZWNsYXJlZF9zaXplIjowLCJleHAiOjE3NjUwMDA2MDAsImZpbGVuYW1lIjoiTGlicm8gZGUgcHLDoWN0aWNhcyIsIm1lZGlhX3R5cGUiOiIiLCJ1cmwiOiJodHRwczovL2N2LnVzYy5lcy9tb2QvYm9vay92aWV3LnBocD9pZD01MDA2IiwidiI6MX0.cvex8LxsUSEzJYaQp_0GwwodGqUgTq-k-sMiCnTdELE\",\n      \"source_url\": \"https://cv.usc.es/mod/book/view.php?id=5006\"\n    }\n  ],\n  \"offset\": 0,\n  \"limit\": 50,\n  \"returned\": 6,\n  \"total_count\": 6,\n  \"has_more\": false,\n  \"next_offset\": null,\n  \"server_side_pagination\": false,\n  \"warnings\": [\n    {\n      \"code\": \"oculto\",\n      \"message\": \"Un módulo no está disponible\",\n      \"content_is_untrusted\": true\n    }\n  ],\n  \"content_is_untrusted\": true,\n  \"downloaded\": false\n}",
+      "valor": {
+        "items": [
+          {
+            "course_id": 12,
+            "section_id": 101,
+            "section_number": 1,
+            "section_name": "Tema 1: Fundamentos",
+            "module_id": 5001,
+            "instance_id": 9001,
+            "module_type": "resource",
+            "name": "Guía docente",
+            "description": "La guía del curso",
+            "url": "https://cv.usc.es/mod/resource/view.php?id=5001",
+            "visible": true,
+            "availability": "",
+            "files": [
+              {
+                "type": "file",
+                "file_name": "guia.pdf",
+                "file_path": "/",
+                "mime_type": "application/pdf",
+                "file_size": 1024,
+                "url_was_rejected": false,
+                "created_at": "2025-12-06T06:46:40+01:00",
+                "modified_at": "2025-12-06T07:03:20+01:00",
+                "is_external": false,
+                "content_is_untrusted": true,
+                "resource_token": "eyJkZWNsYXJlZF9zaXplIjoxMDI0LCJleHAiOjE3NjUwMDA2MDAsImZpbGVuYW1lIjoiZ3VpYS5wZGYiLCJtZWRpYV90eXBlIjoiYXBwbGljYXRpb24vcGRmIiwidXJsIjoiaHR0cHM6Ly9jdi51c2MuZXMvd2Vic2VydmljZS9wbHVnaW5maWxlLnBocC83NzcvbW9kX3Jlc291cmNlL2NvbnRlbnQvMC9ndWlhLnBkZj9mb3JjZWRvd25sb2FkPTEiLCJ2IjoxfQ.gPS66VUrHqVru9YUYTqV2ZYmMCbnjZ905eLEdzWpk4U",
+                "source_url": "https://cv.usc.es/webservice/pluginfile.php/777/mod_resource/content/0/guia.pdf?forcedownload=1"
+              }
+            ],
+            "files_truncated": false,
+            "downloadable": true,
+            "content_is_untrusted": true
+          },
+          {
+            "course_id": 12,
+            "section_id": 101,
+            "section_number": 1,
+            "section_name": "Tema 1: Fundamentos",
+            "module_id": 5002,
+            "instance_id": 0,
+            "module_type": "url",
+            "name": "Enlace externo",
+            "description": "",
+            "visible": false,
+            "availability": "",
+            "files": [],
+            "files_truncated": false,
+            "downloadable": false,
+            "content_is_untrusted": true,
+            "resource_token": "eyJkZWNsYXJlZF9zaXplIjowLCJleHAiOjE3NjUwMDA2MDAsImZpbGVuYW1lIjoiRW5sYWNlIGV4dGVybm8iLCJtZWRpYV90eXBlIjoiIiwidXJsIjoiaHR0cHM6Ly9jdi51c2MuZXMvbW9kL3VybC92aWV3LnBocD9pZD01MDAyIiwidiI6MX0.9_laa--RtiOG8V2xm0YxXNO29zQoTf5vWwJy9o-MlXA",
+            "source_url": "https://cv.usc.es/mod/url/view.php?id=5002"
+          },
+          {
+            "course_id": 12,
+            "section_id": 101,
+            "section_number": 1,
+            "section_name": "Tema 1: Fundamentos",
+            "module_id": 5003,
+            "instance_id": 9003,
+            "module_type": "page",
+            "name": "Página de apuntes",
+            "description": "",
+            "visible": true,
+            "availability": "",
+            "files": [],
+            "files_truncated": false,
+            "downloadable": false,
+            "content_is_untrusted": true,
+            "resource_token": "eyJkZWNsYXJlZF9zaXplIjowLCJleHAiOjE3NjUwMDA2MDAsImZpbGVuYW1lIjoiUMOhZ2luYSBkZSBhcHVudGVzIiwibWVkaWFfdHlwZSI6IiIsInVybCI6Imh0dHBzOi8vY3YudXNjLmVzL21vZC9wYWdlL3ZpZXcucGhwP2lkPTUwMDMiLCJ2IjoxfQ.grGM7ubog-ewHcXNXiyWCWWJ6uuURrs9qtYsmUSr7qU",
+            "source_url": "https://cv.usc.es/mod/page/view.php?id=5003"
+          },
+          {
+            "course_id": 12,
+            "section_id": 101,
+            "section_number": 1,
+            "section_name": "Tema 1: Fundamentos",
+            "module_id": 5004,
+            "instance_id": 9004,
+            "module_type": "folder",
+            "name": "Materiales",
+            "description": "",
+            "url": null,
+            "visible": true,
+            "availability": "Solo para el grupo A",
+            "files": [
+              {
+                "type": "file",
+                "file_name": "apuntes.html",
+                "file_path": "/tema1/",
+                "mime_type": "text/html",
+                "file_size": 2048,
+                "url_was_rejected": false,
+                "created_at": null,
+                "modified_at": "2025-12-06T07:20:00+01:00",
+                "is_external": false,
+                "content_is_untrusted": true,
+                "resource_token": "eyJkZWNsYXJlZF9zaXplIjoyMDQ4LCJleHAiOjE3NjUwMDA2MDAsImZpbGVuYW1lIjoiYXB1bnRlcy5odG1sIiwibWVkaWFfdHlwZSI6InRleHQvaHRtbCIsInVybCI6Imh0dHBzOi8vY3YudXNjLmVzL3dlYnNlcnZpY2UvcGx1Z2luZmlsZS5waHAvNzc4L21vZF9mb2xkZXIvY29udGVudC8wL3RlbWExL2FwdW50ZXMuaHRtbCIsInYiOjF9.8FfAiTIhH5IBZbPfgDZRKpuM3jhGs28sBkWIXd79wHY",
+                "source_url": "https://cv.usc.es/webservice/pluginfile.php/778/mod_folder/content/0/tema1/apuntes.html"
+              },
+              {
+                "type": "file",
+                "file_name": "con-token.txt",
+                "file_path": "/",
+                "mime_type": "text/plain",
+                "file_size": 12,
+                "url_was_rejected": true,
+                "created_at": "2025-12-06T06:46:40+01:00",
+                "modified_at": "2025-12-06T06:46:40+01:00",
+                "is_external": true,
+                "content_is_untrusted": true
+              }
+            ],
+            "files_truncated": false,
+            "downloadable": true,
+            "content_is_untrusted": true
+          },
+          {
+            "course_id": 12,
+            "section_id": 101,
+            "section_number": 1,
+            "section_name": "Tema 1: Fundamentos",
+            "module_id": 5005,
+            "instance_id": 9005,
+            "module_type": "forum",
+            "name": "Foro de dudas",
+            "description": "",
+            "url": "https://cv.usc.es/mod/forum/view.php?id=5005",
+            "visible": true,
+            "availability": "",
+            "files": [],
+            "files_truncated": false,
+            "downloadable": false,
+            "content_is_untrusted": true
+          },
+          {
+            "course_id": 12,
+            "section_id": 102,
+            "section_number": 2,
+            "section_name": "Tema 2",
+            "module_id": 5006,
+            "instance_id": 9006,
+            "module_type": "book",
+            "name": "Libro de prácticas",
+            "description": "",
+            "visible": true,
+            "availability": "",
+            "files": [],
+            "files_truncated": false,
+            "downloadable": false,
+            "content_is_untrusted": true,
+            "resource_token": "eyJkZWNsYXJlZF9zaXplIjowLCJleHAiOjE3NjUwMDA2MDAsImZpbGVuYW1lIjoiTGlicm8gZGUgcHLDoWN0aWNhcyIsIm1lZGlhX3R5cGUiOiIiLCJ1cmwiOiJodHRwczovL2N2LnVzYy5lcy9tb2QvYm9vay92aWV3LnBocD9pZD01MDA2IiwidiI6MX0.cvex8LxsUSEzJYaQp_0GwwodGqUgTq-k-sMiCnTdELE",
+            "source_url": "https://cv.usc.es/mod/book/view.php?id=5006"
+          }
+        ],
+        "offset": 0,
+        "limit": 50,
+        "returned": 6,
+        "total_count": 6,
+        "has_more": false,
+        "next_offset": null,
+        "server_side_pagination": false,
+        "warnings": [
+          {
+            "code": "oculto",
+            "message": "Un módulo no está disponible",
+            "content_is_untrusted": true
+          }
+        ],
+        "content_is_untrusted": true,
+        "downloaded": false
+      },
+      "es_error": false
+    },
+    {
+      "nombre": "contenidos_pagina",
+      "herramienta": "list_course_contents",
+      "argumentos": {
+        "course_id": 12,
+        "offset": 2,
+        "limit": 2
+      },
+      "texto": "{\n  \"items\": [\n    {\n      \"course_id\": 12,\n      \"section_id\": 101,\n      \"section_number\": 1,\n      \"section_name\": \"Tema 1: Fundamentos\",\n      \"module_id\": 5003,\n      \"instance_id\": 9003,\n      \"module_type\": \"page\",\n      \"name\": \"Página de apuntes\",\n      \"description\": \"\",\n      \"visible\": true,\n      \"availability\": \"\",\n      \"files\": [],\n      \"files_truncated\": false,\n      \"downloadable\": false,\n      \"content_is_untrusted\": true,\n      \"resource_token\": \"eyJkZWNsYXJlZF9zaXplIjowLCJleHAiOjE3NjUwMDA2MDAsImZpbGVuYW1lIjoiUMOhZ2luYSBkZSBhcHVudGVzIiwibWVkaWFfdHlwZSI6IiIsInVybCI6Imh0dHBzOi8vY3YudXNjLmVzL21vZC9wYWdlL3ZpZXcucGhwP2lkPTUwMDMiLCJ2IjoxfQ.grGM7ubog-ewHcXNXiyWCWWJ6uuURrs9qtYsmUSr7qU\",\n      \"source_url\": \"https://cv.usc.es/mod/page/view.php?id=5003\"\n    },\n    {\n      \"course_id\": 12,\n      \"section_id\": 101,\n      \"section_number\": 1,\n      \"section_name\": \"Tema 1: Fundamentos\",\n      \"module_id\": 5004,\n      \"instance_id\": 9004,\n      \"module_type\": \"folder\",\n      \"name\": \"Materiales\",\n      \"description\": \"\",\n      \"url\": null,\n      \"visible\": true,\n      \"availability\": \"Solo para el grupo A\",\n      \"files\": [\n        {\n          \"type\": \"file\",\n          \"file_name\": \"apuntes.html\",\n          \"file_path\": \"/tema1/\",\n          \"mime_type\": \"text/html\",\n          \"file_size\": 2048,\n          \"url_was_rejected\": false,\n          \"created_at\": null,\n          \"modified_at\": \"2025-12-06T07:20:00+01:00\",\n          \"is_external\": false,\n          \"content_is_untrusted\": true,\n          \"resource_token\": \"eyJkZWNsYXJlZF9zaXplIjoyMDQ4LCJleHAiOjE3NjUwMDA2MDAsImZpbGVuYW1lIjoiYXB1bnRlcy5odG1sIiwibWVkaWFfdHlwZSI6InRleHQvaHRtbCIsInVybCI6Imh0dHBzOi8vY3YudXNjLmVzL3dlYnNlcnZpY2UvcGx1Z2luZmlsZS5waHAvNzc4L21vZF9mb2xkZXIvY29udGVudC8wL3RlbWExL2FwdW50ZXMuaHRtbCIsInYiOjF9.8FfAiTIhH5IBZbPfgDZRKpuM3jhGs28sBkWIXd79wHY\",\n          \"source_url\": \"https://cv.usc.es/webservice/pluginfile.php/778/mod_folder/content/0/tema1/apuntes.html\"\n        },\n        {\n          \"type\": \"file\",\n          \"file_name\": \"con-token.txt\",\n          \"file_path\": \"/\",\n          \"mime_type\": \"text/plain\",\n          \"file_size\": 12,\n          \"url_was_rejected\": true,\n          \"created_at\": \"2025-12-06T06:46:40+01:00\",\n          \"modified_at\": \"2025-12-06T06:46:40+01:00\",\n          \"is_external\": true,\n          \"content_is_untrusted\": true\n        }\n      ],\n      \"files_truncated\": false,\n      \"downloadable\": true,\n      \"content_is_untrusted\": true\n    }\n  ],\n  \"offset\": 2,\n  \"limit\": 2,\n  \"returned\": 2,\n  \"total_count\": 6,\n  \"has_more\": true,\n  \"next_offset\": 4,\n  \"server_side_pagination\": false,\n  \"warnings\": [\n    {\n      \"code\": \"oculto\",\n      \"message\": \"Un módulo no está disponible\",\n      \"content_is_untrusted\": true\n    }\n  ],\n  \"content_is_untrusted\": true,\n  \"downloaded\": false\n}",
+      "valor": {
+        "items": [
+          {
+            "course_id": 12,
+            "section_id": 101,
+            "section_number": 1,
+            "section_name": "Tema 1: Fundamentos",
+            "module_id": 5003,
+            "instance_id": 9003,
+            "module_type": "page",
+            "name": "Página de apuntes",
+            "description": "",
+            "visible": true,
+            "availability": "",
+            "files": [],
+            "files_truncated": false,
+            "downloadable": false,
+            "content_is_untrusted": true,
+            "resource_token": "eyJkZWNsYXJlZF9zaXplIjowLCJleHAiOjE3NjUwMDA2MDAsImZpbGVuYW1lIjoiUMOhZ2luYSBkZSBhcHVudGVzIiwibWVkaWFfdHlwZSI6IiIsInVybCI6Imh0dHBzOi8vY3YudXNjLmVzL21vZC9wYWdlL3ZpZXcucGhwP2lkPTUwMDMiLCJ2IjoxfQ.grGM7ubog-ewHcXNXiyWCWWJ6uuURrs9qtYsmUSr7qU",
+            "source_url": "https://cv.usc.es/mod/page/view.php?id=5003"
+          },
+          {
+            "course_id": 12,
+            "section_id": 101,
+            "section_number": 1,
+            "section_name": "Tema 1: Fundamentos",
+            "module_id": 5004,
+            "instance_id": 9004,
+            "module_type": "folder",
+            "name": "Materiales",
+            "description": "",
+            "url": null,
+            "visible": true,
+            "availability": "Solo para el grupo A",
+            "files": [
+              {
+                "type": "file",
+                "file_name": "apuntes.html",
+                "file_path": "/tema1/",
+                "mime_type": "text/html",
+                "file_size": 2048,
+                "url_was_rejected": false,
+                "created_at": null,
+                "modified_at": "2025-12-06T07:20:00+01:00",
+                "is_external": false,
+                "content_is_untrusted": true,
+                "resource_token": "eyJkZWNsYXJlZF9zaXplIjoyMDQ4LCJleHAiOjE3NjUwMDA2MDAsImZpbGVuYW1lIjoiYXB1bnRlcy5odG1sIiwibWVkaWFfdHlwZSI6InRleHQvaHRtbCIsInVybCI6Imh0dHBzOi8vY3YudXNjLmVzL3dlYnNlcnZpY2UvcGx1Z2luZmlsZS5waHAvNzc4L21vZF9mb2xkZXIvY29udGVudC8wL3RlbWExL2FwdW50ZXMuaHRtbCIsInYiOjF9.8FfAiTIhH5IBZbPfgDZRKpuM3jhGs28sBkWIXd79wHY",
+                "source_url": "https://cv.usc.es/webservice/pluginfile.php/778/mod_folder/content/0/tema1/apuntes.html"
+              },
+              {
+                "type": "file",
+                "file_name": "con-token.txt",
+                "file_path": "/",
+                "mime_type": "text/plain",
+                "file_size": 12,
+                "url_was_rejected": true,
+                "created_at": "2025-12-06T06:46:40+01:00",
+                "modified_at": "2025-12-06T06:46:40+01:00",
+                "is_external": true,
+                "content_is_untrusted": true
+              }
+            ],
+            "files_truncated": false,
+            "downloadable": true,
+            "content_is_untrusted": true
+          }
+        ],
+        "offset": 2,
+        "limit": 2,
+        "returned": 2,
+        "total_count": 6,
+        "has_more": true,
+        "next_offset": 4,
+        "server_side_pagination": false,
+        "warnings": [
+          {
+            "code": "oculto",
+            "message": "Un módulo no está disponible",
+            "content_is_untrusted": true
+          }
+        ],
+        "content_is_untrusted": true,
+        "downloaded": false
+      },
+      "es_error": false
+    },
+    {
+      "nombre": "contenidos_curso_cero",
+      "herramienta": "list_course_contents",
+      "argumentos": {
+        "course_id": 0
+      },
+      "texto": "Error executing tool list_course_contents: course_id debe ser un entero positivo",
+      "es_error": true
+    },
+    {
+      "nombre": "contenidos_seccion_cero",
+      "herramienta": "list_course_contents",
+      "argumentos": {
+        "course_id": 12,
+        "section_id": 0
+      },
+      "texto": "Error executing tool list_course_contents: section_id debe ser un entero positivo",
+      "es_error": true
+    },
+    {
+      "nombre": "contenidos_limite",
+      "herramienta": "list_course_contents",
+      "argumentos": {
+        "course_id": 12,
+        "limit": 101
+      },
+      "texto": "Error executing tool list_course_contents: limit debe estar entre 1 y 100",
+      "es_error": true
+    },
+    {
+      "nombre": "contenidos_offset_negativo",
+      "herramienta": "list_course_contents",
+      "argumentos": {
+        "course_id": 12,
+        "offset": -1
+      },
+      "texto": "Error executing tool list_course_contents: offset debe ser un entero no negativo",
+      "es_error": true
+    },
+    {
+      "nombre": "recursos",
+      "herramienta": "list_course_resources",
+      "argumentos": {
+        "course_id": 12
+      },
+      "texto": "{\n  \"items\": [\n    {\n      \"course_id\": 12,\n      \"section_id\": 101,\n      \"section_name\": \"Tema 1: Fundamentos\",\n      \"module_id\": 5001,\n      \"module_type\": \"resource\",\n      \"module_name\": \"Guía docente\",\n      \"type\": \"file\",\n      \"file_name\": \"guia.pdf\",\n      \"file_path\": \"/\",\n      \"mime_type\": \"application/pdf\",\n      \"file_size\": 1024,\n      \"url_was_rejected\": false,\n      \"created_at\": \"2025-12-06T06:46:40+01:00\",\n      \"modified_at\": \"2025-12-06T07:03:20+01:00\",\n      \"is_external\": false,\n      \"content_is_untrusted\": true,\n      \"resource_token\": \"eyJkZWNsYXJlZF9zaXplIjoxMDI0LCJleHAiOjE3NjUwMDA2MDAsImZpbGVuYW1lIjoiZ3VpYS5wZGYiLCJtZWRpYV90eXBlIjoiYXBwbGljYXRpb24vcGRmIiwidXJsIjoiaHR0cHM6Ly9jdi51c2MuZXMvd2Vic2VydmljZS9wbHVnaW5maWxlLnBocC83NzcvbW9kX3Jlc291cmNlL2NvbnRlbnQvMC9ndWlhLnBkZj9mb3JjZWRvd25sb2FkPTEiLCJ2IjoxfQ.gPS66VUrHqVru9YUYTqV2ZYmMCbnjZ905eLEdzWpk4U\",\n      \"source_url\": \"https://cv.usc.es/webservice/pluginfile.php/777/mod_resource/content/0/guia.pdf?forcedownload=1\"\n    },\n    {\n      \"course_id\": 12,\n      \"section_id\": 101,\n      \"section_name\": \"Tema 1: Fundamentos\",\n      \"module_id\": 5004,\n      \"module_type\": \"folder\",\n      \"module_name\": \"Materiales\",\n      \"type\": \"file\",\n      \"file_name\": \"apuntes.html\",\n      \"file_path\": \"/tema1/\",\n      \"mime_type\": \"text/html\",\n      \"file_size\": 2048,\n      \"url_was_rejected\": false,\n      \"created_at\": null,\n      \"modified_at\": \"2025-12-06T07:20:00+01:00\",\n      \"is_external\": false,\n      \"content_is_untrusted\": true,\n      \"resource_token\": \"eyJkZWNsYXJlZF9zaXplIjoyMDQ4LCJleHAiOjE3NjUwMDA2MDAsImZpbGVuYW1lIjoiYXB1bnRlcy5odG1sIiwibWVkaWFfdHlwZSI6InRleHQvaHRtbCIsInVybCI6Imh0dHBzOi8vY3YudXNjLmVzL3dlYnNlcnZpY2UvcGx1Z2luZmlsZS5waHAvNzc4L21vZF9mb2xkZXIvY29udGVudC8wL3RlbWExL2FwdW50ZXMuaHRtbCIsInYiOjF9.8FfAiTIhH5IBZbPfgDZRKpuM3jhGs28sBkWIXd79wHY\",\n      \"source_url\": \"https://cv.usc.es/webservice/pluginfile.php/778/mod_folder/content/0/tema1/apuntes.html\"\n    }\n  ],\n  \"offset\": 0,\n  \"limit\": 50,\n  \"returned\": 2,\n  \"total_count\": 2,\n  \"has_more\": false,\n  \"next_offset\": null,\n  \"server_side_pagination\": false,\n  \"warnings\": [\n    {\n      \"code\": \"oculto\",\n      \"message\": \"Un módulo no está disponible\",\n      \"content_is_untrusted\": true\n    }\n  ],\n  \"content_is_untrusted\": true,\n  \"downloaded\": false\n}",
+      "valor": {
+        "items": [
+          {
+            "course_id": 12,
+            "section_id": 101,
+            "section_name": "Tema 1: Fundamentos",
+            "module_id": 5001,
+            "module_type": "resource",
+            "module_name": "Guía docente",
+            "type": "file",
+            "file_name": "guia.pdf",
+            "file_path": "/",
+            "mime_type": "application/pdf",
+            "file_size": 1024,
+            "url_was_rejected": false,
+            "created_at": "2025-12-06T06:46:40+01:00",
+            "modified_at": "2025-12-06T07:03:20+01:00",
+            "is_external": false,
+            "content_is_untrusted": true,
+            "resource_token": "eyJkZWNsYXJlZF9zaXplIjoxMDI0LCJleHAiOjE3NjUwMDA2MDAsImZpbGVuYW1lIjoiZ3VpYS5wZGYiLCJtZWRpYV90eXBlIjoiYXBwbGljYXRpb24vcGRmIiwidXJsIjoiaHR0cHM6Ly9jdi51c2MuZXMvd2Vic2VydmljZS9wbHVnaW5maWxlLnBocC83NzcvbW9kX3Jlc291cmNlL2NvbnRlbnQvMC9ndWlhLnBkZj9mb3JjZWRvd25sb2FkPTEiLCJ2IjoxfQ.gPS66VUrHqVru9YUYTqV2ZYmMCbnjZ905eLEdzWpk4U",
+            "source_url": "https://cv.usc.es/webservice/pluginfile.php/777/mod_resource/content/0/guia.pdf?forcedownload=1"
+          },
+          {
+            "course_id": 12,
+            "section_id": 101,
+            "section_name": "Tema 1: Fundamentos",
+            "module_id": 5004,
+            "module_type": "folder",
+            "module_name": "Materiales",
+            "type": "file",
+            "file_name": "apuntes.html",
+            "file_path": "/tema1/",
+            "mime_type": "text/html",
+            "file_size": 2048,
+            "url_was_rejected": false,
+            "created_at": null,
+            "modified_at": "2025-12-06T07:20:00+01:00",
+            "is_external": false,
+            "content_is_untrusted": true,
+            "resource_token": "eyJkZWNsYXJlZF9zaXplIjoyMDQ4LCJleHAiOjE3NjUwMDA2MDAsImZpbGVuYW1lIjoiYXB1bnRlcy5odG1sIiwibWVkaWFfdHlwZSI6InRleHQvaHRtbCIsInVybCI6Imh0dHBzOi8vY3YudXNjLmVzL3dlYnNlcnZpY2UvcGx1Z2luZmlsZS5waHAvNzc4L21vZF9mb2xkZXIvY29udGVudC8wL3RlbWExL2FwdW50ZXMuaHRtbCIsInYiOjF9.8FfAiTIhH5IBZbPfgDZRKpuM3jhGs28sBkWIXd79wHY",
+            "source_url": "https://cv.usc.es/webservice/pluginfile.php/778/mod_folder/content/0/tema1/apuntes.html"
+          }
+        ],
+        "offset": 0,
+        "limit": 50,
+        "returned": 2,
+        "total_count": 2,
+        "has_more": false,
+        "next_offset": null,
+        "server_side_pagination": false,
+        "warnings": [
+          {
+            "code": "oculto",
+            "message": "Un módulo no está disponible",
+            "content_is_untrusted": true
+          }
+        ],
+        "content_is_untrusted": true,
+        "downloaded": false
+      },
+      "es_error": false
+    },
+    {
+      "nombre": "recursos_seccion",
+      "herramienta": "list_course_resources",
+      "argumentos": {
+        "course_id": 12,
+        "section_id": 101
+      },
+      "texto": "{\n  \"items\": [\n    {\n      \"course_id\": 12,\n      \"section_id\": 101,\n      \"section_name\": \"Tema 1: Fundamentos\",\n      \"module_id\": 5001,\n      \"module_type\": \"resource\",\n      \"module_name\": \"Guía docente\",\n      \"type\": \"file\",\n      \"file_name\": \"guia.pdf\",\n      \"file_path\": \"/\",\n      \"mime_type\": \"application/pdf\",\n      \"file_size\": 1024,\n      \"url_was_rejected\": false,\n      \"created_at\": \"2025-12-06T06:46:40+01:00\",\n      \"modified_at\": \"2025-12-06T07:03:20+01:00\",\n      \"is_external\": false,\n      \"content_is_untrusted\": true,\n      \"resource_token\": \"eyJkZWNsYXJlZF9zaXplIjoxMDI0LCJleHAiOjE3NjUwMDA2MDAsImZpbGVuYW1lIjoiZ3VpYS5wZGYiLCJtZWRpYV90eXBlIjoiYXBwbGljYXRpb24vcGRmIiwidXJsIjoiaHR0cHM6Ly9jdi51c2MuZXMvd2Vic2VydmljZS9wbHVnaW5maWxlLnBocC83NzcvbW9kX3Jlc291cmNlL2NvbnRlbnQvMC9ndWlhLnBkZj9mb3JjZWRvd25sb2FkPTEiLCJ2IjoxfQ.gPS66VUrHqVru9YUYTqV2ZYmMCbnjZ905eLEdzWpk4U\",\n      \"source_url\": \"https://cv.usc.es/webservice/pluginfile.php/777/mod_resource/content/0/guia.pdf?forcedownload=1\"\n    },\n    {\n      \"course_id\": 12,\n      \"section_id\": 101,\n      \"section_name\": \"Tema 1: Fundamentos\",\n      \"module_id\": 5004,\n      \"module_type\": \"folder\",\n      \"module_name\": \"Materiales\",\n      \"type\": \"file\",\n      \"file_name\": \"apuntes.html\",\n      \"file_path\": \"/tema1/\",\n      \"mime_type\": \"text/html\",\n      \"file_size\": 2048,\n      \"url_was_rejected\": false,\n      \"created_at\": null,\n      \"modified_at\": \"2025-12-06T07:20:00+01:00\",\n      \"is_external\": false,\n      \"content_is_untrusted\": true,\n      \"resource_token\": \"eyJkZWNsYXJlZF9zaXplIjoyMDQ4LCJleHAiOjE3NjUwMDA2MDAsImZpbGVuYW1lIjoiYXB1bnRlcy5odG1sIiwibWVkaWFfdHlwZSI6InRleHQvaHRtbCIsInVybCI6Imh0dHBzOi8vY3YudXNjLmVzL3dlYnNlcnZpY2UvcGx1Z2luZmlsZS5waHAvNzc4L21vZF9mb2xkZXIvY29udGVudC8wL3RlbWExL2FwdW50ZXMuaHRtbCIsInYiOjF9.8FfAiTIhH5IBZbPfgDZRKpuM3jhGs28sBkWIXd79wHY\",\n      \"source_url\": \"https://cv.usc.es/webservice/pluginfile.php/778/mod_folder/content/0/tema1/apuntes.html\"\n    }\n  ],\n  \"offset\": 0,\n  \"limit\": 50,\n  \"returned\": 2,\n  \"total_count\": 2,\n  \"has_more\": false,\n  \"next_offset\": null,\n  \"server_side_pagination\": false,\n  \"warnings\": [\n    {\n      \"code\": \"oculto\",\n      \"message\": \"Un módulo no está disponible\",\n      \"content_is_untrusted\": true\n    }\n  ],\n  \"content_is_untrusted\": true,\n  \"downloaded\": false\n}",
+      "valor": {
+        "items": [
+          {
+            "course_id": 12,
+            "section_id": 101,
+            "section_name": "Tema 1: Fundamentos",
+            "module_id": 5001,
+            "module_type": "resource",
+            "module_name": "Guía docente",
+            "type": "file",
+            "file_name": "guia.pdf",
+            "file_path": "/",
+            "mime_type": "application/pdf",
+            "file_size": 1024,
+            "url_was_rejected": false,
+            "created_at": "2025-12-06T06:46:40+01:00",
+            "modified_at": "2025-12-06T07:03:20+01:00",
+            "is_external": false,
+            "content_is_untrusted": true,
+            "resource_token": "eyJkZWNsYXJlZF9zaXplIjoxMDI0LCJleHAiOjE3NjUwMDA2MDAsImZpbGVuYW1lIjoiZ3VpYS5wZGYiLCJtZWRpYV90eXBlIjoiYXBwbGljYXRpb24vcGRmIiwidXJsIjoiaHR0cHM6Ly9jdi51c2MuZXMvd2Vic2VydmljZS9wbHVnaW5maWxlLnBocC83NzcvbW9kX3Jlc291cmNlL2NvbnRlbnQvMC9ndWlhLnBkZj9mb3JjZWRvd25sb2FkPTEiLCJ2IjoxfQ.gPS66VUrHqVru9YUYTqV2ZYmMCbnjZ905eLEdzWpk4U",
+            "source_url": "https://cv.usc.es/webservice/pluginfile.php/777/mod_resource/content/0/guia.pdf?forcedownload=1"
+          },
+          {
+            "course_id": 12,
+            "section_id": 101,
+            "section_name": "Tema 1: Fundamentos",
+            "module_id": 5004,
+            "module_type": "folder",
+            "module_name": "Materiales",
+            "type": "file",
+            "file_name": "apuntes.html",
+            "file_path": "/tema1/",
+            "mime_type": "text/html",
+            "file_size": 2048,
+            "url_was_rejected": false,
+            "created_at": null,
+            "modified_at": "2025-12-06T07:20:00+01:00",
+            "is_external": false,
+            "content_is_untrusted": true,
+            "resource_token": "eyJkZWNsYXJlZF9zaXplIjoyMDQ4LCJleHAiOjE3NjUwMDA2MDAsImZpbGVuYW1lIjoiYXB1bnRlcy5odG1sIiwibWVkaWFfdHlwZSI6InRleHQvaHRtbCIsInVybCI6Imh0dHBzOi8vY3YudXNjLmVzL3dlYnNlcnZpY2UvcGx1Z2luZmlsZS5waHAvNzc4L21vZF9mb2xkZXIvY29udGVudC8wL3RlbWExL2FwdW50ZXMuaHRtbCIsInYiOjF9.8FfAiTIhH5IBZbPfgDZRKpuM3jhGs28sBkWIXd79wHY",
+            "source_url": "https://cv.usc.es/webservice/pluginfile.php/778/mod_folder/content/0/tema1/apuntes.html"
+          }
+        ],
+        "offset": 0,
+        "limit": 50,
+        "returned": 2,
+        "total_count": 2,
+        "has_more": false,
+        "next_offset": null,
+        "server_side_pagination": false,
+        "warnings": [
+          {
+            "code": "oculto",
+            "message": "Un módulo no está disponible",
+            "content_is_untrusted": true
+          }
+        ],
+        "content_is_untrusted": true,
+        "downloaded": false
+      },
+      "es_error": false
+    },
+    {
+      "nombre": "recursos_pagina",
+      "herramienta": "list_course_resources",
+      "argumentos": {
+        "course_id": 12,
+        "offset": 1,
+        "limit": 1
+      },
+      "texto": "{\n  \"items\": [\n    {\n      \"course_id\": 12,\n      \"section_id\": 101,\n      \"section_name\": \"Tema 1: Fundamentos\",\n      \"module_id\": 5004,\n      \"module_type\": \"folder\",\n      \"module_name\": \"Materiales\",\n      \"type\": \"file\",\n      \"file_name\": \"apuntes.html\",\n      \"file_path\": \"/tema1/\",\n      \"mime_type\": \"text/html\",\n      \"file_size\": 2048,\n      \"url_was_rejected\": false,\n      \"created_at\": null,\n      \"modified_at\": \"2025-12-06T07:20:00+01:00\",\n      \"is_external\": false,\n      \"content_is_untrusted\": true,\n      \"resource_token\": \"eyJkZWNsYXJlZF9zaXplIjoyMDQ4LCJleHAiOjE3NjUwMDA2MDAsImZpbGVuYW1lIjoiYXB1bnRlcy5odG1sIiwibWVkaWFfdHlwZSI6InRleHQvaHRtbCIsInVybCI6Imh0dHBzOi8vY3YudXNjLmVzL3dlYnNlcnZpY2UvcGx1Z2luZmlsZS5waHAvNzc4L21vZF9mb2xkZXIvY29udGVudC8wL3RlbWExL2FwdW50ZXMuaHRtbCIsInYiOjF9.8FfAiTIhH5IBZbPfgDZRKpuM3jhGs28sBkWIXd79wHY\",\n      \"source_url\": \"https://cv.usc.es/webservice/pluginfile.php/778/mod_folder/content/0/tema1/apuntes.html\"\n    }\n  ],\n  \"offset\": 1,\n  \"limit\": 1,\n  \"returned\": 1,\n  \"total_count\": 2,\n  \"has_more\": false,\n  \"next_offset\": null,\n  \"server_side_pagination\": false,\n  \"warnings\": [\n    {\n      \"code\": \"oculto\",\n      \"message\": \"Un módulo no está disponible\",\n      \"content_is_untrusted\": true\n    }\n  ],\n  \"content_is_untrusted\": true,\n  \"downloaded\": false\n}",
+      "valor": {
+        "items": [
+          {
+            "course_id": 12,
+            "section_id": 101,
+            "section_name": "Tema 1: Fundamentos",
+            "module_id": 5004,
+            "module_type": "folder",
+            "module_name": "Materiales",
+            "type": "file",
+            "file_name": "apuntes.html",
+            "file_path": "/tema1/",
+            "mime_type": "text/html",
+            "file_size": 2048,
+            "url_was_rejected": false,
+            "created_at": null,
+            "modified_at": "2025-12-06T07:20:00+01:00",
+            "is_external": false,
+            "content_is_untrusted": true,
+            "resource_token": "eyJkZWNsYXJlZF9zaXplIjoyMDQ4LCJleHAiOjE3NjUwMDA2MDAsImZpbGVuYW1lIjoiYXB1bnRlcy5odG1sIiwibWVkaWFfdHlwZSI6InRleHQvaHRtbCIsInVybCI6Imh0dHBzOi8vY3YudXNjLmVzL3dlYnNlcnZpY2UvcGx1Z2luZmlsZS5waHAvNzc4L21vZF9mb2xkZXIvY29udGVudC8wL3RlbWExL2FwdW50ZXMuaHRtbCIsInYiOjF9.8FfAiTIhH5IBZbPfgDZRKpuM3jhGs28sBkWIXd79wHY",
+            "source_url": "https://cv.usc.es/webservice/pluginfile.php/778/mod_folder/content/0/tema1/apuntes.html"
+          }
+        ],
+        "offset": 1,
+        "limit": 1,
+        "returned": 1,
+        "total_count": 2,
+        "has_more": false,
+        "next_offset": null,
+        "server_side_pagination": false,
+        "warnings": [
+          {
+            "code": "oculto",
+            "message": "Un módulo no está disponible",
+            "content_is_untrusted": true
+          }
+        ],
+        "content_is_untrusted": true,
+        "downloaded": false
+      },
+      "es_error": false
+    },
+    {
+      "nombre": "recursos_limite_cero",
+      "herramienta": "list_course_resources",
+      "argumentos": {
+        "course_id": 12,
+        "limit": 0
+      },
+      "texto": "Error executing tool list_course_resources: limit debe estar entre 1 y 100",
+      "es_error": true
+    },
+    {
+      "nombre": "recursos_curso_invalido",
+      "herramienta": "list_course_resources",
+      "argumentos": {
+        "course_id": -4
+      },
+      "texto": "Error executing tool list_course_resources: course_id debe ser un entero positivo",
+      "es_error": true
+    },
+    {
+      "nombre": "lectura_texto",
+      "herramienta": "read_course_resource",
+      "argumentos": {
+        "resource_token": "eyJkZWNsYXJlZF9zaXplIjo2OCwiZXhwIjoxNzY1MDAwNjAwLCJmaWxlbmFtZSI6Imd1aWEudHh0IiwibWVkaWFfdHlwZSI6InRleHQvcGxhaW4iLCJ1cmwiOiJodHRwczovL2N2LnVzYy5lcy93ZWJzZXJ2aWNlL3BsdWdpbmZpbGUucGhwLzc3OC9tb2RfZm9sZGVyL2NvbnRlbnQvMC9ndWlhLnR4dCIsInYiOjF9.QXLsQRV4zAuJKc0ACM6W5tNiAKuxsNh6wyA21Zz6VHo"
+      },
+      "texto": "{\n  \"file_name\": \"guia.txt\",\n  \"media_type\": \"text/plain\",\n  \"downloaded_bytes\": 71,\n  \"source_url\": \"https://cv.usc.es/webservice/pluginfile.php/778/mod_folder/content/0/guia.txt\",\n  \"readable\": true,\n  \"text\": \"Guía de la materia Tema 1: introducción. Resumen con espacios.\",\n  \"truncated\": false,\n  \"content_is_untrusted\": true\n}",
+      "valor": {
+        "file_name": "guia.txt",
+        "media_type": "text/plain",
+        "downloaded_bytes": 71,
+        "source_url": "https://cv.usc.es/webservice/pluginfile.php/778/mod_folder/content/0/guia.txt",
+        "readable": true,
+        "text": "Guía de la materia Tema 1: introducción. Resumen con espacios.",
+        "truncated": false,
+        "content_is_untrusted": true
+      },
+      "es_error": false
+    },
+    {
+      "nombre": "lectura_texto_recortada",
+      "herramienta": "read_course_resource",
+      "argumentos": {
+        "resource_token": "eyJkZWNsYXJlZF9zaXplIjo2OCwiZXhwIjoxNzY1MDAwNjAwLCJmaWxlbmFtZSI6Imd1aWEudHh0IiwibWVkaWFfdHlwZSI6InRleHQvcGxhaW4iLCJ1cmwiOiJodHRwczovL2N2LnVzYy5lcy93ZWJzZXJ2aWNlL3BsdWdpbmZpbGUucGhwLzc3OC9tb2RfZm9sZGVyL2NvbnRlbnQvMC9ndWlhLnR4dCIsInYiOjF9.QXLsQRV4zAuJKc0ACM6W5tNiAKuxsNh6wyA21Zz6VHo",
+        "max_chars": 10
+      },
+      "texto": "{\n  \"file_name\": \"guia.txt\",\n  \"media_type\": \"text/plain\",\n  \"downloaded_bytes\": 71,\n  \"source_url\": \"https://cv.usc.es/webservice/pluginfile.php/778/mod_folder/content/0/guia.txt\",\n  \"readable\": true,\n  \"text\": \"Guía de la\",\n  \"truncated\": true,\n  \"content_is_untrusted\": true\n}",
+      "valor": {
+        "file_name": "guia.txt",
+        "media_type": "text/plain",
+        "downloaded_bytes": 71,
+        "source_url": "https://cv.usc.es/webservice/pluginfile.php/778/mod_folder/content/0/guia.txt",
+        "readable": true,
+        "text": "Guía de la",
+        "truncated": true,
+        "content_is_untrusted": true
+      },
+      "es_error": false
+    },
+    {
+      "nombre": "lectura_html",
+      "herramienta": "read_course_resource",
+      "argumentos": {
+        "resource_token": "eyJkZWNsYXJlZF9zaXplIjoxMzIsImV4cCI6MTc2NTAwMDYwMCwiZmlsZW5hbWUiOiJhcHVudGVzLmh0bWwiLCJtZWRpYV90eXBlIjoidGV4dC9odG1sIiwidXJsIjoiaHR0cHM6Ly9jdi51c2MuZXMvd2Vic2VydmljZS9wbHVnaW5maWxlLnBocC83NzgvbW9kX2ZvbGRlci9jb250ZW50LzAvYXB1bnRlcy5odG1sIiwidiI6MX0.5XHbjlH9ZRSuBlB-BC8OWfj34WY3KZeJbzk18FgAAf4"
+      },
+      "texto": "{\n  \"file_name\": \"apuntes.html\",\n  \"media_type\": \"text/html\",\n  \"downloaded_bytes\": 113,\n  \"source_url\": \"https://cv.usc.es/webservice/pluginfile.php/778/mod_folder/content/0/apuntes.html\",\n  \"readable\": true,\n  \"text\": \"Tema 1 Con negrita y & ampersand.\",\n  \"truncated\": false,\n  \"content_is_untrusted\": true\n}",
+      "valor": {
+        "file_name": "apuntes.html",
+        "media_type": "text/html",
+        "downloaded_bytes": 113,
+        "source_url": "https://cv.usc.es/webservice/pluginfile.php/778/mod_folder/content/0/apuntes.html",
+        "readable": true,
+        "text": "Tema 1 Con negrita y & ampersand.",
+        "truncated": false,
+        "content_is_untrusted": true
+      },
+      "es_error": false
+    },
+    {
+      "nombre": "lectura_sin_token",
+      "herramienta": "read_course_resource",
+      "argumentos": {
+        "resource_token": ""
+      },
+      "texto": "Error executing tool read_course_resource: resource_token es obligatorio",
+      "es_error": true
+    },
+    {
+      "nombre": "lectura_token_invalido",
+      "herramienta": "read_course_resource",
+      "argumentos": {
+        "resource_token": "no-es-un-token"
+      },
+      "texto": "Error executing tool read_course_resource: El recurso no procede de una lista reciente o su referencia ha caducado.",
+      "es_error": true
+    },
+    {
+      "nombre": "lectura_token_caducado",
+      "herramienta": "read_course_resource",
+      "argumentos": {
+        "resource_token": "eyJkZWNsYXJlZF9zaXplIjo2OCwiZXhwIjoxNzY0OTk5OTAwLCJmaWxlbmFtZSI6Imd1aWEudHh0IiwibWVkaWFfdHlwZSI6InRleHQvcGxhaW4iLCJ1cmwiOiJodHRwczovL2N2LnVzYy5lcy93ZWJzZXJ2aWNlL3BsdWdpbmZpbGUucGhwLzc3OC9tb2RfZm9sZGVyL2NvbnRlbnQvMC9ndWlhLnR4dCIsInYiOjF9.C6JAZMVpV9XwQVPTMamQ5-s6VhpSMc0ZLwZfojABmas"
+      },
+      "texto": "Error executing tool read_course_resource: El recurso no procede de una lista reciente o su referencia ha caducado.",
+      "es_error": true
+    },
+    {
+      "nombre": "lectura_max_bytes",
+      "herramienta": "read_course_resource",
+      "argumentos": {
+        "resource_token": "eyJkZWNsYXJlZF9zaXplIjo2OCwiZXhwIjoxNzY1MDAwNjAwLCJmaWxlbmFtZSI6Imd1aWEudHh0IiwibWVkaWFfdHlwZSI6InRleHQvcGxhaW4iLCJ1cmwiOiJodHRwczovL2N2LnVzYy5lcy93ZWJzZXJ2aWNlL3BsdWdpbmZpbGUucGhwLzc3OC9tb2RfZm9sZGVyL2NvbnRlbnQvMC9ndWlhLnR4dCIsInYiOjF9.QXLsQRV4zAuJKc0ACM6W5tNiAKuxsNh6wyA21Zz6VHo",
+        "max_bytes": 0
+      },
+      "texto": "Error executing tool read_course_resource: max_bytes debe estar entre 1 y 52428800",
+      "es_error": true
+    },
+    {
+      "nombre": "lectura_max_chars",
+      "herramienta": "read_course_resource",
+      "argumentos": {
+        "resource_token": "eyJkZWNsYXJlZF9zaXplIjo2OCwiZXhwIjoxNzY1MDAwNjAwLCJmaWxlbmFtZSI6Imd1aWEudHh0IiwibWVkaWFfdHlwZSI6InRleHQvcGxhaW4iLCJ1cmwiOiJodHRwczovL2N2LnVzYy5lcy93ZWJzZXJ2aWNlL3BsdWdpbmZpbGUucGhwLzc3OC9tb2RfZm9sZGVyL2NvbnRlbnQvMC9ndWlhLnR4dCIsInYiOjF9.QXLsQRV4zAuJKc0ACM6W5tNiAKuxsNh6wyA21Zz6VHo",
+        "max_chars": 500001
+      },
+      "texto": "Error executing tool read_course_resource: max_chars debe estar entre 1 y 500000",
+      "es_error": true
+    },
+    {
+      "nombre": "lectura_max_paginas",
+      "herramienta": "read_course_resource",
+      "argumentos": {
+        "resource_token": "eyJkZWNsYXJlZF9zaXplIjo2OCwiZXhwIjoxNzY1MDAwNjAwLCJmaWxlbmFtZSI6Imd1aWEudHh0IiwibWVkaWFfdHlwZSI6InRleHQvcGxhaW4iLCJ1cmwiOiJodHRwczovL2N2LnVzYy5lcy93ZWJzZXJ2aWNlL3BsdWdpbmZpbGUucGhwLzc3OC9tb2RfZm9sZGVyL2NvbnRlbnQvMC9ndWlhLnR4dCIsInYiOjF9.QXLsQRV4zAuJKc0ACM6W5tNiAKuxsNh6wyA21Zz6VHo",
+        "max_pdf_pages": 301
+      },
+      "texto": "Error executing tool read_course_resource: max_pdf_pages debe estar entre 1 y 300",
+      "es_error": true
+    },
+    {
+      "nombre": "entrega",
+      "herramienta": "get_submission_status",
+      "argumentos": {
+        "assignment_id": 77
+      },
+      "texto": "{\n  \"assignment_id\": 77,\n  \"submission_status\": \"submitted\",\n  \"attempt_number\": 1,\n  \"editable\": true,\n  \"can_submit\": false,\n  \"submissions_enabled\": true,\n  \"locked\": false,\n  \"graded\": true,\n  \"submission\": {\n    \"id\": 77,\n    \"userid\": 4242,\n    \"attemptnumber\": 1,\n    \"status\": \"submitted\",\n    \"timemodified\": 1765002000,\n    \"plugins\": [\n      {\n        \"type\": \"file\",\n        \"name\": \"Archivos enviados\",\n        \"fileareas\": [\n          {\n            \"area\": \"submission_files\",\n            \"files\": [\n              null\n            ],\n            \"content_is_untrusted\": true\n          }\n        ],\n        \"content_is_untrusted\": true\n      },\n      {\n        \"type\": \"onlinetext\",\n        \"name\": \"Texto en línea\",\n        \"editorfields\": [\n          {\n            \"name\": \"onlinetext\",\n            \"description\": \"Mi respuesta\",\n            \"text\": \"Mi respuesta\",\n            \"format\": \"1\",\n            \"content_is_untrusted\": true\n          }\n        ],\n        \"content_is_untrusted\": true\n      }\n    ],\n    \"content_is_untrusted\": true\n  },\n  \"feedback\": {\n    \"grade\": {\n      \"id\": 5,\n      \"grade\": \"8.00000\",\n      \"gradefordisplay\": \"8,00\",\n      \"content_is_untrusted\": true\n    },\n    \"gradefordisplay\": \"8,00\",\n    \"gradeddate\": 1765003000,\n    \"plugins\": [\n      {\n        \"type\": \"comments\",\n        \"name\": \"Comentarios\",\n        \"editorfields\": [\n          {\n            \"name\": \"comments\",\n            \"description\": \"Bien hecho\",\n            \"format\": \"1\",\n            \"content_is_untrusted\": true\n          }\n        ],\n        \"content_is_untrusted\": true\n      }\n    ],\n    \"content_is_untrusted\": true\n  },\n  \"previous_attempts\": [\n    {\n      \"attemptnumber\": 0,\n      \"submission\": {\n        \"status\": \"draft\",\n        \"userid\": 4242,\n        \"content_is_untrusted\": true\n      },\n      \"content_is_untrusted\": true\n    }\n  ],\n  \"warnings\": [\n    {\n      \"code\": \"revisado\",\n      \"message\": \"Ojo\",\n      \"item_id\": 77,\n      \"content_is_untrusted\": true\n    }\n  ],\n  \"content_is_untrusted\": true\n}",
+      "valor": {
+        "assignment_id": 77,
+        "submission_status": "submitted",
+        "attempt_number": 1,
+        "editable": true,
+        "can_submit": false,
+        "submissions_enabled": true,
+        "locked": false,
+        "graded": true,
+        "submission": {
+          "id": 77,
+          "userid": 4242,
+          "attemptnumber": 1,
+          "status": "submitted",
+          "timemodified": 1765002000,
+          "plugins": [
+            {
+              "type": "file",
+              "name": "Archivos enviados",
+              "fileareas": [
+                {
+                  "area": "submission_files",
+                  "files": [
+                    null
+                  ],
+                  "content_is_untrusted": true
+                }
+              ],
+              "content_is_untrusted": true
+            },
+            {
+              "type": "onlinetext",
+              "name": "Texto en línea",
+              "editorfields": [
+                {
+                  "name": "onlinetext",
+                  "description": "Mi respuesta",
+                  "text": "Mi respuesta",
+                  "format": "1",
+                  "content_is_untrusted": true
+                }
+              ],
+              "content_is_untrusted": true
+            }
+          ],
+          "content_is_untrusted": true
+        },
+        "feedback": {
+          "grade": {
+            "id": 5,
+            "grade": "8.00000",
+            "gradefordisplay": "8,00",
+            "content_is_untrusted": true
+          },
+          "gradefordisplay": "8,00",
+          "gradeddate": 1765003000,
+          "plugins": [
+            {
+              "type": "comments",
+              "name": "Comentarios",
+              "editorfields": [
+                {
+                  "name": "comments",
+                  "description": "Bien hecho",
+                  "format": "1",
+                  "content_is_untrusted": true
+                }
+              ],
+              "content_is_untrusted": true
+            }
+          ],
+          "content_is_untrusted": true
+        },
+        "previous_attempts": [
+          {
+            "attemptnumber": 0,
+            "submission": {
+              "status": "draft",
+              "userid": 4242,
+              "content_is_untrusted": true
+            },
+            "content_is_untrusted": true
+          }
+        ],
+        "warnings": [
+          {
+            "code": "revisado",
+            "message": "Ojo",
+            "item_id": 77,
+            "content_is_untrusted": true
+          }
+        ],
+        "content_is_untrusted": true
+      },
+      "es_error": false
+    },
+    {
+      "nombre": "entrega_sin_ids",
+      "herramienta": "get_submission_status",
+      "argumentos": {
+        "assignment_id": null
+      },
+      "texto": "Error executing tool get_submission_status: Se requiere assignment_id o course_module_id",
+      "es_error": true
+    },
+    {
+      "nombre": "entrega_solo_modulo",
+      "herramienta": "get_submission_status",
+      "argumentos": {
+        "assignment_id": null,
+        "course_module_id": 5001
+      },
+      "texto": "Error executing tool get_submission_status: El token REST requiere assignment_id.",
+      "es_error": true
+    },
+    {
+      "nombre": "entrega_id_cero",
+      "herramienta": "get_submission_status",
+      "argumentos": {
+        "assignment_id": 0
+      },
+      "texto": "Error executing tool get_submission_status: assignment_id debe ser un entero positivo",
+      "es_error": true
+    },
+    {
+      "nombre": "entrega_id_negativo",
+      "herramienta": "get_submission_status",
+      "argumentos": {
+        "assignment_id": -3
+      },
+      "texto": "Error executing tool get_submission_status: assignment_id debe ser un entero positivo",
+      "es_error": true
+    }
+  ]
+}

@@ -5,14 +5,16 @@
 
 mod comun;
 
+use std::path::Path;
 use std::sync::Arc;
 
 use campus_auth::almacen::{
     Almacen, CLAVE_SESION, Detalle, ErrorAlmacen, Llavero, LlaveroError, LlaveroMemoria, Origen,
     Politica, TEXTO_SIN_LLAVERO,
 };
-use campus_auth::cerrojo::{Cerrojo, duenio};
+use campus_auth::cerrojo::{Cerrojo, PREFIJO_APARTADO, confirmar_apartado, duenio};
 use campus_auth::generacion::Generaciones;
+use campus_auth::llavero::{Backend, LlaveroSistema};
 use campus_auth::secreto::Secreto;
 use comun::{almacen, carpeta, reloj, sin_credencial_de_entorno};
 
@@ -304,6 +306,208 @@ fn solo_se_suelta_el_cerrojo_propio() {
     assert!(ruta.exists(), "no se borra un cerrojo que ya no es nuestro");
 }
 
+// --- H-3: lo que el `rename` movió tiene que ser lo que se juzgó -------------------------------
+
+/// El token del cerrojo que hay en `ruta`, si hay uno legible.
+fn token_de(ruta: &Path) -> Option<String> {
+    duenio(ruta)?
+        .get("token")
+        .and_then(serde_json::Value::as_str)
+        .map(str::to_owned)
+}
+
+/// Si en la carpeta queda algún apartado (`.stale-`), que es basura si nadie la barre.
+fn hay_apartados(casa: &Path) -> bool {
+    let Ok(entradas) = std::fs::read_dir(casa) else {
+        return false;
+    };
+    entradas.filter_map(Result::ok).any(|entrada| {
+        entrada
+            .file_name()
+            .to_string_lossy()
+            .starts_with(PREFIJO_APARTADO)
+    })
+}
+
+/// Un instante de ahora mismo, como lo escribe el cerrojo en `created_at`.
+fn instante() -> f64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0.0, |transcurrido| transcurrido.as_secs_f64())
+}
+
+/// El caso bueno: el apartado es el que se juzgó abandonado y se puede borrar.
+#[test]
+fn un_apartado_que_coincide_se_da_por_bueno_y_se_borra() {
+    let casa = carpeta("cerrojo-apartado-coincide");
+    let sitio = casa.join("prueba.lock");
+    let apartado = casa.join(format!("{PREFIJO_APARTADO}prueba.lock-1-abc"));
+    std::fs::write(
+        &apartado,
+        "{\"lock\":\"prueba.lock\",\"token\":\"de-un-proceso-muerto\",\"pid\":1,\"created_at\":1.0}",
+    )
+    .unwrap();
+    let esperado = duenio(&apartado);
+
+    let bueno = confirmar_apartado(esperado.as_ref(), &apartado, &sitio);
+
+    assert!(bueno, "el que se juzgó abandonado se puede dar por bueno");
+    assert!(!apartado.exists(), "y se borra: ya no hace falta");
+    assert!(
+        !sitio.exists(),
+        "sin devolverlo a un sitio que ya no le toca"
+    );
+}
+
+/// El caso de la carrera, con el hueco ya ocupado por un tercero: no se borra ni se pisa nada.
+#[test]
+fn un_apartado_ajeno_no_se_borra_si_el_hueco_esta_ocupado() {
+    let casa = carpeta("cerrojo-apartado-ajeno-ocupado");
+    let sitio = casa.join("prueba.lock");
+    let apartado = casa.join(format!("{PREFIJO_APARTADO}prueba.lock-1-abc"));
+    // Lo que se juzgó abandonado…
+    let esperado = serde_json::json!({
+        "lock": "prueba.lock",
+        "token": "de-un-proceso-muerto",
+        "pid": 1,
+        "created_at": 1.0
+    })
+    .as_object()
+    .cloned();
+    // … y lo que el `rename` se llevó de verdad: el cerrojo joven de otro, que sigue vivo.
+    std::fs::write(
+        &apartado,
+        "{\"token\":\"de-un-proceso-vivo\",\"pid\":2,\"created_at\":2.0}",
+    )
+    .unwrap();
+    // Y el hueco lo ocupó un tercero mientras tanto.
+    std::fs::write(
+        &sitio,
+        "{\"token\":\"de-un-tercero\",\"pid\":3,\"created_at\":3.0}",
+    )
+    .unwrap();
+
+    let bueno = confirmar_apartado(esperado.as_ref(), &apartado, &sitio);
+
+    assert!(
+        !bueno,
+        "no era el que se juzgó: este proceso no se lo lleva"
+    );
+    assert!(
+        apartado.exists(),
+        "el cerrojo ajeno no se borra: borrarlo sería liberar el de otro proceso"
+    );
+    assert_eq!(
+        token_de(&sitio).as_deref(),
+        Some("de-un-tercero"),
+        "y no se pisa el que ya estaba en el hueco"
+    );
+}
+
+/// La misma carrera con el hueco libre: el cerrojo ajeno vuelve a donde estaba.
+#[test]
+fn un_apartado_ajeno_vuelve_a_su_sitio_si_el_hueco_esta_libre() {
+    let casa = carpeta("cerrojo-apartado-ajeno-libre");
+    let sitio = casa.join("prueba.lock");
+    let apartado = casa.join(format!("{PREFIJO_APARTADO}prueba.lock-1-abc"));
+    let esperado =
+        serde_json::json!({"token": "de-un-proceso-muerto", "pid": 1, "created_at": 1.0})
+            .as_object()
+            .cloned();
+    std::fs::write(
+        &apartado,
+        "{\"token\":\"de-un-proceso-vivo\",\"pid\":2,\"created_at\":2.0}",
+    )
+    .unwrap();
+
+    let bueno = confirmar_apartado(esperado.as_ref(), &apartado, &sitio);
+
+    assert!(!bueno, "no era el que se juzgó");
+    assert!(
+        !apartado.exists(),
+        "vuelve a su sitio: no se queda como basura"
+    );
+    assert_eq!(
+        token_de(&sitio).as_deref(),
+        Some("de-un-proceso-vivo"),
+        "el cerrojo ajeno sigue existiendo donde estaba"
+    );
+}
+
+/// Un cerrojo joven no se roba, no se aparta y no se toca ni un byte.
+#[test]
+fn un_cerrojo_joven_no_se_aparta_ni_se_toca() {
+    let casa = carpeta("cerrojo-joven-intacto");
+    let ruta = casa.join("prueba.lock");
+    let creado = instante();
+    let joven = format!(
+        "{{\"lock\":\"prueba.lock\",\"token\":\"de-otro-proceso\",\"pid\":2,\"created_at\":{creado}}}"
+    );
+    std::fs::write(&ruta, &joven).unwrap();
+
+    let tomado = Cerrojo::nueva(&ruta).con_limites(30.0, 0.2).tomar();
+
+    assert!(!tomado.obtenido(), "un cerrojo joven no se roba");
+    assert_eq!(
+        std::fs::read_to_string(&ruta).unwrap(),
+        joven,
+        "y no se toca: el dueño puede seguir trabajando"
+    );
+    assert!(!hay_apartados(&casa), "no se aparta nada");
+}
+
+/// Apartar un abandonado de verdad no deja `.stale-` por el camino, ni al tomarlo ni al soltarlo.
+#[test]
+fn apartar_un_abandonado_no_deja_basura() {
+    let casa = carpeta("cerrojo-abandonado-sin-basura");
+    let ruta = casa.join("prueba.lock");
+    std::fs::write(
+        &ruta,
+        "{\"lock\":\"prueba.lock\",\"token\":\"de-un-proceso-muerto\",\"pid\":1,\"created_at\":1.0}",
+    )
+    .unwrap();
+
+    let tomado = Cerrojo::nueva(&ruta).con_limites(1.0, 1.0).tomar();
+
+    assert!(
+        tomado.obtenido(),
+        "un cerrojo de hace años se aparta y se toma"
+    );
+    assert_ne!(
+        token_de(&ruta).as_deref(),
+        Some("de-un-proceso-muerto"),
+        "el que hay ahora es de este proceso"
+    );
+    assert!(
+        !hay_apartados(&casa),
+        "el apartado se borra cuando era el que se juzgó"
+    );
+
+    drop(tomado);
+
+    assert!(!ruta.exists(), "al soltarlo se va el cerrojo propio");
+    assert!(!hay_apartados(&casa), "y la carpeta queda sin basura");
+}
+
+/// Un `tomar()` sin abandonados de por medio no deja ningún `.stale-`.
+#[test]
+fn un_cerrojo_normal_no_deja_apartados() {
+    let casa = carpeta("cerrojo-normal-sin-apartados");
+    let ruta = casa.join("prueba.lock");
+
+    {
+        let tomado = Cerrojo::nueva(&ruta).tomar();
+        assert!(tomado.obtenido());
+        assert!(ruta.exists());
+    }
+
+    assert!(!ruta.exists());
+    assert!(
+        !hay_apartados(&casa),
+        "ni apartados ni nada: la carpeta queda como estaba"
+    );
+}
+
 // --- la generación ---------------------------------------------------------------------------
 
 #[test]
@@ -379,14 +583,51 @@ fn el_estado_de_la_generacion_no_tiene_secretos() {
 
 #[test]
 fn el_almacen_del_entorno_dice_su_politica() {
-    let almacen = Almacen::desde_entorno();
+    // La política y el nombre del servicio son del entorno; el llavero se inyecta en memoria para
+    // no construir siquiera el adaptador del sistema en una prueba.
+    let almacen = Almacen::con_llavero(Arc::new(campus_auth::almacen::LlaveroMemoria::nuevo()));
     assert!(matches!(
         almacen.politica(),
         Politica::Consistente | Politica::SoloLlavero
     ));
     assert_eq!(almacen.servicio(), "mcp-usc");
+    assert_eq!(almacen.llavero().plataforma(), "memoria");
+}
+
+/// El llavero que se compiló de verdad no es el almacén de mentira de `keyring`.
+///
+/// Vive aquí, y no en `tests/llavero.rs`, porque allí lo primero que se hace es instalar un
+/// constructor de mentira a propósito: en este fichero no hay ninguno instalado, así que la sonda ve
+/// lo que se compiló. Si las features de `keyring` cambiaran y ningún backend nativo entrase en el
+/// binario, `keyring` caería en su almacén de mentira en silencio —las entradas funcionarían sin
+/// guardar nada— y la política de serie daría por guardada una sesión que no está en ninguna parte.
+#[test]
+fn el_llavero_compilado_no_es_el_almacen_de_mentira() {
+    let compilado = LlaveroSistema::backend_compilado();
+
+    assert_ne!(
+        compilado,
+        Backend::AlmacenDeMentira,
+        "ningún backend nativo de `keyring` se compiló: la sesión no se guardaría en ningún sitio"
+    );
+    assert!(!LlaveroSistema::es_de_mentira());
+
+    #[cfg(target_os = "macos")]
     assert_eq!(
-        almacen.llavero().plataforma(),
-        campus_auth::almacen::LlaveroBloqueado::plataforma_de_sistema()
+        compilado,
+        Backend::Keychain,
+        "macOS tiene que acabar en el Keychain"
+    );
+    #[cfg(target_os = "windows")]
+    assert_eq!(
+        compilado,
+        Backend::AdministradorDeCredenciales,
+        "Windows tiene que acabar en el Administrador de credenciales"
+    );
+    #[cfg(target_os = "linux")]
+    assert_eq!(
+        compilado,
+        Backend::SecretService,
+        "Linux tiene que acabar en Secret Service"
     );
 }

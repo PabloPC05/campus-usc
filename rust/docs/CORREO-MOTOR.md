@@ -91,8 +91,8 @@ poder leer un mensaje sin haber buscado antes y sin guardar estado entre llamada
 lista, adjuntos con `isInline`, `conversationId` para el hilo. Pagina con `@odata.nextLink` —el
 contrato prohíbe calcular un `skip` a mano— y traduce los estados: `401`/`403` a `sin_permiso`,
 `404` a `no_existe`, `429`/`503` a `throttled` con su `Retry-After`, y por encima de 120 s a
-`limite` («se deja de reintentar»). Un `429` sin `Retry-After` se reintenta con 30 s, y está escrito
-que es una suposición.
+`limite`. **El adaptador no reintenta nada**: devuelve la espera y quien llama decide. Un `429` sin
+`Retry-After` devuelve `throttled` con 30 s, y está escrito que ese número es una suposición.
 
 ### El contenido no confiable
 
@@ -228,6 +228,15 @@ El revisor también confirmó lo que se pretendía: token sin ruta a un registro
 sobrescritura ni enlaces, HTML sin atributos, cero `unwrap` en la biblioteca, cero conexiones en
 reposo, `Cargo.lock` con una sola entrada nueva, y los dos sha256 de la procedencia cuadrando con el
 commit del oráculo.
+
+## El transporte, en su documento
+
+El contrato del transporte —canal TLS, aplicación propia, costura de token de `#45`, envío de prueba y
+los dos adaptadores sobre ese canal— vive en `crates/campus-transporte` y está contado en
+[`CORREO-TRANSPORTE.md`](CORREO-TRANSPORTE.md). Aquí solo importa una cosa: **el motor no ha ganado
+ninguna ruta a un buzón**. El estado del módulo lo publica con el registro de capacidades completo
+(`lectura`, `busqueda`, `adjuntos`, `envio`, `transporte_tls`, `proveedor_propio`, `llavero`…), todas
+con `disponible: false` y su motivo.
 
 ## Qué no se ha hecho
 

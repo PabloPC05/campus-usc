@@ -1,0 +1,22 @@
+{
+  "grades": [
+    {
+      "courseid": 9,
+      "grade": "7,50000"
+    },
+    {
+      "course_id": 33,
+      "grade": "",
+      "rawgrade": 8.25
+    },
+    {
+      "courseid": 0,
+      "grade": "9"
+    },
+    {
+      "courseid": 44
+    },
+    "no soy un objeto"
+  ],
+  "warnings": []
+}
