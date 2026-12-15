@@ -78,7 +78,7 @@
   ],
   "writes": {
     "requires_human_approval": true,
-    "approval_surface": "/humano/aprobar (cookie, CSRF, no accesible con el token del conector)",
+    "approval_surface": "/humano/aprobar (frase por principal + cookie + CSRF; el token del conector recibe 400 en /humano/*)",
     "idempotency_covers_attachments": true,
     "attachments": "solo sintéticos, declarados con nombre, tamaño y sha256"
   },

@@ -167,7 +167,10 @@ async def test_an_approval_for_one_student_is_worthless_to_another(writes_client
         confirmation_token=body["confirmation_token"],
         idempotency_key="clave-0005",
     )
-    assert reply.status_code in {403, 409}
+    # Exactly one cause: the ticket belongs to another principal. Not "an approval is missing",
+    # which would mean the isolation worked for the wrong reason.
+    assert reply.status_code == 409
+    assert (reply.body or {})["code"] == "confirmation_invalid"
     assert _version(state) == 3
 
 
@@ -298,7 +301,8 @@ async def test_a_revoked_approval_cannot_be_used(writes_client, state) -> None:
         confirmation_token=body["confirmation_token"],
         idempotency_key="clave-0010",
     )
-    assert reply.status_code in {409, 410}
+    assert reply.status_code == 410
+    assert (reply.body or {})["code"] == "confirmation_revoked"
     assert _version(state) == 3
 
 

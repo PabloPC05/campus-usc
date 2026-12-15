@@ -227,6 +227,7 @@ async def test_an_unrelated_principal_cannot_reuse_another_key(writes_client, st
         },
     )
     # Beta's key namespace is its own, and Beta's ticket is not Alfa's: the answer cannot be
-    # Alfa's stored result.
-    assert reply.status_code in {403, 409}
+    # Alfa's stored result. The code says which of the two refusals it is.
+    assert reply.status_code == 409
+    assert (reply.body or {})["code"] == "confirmation_invalid"
     assert (reply.body or {}).get("replayed") is not True

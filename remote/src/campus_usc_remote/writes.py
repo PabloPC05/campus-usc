@@ -38,7 +38,7 @@ from typing import Any, Literal
 from .approvals import ApprovalRegistry, Preview, PreviewRegistry
 from .attachments import SyntheticAttachment, attachment_digest, validate_attachments
 from .audit import AuditTrail
-from .contract import Principal, PrincipalNotFound, ProviderError
+from .contract import Principal, PrincipalNotFound
 from .inventory import (
     Action,
     ApprovalRequired,
@@ -50,7 +50,6 @@ from .inventory import (
     TicketInvalid,
     Unavailable,
     UnknownAction,
-    WriteError,
     build_resource,
     get_action,
     payload_digest,
@@ -116,6 +115,7 @@ class WriteService:
         audit: AuditTrail,
         grants: Mapping[str, Sequence[Grant]],
         enabled: bool = True,
+        transactional_provider: bool = True,
         clock: Callable[[], float] = time.time,
     ) -> None:
         self._state = state
@@ -129,6 +129,10 @@ class WriteService:
         # widen its own permissions (the rejected prototype exposed `authorizer.grant`).
         self._grants = MappingProxyType({key: tuple(value) for key, value in grants.items()})
         self._enabled = enabled
+        # A provider that mutates inside our own state transaction (the simulated one) can be
+        # made atomic with consent; one that mutates elsewhere cannot, and then an interrupted
+        # call has to be left as "unknown" instead of guessed.
+        self._transactional_provider = transactional_provider
         self._clock = clock
         for principal_key, per_principal in self._grants.items():
             for grant in per_principal:
@@ -261,6 +265,53 @@ class WriteService:
         self._check_binding(action, clean, files, resource, claims)
         digest = self._request_digest(action, clean, files, resource)
 
+        if self._transactional_provider:
+            return self._execute_atomically(
+                principal=principal,
+                action=action,
+                payload=clean,
+                files=files,
+                resource=resource,
+                claims=claims,
+                digest=digest,
+                idempotency_key=idempotency_key,
+                request_id=request_id,
+            )
+        return self._execute_with_reconciliation(
+            principal=principal,
+            action=action,
+            payload=clean,
+            files=files,
+            resource=resource,
+            claims=claims,
+            digest=digest,
+            idempotency_key=idempotency_key,
+            request_id=request_id,
+        )
+
+    def _execute_atomically(
+        self,
+        *,
+        principal: Principal,
+        action: Action,
+        payload: Mapping[str, Any],
+        files: Sequence[SyntheticAttachment],
+        resource: str,
+        claims: TicketClaims,
+        digest: str,
+        idempotency_key: str,
+        request_id: str,
+    ) -> dict[str, Any]:
+        """Consent, nonce, mutation and settlement in one transaction — or nothing at all.
+
+        This is the shape the audit asked for. The provider mutates through the same state store,
+        so its ``apply`` nests into this transaction: a revoke that lands while we are applying
+        either happens before (and we refuse) or waits for the commit (and finds nothing to
+        revoke). A failure rolls back the nonce, the approval and the idempotency reservation
+        together, so a conflict is not a dead end and cannot leave "revoked" and "applied" true
+        at the same time.
+        """
+
         with self._state.transaction() as transaction:
             reservation = self._reserve(transaction, principal, action, idempotency_key, digest)
             if reservation.decision == "replay":
@@ -288,55 +339,18 @@ class WriteService:
                     claims=claims,
                     idempotency_key=idempotency_key,
                 )
-            # Consent and single use, verified and reserved in the same transaction that will
-            # be rolled back if the compare-and-set below finds a newer version.
-            self._tickets.require_live(transaction, claims, principal.key)
-            self.approvals.require(transaction, claims)
-            fingerprint = self._fingerprint(principal, action, resource)
-            if fingerprint != claims.authorization:
-                raise Forbidden(
-                    "los permisos que autorizaron la vista previa cambiaron: pide una nueva"
-                )
-            self._tickets.spend(transaction, claims)
-
-        try:
+            self._require_consent(transaction, principal, action, resource, claims)
             result = self._provider.apply(
                 principal,
                 action_id=action.id,
                 resource=resource,
-                payload=clean,
+                payload=payload,
                 attachments=files,
                 expected_version=claims.resource_version,
             )
-        except BaseException as exc:
-            # Nothing was written, so the nonce goes back and the key stays usable: a conflict
-            # must not burn the confirmation nor turn a retry into a dead end.
-            with self._state.transaction() as transaction:
-                self._tickets.release(transaction, claims)
-                transaction.delete(
-                    IDEMPOTENCY, self._idempotency_id(principal, action, idempotency_key)
-                )
-            if isinstance(exc, WriteError):
-                raise
-            if isinstance(exc, ProviderError):
-                # A provider refusal is a policy answer, not an outage: map it without
-                # inventing a new code and without echoing the provider's message.
-                raise Forbidden("ese recurso no está entre los tuyos") from exc
-            raise Unavailable("el proveedor no respondió: no se aplicó nada") from exc
-
-        detail = {
-            "applied": True,
-            "action": action.id,
-            "resource": resource,
-            "resource_version": result.version,
-            "idempotency_key": idempotency_key,
-            "request_id": request_id,
-            "provider": self._provider.provider_id,
-            "content_is_untrusted": True,
-        }
-        with self._state.transaction() as transaction:
             self.approvals.consume(transaction, claims)
             self.previews.drop(transaction, claims.ticket_id)
+            detail = self._detail(principal, action, resource, result, request_id, idempotency_key)
             self._settle(transaction, principal, action, idempotency_key, "applied", detail)
         self._audit(
             request_id,
@@ -349,6 +363,119 @@ class WriteService:
             detail={"resource_version": result.version},
         )
         return detail | {"replayed": False}
+
+    def _execute_with_reconciliation(
+        self,
+        *,
+        principal: Principal,
+        action: Action,
+        payload: Mapping[str, Any],
+        files: Sequence[SyntheticAttachment],
+        resource: str,
+        claims: TicketClaims,
+        digest: str,
+        idempotency_key: str,
+        request_id: str,
+    ) -> dict[str, Any]:
+        """The same flow for a provider that mutates outside our transaction.
+
+        Here the outcome can genuinely be unknown, so the reservation is written as ``unknown``
+        *before* the provider is touched and settled after. An interrupted call leaves it in
+        ``unknown`` on purpose: a retry answers ``do_not_retry`` instead of applying a second
+        time, and only a reconciliation against the provider can move it forward.
+        """
+
+        with self._state.transaction() as transaction:
+            reservation = self._reserve(transaction, principal, action, idempotency_key, digest)
+            if reservation.decision == "replay":
+                replayed = dict(reservation.result or {})
+                replayed["replayed"] = True
+                return replayed
+            if reservation.decision == "pending":
+                raise Conflict("hay otra ejecución en curso con esta idempotency_key")
+            if reservation.decision == "unknown":
+                return self._unknown(
+                    request_id=request_id,
+                    principal=principal,
+                    action=action,
+                    resource=resource,
+                    claims=claims,
+                    idempotency_key=idempotency_key,
+                )
+            self._require_consent(transaction, principal, action, resource, claims)
+            self._mark_unknown(transaction, principal, action, idempotency_key)
+
+        result = self._provider.apply(
+            principal,
+            action_id=action.id,
+            resource=resource,
+            payload=payload,
+            attachments=files,
+            expected_version=claims.resource_version,
+        )
+        detail = self._detail(principal, action, resource, result, request_id, idempotency_key)
+        with self._state.transaction() as transaction:
+            self.approvals.consume(transaction, claims)
+            self.previews.drop(transaction, claims.ticket_id)
+            self._settle(transaction, principal, action, idempotency_key, "applied", detail)
+        return detail | {"replayed": False}
+
+    def _require_consent(
+        self,
+        transaction: Transaction,
+        principal: Principal,
+        action: Action,
+        resource: str,
+        claims: TicketClaims,
+    ) -> None:
+        self._tickets.require_live(transaction, claims, principal.key)
+        self.approvals.require(transaction, claims)
+        fingerprint = self._fingerprint(principal, action, resource)
+        if fingerprint != claims.authorization:
+            raise Forbidden(
+                "los permisos que autorizaron la vista previa cambiaron: pide una nueva"
+            )
+        self._tickets.spend(transaction, claims)
+
+    def _detail(
+        self,
+        principal: Principal,
+        action: Action,
+        resource: str,
+        result: Any,
+        request_id: str,
+        idempotency_key: str,
+    ) -> dict[str, Any]:
+        return {
+            "applied": True,
+            "action": action.id,
+            "resource": resource,
+            "resource_version": result.version,
+            "idempotency_key": idempotency_key,
+            "request_id": request_id,
+            "provider": self._provider.provider_id,
+            "content_is_untrusted": True,
+        }
+
+    def _mark_unknown(
+        self,
+        transaction: Transaction,
+        principal: Principal,
+        action: Action,
+        key: str,
+    ) -> None:
+        identifier = self._idempotency_id(principal, action, key)
+        row = transaction.get(IDEMPOTENCY, identifier) or {}
+        transaction.put(
+            IDEMPOTENCY,
+            identifier,
+            {
+                "digest": row.get("digest", ""),
+                "state": "unknown",
+                "updated_at": self._clock(),
+            },
+            expires_at=self._clock() + IDEMPOTENCY_TTL,
+        )
 
     # -- revocation and inspection ---------------------------------------------------------
 

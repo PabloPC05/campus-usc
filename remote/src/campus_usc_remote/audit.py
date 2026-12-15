@@ -24,6 +24,7 @@ from .state import StateStore
 AUDIT = "writes.audit"
 DEFAULT_TTL_SECONDS = 90 * 24 * 3_600
 MAX_ENTRIES = 20_000
+MAX_ENTRIES_PER_PRINCIPAL = 5_000
 
 
 @dataclass(frozen=True, slots=True)
@@ -66,13 +67,15 @@ class AuditTrail:
         clock: Callable[[], float] = time.time,
         ttl_seconds: int = DEFAULT_TTL_SECONDS,
         max_entries: int = MAX_ENTRIES,
+        max_entries_per_principal: int = MAX_ENTRIES_PER_PRINCIPAL,
     ) -> None:
-        if ttl_seconds <= 0 or max_entries <= 0:
-            raise ValueError("ttl y max_entries deben ser positivos")
+        if ttl_seconds <= 0 or max_entries <= 0 or max_entries_per_principal <= 0:
+            raise ValueError("ttl y topes deben ser positivos")
         self._state = state
         self._clock = clock
         self._ttl = ttl_seconds
         self._max = max_entries
+        self._max_per_principal = max_entries_per_principal
 
     def new_request_id(self) -> str:
         # Opaque and unguessable: it is a correlation id, not a sequence a caller can walk.
@@ -105,14 +108,22 @@ class AuditTrail:
             detail={key: _scalar(value) for key, value in (detail or {}).items()},
         )
         now = self._clock()
+        key = f"{int(now * 1_000_000):020d}-{secrets.token_hex(4)}"
         with self._state.transaction() as transaction:
+            # Both caps refuse instead of dropping history. The per-principal one exists because a
+            # global ceiling lets one tenant fill the trail and stop everybody else from writing.
             if transaction.count(AUDIT) >= self._max:
-                # Refuse instead of dropping history: an audit trail that silently forgets is
-                # not an audit trail, and a full one is an operational problem to see.
                 raise RuntimeError("el registro de auditoría está lleno")
+            mine = sum(
+                1
+                for _, row in transaction.items(AUDIT)
+                if f"{row.get('provider')}/{row.get('principal')}" == entry.principal_key
+            )
+            if mine >= self._max_per_principal:
+                raise RuntimeError("el registro de auditoría de este principal está lleno")
             transaction.put(
                 AUDIT,
-                f"{int(now * 1_000_000):020d}-{secrets.token_hex(4)}",
+                key,
                 {
                     "request_id": entry.request_id,
                     "decision": entry.decision,

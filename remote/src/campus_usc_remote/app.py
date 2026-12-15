@@ -17,8 +17,10 @@ The shape, from the outside:
 * ``/healthz`` — a status word, with nothing about tokens, clients or principals in it.
 
 The two credential types never meet: the MCP routes refuse a request that brings a Campus
-credential header, and the human routes refuse one that brings a bearer token. That is what
-makes "the model approved its own write" not a policy but an unreachable state.
+credential header, and the human routes refuse one that brings a bearer token. The human session
+is opened by proving a passphrase the token does not carry (``human.py``), so "the model approved
+its own write" is not a policy but an unreachable state: without the phrase there is no session,
+and without a session there is no approval.
 """
 
 from __future__ import annotations
@@ -57,7 +59,7 @@ from .audit import AuditTrail
 from .config import READ_SCOPE, ConfigError, RemoteConfig, reject_engine_environment
 from .contract import Principal, PrincipalNotFound, ReadProvider
 from .gateway import Gateway
-from .human import SESSION_COOKIE, HumanSessions
+from .human import SESSION_COOKIE, AuthenticationRefused, HumanSessions
 from .identity import IdentityAssertion, SimulatedIdentities
 from .isolation import PrincipalCache, PrincipalRegistry
 from .logs import install as install_log_filter
@@ -373,7 +375,7 @@ def create_app(
         cache=PrincipalCache(ttl=cache_ttl),
         writes=write_service,
     )
-    human = HumanSessions(shared_state, clock=now)
+    human = HumanSessions(shared_state, passwords=cfg.human_passwords, clock=now)
     metadata_url = build_resource_metadata_url(AnyHttpUrl(cfg.resource_url))
 
     async def healthz(_: Request) -> Response:
@@ -430,34 +432,52 @@ def create_app(
             return _Human(principal=None, csrf="")
         return _Human(principal=principal, csrf=session.csrf)
 
+    def _may_approve(principal: Principal) -> bool:
+        return human.known(principal.key)
+
     async def human_login_page(_: Request) -> Response:
         choices = "".join(
             f'<li><form method="post" action="/humano/entrar">'
             f'<input type="hidden" name="principal" value="{html.escape(principal.key)}">'
-            f'<button type="submit">{html.escape(principal.display_name)}</button></form></li>'
+            f"<label>Frase de {html.escape(principal.display_name)} "
+            f'<input type="password" name="passphrase" autocomplete="current-password" '
+            "required></label> "
+            f'<button type="submit">Entrar</button></form></li>'
             for principal in directory.known()
+            if _may_approve(principal)
         )
+        if not choices:
+            return _page(
+                "Sin superficie de aprobación",
+                "<p>Este servidor no tiene ninguna identidad configurada para aprobar. "
+                "Las escrituras no se pueden confirmar.</p>",
+            )
         return _page(
             "Aprobar escrituras (prototipo)",
             "<h1>Aprobar escrituras</h1>"
-            "<p>Esto es un <strong>prototipo con datos ficticios</strong>. Elige qué identidad "
-            "inventada revisa y aprueba escrituras. Esta sesión es independiente del token del "
-            "conector: el asistente no puede aprobar nada aquí.</p>"
+            "<p>Esto es un <strong>prototipo con datos ficticios</strong>. Para aprobar hay que "
+            "acreditar la frase de esa identidad, que se configura fuera del servidor y "
+            "<em>no</em> viaja en el token del conector: sin ella el asistente no aprueba "
+            "nada.</p>"
             f"<ul>{choices}</ul>",
         )
 
     async def human_login(request: Request) -> Response:
-        if not _same_origin(request, cfg.issuer_url):
-            return _page("Origen no permitido", "<p>Origen no permitido.</p>", status_code=403)
         form = await request.form()
-        principal_key = form.get("principal")
-        if not isinstance(principal_key, str) or not principal_key:
-            return _page("Falta identidad", "<p>Falta la identidad.</p>")
         try:
-            principal = directory.resolve_subject(principal_key)
-        except PrincipalNotFound:
-            return _page("Identidad desconocida", "<p>Esa identidad no existe aquí.</p>")
-        cookie, _session = human.start(principal.key)
+            cookie = human.authenticate(
+                principal_key=_str(form.get("principal")),
+                passphrase=_str(form.get("passphrase")),
+                same_origin=_same_origin(request, cfg.issuer_url),
+            )
+        except AuthenticationRefused:
+            # One message for every cause — unknown principal, wrong phrase, throttled, nothing
+            # configured — because distinguishing them answers questions the caller may not ask.
+            return _page(
+                "No se pudo entrar",
+                "<p>No se pudo acreditar esa identidad. Revisa la frase.</p>",
+                status_code=403,
+            )
         response = RedirectResponse("/humano/aprobar", status_code=303, headers=_CACHE_CONTROL)
         response.set_cookie(
             SESSION_COOKIE,
@@ -610,9 +630,55 @@ def create_app(
 
     return Starlette(
         routes=routes,
-        middleware=[Middleware(RejectCredentialHeaders), Middleware(PublicClientRevocation)],
+        middleware=[
+            Middleware(RejectCredentialHeaders),
+            Middleware(_NoBearerOnHumanSurface),
+            Middleware(PublicClientRevocation),
+        ],
         lifespan=lambda app: surface.lifespan(),
     )
+
+
+class _NoBearerOnHumanSurface:
+    """The human routes answer 400 to a request that brings a bearer token.
+
+    A cookie is not a token and a token is not a session. Ignoring the header would be enough to
+    "not authorise" the caller, but it would also let a client believe it was being authorised —
+    and the previous version of this file claimed the routes refused it while they did not.
+    """
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http":
+            path = scope.get("path", "")
+            if path == "/humano" or path.startswith("/humano/"):
+                headers = {key.lower(): value for key, value in scope.get("headers", [])}
+                if b"authorization" in headers:
+                    body = json.dumps(
+                        {
+                            "error": "bearer_not_accepted_here",
+                            "error_description": (
+                                "esta superficie se acredita con una frase en el formulario, no "
+                                "con el token del conector"
+                            ),
+                        }
+                    ).encode("utf-8")
+                    await send(
+                        {
+                            "type": "http.response.start",
+                            "status": 400,
+                            "headers": [
+                                (b"content-type", b"application/json; charset=utf-8"),
+                                (b"content-length", str(len(body)).encode("ascii")),
+                                (b"cache-control", b"no-store"),
+                            ],
+                        }
+                    )
+                    await send({"type": "http.response.body", "body": body})
+                    return
+        await self.app(scope, receive, send)
 
 
 class _McpPath:

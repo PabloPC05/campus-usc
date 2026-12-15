@@ -422,8 +422,23 @@ async def call_tool(
     return ToolReply(status_code=200, body=dict(result.structuredContent or {}))
 
 
+def default_principal_map() -> dict[str, Any]:
+    """The fictional principals of the fixtures, for tests that build the service directly."""
+
+    from campus_usc_remote.app import default_principals
+
+    return default_principals()
+
+
 WRITE_SCOPES = f"{READ_SCOPE} campus.escritura"
 TICKET_SECRET = "clave-de-prueba-con-mas-de-treinta-y-dos-caracteres"
+# The passphrase the human surface demands. It models what a deployment supplies out of band and
+# what the connector token never carries; without it, writes cannot be approved at all.
+PASSPHRASE = "frase-de-paso-sintetica-de-prueba"
+HUMAN_PASSWORDS = {
+    "simulado/prc_alfa": PASSPHRASE,
+    "simulado/prc_beta": PASSPHRASE,
+}
 
 
 @pytest.fixture
@@ -436,6 +451,7 @@ def writable_config() -> RemoteConfig:
         writes_enabled=True,
         ticket_secret=TICKET_SECRET,
         approval_ttl=120,
+        human_passwords=HUMAN_PASSWORDS,
     ).validated()
 
 
@@ -474,15 +490,30 @@ def csrf_of(page: str) -> str:
     return match.group(1)
 
 
-async def human_login(client: httpx.AsyncClient, subject: str = ALFA) -> str:
-    """Open a browser session for one fictional student and return its CSRF mark."""
+async def human_login(
+    client: httpx.AsyncClient, subject: str = ALFA, *, passphrase: str = PASSPHRASE
+) -> str:
+    """Open a browser session for one fictional student and return its CSRF mark.
 
-    response = await client.post("/humano/entrar", data={"principal": subject_of(subject)})
+    This goes through the passphrase on purpose: the point of the surface is that a token holder
+    cannot open it, so a test that skipped the phrase would be testing a different product.
+    """
+
+    response = await try_login(client, subject=subject, passphrase=passphrase)
     assert response.status_code == 303, response.text
     assert SESSION_COOKIE_NAME in response.cookies or client.cookies.get(SESSION_COOKIE_NAME)
     page = await client.get("/humano/aprobar")
     assert page.status_code == 200, page.text
     return csrf_of(page.text)
+
+
+async def try_login(
+    client: httpx.AsyncClient, subject: str = ALFA, *, passphrase: str = PASSPHRASE
+) -> httpx.Response:
+    return await client.post(
+        "/humano/entrar",
+        data={"principal": subject_of(subject), "passphrase": passphrase},
+    )
 
 
 async def approve(

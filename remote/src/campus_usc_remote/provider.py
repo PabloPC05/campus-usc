@@ -123,6 +123,7 @@ class SimulatedWrites:
                 WRITES,
                 f"{principal.key}|{resource}|{version}",
                 {
+                    "principal": principal.key,
                     "action": action_id,
                     "resource": resource,
                     "payload": dict(payload),
@@ -137,7 +138,13 @@ class SimulatedWrites:
         """The synthetic effects of one resource, newest last. Used by tests and diagnostics."""
 
         with self._state.transaction() as transaction:
-            rows = [row for _, row in transaction.items(WRITES) if row.get("resource") == resource]
+            rows = [
+                row
+                for _, row in transaction.items(WRITES)
+                # Both, because a resource id can collide across principals in a deployment where
+                # ids are not globally unique: one person's history is not another's.
+                if row.get("resource") == resource and row.get("principal") == principal.key
+            ]
         return tuple(sorted(rows, key=lambda row: int(row.get("version", 0))))
 
 

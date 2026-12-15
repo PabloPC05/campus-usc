@@ -125,21 +125,36 @@ def test_no_module_of_the_package_imports_the_engine() -> None:
     assert offenders == [], f"el paquete remoto importa el motor real: {offenders}"
 
 
-def test_the_package_never_names_a_real_host() -> None:
-    """No ``cv.usc.es`` anywhere: the surface cannot call something it does not name."""
+def test_the_package_never_names_a_real_host_in_code() -> None:
+    """No real host in a string literal: a bare ``HOST = "cv.usc.es"`` would be a use, too.
 
+    Reading the AST instead of the lines is the difference between catching a URL and catching
+    the constant somebody would actually write.
+    """
+
+    real_hosts = ("cv.usc.es", "usc.gal")
     offenders: list[str] = []
     for path in sorted(SRC.glob("*.py")):
-        text = path.read_text(encoding="utf-8")
-        if "cv.usc.es" in text or "usc.gal" in text:
-            # The docstrings may *mention* it to explain what is not done; a URL would be a use.
-            for line in text.splitlines():
-                stripped = line.strip()
-                if ("cv.usc.es" in stripped or "usc.gal" in stripped) and (
-                    "http://" in stripped or "https://" in stripped
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        # A docstring may *explain* what the package does not do; that is prose, not a use. Any
+        # other literal that names the host would be a use, and is what this catches.
+        docstrings: set[int] = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef):
+                body = getattr(node, "body", [])
+                if (
+                    body
+                    and isinstance(body[0], ast.Expr)
+                    and isinstance(body[0].value, ast.Constant)
                 ):
-                    offenders.append(f"{path.name}: {stripped[:80]}")
-    assert offenders == [], f"hay una URL real en el paquete: {offenders}"
+                    docstrings.add(id(body[0].value))
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str):
+                if id(node) in docstrings:
+                    continue
+                if any(host in node.value for host in real_hosts):
+                    offenders.append(f"{path.name}:{node.lineno}: {node.value[:60]}")
+    assert offenders == [], f"hay un host real en un literal del paquete: {offenders}"
 
 
 def test_the_registry_refuses_a_provider_that_is_not_a_simulation() -> None:

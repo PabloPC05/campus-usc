@@ -1,22 +1,27 @@
-"""The human surface: a cookie session that approves writes, and that the model cannot reach.
+"""The human surface: an authenticated cookie session that approves writes.
 
-Everything else in this package is reachable with a bearer token, which means everything else
-is reachable from a tool call. Consent is the exception by construction: it lives behind a
-session that only a browser can hold, established by a form a person submits, and no MCP tool,
-route or argument in this package can create one.
+Everything else in this package is reachable with a bearer token, which means everything else is
+reachable from a tool call. Consent is the exception by construction: it lives behind a session
+that only a browser can hold, and that session is opened by **proving something the token does
+not carry**.
 
-Three properties, each with its own test:
+The first version of this module did not authenticate anybody: it accepted the
+``provider/principal`` from the form, so whoever held a bearer token could ask for an approval
+session, approve its own preview and write. An independent review reproduced it in five HTTP
+calls. The fix is the smallest honest one for a prototype: a passphrase per principal, supplied
+by the operator out of band (``REMOTE_HUMAN_PASSWORDS``), verified in constant time against a
+digest, with a throttle. It is a **seam**, not a login: a real deployment replaces
+:meth:`HumanSessions.authenticate` with the institution's own authentication and keeps everything
+else — the cookie, the CSRF mark, the expiry, and the fact that no tool can reach any of it.
+
+Three properties, each with a test:
 
 * **a session is not a token** — ``/mcp`` refuses the cookie and the human routes refuse the
   bearer, so a leaked approval session cannot call tools and a leaked token cannot approve;
-* **a form needs a CSRF token** — the session carries one, the form repeats it, and a
-  cross-site submission is refused before the session is even read;
+* **a form needs a CSRF token** — the session carries one, the form repeats it, and a cross-site
+  submission is refused before the session is read;
 * **sessions expire, and expiring is revocation** — an expired or revoked session approves
   nothing, on the same clock that expires everything else.
-
-The prototype's login is a list of fictional students, like the consent page of the OAuth
-side. A real deployment replaces :meth:`HumanSessions.start` with a real authentication and
-keeps the rest: this module is the seam, and it is the only one.
 """
 
 from __future__ import annotations
@@ -24,18 +29,25 @@ from __future__ import annotations
 import hashlib
 import secrets
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
-from .state import StateStore
+from .state import StateStore, Transaction
 
 SESSIONS = "human.sessions"
+FAILURES = "human.failures"
 SESSION_COOKIE = "campus_sesion_humana"
 SESSION_TTL = 30 * 60
 MAX_SESSIONS = 200
+MAX_FAILURES = 5
+FAILURE_WINDOW = 15 * 60
 
 
-def _digest(value: str) -> str:
+class AuthenticationRefused(Exception):
+    """The passphrase is wrong, absent, throttled, or there is nothing to check it against."""
+
+
+def digest(value: str) -> str:
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
 
@@ -55,24 +67,77 @@ class HumanSessions:
         self,
         state: StateStore,
         *,
+        passwords: Mapping[str, str] | None = None,
         clock: Callable[[], float] = time.time,
         ttl_seconds: int = SESSION_TTL,
+        max_failures: int = MAX_FAILURES,
+        failure_window: float = FAILURE_WINDOW,
     ) -> None:
         if ttl_seconds <= 0:
             raise ValueError("ttl_seconds debe ser positivo")
         self._state = state
         self._clock = clock
         self.ttl_seconds = ttl_seconds
+        self._max_failures = max_failures
+        self._failure_window = failure_window
+        # Only digests are kept: this object can be repr'd in a traceback without leaking a
+        # passphrase, and the plaintext never leaves the configuration object.
+        self._passwords = {key: digest(value) for key, value in (passwords or {}).items() if value}
 
-    def start(self, principal_key: str) -> tuple[str, HumanSession]:
-        """Open a session and return the cookie value plus what the page needs.
+    @property
+    def configured(self) -> bool:
+        """Whether anybody can open a session at all. No passphrases means no approvals."""
 
-        The cookie is a random 32-byte value; only its digest is stored, so a dump of the state
-        cannot be replayed as a browser session — the same rule the tokens follow.
+        return bool(self._passwords)
+
+    def known(self, principal_key: str) -> bool:
+        return principal_key in self._passwords
+
+    def authenticate(
+        self,
+        *,
+        principal_key: str,
+        passphrase: str,
+        same_origin: bool,
+    ) -> str:
+        """Check the passphrase and open the session; return the cookie value.
+
+        Failures are indistinguishable on purpose: an unknown principal, a wrong passphrase and
+        a throttled principal all raise the same error, and the caller renders one message. What
+        this does **not** do is accept a request that did not come from a browser form of this
+        origin — the same check the OAuth consent step makes.
         """
 
-        if not principal_key.strip() or "/" not in principal_key:
-            raise ValueError("principal_key debe ser provider/principal")
+        if not same_origin:
+            raise AuthenticationRefused("origen no permitido")
+        if not self.configured:
+            raise AuthenticationRefused("no hay ninguna identidad configurada para aprobar")
+        refused = ""
+        with self._state.transaction() as transaction:
+            if self._throttled(transaction, principal_key):
+                # Raising inside the block would roll it back; the failure count has to survive
+                # the failure, or the throttle would never fill.
+                raise AuthenticationRefused("demasiados intentos")
+            expected = self._passwords.get(principal_key)
+            given = digest(passphrase or "")
+            # Constant-time even when the principal is unknown: compare against a digest of the
+            # same shape so the timing does not answer "does this principal exist?".
+            reference = expected or digest(secrets.token_hex(32))
+            matched = secrets.compare_digest(reference, given)
+            if expected is None or not matched:
+                self._record_failure(transaction, principal_key)
+                refused = "no se pudo acreditar la identidad"
+            else:
+                transaction.delete(FAILURES, principal_key)
+        if refused:
+            raise AuthenticationRefused(refused)
+        return self.start(principal_key)[0]
+
+    def start(self, principal_key: str) -> tuple[str, HumanSession]:
+        """Open a session. Callers must have authenticated first (see :meth:`authenticate`)."""
+
+        if principal_key not in self._passwords:
+            raise AuthenticationRefused("ese principal no puede aprobar en este servidor")
         cookie = secrets.token_urlsafe(32)
         session = HumanSession(
             principal_key=principal_key,
@@ -83,10 +148,10 @@ class HumanSessions:
             if transaction.count(SESSIONS) >= MAX_SESSIONS:
                 transaction.sweep_expired()
                 if transaction.count(SESSIONS) >= MAX_SESSIONS:
-                    raise RuntimeError("demasiadas sesiones humanas abiertas")
+                    raise AuthenticationRefused("demasiadas sesiones humanas abiertas")
             transaction.put(
                 SESSIONS,
-                _digest(cookie),
+                digest(cookie),
                 {
                     "principal_key": session.principal_key,
                     "csrf": session.csrf,
@@ -100,7 +165,7 @@ class HumanSessions:
         if not cookie:
             return None
         with self._state.transaction() as transaction:
-            row = transaction.get(SESSIONS, _digest(cookie))
+            row = transaction.get(SESSIONS, digest(cookie))
         if row is None:
             return None
         return HumanSession(
@@ -113,7 +178,7 @@ class HumanSessions:
         if not cookie:
             return False
         with self._state.transaction() as transaction:
-            return transaction.delete(SESSIONS, _digest(cookie))
+            return transaction.delete(SESSIONS, digest(cookie))
 
     def stop_principal(self, principal_key: str) -> int:
         removed = 0
@@ -133,10 +198,30 @@ class HumanSessions:
             return False
         return secrets.compare_digest(session.csrf, token)
 
+    def _throttled(self, transaction: Transaction, principal_key: str) -> bool:
+        row = transaction.get(FAILURES, principal_key)
+        if row is None:
+            return False
+        return int(row.get("count", 0)) >= self._max_failures
+
+    def _record_failure(self, transaction: Transaction, principal_key: str) -> None:
+        row = transaction.get(FAILURES, principal_key) or {}
+        count = int(row.get("count", 0)) + 1
+        transaction.put(
+            FAILURES,
+            principal_key,
+            {"count": count},
+            expires_at=self._clock() + self._failure_window,
+        )
+
 
 __all__ = [
+    "FAILURES",
+    "MAX_FAILURES",
     "SESSION_COOKIE",
     "SESSION_TTL",
+    "AuthenticationRefused",
     "HumanSession",
     "HumanSessions",
+    "digest",
 ]

@@ -11,9 +11,10 @@ issues opaque tokens, so there is no signing key to configure and no key to leak
 
 from __future__ import annotations
 
+import json
 import os
 from collections.abc import Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from urllib.parse import urlparse
 
 READ_SCOPE = "campus.lectura"
@@ -32,6 +33,7 @@ MIN_PENDING_TTL = 60
 MAX_PENDING_TTL = 900
 DEFAULT_CLIENT_SECRET_TTL = 30 * 24 * 3_600
 MIN_TICKET_SECRET_CHARS = 32
+MIN_PASSPHRASE_CHARS = 12
 
 # Variables that turn a machine into something that can act as a real student. A remote
 # surface must not start on such a host: not because it would read them, but because the whole
@@ -123,6 +125,11 @@ class RemoteConfig:
     writes_enabled: bool = False
     ticket_secret: str | None = None
     approval_ttl: int = 120
+    # Passphrases for the human approval surface, keyed by `provider/principal`. This is the
+    # prototype's stand-in for a real login: without it the approval page authenticates nobody,
+    # and a bearer token holder could hand itself an approval session. With `writes_enabled`
+    # there must be at least one, or the server refuses to build.
+    human_passwords: Mapping[str, str] = field(default_factory=dict)
 
     def validated(self) -> RemoteConfig:
         """Return the configuration if it is safe to run with, raise otherwise."""
@@ -165,6 +172,22 @@ class RemoteConfig:
                 raise ConfigError(
                     "writes_enabled exige ticket_secret de al menos "
                     f"{MIN_TICKET_SECRET_CHARS} caracteres: sin clave no hay confirmaciones"
+                )
+            if not self.human_passwords:
+                # Without an authenticated human surface, "approved by a person" would mean
+                # "approved by whoever asked", which is exactly the audit finding. Fail closed.
+                raise ConfigError(
+                    "writes_enabled exige human_passwords: sin superficie humana autenticada "
+                    "las escrituras quedan deshabilitadas"
+                )
+        for principal_key, passphrase in self.human_passwords.items():
+            if not isinstance(principal_key, str) or principal_key.count("/") != 1:
+                raise ConfigError(
+                    f"human_passwords usa claves provider/principal (recibido {principal_key!r})"
+                )
+            if not isinstance(passphrase, str) or len(passphrase.strip()) < MIN_PASSPHRASE_CHARS:
+                raise ConfigError(
+                    f"cada human_passwords debe tener al menos {MIN_PASSPHRASE_CHARS} caracteres"
                 )
         _bounded(str(self.approval_ttl), "approval_ttl", 30, 300)
         if not self.state_url.strip():
@@ -249,7 +272,25 @@ class RemoteConfig:
             approval_ttl=_bounded(
                 env.get("REMOTE_APPROVAL_TTL", "120"), "REMOTE_APPROVAL_TTL", 30, 300
             ),
+            human_passwords=_passwords(env.get("REMOTE_HUMAN_PASSWORDS", "")),
         ).validated()
+
+
+def _passwords(raw: str) -> dict[str, str]:
+    """`{"provider/principal": "frase"}` from the environment, refused if it is not that."""
+
+    text = raw.strip()
+    if not text:
+        return {}
+    try:
+        decoded = json.loads(text)
+    except ValueError as exc:
+        raise ConfigError(
+            'REMOTE_HUMAN_PASSWORDS debe ser JSON como {"provider/principal": "frase"}'
+        ) from exc
+    if not isinstance(decoded, dict):
+        raise ConfigError("REMOTE_HUMAN_PASSWORDS debe ser un objeto JSON")
+    return {str(key): str(value) for key, value in decoded.items()}
 
 
 def reject_engine_environment(

@@ -62,6 +62,11 @@ ocurre en `/humano/aprobar`, con una sesión de cookie que el conector no tiene 
 Si el despliegue no habilita escrituras (`REMOTE_WRITES_ENABLED`), ambas herramientas responden
 `writes_not_available` y el catálogo del token de escritura no las lista.
 
+La persona entra en `/humano/entrar` con su frase (configurada fuera del servidor en
+`REMOTE_HUMAN_PASSWORDS`) y confirma en el navegador. El conector no tiene esa frase y las rutas
+`/humano/*` rechazan su `Bearer` con un 400 explícito, así que no hay atajo: ni el modelo ni el
+conector pueden abrir la sesión de aprobación.
+
 Consecuencia práctica para una guía de alta: hay que decirle a la persona que las escrituras se
 confirman **en el navegador**, no en el chat. Un conector que prometa «pide y listo» está
 mintiendo, y una guía que lo insinúe rompe la única garantía que la auditoría pedía.

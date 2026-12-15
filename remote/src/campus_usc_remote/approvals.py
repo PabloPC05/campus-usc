@@ -290,10 +290,10 @@ class ApprovalRegistry:
 
         with self._state.transaction() as transaction:
             row = transaction.get(APPROVALS, ticket_id)
-            if row is None or row.get("principal_key_of") not in {None, principal_key}:
+            if row is None:
                 return False
-            owner = f"{row.get('provider')}/{row.get('principal')}"
-            if owner != principal_key:
+            if f"{row.get('provider')}/{row.get('principal')}" != principal_key:
+                # Only the person who would have confirmed can cancel it.
                 return False
             transaction.delete(APPROVALS, ticket_id)
             return True

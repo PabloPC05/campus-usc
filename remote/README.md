@@ -2,7 +2,7 @@
 
 Un solo servidor MCP remoto para campus-usc: **Streamable HTTP con el SDK oficial**, OAuth
 propio del conector, identidad por `(proveedor, principal)`, escrituras con aprobación humana en
-una superficie aparte, y un estado transaccional con expiración. Nada de esto está desplegado,
+una superficie aparte y autenticada, y un estado transaccional con expiración. Nada de esto está desplegado,
 no se contrata nada y **ninguna prueba ni ruta toca el Campus real**.
 
 Este paquete consolida lo que había en dos prototipos: la base multiusuario de #24 (OAuth,
@@ -22,7 +22,7 @@ su interruptor se rechaza en el arranque (ver «Lo que se rechaza»).
 | Adjuntos | [`attachments.py`](src/campus_usc_remote/attachments.py) | Conjunto declarado, digest independiente del orden, solo sintéticos |
 | Tickets | [`tickets.py`](src/campus_usc_remote/tickets.py) | HMAC, claims con identificadores y digests, nonce de un solo uso, revocación re-verificada al gastar |
 | Aprobación | [`approvals.py`](src/campus_usc_remote/approvals.py) | Consentimiento escrito **solo** por la superficie humana, ligado campo a campo |
-| Superficie humana | [`human.py`](src/campus_usc_remote/human.py) | Sesión de cookie con CSRF; no es un token y el token no es una sesión |
+| Superficie humana | [`human.py`](src/campus_usc_remote/human.py) | Frase por principal + sesión de cookie con CSRF; no es un token, el token no es una sesión y el token no abre sesión |
 | Escrituras | [`writes.py`](src/campus_usc_remote/writes.py) | previsualizar → aprobar → aplicar; idempotencia que cubre los adjuntos |
 | Auditoría | [`audit.py`](src/campus_usc_remote/audit.py) | Una fila por decisión, con expiración y lectura por principal, sin contenido del Campus |
 | Gateway | [`gateway.py`](src/campus_usc_remote/gateway.py) | Un catálogo y un despacho; ninguna herramienta de aprobación |
@@ -35,15 +35,23 @@ su interruptor se rechaza en el arranque (ver «Lo que se rechaza»).
 1. `preview_escritura` (herramienta MCP) resuelve la acción, valida el payload y el conjunto de
    adjuntos, lee la versión del recurso y **registra** una vista previa. No escribe nada y no
    crea consentimiento.
-2. `POST /humano/aprobar` (formulario HTML, cookie propia, CSRF) muestra esa vista previa con el
-   **texto completo** y su digest; si la persona pulsa aprobar, se escribe una aprobación que
-   repite principal, acción, payload, adjuntos, recurso, versión y huella de permisos.
-3. `escribir` (herramienta MCP) verifica y gasta ticket, aprobación, nonce e idempotencia en una
-   transacción, y solo después aplica con `expected_version`: la comparación y el incremento
-   ocurren en la misma transacción.
+2. **La persona entra** en `/humano/entrar` con una **frase por principal** que el operador
+   configura fuera del servidor (`REMOTE_HUMAN_PASSWORDS`, 12+ caracteres, comparada en tiempo
+   constante, con límite de intentos). El token del conector no la lleva y no sirve aquí: sin la
+   frase no hay sesión, y sin sesión no hay aprobación.
+3. `POST /humano/aprobar` (cookie propia, CSRF) muestra esa vista previa con el **texto completo**
+   y su digest; si la persona pulsa aprobar, se escribe una aprobación que repite principal,
+   acción, payload, adjuntos, recurso, versión y huella de permisos.
+4. `escribir` (herramienta MCP) verifica ticket, aprobación, nonce, huella de permisos,
+   idempotencia y **aplica** con `expected_version`: ticket, consentimiento, nonce, mutación y
+   liquidación son una sola transacción, así que o pasa todo o no pasa nada.
 
-No hay ninguna herramienta, argumento ni ruta accesible al modelo que pueda aprobar. Esa es la
-propiedad que la auditoría de #25 encontró ausente, y aquí es estructural.
+No hay ninguna herramienta, argumento ni ruta accesible al modelo que pueda aprobar: la
+aprobación sólo la escribe un formulario con una cookie que se abrió probando una frase. Esa es
+la propiedad que la auditoría de #25 encontró ausente, y aquí es estructural. La primera versión
+de este paquete **no** la tenía (su formulario aceptaba el principal sin acreditar nada); lo
+encontró la revisión independiente y está cerrado con las pruebas de
+[`test_human_surface.py`](tests/test_human_surface.py).
 
 ## Lo que se rechaza, y dónde está el rechazo
 
@@ -54,12 +62,13 @@ propiedad que la auditoría de #25 encontró ausente, y aquí es estructural.
 | Importar el motor real | [`test_no_engine.py`](tests/test_no_engine.py) recorre el AST: solo se admite `campus_usc_core.domain` |
 | Proveedor no ficticio | [`isolation.PrincipalRegistry`](src/campus_usc_remote/isolation.py) exige `fictitious is True` |
 | Permisos que se autoconceden | No existe `grant(...)` en ejecución: los permisos son configuración y un prefijo de recurso vacío es un error de construcción |
-| Escrituras por defecto | `writes_enabled=False`; activarlas exige `ticket_secret` de 32+ caracteres |
+| Escrituras por defecto | `writes_enabled=False`; activarlas exige `ticket_secret` de 32+ caracteres **y** al menos una frase en `human_passwords` |
+| Aprobar con el token | Las rutas `/humano/*` responden 400 a cualquier `Authorization` (no lo ignoran: lo rechazan) |
 
 ## Pruebas
 
 ```bash
-.venv/bin/python -m pytest remote/tests          # 197 pruebas
+.venv/bin/python -m pytest remote/tests          # 220 pruebas
 .venv/bin/python -m ruff check remote/src remote/tests
 .venv/bin/python -m ruff format --check remote/src remote/tests
 ```
@@ -73,6 +82,8 @@ ASGI en proceso: `initialize`, `tools/list` y `tools/call` de verdad, sin abrir 
 | `test_writes_approval.py` | que el modelo pueda aprobar; aprobación de otro principal, de otro payload, de otros adjuntos, de otro recurso; un solo uso; caducidad; CSRF; texto completo en la página |
 | `test_writes_toctou.py` | escritura ajena entre vista previa y ejecución; dos ejecuciones simultáneas del mismo ticket; liberación del nonce tras conflicto |
 | `test_writes_idempotency.py` | reuso de clave con otros adjuntos u otro payload; clave liberada tras rechazo; espacio de claves por principal |
+| `test_human_surface.py` | frase obligatoria, mismo mensaje para todos los fallos, límite de intentos, caducidad de la sesión, bearer rechazado, cookie sin acceso a `/mcp` |
+| `test_writes_reconciliation.py` | resultado incierto de un proveedor remoto (`unknown`, no reintento), atomicidad del simulado, tope de auditoría por principal, historia por principal |
 | `test_state.py` | commit/rollback, anidamiento, expiración en lectura, barrido, persistencia real de SQLite, `instancias: 1` |
 | `test_no_engine.py` | los cuatro niveles de rechazo del motor y de un host con credenciales |
 | `test_oauth_flow.py`, `test_audience.py`, `test_expiration.py`, `test_revocation.py`, `test_isolation.py`, `test_concurrency.py`, `test_sensitive_logs.py`, `test_config.py`, `test_contract.py` | el contrato OAuth de #24, con el sujeto ahora `proveedor/principal` |
@@ -87,9 +98,11 @@ ASGI en proceso: `initialize`, `tools/list` y `tools/call` de verdad, sin abrir 
   autorizado para el acceso real, así que este servidor no puede leer ni escribir el Campus.
 - **Sin desplegar.** No hay fichero de despliegue, ni dominio, ni credenciales de terceros. El
   `connector.json` de [`manifiestos/`](manifiestos) apunta a `example.invalid` a propósito.
-- **El login es ficticio.** [`identity.py`](src/campus_usc_remote/identity.py) y el formulario de
-  `/humano/entrar` eligen un estudiante inventado. Es la costura que un despliegue real debe
-  sustituir, y es la única.
+- **El login es ficticio.** [`identity.py`](src/campus_usc_remote/identity.py) elige un estudiante
+  inventado y la frase de `/humano/entrar` la pone el operador: es la costura que un despliegue
+  real debe sustituir por el login de la universidad, y es la única. Una frase no es un factor
+  fuerte (no hay segundo factor, ni rotación, ni recuperación); por eso este servidor **no**
+  escribe nada real.
 - **El rechazo de cabeceras de credencial es por nombre**, no un detector de cookies: es la
   defensa documentada de #16 y no pretende ser más.
 

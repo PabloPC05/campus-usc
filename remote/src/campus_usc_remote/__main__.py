@@ -73,7 +73,7 @@ def main(argv: list[str] | None = None) -> int:
     print()
     print("Lo que este prototipo no hace, y no es un olvido:")
     print("  - no tiene modo engine: no arranca en un host con credenciales del Campus;")
-    print("  - no lee cv.usc.es, no guarda sesiones y no acepta cookies ni contraseñas;")
+    print("  - no lee el Campus real, no guarda sesiones y no acepta cookies ni contraseñas;")
     print("  - el OAuth del conector no otorga permisos en Moodle, solo identifica al cliente;")
     print("  - no se despliega ni se contrata nada: el acceso real sigue bloqueado.")
     return 0

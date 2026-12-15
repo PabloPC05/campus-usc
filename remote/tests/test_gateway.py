@@ -19,14 +19,18 @@ from campus_usc_remote.app import create_app
 from campus_usc_remote.config import READ_SCOPE, WRITE_SCOPE, RemoteConfig
 
 from .conftest import (
+    ALFA,
     ISSUER,
     RESOURCE,
     bearer,
     call_tool,
+    execute,
     list_tools,
     mcp_session,
+    preview,
     register,
     tokens_for,
+    write_token,
 )
 
 WRITE_TOKEN_SCOPE = f"{READ_SCOPE} {WRITE_SCOPE}"
@@ -41,6 +45,7 @@ def writable_config() -> RemoteConfig:
         allow_simulated_identities=True,
         writes_enabled=True,
         ticket_secret="x" * 40,
+        human_passwords={"simulado/prc_alfa": "frase-de-paso-sintetica-de-prueba"},
     ).validated()
 
 
@@ -204,28 +209,40 @@ async def test_a_browser_session_cannot_call_tools(client) -> None:
     assert "invalid_token" in response.text
 
 
-async def test_a_bearer_token_is_not_a_human_session(writable_client) -> None:
-    tokens = await tokens_for(writable_client, scope=WRITE_TOKEN_SCOPE)
-    # The listing redirects to the form: without a cookie there is no session, and a token is
-    # not one. The login page renders (200) but it renders a form, not somebody's approvals.
-    listing = await writable_client.get("/humano/aprobar", headers=bearer(tokens["access_token"]))
-    assert listing.status_code in {303, 307}
-    assert listing.headers.get("location") == "/humano/entrar"
-
-    page = await writable_client.get("/humano/entrar", headers=bearer(tokens["access_token"]))
-    assert page.status_code == 200
-    assert "Aprobar escrituras" in page.text
-    assert "Nada se escribe hasta" not in page.text
-
-    # And the token cannot approve anything: no session, so nothing to compare the CSRF mark
-    # against, and no approval is recorded.
-    denial = await writable_client.post(
-        "/humano/aprobar",
-        data={"ticket_id": "x", "decision": "aprobar", "summary_digest": "d", "csrf": "c"},
-        headers=bearer(tokens["access_token"]),
+async def test_a_bearer_token_is_not_a_human_session(writable_client, state) -> None:
+    token = await write_token(writable_client, ALFA)
+    body = await preview(
+        writable_client, token, "foro.responder", {"course_id": 9101, "forum_id": 5001, "text": "x"}
     )
-    assert denial.status_code in {303, 307, 200}
-    assert not writable_client.app.state  # no attribute invented by this test
+
+    # 1. The listing redirects to the form: without a cookie there is no session.
+    listing = await writable_client.get("/humano/aprobar", headers=bearer(token))
+    assert listing.status_code == 400  # the human routes refuse a bearer outright
+    assert listing.json()["error"] == "bearer_not_accepted_here"
+
+    # 2. The token cannot open a session, with or without a passphrase it could invent.
+    for passphrase in ("", "lo-que-sea"):
+        response = await writable_client.post(
+            "/humano/entrar",
+            data={"principal": "simulado/prc_alfa", "passphrase": passphrase},
+            headers=bearer(token),
+        )
+        assert response.status_code == 400
+        assert response.json()["error"] == "bearer_not_accepted_here"
+
+    # 3. Nothing was approved, and the write is still refused for lack of consent.
+    with state.transaction() as transaction:
+        assert transaction.count("writes.approvals") == 0
+    reply = await execute(
+        writable_client,
+        token,
+        action="foro.responder",
+        payload={"course_id": 9101, "forum_id": 5001, "text": "x"},
+        confirmation_token=body["confirmation_token"],
+        idempotency_key="clave-gateway-0001",
+    )
+    assert reply.status_code == 409
+    assert (reply.body or {})["code"] == "approval_required"
 
 
 async def test_missing_arguments_for_content_are_a_bad_request(client) -> None:
