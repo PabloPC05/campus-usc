@@ -270,6 +270,15 @@ jobs:
           rustc --version
           cargo --version
 
+      # Este trabajo construye `campus-motor`, que enlaza el llavero del sistema. En Linux eso pasa
+      # por `libdbus-1-dev` y `pkg-config`, igual que en el trabajo `quality`: sin cabeceras, el
+      # enlace falla antes de compilar una línea nuestra.
+      - name: Bibliotecas del sistema para el llavero (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libdbus-1-dev pkg-config
+
       - name: Pruebas de la ventana, sin abrir ventana
         run: cargo test --locked -p campus-ui-state -p campus-ui-desktop
 
