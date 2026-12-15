@@ -22,7 +22,7 @@ from campus_usc.ui import block
 
 from . import examenes, horario
 
-__version__ = "0.1.0"
+__version__ = "0.11.0"
 
 
 async def _horario(service: Any, monday: str) -> Any:

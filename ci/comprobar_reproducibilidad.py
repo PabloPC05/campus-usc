@@ -1,83 +1,61 @@
 #!/usr/bin/env python3
-"""Build the four packages twice and compare the bytes.
+"""Construye la release dos veces y compara los bytes, manifiesto incluido.
 
-A distribution is only trustworthy if the same sources give the same file: whoever builds
-`campus-usc-core` from this commit must get the wheel whose hash is published, not a
-different one every day. With ``SOURCE_DATE_EPOCH`` the build is deterministic, and this
-script proves it on every run instead of trusting it.
+Una distribución solo es de fiar si las mismas fuentes dan el mismo fichero: quien construya
+`campus-usc-core` desde este commit tiene que obtener el wheel cuyo sha256 está publicado, no uno
+distinto cada día. Con ``SOURCE_DATE_EPOCH`` fijo el build es determinista, y el manifiesto
+(``artefactos.json``) no lleva fecha, así que dos builds del mismo commit dan el mismo manifiesto:
+eso es lo que permite comprobar una release años después y volver a una versión concreta.
 
     python3 ci/comprobar_reproducibilidad.py
 """
 
 from __future__ import annotations
 
-import hashlib
-import os
-import shutil
-import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from ci import distribucion  # noqa: E402 - after the path is ready
+
 ROOT = Path(__file__).resolve().parent.parent
-PACKAGES = ("core", "mcp", ".", "modulos/horarios")
-EPOCH = "1700000000"  # a fixed date: the build stamps files with it, so bytes repeat
 
 
-def _build(package: str, folder: Path) -> list[Path]:
-    environment = {**os.environ, "SOURCE_DATE_EPOCH": EPOCH}
-    # Each build starts from nothing: a leftover wheel would count as a second package.
-    shutil.rmtree(ROOT / package / "dist", ignore_errors=True)
-    result = subprocess.run(  # noqa: S603 - our own package, fixed arguments
-        [sys.executable, "-m", "hatchling", "build", "-t", "wheel", "-t", "sdist"],
-        cwd=ROOT / package,
-        env=environment,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    if result.returncode != 0:
-        if "hatchling" in result.stderr and "No module named" in result.stderr:
-            raise SystemExit(
-                "Falta el backend de build. Instálalo fijado: "
-                "`uv pip install -c constraints.txt hatchling`"
-            )
-        raise SystemExit(f"No se pudo construir {package}:\n{result.stderr}")
-    built = sorted((ROOT / package / "dist").glob("*"))
-    moved = []
-    for item in built:
-        target = folder / item.name
-        shutil.move(str(item), target)
-        moved.append(target)
-    shutil.rmtree(ROOT / package / "dist", ignore_errors=True)
-    return moved
+def _construir(carpeta: Path) -> dict[str, str]:
+    """The whole release as it would be published: files, manifest, notes and checksums."""
 
-
-def _digest(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    distribucion.construir(ROOT, carpeta, distribucion.EPOCH_POR_DEFECTO)
+    manifiesto = distribucion.manifiesto(ROOT, carpeta, ref="v0.0.0", commit="0" * 40)
+    distribucion.escribir_manifiesto(manifiesto, carpeta)
+    distribucion.escribir_notas(manifiesto, carpeta)
+    distribucion.escribir_checksums(carpeta)
+    return {path.name: distribucion.digests(path) for path in sorted(carpeta.iterdir())}
 
 
 def main() -> int:
     failures: list[str] = []
     with tempfile.TemporaryDirectory() as first, tempfile.TemporaryDirectory() as second:
-        for package in PACKAGES:
-            one = _build(package, Path(first))
-            two = _build(package, Path(second))
-            names = {path.name for path in one}
-            if names != {path.name for path in two}:
-                failures.append(f"{package}: los dos builds no producen los mismos ficheros")
-                continue
-            for path in one:
-                other = Path(second) / path.name
-                if _digest(path) != _digest(other):
-                    failures.append(f"{package}: {path.name} cambia entre dos builds")
-                else:
-                    print(f"  igual  {path.name}  {_digest(path)[:16]}")
+        one = _construir(Path(first))
+        two = _construir(Path(second))
+        if set(one) != set(two):
+            failures.append(
+                f"los dos builds no producen los mismos ficheros: {sorted(set(one) ^ set(two))}"
+            )
+        for name in sorted(set(one) & set(two)):
+            if one[name] != two[name]:
+                failures.append(f"{name} cambia entre dos builds")
+            else:
+                print(f"  igual  {name}  {one[name][:16]}")
     if failures:
         for line in failures:
             print(f"  DISTINTO  {line}", file=sys.stderr)
         return 1
-    print("  Reproducible: los cuatro paquetes dan el mismo wheel y el mismo sdist dos veces.")
+    print(
+        "  Reproducible: los cuatro wheels, los cuatro sdists, el manifiesto y los hashes "
+        "salen iguales dos veces."
+    )
     return 0
 
 

@@ -1,8 +1,10 @@
 # Cambios
 
-## [0.1.0] - Sin publicar
+## [0.11.0] - Sin publicar
 
-Primera versión, separada de mcp-usc en su propio repositorio.
+Primera versión, separada de mcp-usc en su propio repositorio. Las cuatro piezas —el CLI, el motor
+(`campus-usc-core`), el servidor MCP (`mcp-usc`) y el módulo de horarios— comparten esta versión:
+se publican juntas y se piden entre sí con `==0.11.0`.
 
 ### Corregido tras la auditoría (seguridad, compatibilidad y velocidad)
 
@@ -174,6 +176,23 @@ Primera versión, separada de mcp-usc en su propio repositorio.
   byte a byte porque las piezas internas (`campus-usc-core`, los módulos) se declaran contra
   `main.zip`; el comando lo avisa, y se resolverá cuando se fijen esas referencias.
   `campus actualizar` sigue siendo lo del Campus.
+- **Distribución por artefactos y hashes.** Las cuatro piezas comparten una versión y se declaran
+  entre sí con un pin exacto (`campus-usc-core==0.11.0`): ni una rama (se mueve) ni el zip de un
+  commit (lleva el `pyproject.toml` de ese commit, así que un upgrade desde un SHA heredaba
+  `main.zip`). Una release son cuatro wheels, cuatro sdists, `constraints.txt`, `artefactos.json`
+  (versión, etiqueta, commit y el sha256 de cada fichero) y `SHA256SUMS`. Nuevos
+  `ci/distribucion.py` (versión/etiqueta/commit, build en `dist/`, manifiesto, hashes y
+  verificación), `ci/probar_instalacion.py` (instala las cuatro piezas en un entorno limpio desde
+  esos ficheros, sin índice, y comprueba extras, versión y que ninguna pide una URL) y
+  `src/campus_usc/artefactos.py` (el contrato que leen `campus modulos` y, cuando llegue,
+  `campus upgrade`). El instalador instala una versión publicada verificando él mismo los sha256
+  (uv no lo hace con ficheros locales), conserva los extras pedidos, deja los ficheros en
+  `artefactos/<versión>/` (rollback sin red) y acepta `--version`; mientras no haya ninguna
+  release, el canal es `main` y lo dice. `publicar.yml` hace checkout del commit etiquetado
+  (también con `workflow_dispatch`, donde el `ref` entra como dato por el entorno), construye en
+  `dist/` de la raíz sin mover ningún `dist/` sobre sí mismo y se instala a sí misma antes de
+  publicar. Nada publicado: no hay etiquetas nuevas y `main` no se ha tocado. El detalle y los
+  límites (qué no arregla un rollback) están en `DISTRIBUCION.md`.
 - **Salida compacta para agentes de IA.** Nuevo `--plano` (o `CAMPUS_PLANO=1`; `--no-plano` lo
   quita): una línea por dato con tabuladores, sin colores, rayas ni cabeceras, con los números
   que usan `entregar`, `notificaciones` y `avisos`. Está en `entregas`, `pendientes`, `inicio`,

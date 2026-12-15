@@ -75,12 +75,19 @@ def session_saved() -> bool:
         return False
 
 
-ENGINE_ZIP = "https://github.com/PabloPC05/campus-usc/archive/refs/heads/main.zip"
+def _navegador_line() -> str:
+    """The line that adds the bundled browser, with the version installed here, not a branch."""
+
+    from . import __version__
+    from . import artefactos as publicado
+
+    return publicado.linea(publicado.argv("uv", __version__, ["navegador"]))
+
+
 NO_BROWSER = (
     "No encuentro Chrome, Edge, Brave ni Chromium para la ventana de entrar. Puedes instalar "
     "uno de ellos, entrar con tu navegador pegando la sesión (campus entrar pegar) o añadir "
-    "el navegador incluido (unos 160 MB): "
-    f'uv tool install --reinstall "campus-usc[navegador] @ {ENGINE_ZIP}"'
+    "el navegador incluido (unos 160 MB): " + _navegador_line()
 )
 
 

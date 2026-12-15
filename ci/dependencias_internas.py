@@ -1,144 +1,184 @@
-"""The four pieces of this repository point at each other through one immutable ref.
+"""Las cuatro piezas de este repositorio salen de la misma release, a la misma versión.
 
-``campus-usc`` (the CLI) needs ``campus-usc-core`` (the engine) and the ``horarios`` module;
-``mcp-usc`` needs the engine too. They live in this same repository, so each one declares
-the other as a URL instead of a PyPI release::
+``campus-usc`` (el CLI) necesita el motor ``campus-usc-core`` y el módulo ``horarios``;
+``mcp-usc`` necesita el motor. Viven en este mismo repositorio y se publican juntas, así que cada
+una declara a las demás con una **versión exacta**::
 
-    campus-usc-core @ https://github.com/PabloPC05/campus-usc/archive/v0.11.0.zip#subdirectory=core
+    campus-usc-core==0.11.0
 
-While the project is unreleased, that URL says ``refs/heads/main.zip`` — a branch, which is a
-*moving* target: the same wheel installed in January and in June pulls different engines, and
-there is no way to say which sources a published file came from. The fix is a **tag**: one
-``v<versión>`` per release, the same tag in every reference, written into the tree by
-``ci/fijar_dependencias_internas.py`` and checked by ``ci/comprobar_dependencias_internas.py``.
+No con la URL del zip de una rama: ``main`` se mueve, así que el mismo wheel instalaría un motor
+distinto en enero y en junio, y no habría forma de decir de qué fuentes salió un fichero
+publicado. Tampoco con la URL del zip de un commit: ese zip lleva el ``pyproject.toml`` del
+commit, así que hereda lo que dijera ese árbol — y un archivo de fuentes de GitHub no se puede
+reescribir al publicar (el workflow solo reescribe su copia temporal), de modo que un upgrade
+desde un SHA seguiría arrastrando lo que hubiera allí.
 
-Why a branch is still there today: a tag can only point at a commit that already exists, so a
-release pins the tree of its *own* commit and a working tree cannot pin a tag that has not been
-created yet. Until the first release is published the branch keeps the developer's
-``pip install -e .`` working; the moment a ``v*`` tag exists, a branch reference is an error.
-That is the check below: it fails as soon as it could hurt, and never before.
+Una versión exacta, más los hashes de la release, es lo que hace reproducible una instalación:
+``ci/distribucion.py`` escribe el manifiesto (``artefactos.json``) con el sha256 de cada fichero
+y lo usan el instalador y ``campus upgrade``. Lo que se comprueba y se escribe aquí:
+
+* toda referencia interna es ``nombre[extras]==<versión>``, con la versión de las cuatro;
+* ninguna referencia interna es una URL (rama, commit o ruta);
+* ``instalar.py`` nombra el zip del repositorio **solo** como canal de desarrollo: mientras no
+  haya ninguna release, instalar desde ``main`` es lo honesto y va dicho en voz alta; el camino
+  de una versión publicada no lo usa.
 """
 
 from __future__ import annotations
 
 import re
-import subprocess
-from collections.abc import Iterable, Sequence
+import tomllib
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
-REPO = "https://github.com/PabloPC05/campus-usc"
-# Every file that names the repository's own zip. `instalar.py` installs the CLI from it, so
-# leaving it behind would be the installer pointing at a different sources than the wheel.
-SOURCES = ("pyproject.toml", "mcp/pyproject.toml", "modulos/horarios/pyproject.toml", "instalar.py")
-_FILES_WITH_REQUIREMENTS = SOURCES[:3]
-_BRANCH = "main"
-# The ref may be `refs/heads/main` (a branch), `v0.11.0` (a tag) or a commit sha.
-_URL = re.compile(re.escape(REPO) + r"/archive/(?P<ref>[^\"'\s]+?)\.zip(?P<rest>#[^\"'\s]*)?")
-_TAG = re.compile(r"v\d+[A-Za-z0-9.+-]*\Z")
-_SHA = re.compile(r"[0-9a-f]{7,40}\Z")
+from ci import distribucion
+
+# Los tres ficheros que declaran piezas internas.
+SOURCES = ("pyproject.toml", "mcp/pyproject.toml", "modulos/horarios/pyproject.toml")
+INSTALADOR = "instalar.py"
+# La única línea que puede nombrar el zip del repositorio: el canal de desarrollo.
+CANAL = "CANAL_DESARROLLO"
+INTERNAS = distribucion.INTERNAS
+_NOMBRE = re.compile(r"^(?P<nombre>[A-Za-z0-9][A-Za-z0-9._-]*)(?P<extras>\[[^\]]*\])?")
+_URL = re.compile(r"https?://")
+_ZIP = re.compile(r"github\.com/PabloPC05/campus-usc/archive/[^\"'\s]+")
 
 
 @dataclass(frozen=True, slots=True)
-class Reference:
+class Requisito:
     file: str  # relative to the repository root
-    line: int  # 1-based, for the message
-    ref: str  # «refs/heads/main», «v0.11.0» or a commit sha
+    texto: str  # as written in pyproject.toml
+    nombre: str  # normalised, as in `INTERNAS`
+    extras: str  # «[browser-auth]» or «»
 
     @property
-    def is_branch(self) -> bool:
-        return self.ref.startswith("refs/heads/")
+    def exacto(self) -> bool:
+        return "==" in self.texto and "@" not in self.texto
 
 
-def archive_url(ref: str) -> str:
-    """The zip of ``ref``: a tag name, a commit sha, or ``refs/heads/<branch>``."""
-
-    return f"{REPO}/archive/{ref}.zip"
-
-
-def normalise(ref: str) -> str:
-    """Accept ``v1.2.3``, ``main`` or ``refs/heads/main`` and return the form the URL uses."""
-
-    value = ref.strip()
-    if not value:
-        raise ValueError("Hace falta una etiqueta, un commit o una rama")
-    if "/" in value or _TAG.match(value) or _SHA.match(value):
-        return value
-    return f"refs/heads/{value}"
-
-
-def references(root: Path) -> list[Reference]:
-    """Every internal reference in ``root``, in the order a person would read them."""
-
-    found: list[Reference] = []
+def _declarados(root: Path) -> dict[str, list[str]]:
+    found: dict[str, list[str]] = {}
     for name in SOURCES:
         path = root / name
-        try:
-            text = path.read_text(encoding="utf-8")
-        except OSError:
+        if not path.exists():
             continue
-        for number, line in enumerate(text.splitlines(), start=1):
-            for match in _URL.finditer(line):
-                found.append(Reference(name, number, match.group("ref")))
+        with path.open("rb") as handle:
+            project = tomllib.load(handle).get("project") or {}
+        requirements = list(project.get("dependencies") or [])
+        for extra in (project.get("optional-dependencies") or {}).values():
+            requirements += list(extra)
+        found[name] = [str(item) for item in requirements]
     return found
 
 
-def check(
-    root: Path,
-    *,
-    tags: Iterable[str] | None = None,
-    expected: str | None = None,
-) -> list[str]:
-    """What is wrong with the internal references, as messages for a person.
+def requisitos(root: Path) -> list[Requisito]:
+    """Cada requisito interno declarado, en el orden en que se lee."""
 
-    ``tags`` is the list of ``v*`` tags that exist (``None`` when git cannot tell, as in a
-    shallow CI checkout): with at least one release published, a branch is not accepted.
-    ``expected`` is the ref a release is being built for; the tree has to agree with it.
-    """
+    found: list[Requisito] = []
+    for name, requirements in _declarados(root).items():
+        for texto in requirements:
+            match = _NOMBRE.match(texto.strip())
+            if match is None or match.group("nombre") not in INTERNAS:
+                continue
+            found.append(
+                Requisito(
+                    file=name,
+                    texto=texto.strip(),
+                    nombre=match.group("nombre"),
+                    extras=match.group("extras") or "",
+                )
+            )
+    return found
+
+
+def versiones(root: Path) -> dict[str, str]:
+    """La versión declarada por cada una de las cuatro piezas."""
+
+    found: dict[str, str] = {}
+    for paquete in distribucion.PAQUETES:
+        path = root / paquete.directorio / "pyproject.toml"
+        if not path.exists():
+            continue
+        with path.open("rb") as handle:
+            found[paquete.nombre] = str(
+                (tomllib.load(handle).get("project") or {}).get("version") or ""
+            )
+    return found
+
+
+def check(root: Path, *, tags: Iterable[str] | None = None) -> list[str]:
+    """Lo que está mal en las referencias internas, en mensajes para una persona."""
 
     problems: list[str] = []
-    found = references(root)
-    if not found:
+    declared = versiones(root)
+    missing = sorted(INTERNAS - set(declared))
+    if missing:
         problems.append(
-            "No hay ninguna referencia interna: el CLI, el motor y el módulo dejaron de "
-            "declararse entre sí (¿se renombró el repositorio? actualiza "
-            "ci/dependencias_internas.py)"
+            "No encuentro la versión de: " + ", ".join(missing) + " (¿se movió un pyproject.toml?)"
         )
         return problems
-
-    published = sorted(tag for tag in (tags or ()) if _TAG.match(tag))
-    wanted = normalise(expected) if expected else None
-    for reference in found:
-        if reference.is_branch and published:
-            problems.append(
-                f"{reference.file}:{reference.line}: apunta a la rama «{reference.ref}» y ya "
-                f"hay versiones publicadas ({', '.join(published)}): fija la etiqueta con "
-                "`python3 ci/fijar_dependencias_internas.py --ref <etiqueta> --apply`"
-            )
-        if wanted is not None and reference.ref != wanted:
-            problems.append(
-                f"{reference.file}:{reference.line}: apunta a «{reference.ref}» y se está "
-                f"publicando «{wanted}»"
-            )
-        if _TAG.match(reference.ref) and tags is not None and reference.ref not in published:
-            problems.append(
-                f"{reference.file}:{reference.line}: la etiqueta «{reference.ref}» no existe"
-            )
-
-    distinct = {reference.ref for reference in found}
-    if len(distinct) > 1:
+    distinct = sorted({value for value in declared.values() if value})
+    if len(distinct) != 1:
         problems.append(
-            "Las referencias internas no coinciden ("
-            + ", ".join(sorted(distinct))
-            + "): las cuatro piezas tienen que venir del mismo commit"
+            "Las cuatro piezas no declaran la misma versión ("
+            + ", ".join(f"{name}=={value or '?'}" for name, value in sorted(declared.items()))
+            + "): se publican juntas"
         )
+        return problems
+    version = distinct[0]
+
+    found = requisitos(root)
+    if not found:
+        problems.append(
+            "No hay ninguna referencia interna: el CLI dejó de declarar el motor y el módulo "
+            "(¿se renombró el repositorio? mira `ci/dependencias_internas.py`)"
+        )
+    for requisito in found:
+        if _URL.search(requisito.texto):
+            problems.append(
+                f"{requisito.file}: «{requisito.texto}» viene de una URL, y una rama se mueve: "
+                f"declara la versión exacta, «{requisito.nombre}{requisito.extras}=={version}»"
+            )
+            continue
+        if (
+            not requisito.exacto
+            or requisito.texto != f"{requisito.nombre}{requisito.extras}=={version}"
+        ):
+            problems.append(
+                f"{requisito.file}: «{requisito.texto}» tiene que ser exactamente "
+                f"«{requisito.nombre}{requisito.extras}=={version}» (las cuatro piezas se publican "
+                "con la misma versión; fíjala con `python3 ci/fijar_dependencias_internas.py "
+                f"--version {version} --apply`)"
+            )
+    problems += _check_instalador(root)
     return problems
 
 
-def pinned(root: Path, ref: str) -> dict[str, str]:
-    """The new content of every file, with each internal reference pointing at ``ref``."""
+def _check_instalador(root: Path) -> list[str]:
+    """El instalador solo puede nombrar el zip del repositorio como canal de desarrollo."""
 
-    url = archive_url(normalise(ref))
+    path = root / INSTALADOR
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError:
+        return []
+    problems = []
+    for number, line in enumerate(text.splitlines(), start=1):
+        if not _ZIP.search(line):
+            continue
+        if not line.lstrip().startswith(CANAL):
+            problems.append(
+                f"{INSTALADOR}:{number}: nombra el zip del repositorio fuera de `{CANAL}`: una "
+                "versión publicada se instala desde sus wheels, no desde una rama"
+            )
+    return problems
+
+
+def pinned(root: Path, version: str) -> dict[str, str]:
+    """El contenido nuevo de cada pyproject, con las piezas internas en ``==version``."""
+
+    version = version.strip().removeprefix("v")
     changes: dict[str, str] = {}
     for name in SOURCES:
         path = root / name
@@ -146,43 +186,29 @@ def pinned(root: Path, ref: str) -> dict[str, str]:
             text = path.read_text(encoding="utf-8")
         except OSError:
             continue
-        rewritten = _URL.sub(lambda match: url + (match.group("rest") or ""), text)
+        rewritten = _reescribir(text, version)
         if rewritten != text:
             changes[name] = rewritten
     return changes
 
 
-def pin(root: Path, ref: str) -> dict[str, str]:
-    """Write the new references; returns the files that changed."""
+def pin(root: Path, version: str) -> dict[str, str]:
+    """Escribe las referencias; devuelve los ficheros que cambiaron."""
 
-    changes = pinned(root, ref)
+    changes = pinned(root, version)
     for name, text in changes.items():
         (root / name).write_text(text, encoding="utf-8")
     return changes
 
 
-def git_tags(root: Path) -> list[str] | None:
-    """The ``v*`` tags of this checkout, or ``None`` when git cannot tell."""
+def _reescribir(text: str, version: str) -> str:
+    """`name[extras] @ url` and `name[extras]==old` both become `name[extras]==version`."""
 
-    try:
-        result = subprocess.run(  # noqa: S603 - fixed arguments, our own repository
-            ["git", "tag", "--list", "v*"],  # noqa: S607 - git is on PATH for developers/CI
-            cwd=root,
-            capture_output=True,
-            text=True,
-            check=False,
-            timeout=30,
-        )
-    except (OSError, subprocess.SubprocessError):
-        return None
-    if result.returncode != 0:
-        return None
-    return [line.strip() for line in result.stdout.splitlines() if line.strip()]
-
-
-def cli_tags(root: Path, value: str | None) -> Sequence[str] | None:
-    """``--tags a,b`` for a test or a release, or the checkout's own tags."""
-
-    if value is None:
-        return git_tags(root)
-    return [item.strip() for item in value.split(",") if item.strip()]
+    pattern = re.compile(
+        r"(?P<nombre>" + "|".join(sorted(map(re.escape, INTERNAS))) + r")"
+        r"(?P<extras>\[[^\]]*\])?"
+        r"\s*(?:@\s*[^\"'\s\]}]+|==[^\"'\s,\]}]+)"
+    )
+    return pattern.sub(
+        lambda match: f"{match.group('nombre')}{match.group('extras') or ''}=={version}", text
+    )

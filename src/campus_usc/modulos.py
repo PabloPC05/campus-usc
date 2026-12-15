@@ -29,8 +29,6 @@ from dataclasses import dataclass
 from types import ModuleType
 from typing import Any
 
-REPO_ZIP = "https://github.com/PabloPC05/campus-usc/archive/refs/heads/main.zip"
-
 
 @dataclass(frozen=True, slots=True)
 class Module:
@@ -53,10 +51,19 @@ _loaded: list[tuple[Module, ModuleType]] | None = None
 
 
 def install_command(extras: set[str]) -> str:
-    """The one line that leaves exactly these modules installed."""
+    """The one line that leaves exactly these modules installed.
 
-    target = f"campus-usc[{','.join(sorted(extras))}]" if extras else "campus-usc"
-    return f'uv tool install --reinstall "{target} @ {REPO_ZIP}"'
+    Not `campus-usc @ main.zip`: the four pieces are published together, at one exact version
+    (``campus-usc-core==0.11.0``), so a branch would not satisfy them and could mix an engine from
+    another commit. This asks for the version installed here, with the wheels the installer
+    verified and kept in ``artefactos/<versión>`` (see `artefactos`), which is also how a version
+    is rolled back without the network.
+    """
+
+    from . import __version__
+    from . import artefactos as publicado
+
+    return publicado.linea(publicado.argv("uv", __version__, sorted(extras)))
 
 
 def loaded() -> list[tuple[Module, ModuleType]]:
