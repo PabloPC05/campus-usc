@@ -62,7 +62,7 @@ jobs:
         if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.14'
         run: |
           "$PY" ci/distribucion.py version
-          "$PY" ci/comprobar_dependencias_internas.py"
+          "$PY" ci/comprobar_dependencias_internas.py
 
       - name: Test the motor and the MCP server
         run: |
