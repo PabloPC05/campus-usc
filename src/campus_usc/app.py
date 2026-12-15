@@ -426,6 +426,21 @@ def _modulos(args: argparse.Namespace) -> int:
     return 0
 
 
+def _upgrade(args: argparse.Namespace) -> int:
+    """The program, not the Campus data (that one is `campus actualizar`)."""
+
+    from .upgrade import run
+
+    return run(args)
+
+
+def _configure_upgrade(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--comprobar", action="store_true", help="Solo mirar qué hay: no instala nada"
+    )
+    parser.add_argument("--si", action="store_true", help="Actualizar sin preguntar")
+
+
 def _builtin() -> list[Command]:
     return [
         Command(
@@ -449,6 +464,13 @@ def _builtin() -> list[Command]:
             "Partes que puedes añadir (horario y exámenes)",
             _modulos,
             aliases=("módulos",),
+        ),
+        Command(
+            "upgrade",
+            "Pone al día el programa (los datos son campus actualizar)",
+            _upgrade,
+            _configure_upgrade,
+            aliases=("actualizar-programa",),
         ),
         Command("limpiar", "Borra lo guardado en este ordenador (no cierra sesión)", _limpiar),
     ]

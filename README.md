@@ -32,6 +32,7 @@ campus mensajes           # mensajes privados por persona; «campus escribir 2 "
 campus cuestionarios ia   # sus cuestionarios; «campus cuestionarios ia 1» fechas, intentos y nota
 campus abrir redes        # abre la asignatura en el navegador
 campus salir              # cierra la sesión y borra lo guardado en este ordenador
+campus upgrade            # pone al día el programa (no los datos: eso es campus actualizar)
 campus estado             # si has entrado y de cuándo es lo guardado · campus ayuda: el resto
 ```
 
@@ -131,6 +132,42 @@ programas de Python.
 A mano, sin menú: `uv tool install "campus-usc @ https://github.com/PabloPC05/campus-usc/archive/refs/heads/main.zip"`,
 con `campus-usc[horarios]`, `campus-usc[navegador]` o `campus-usc[horarios,navegador]` para
 añadir partes.
+
+### Poner al día el programa
+
+`campus upgrade` actualiza el **programa**, no los datos del Campus (eso es `campus actualizar`).
+Mira la última versión publicada, te dice qué tienes y qué hay, y solo instala si se lo confirmas.
+
+```sh
+campus upgrade --comprobar   # qué tengo y qué hay; no instala nada
+campus upgrade               # pregunta antes de instalar
+campus upgrade --si          # sin preguntar
+```
+
+Dos reglas, y son las que importan:
+
+- **solo instala una versión publicada con una referencia fija**, el commit al que apunta su
+  etiqueta. Una rama se mueve y una etiqueta se puede mover: si no se puede resolver el commit,
+  no se instala nada por su cuenta y te enseña el comando para que decidas tú;
+- **nunca ejecuta un `curl | sh`**: llama a `uv` con argumentos, sin shell, y la URL que instala la
+  construye él mismo desde este repositorio. De la respuesta de GitHub solo se leen la etiqueta y
+  el commit, y ambos se validan.
+
+Conserva tus partes (`horarios`, `navegador`). Tu sesión, tus datos guardados y tu configuración
+viven fuera del programa, así que no se tocan. Solo actualiza instalaciones hechas con `uv tool`,
+que es como instala el instalador: desde un checkout de desarrollo o con `pip` no hace nada por su
+cuenta y te dice qué escribir.
+
+Sale con 0 si ya estabas al día o si actualizó; con 1 si no pudo mirar (sin internet) o si no hay
+nada que instalar con garantías: sin versión estable, con una etiqueta que no se puede fijar, desde
+un checkout, con `pip`, sin `uv` o sin terminal para preguntar.
+
+**Todavía no hay ninguna versión publicada**, así que hoy `campus upgrade` lo dice tal cual y no
+instala nada: lo último está en `main`, que se mueve, y ese es el canal del instalador. Cuando se
+publique la primera versión, instalará su commit y nada más. Mientras tanto, una actualización
+tampoco sería reproducible byte a byte: `campus-usc-core` y los módulos se declaran en
+`pyproject.toml` contra `main.zip`, y eso lo arregla el empaquetado con referencias fijas. El
+comando lo avisa cuando va a instalar algo.
 
 ## Entrar en tu cuenta
 
