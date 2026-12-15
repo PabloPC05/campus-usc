@@ -20,6 +20,7 @@ campus calendario         # el mes, con tus entregas marcadas
 campus cursos             # «Os meus cursos» en tarjetas, con su alias para los demás comandos
 campus curso ia           # la página de la asignatura; «campus curso ia 2» solo la sección 2
 campus materiales ia      # sus archivos y carpetas, numerados
+campus buscar sockets     # busca en nombres, materiales y descripciones (--curso ia --tipo material)
 campus descargar ia       # los baja (pregunta antes); «campus descargar ia 3 5» solo esos dos
 campus entregar redes 3 practica.pdf   # entrega un archivo en una tarea (pregunta antes)
 campus entregar asr t1    # cómo está una entrega y, si ya está corregida, su nota y comentario
@@ -83,6 +84,24 @@ Medido con la caché al día en `campus entregas` (16 entregas):
 | `--plano` (con su línea de aviso) | 1 498 |
 | `--json` antes | 16 405 |
 | `--json` ahora | 5 383 |
+
+### Buscar dentro de tus asignaturas
+
+```sh
+campus buscar sockets                    # nombres, descripciones, materiales y secciones
+campus buscar informe pdf --curso redes --tipo material --max 10
+campus buscar sockets --texto            # además, el texto de los PDF y documentos soportados
+```
+
+No descarga nada por defecto ni abre páginas: usa lo que el Campus ya contó para «Os meus
+cursos». Los acentos y las mayúsculas dan igual, todas las palabras tienen que aparecer en el
+mismo elemento y los resultados salen ordenados por coincidencia. Cada uno trae su asignatura,
+tipo, sección, id y enlace; `--plano` y `--json` añaden `truncado`, `parcial` y `sin_leer` para
+decir qué parte falta. `--texto` es explícito y está limitado (5 MB, 20 páginas y 40 documentos
+por búsqueda): solo lee materiales autorizados de tus asignaturas, nunca foros ni mensajes. Con
+la sesión de alumno Moodle puede no dar la descarga directa sin abrir cada actividad; entonces
+`campus` lo avisa y busca solo en nombres y descripciones, sin registrar visitas. No hay índice
+persistente: cada búsqueda se hace en memoria con lo que ya está en caché.
 
 ### Módulo opcional: horario y exámenes
 
