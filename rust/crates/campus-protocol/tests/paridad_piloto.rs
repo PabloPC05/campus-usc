@@ -30,7 +30,7 @@ fn leer_golden(nombre: &str) -> Value {
 }
 
 #[test]
-fn las_cuatro_herramientas_reproducen_el_texto_del_oraculo() {
+fn las_cuatro_herramientas_reproducen_lo_que_el_oraculo_manda() {
     let documento = dorado();
     let ahora = documento["ahora"].as_i64().expect("el dorado trae «ahora»");
     let casos = documento["casos"]
@@ -40,23 +40,36 @@ fn las_cuatro_herramientas_reproducen_el_texto_del_oraculo() {
     let transporte = Sintetico::nuevo();
     let mut fallos: Vec<String> = Vec::new();
     for caso in casos {
+        if caso["es_error"].as_bool().unwrap_or(false) {
+            // Los errores se comparan en la prueba de al lado: su contrato es el texto.
+            continue;
+        }
         let nombre = caso["nombre"].as_str().expect("cada caso tiene nombre");
         let herramienta = caso["herramienta"]
             .as_str()
             .expect("cada caso tiene herramienta");
         let argumentos = &caso["argumentos"];
-        let esperado = caso["texto"].as_str().expect("cada caso trae el texto");
+        let esperados: Vec<&str> = caso["bloques"]
+            .as_array()
+            .expect("cada caso trae sus bloques")
+            .iter()
+            .map(|bloque| bloque.as_str().expect("cada bloque es texto"))
+            .collect();
+        let esperado_estructurado = &caso["estructurado"];
         let pedido = Pedido {
             nombre: herramienta,
             argumentos,
         };
-        let obtenido = match invocar(&pedido, &transporte, ahora) {
-            Ok(respuesta) => respuesta.texto,
-            Err(error) => error.texto_wire(),
-        };
-        if obtenido != esperado {
+        let respuesta = invocar(&pedido, &transporte, ahora)
+            .unwrap_or_else(|error| panic!("{nombre} falló y el dorado no es un error: {error}"));
+        let (obtenidos, estructurado) = (respuesta.bloques, respuesta.estructurado);
+        let igual_bloques = obtenidos.len() == esperados.len()
+            && obtenidos.iter().zip(&esperados).all(|(a, b)| a == b);
+        let igual_estructurado = estructurado.as_ref() == Some(esperado_estructurado)
+            || (estructurado.is_none() && esperado_estructurado.is_null());
+        if !igual_bloques || !igual_estructurado {
             fallos.push(format!(
-                "--- {nombre} ({herramienta})\nargumentos: {argumentos}\ndorado:\n{esperado}\nrust:\n{obtenido}"
+                "--- {nombre} ({herramienta})\nargumentos: {argumentos}\ndorado:\n{esperados:?}\nrust:\n{obtenidos:?}\nestructurado dorado: {esperado_estructurado}\nestructurado rust: {estructurado:?}"
             ));
         }
     }

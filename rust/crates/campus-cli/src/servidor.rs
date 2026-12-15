@@ -1,13 +1,14 @@
 //! El adaptador fino entre `campus-protocol` y `rmcp`.
 //!
-//! Todo lo que hay aquí es traducción: los `Value` de `campus-protocol` a los tipos del SDK y
-//! el texto de la respuesta a un bloque de contenido. La lógica —qué se contesta y con qué
-//! palabras— está en el crate de protocolo, y el transporte en `campus-auth`.
+//! Todo lo que hay aquí es traducción: los `Value` de `campus-protocol` a los tipos del SDK,
+//! los bloques de `content` y el `structuredContent` a los del SDK. La lógica —qué se contesta
+//! y con qué palabras— está en el crate de protocolo, el transporte en `campus-auth` y el
+//! estado de sesión en [`crate::sesion`].
 
 use std::sync::Arc;
 
 use campus_auth::TransporteCampus;
-use campus_protocol::despacho::{Pedido, Respuesta, invocar};
+use campus_protocol::despacho::{Pedido, invocar};
 use rmcp::ErrorData as McpError;
 use rmcp::ServerHandler;
 use rmcp::model::{
@@ -67,6 +68,10 @@ pub(crate) struct ServidorCampus {
 
 impl ServidorCampus {
     /// Un servidor con el transporte sintético y el reloj del sistema (o el congelado).
+    ///
+    /// La credencial no se inventa: se lee del entorno con [`crate::sesion`], así que sin
+    /// sesión el servidor contesta lo mismo que el oráculo en vez de servir fixtures como si
+    /// estuviera autenticado.
     #[must_use]
     pub(crate) fn nuevo() -> Self {
         Self {
@@ -79,7 +84,7 @@ impl ServidorCampus {
     ///
     /// Un fallo de la herramienta se devuelve como resultado de error de la herramienta
     /// (`isError: true`), que es lo que hace el oráculo: el cliente enseña el mensaje.
-    fn llamar(&self, nombre: &str, argumentos: &Value) -> (CallToolResult, Respuesta) {
+    fn llamar(&self, nombre: &str, argumentos: &Value) -> CallToolResult {
         let pedido = Pedido { nombre, argumentos };
         match invocar(&pedido, self.transporte.as_ref(), self.ahora) {
             Ok(respuesta) => {
@@ -91,24 +96,29 @@ impl ServidorCampus {
                     .map(|bloque| ContentBlock::text(bloque.clone()))
                     .collect();
                 let mut resultado = CallToolResult::success(bloques);
-                // Las herramientas que declaran `outputSchema` contestan además
-                // `structuredContent`, validando contra su esquema, como el oráculo.
+                // `structuredContent` sale **sólo** donde la herramienta declara `outputSchema`:
+                // es lo que hace FastMCP y lo que el cliente del Campus espera. Inventarlo en una
+                // herramienta que no lo declara sería prometer un campo que el contrato no tiene.
+                if declara_esquema_de_salida(nombre) {
+                    resultado
+                        .structured_content
+                        .clone_from(&respuesta.estructurado);
+                }
                 resultado
-                    .structured_content
-                    .clone_from(&respuesta.estructurado);
-                (resultado, respuesta)
             }
-            Err(error) => (
-                CallToolResult::error(vec![ContentBlock::text(error.texto_wire())]),
-                Respuesta {
-                    valor: Value::Null,
-                    texto: error.texto_wire(),
-                    bloques: vec![error.texto_wire()],
-                    estructurado: None,
-                },
-            ),
+            Err(error) => CallToolResult::error(vec![ContentBlock::text(error.texto_wire())]),
         }
     }
+}
+
+/// Si la herramienta declara `outputSchema` en el catálogo que este binario anuncia.
+fn declara_esquema_de_salida(nombre: &str) -> bool {
+    campus_protocol::herramientas_por_entorno()
+        .iter()
+        .any(|herramienta| {
+            herramienta["name"].as_str() == Some(nombre)
+                && herramienta.get("outputSchema").is_some_and(|esquema| !esquema.is_null())
+        })
 }
 
 impl std::fmt::Debug for ServidorCampus {
@@ -173,8 +183,7 @@ impl ServerHandler for ServidorCampus {
         let argumentos = request
             .arguments
             .map_or_else(|| Value::Object(JsonObject::new()), Value::Object);
-        let (resultado, _) = self.llamar(&request.name, &argumentos);
-        Ok(resultado.into())
+        Ok(self.llamar(&request.name, &argumentos).into())
     }
 
     #[allow(

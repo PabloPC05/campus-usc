@@ -33,26 +33,59 @@ pub const FUNCIONES: [&str; 6] = [
     "gradereport_user_get_grade_items",
 ];
 
+/// El estado de la sesión que el transporte sintético representa.
+///
+/// Sin esto, el sintético estaba **siempre autenticado** y el camino de error de sesión no
+/// existía: no se podía probar que el servidor falla cerrado cuando no hay credencial, y el
+/// oráculo sí lo hace. Los tres estados son los que el Campus distingue de verdad.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Credencial {
+    /// Hay credencial y el Campus sintético la acepta.
+    #[default]
+    Valida,
+    /// No hay credencial: el caso de una instalación recién hecha.
+    Ausente,
+    /// Hay credencial y el Campus la rechaza: caducada o inventada.
+    Rechazada,
+}
+
 /// Un Campus de mentira que contesta lo que el piloto necesita, y nada más.
 #[derive(Debug, Clone, Default)]
 pub struct Sintetico {
-    _privado: (),
+    credencial: Credencial,
 }
 
 impl Sintetico {
-    /// El transporte sintético con los fixtures compilados dentro.
+    /// El transporte sintético con los fixtures compilados dentro y una credencial válida.
     #[must_use]
     pub fn nuevo() -> Self {
         Self::default()
+    }
+
+    /// El mismo transporte, con el estado de sesión que se le pida.
+    #[must_use]
+    pub fn con_credencial(credencial: Credencial) -> Self {
+        Self { credencial }
+    }
+
+    /// La sesión que exige toda lectura: o se puede hablar con el Campus, o se dice por qué no.
+    fn exigir_credencial(&self) -> Result<(), TransporteError> {
+        match self.credencial {
+            Credencial::Valida => Ok(()),
+            Credencial::Ausente => Err(TransporteError::SinSesion),
+            Credencial::Rechazada => Err(TransporteError::CredencialInvalida),
+        }
     }
 }
 
 impl TransporteCampus for Sintetico {
     fn identidad(&self) -> Result<Identidad, TransporteError> {
+        self.exigir_credencial()?;
         Ok(Identidad { user_id: USER_ID })
     }
 
     fn invocar(&self, funcion: &str, argumentos: &Value) -> Result<Value, TransporteError> {
+        self.exigir_credencial()?;
         match funcion {
             "core_webservice_get_site_info" => leer(SITIO),
             "core_course_get_enrolled_courses_by_timeline_classification" => {

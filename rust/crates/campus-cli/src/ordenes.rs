@@ -177,7 +177,7 @@ fn llamar(resto: &[String]) -> ExitCode {
                     }
                 }
             } else {
-                println!("{}", respuesta.texto);
+                println!("{}", respuesta.bloques.join("\n"));
             }
             ExitCode::SUCCESS
         }

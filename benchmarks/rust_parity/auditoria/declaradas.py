@@ -19,14 +19,14 @@ DECLARADAS: dict[str, list[dict[str, str]]] = {
         {
             "ruta": r"\$\.llamadas\[\d+\]\.(texto|familia|campo|contenido)",
             "motivo": (
-                "la validación de argumentos no la hace pydantic: el mensaje es propio y la "
-                "familia y el campo no coinciden con los del oráculo"
+                "la validación de forma la hace pydantic en el oráculo: su mensaje incrusta un "
+                "repr de Python de los argumentos del cliente y el piloto contesta el suyo"
             ),
-            "fuente": "rust/docs/PARITY-LEDGER.md, tabla de desviaciones conocidas",
+            "fuente": "rust/docs/PARITY-LEDGER.md, tabla de divergencias conocidas",
             "declaracion": (
-                "el ledger dice que «se usa el mensaje del oráculo para el caso equivalente»; "
-                "en el cable el piloto contesta «parts necesita al menos una parte con su "
-                "peso», así que la declaración no se cumple"
+                "el ledger dice ahora lo que pasa: el mensaje no se copia, y la clase de error, "
+                "la familia y el campo sí coinciden. Antes decía que se usaba «el mensaje del "
+                "oráculo para el caso equivalente», y no era cierto: eso se corrigió en #49"
             ),
         }
     ],

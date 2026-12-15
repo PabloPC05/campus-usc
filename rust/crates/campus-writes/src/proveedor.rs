@@ -232,6 +232,14 @@ fn traducir(error: TransporteError) -> FalloProveedor {
             ClaseFallo::SinSesion,
             "No hay una sesión del Campus Virtual. Ejecuta `mcp-usc login`.",
         ),
+        // La credencial existe y el Campus la rechaza: tampoco salió nada, así que el token se puede
+        // volver a usar. Es `SinSesion` para el modelo de confirmación —reconectar lo arregla— pero el
+        // texto lo distingue, que es lo que necesita quien lo lee.
+        TransporteError::CredencialInvalida => FalloProveedor::nuevo(
+            ClaseFallo::SinSesion,
+            "La credencial del Campus Virtual no es válida o ha caducado. Ejecuta de nuevo \
+             `mcp-usc login` o configura un token válido.",
+        ),
         TransporteError::FuncionNoDisponible { funcion } => FalloProveedor::nuevo(
             ClaseFallo::NoDisponible,
             format!("Moodle no expuso la función {funcion}."),

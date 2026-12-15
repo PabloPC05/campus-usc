@@ -239,8 +239,8 @@ fn sin_fixtures_ninguna_llamada_contesta_datos_ni_por_el_cable_ni_por_stderr() {
         "las instrucciones de producción no dicen que no hay sesión"
     );
     assert!(
-        instrucciones.contains("todas fallan cerradas"),
-        "las instrucciones de producción no avisan de que todo falla cerrado"
+        instrucciones.contains("fallan cerradas"),
+        "las instrucciones de producción no avisan de que las lecturas fallan cerradas"
     );
     assert!(
         marcas_en(&instrucciones).is_empty(),
@@ -338,7 +338,10 @@ fn ni_el_manifest_ni_doctor_ni_el_saludo_publican_datos_del_campus() {
         "doctor no dice que no hay sesión: {doctor}"
     );
     assert!(
-        doctor.contains("herramientas: 21 de las 100"),
+        doctor.contains(&format!(
+            "herramientas: {} de las 100",
+            campus_protocol::HERRAMIENTAS_IMPLEMENTADAS.len()
+        )),
         "doctor no cuenta lo implementado: {doctor}"
     );
     assert!(
@@ -414,11 +417,19 @@ fn ningun_valor_del_interruptor_enciende_el_campus_por_accidente() {
             respuesta["result"]["isError"], false,
             "«{encendido}» no encendió el Campus sintético"
         );
+        // El cable lleva un bloque por elemento, no la lista entera en `content[0].text`.
+        let bloques = respuesta["result"]["content"]
+            .as_array()
+            .unwrap_or_else(|| panic!("«{encendido}» no trae bloques: {respuesta}"));
         assert!(
-            texto(&respuesta)
-                .parse::<Value>()
-                .is_ok_and(|valor| valor.as_array().is_some_and(|cursos| !cursos.is_empty())),
-            "«{encendido}» no contestó la lista de cursos de las fixtures"
+            bloques.len() > 1,
+            "«{encendido}» no contestó los cursos de las fixtures: {respuesta}"
+        );
+        assert!(
+            bloques.iter().all(|bloque| bloque["text"]
+                .as_str()
+                .is_some_and(|texto| serde_json::from_str::<Value>(texto).is_ok())),
+            "«{encendido}» devolvió un bloque que no es un curso"
         );
         let (estado, _errores) = sesion.terminar();
         assert!(estado.success());
@@ -489,23 +500,16 @@ fn el_saludo_del_modo_cerrado_no_hereda_las_instrucciones_del_sintetico() {
 }
 
 #[test]
-fn hallazgo_una_mayuscula_acentuada_no_enciende_el_interruptor() {
-    // HALLAZGO DE AUDITORÍA (no se arregla aquí: se documenta). `acceso::modo_fixtures_con` pliega
-    // con `to_ascii_lowercase`, que no toca los caracteres no ASCII, y luego compara con `"sí"`
-    // (i con tilde, U+00ED). Consecuencia: `SÍ` —que es como se escribe en mayúsculas— **no**
-    // enciende el Campus sintético, y `sÍ` tampoco, mientras que `Sí`, `sí`, `si` y `SI` sí.
+fn el_interruptor_pliega_acentos_y_mayusculas_de_verdad() {
+    // HALLAZGO CERRADO. La auditoría encontró que `acceso::modo_fixtures_con` plegaba con
+    // `to_ascii_lowercase`, que no toca los caracteres no ASCII, y comparaba con `"sí"` (i con
+    // tilde): `SÍ` y `sÍ` —que es como se escribe en mayúsculas— **no** encendían el Campus
+    // sintético, aunque el contrato del módulo dice «sin distinguir mayúsculas ni espacios».
     //
-    // El contrato que se incumple está escrito en el propio módulo: «sin distinguir mayúsculas ni
-    // espacios». La prueba unitaria del producto (`el_interruptor_acepta_lo_mismo_que_el_resto`)
-    // solo prueba `"SI"` (sin tilde) y `"sí"`, así que el hueco queda sin cubrir.
-    //
-    // Falla del lado seguro (cerrado), así que no es un escape de datos; es una inconsistencia de
-    // contrato que en español se nota. El mismo patrón está en
-    // `campus-mail/src/capacidad.rs::activa_con`.
-    //
-    // Cuando se arregle (plegando con `to_lowercase`, o comparando sin acentos), **esta prueba
-    // hay que invertirla**: las cuatro formas tienen que encender.
-    for encendida in ["sí", "Sí", "si", "SI"] {
+    // Se arregló en la base integrada plegando con `to_lowercase` sobre el texto ya recortado, y
+    // esta prueba es la que lo vigila: las cuatro formas encienden, incluidas las dos que antes no.
+    // Falla del lado seguro (cerrado) si vuelve a romperse, así que no es un escape de datos.
+    for encendida in ["sí", "Sí", "si", "SI", "sÍ", "SÍ", " Yes "] {
         let mut sesion = Sesion::abrir(Some(encendida));
         sesion.saludar();
         let respuesta = sesion.llamar(10, "list_courses", &json!({}));
@@ -516,13 +520,14 @@ fn hallazgo_una_mayuscula_acentuada_no_enciende_el_interruptor() {
         let (estado, _errores) = sesion.terminar();
         assert!(estado.success());
     }
-    for no_plegada in ["sÍ", "SÍ"] {
-        let mut sesion = Sesion::abrir(Some(no_plegada));
+    // Y lo que no es un «sí» sigue sin encender nada: la lista no filtra.
+    for apagado in ["", "0", "no", "false", "quizá", "fixtures", "sii"] {
+        let mut sesion = Sesion::abrir(Some(apagado));
         sesion.saludar();
         let respuesta = sesion.llamar(10, "list_courses", &json!({}));
         assert_eq!(
             respuesta["result"]["isError"], true,
-            "«{no_plegada}» ya enciende: el hallazgo está arreglado, invierte esta prueba"
+            "«{apagado}» no puede encender el Campus sintético"
         );
         let (estado, _errores) = sesion.terminar();
         assert!(estado.success());
@@ -549,11 +554,22 @@ fn en_el_cable_structured_content_aparece_solo_donde_se_declara_el_esquema() {
         vec!["result"],
         "structuredContent trae claves de más"
     );
-    let del_texto: Value =
-        serde_json::from_str(texto(&con_esquema)).expect("el texto es la lista de cursos");
+    // Un bloque por elemento y el estructurado con la lista entera: el mismo dato, dos formas.
+    let bloques: Vec<Value> = con_esquema["result"]["content"]
+        .as_array()
+        .expect("content es una lista de bloques")
+        .iter()
+        .map(|bloque| {
+            serde_json::from_str(bloque["text"].as_str().expect("el bloque es texto"))
+                .expect("cada bloque es un curso")
+        })
+        .collect();
     assert_eq!(
-        estructurado["result"], del_texto,
-        "structuredContent y content[0].text no dicen lo mismo"
+        estructurado["result"]
+            .as_array()
+            .expect("el estructurado es una lista"),
+        &bloques,
+        "structuredContent y los bloques de content no dicen lo mismo"
     );
     assert!(
         estructurado["result"].is_array(),

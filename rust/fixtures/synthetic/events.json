@@ -1,7 +1,7 @@
 {
   "events": [
     {
-      "id": 5004,
+      "id": 5001,
       "name": "Entrega antigua sin cerrar",
       "description": "<p>De septiembre.</p>",
       "timestart": 1758405540,
@@ -22,13 +22,13 @@
       }
     },
     {
-      "id": 5001,
+      "id": 5002,
       "name": "Entrega: <b>informe</b> de prácticas",
       "description": "<p>Entrega del <strong>informe de prácticas</strong>: incluye el diseño, las pruebas y una reflexión sobre lo aprendido. Recuerda citar las fuentes y adjuntar el PDF. La extensión máxima es de diez páginas y el formato tiene que ser A4.</p><ul><li>Diseño de la solución</li><li>Pruebas automatizadas</li><li>Conclusiones</li></ul><p>La rúbrica valora la claridad de la memoria, la justificación de las decisiones de diseño, la cobertura de las pruebas y el análisis de los resultados obtenidos. Un informe sin pruebas no se corrige; uno con pruebas y sin memoria pierde la mitad de la nota. Los apartados obligatorios son: contexto, requisitos, arquitectura, decisiones, pruebas, resultados y conclusiones. Se valorará también que el repositorio compile y que las pruebas se ejecuten sin intervención manual.</p>",
       "timestart": 1765580340,
       "timesort": 1765580340,
       "timeduration": 0,
-      "url": "https://campusvirtual.usc.es/mod/assign/view.php?id=5001",
+      "url": "https://campusvirtual.usc.es/mod/assign/view.php?id=5002",
       "formattedtime": "Faltan 3 días",
       "eventtype": "assign",
       "modulename": "assign",
@@ -38,12 +38,12 @@
       },
       "action": {
         "name": "Añadir entrega",
-        "url": "https://campusvirtual.usc.es/mod/assign/view.php?id=5001&action=editsubmission",
+        "url": "https://campusvirtual.usc.es/mod/assign/view.php?id=5002&action=editsubmission",
         "actionable": true
       }
     },
     {
-      "id": 5002,
+      "id": 5003,
       "name": "Cuestionario de repaso",
       "description": "Sin descripción larga.",
       "timestart": 1765785600,
@@ -60,7 +60,7 @@
       "courseid": 0
     },
     {
-      "id": 5003,
+      "id": 5004,
       "name": "Aviso general del campus",
       "description": "",
       "timestart": 1766228400,

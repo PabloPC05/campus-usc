@@ -98,6 +98,16 @@ pub enum TransporteError {
     /// No hay sesión: el caso de un `campus` recién instalado.
     #[error("No hay una sesión del Campus Virtual. Ejecuta `mcp-usc login`.")]
     SinSesion,
+    /// Hay una credencial y el Campus la rechazó: caducada o inventada.
+    ///
+    /// Es el otro lado de [`TransporteError::SinSesion`]: «no hay sesión» y «la sesión que hay
+    /// ya no vale» son dos condiciones distintas, y una herramienta conectada de verdad tiene
+    /// que poder distinguirlas antes de decidir si pide volver a entrar.
+    #[error(
+        "La credencial del Campus Virtual no es válida o ha caducado. Ejecuta de nuevo \
+         `mcp-usc login` o configura un token válido."
+    )]
+    CredencialInvalida,
     /// Moodle no expuso esa función webservice.
     #[error("La función de Moodle {funcion} no está disponible para esta cuenta o servidor.")]
     FuncionNoDisponible {
@@ -162,8 +172,9 @@ pub trait TransporteCampus: Send + Sync {
     ///
     /// # Errors
     ///
-    /// [`TransporteError::SinSesion`] cuando no hay sesión, [`TransporteError::IdentidadInvalida`]
-    /// cuando el `userid` no es un entero positivo.
+    /// [`TransporteError::SinSesion`] cuando no hay sesión,
+    /// [`TransporteError::CredencialInvalida`] cuando la que hay no vale,
+    /// [`TransporteError::IdentidadInvalida`] cuando el `userid` no es un entero positivo.
     fn identidad(&self) -> Result<Identidad, TransporteError>;
 
     /// Invoca una función webservice de Moodle y devuelve el JSON tal cual llegó.
@@ -171,7 +182,8 @@ pub trait TransporteCampus: Send + Sync {
     /// # Errors
     ///
     /// [`TransporteError::FuncionNoDisponible`] si esa función no está expuesta,
-    /// [`TransporteError::SinSesion`] si no hay sesión, y las del motor HTTP cuando lo hay.
+    /// [`TransporteError::SinSesion`] si no hay sesión, [`TransporteError::CredencialInvalida`]
+    /// si la credencial fue rechazada.
     fn invocar(&self, funcion: &str, argumentos: &Value) -> Result<Value, TransporteError>;
 
     /// El motor que hay debajo. Por defecto, el webservice REST.
