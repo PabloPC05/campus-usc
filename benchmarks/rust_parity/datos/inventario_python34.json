@@ -1,0 +1,4201 @@
+{
+  "bytes_tools_list": 60926,
+  "cuentas": {
+    "herramientas": 100,
+    "prompts": 4,
+    "recursos": 4
+  },
+  "esquema": 1,
+  "herramientas": [
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Comprueba si la sesión local/token del Campus funciona, sin devolver secretos.",
+      "inputSchema": {
+        "properties": {},
+        "title": "auth_statusArguments",
+        "type": "object"
+      },
+      "name": "auth_status"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Ejecuta una función Moodle incluida explícitamente en la lista blanca de lecturas.",
+      "inputSchema": {
+        "properties": {
+          "arguments": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Arguments"
+          },
+          "function": {
+            "title": "Function",
+            "type": "string"
+          }
+        },
+        "required": [
+          "function"
+        ],
+        "title": "call_student_readArguments",
+        "type": "object"
+      },
+      "name": "call_student_read"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Retira solo las respuestas Choice propias aprobadas en la vista previa reciente.",
+      "inputSchema": {
+        "properties": {
+          "choice_id": {
+            "title": "Choice Id",
+            "type": "integer"
+          },
+          "confirmation_token": {
+            "title": "Confirmation Token",
+            "type": "string"
+          },
+          "course_id": {
+            "title": "Course Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "course_id",
+          "choice_id",
+          "confirmation_token"
+        ],
+        "title": "cancel_choice_responseArguments",
+        "type": "object"
+      },
+      "name": "cancel_choice_response"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Comprueba si el alumno puede seguir editando; nunca usa privilegios de profesor.",
+      "inputSchema": {
+        "properties": {
+          "assignment_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignment Id"
+          },
+          "course_module_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Course Module Id"
+          }
+        },
+        "required": [
+          "assignment_id"
+        ],
+        "title": "check_submission_reopenArguments",
+        "type": "object"
+      },
+      "name": "check_submission_reopen"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Publica la discusión sin adjuntos aprobada para el foro y audiencia exactos.",
+      "inputSchema": {
+        "properties": {
+          "confirmation_token": {
+            "title": "Confirmation Token",
+            "type": "string"
+          },
+          "course_id": {
+            "title": "Course Id",
+            "type": "integer"
+          },
+          "forum_id": {
+            "title": "Forum Id",
+            "type": "integer"
+          },
+          "group_id": {
+            "default": 0,
+            "title": "Group Id",
+            "type": "integer"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "course_id",
+          "forum_id",
+          "subject",
+          "message",
+          "confirmation_token"
+        ],
+        "title": "create_forum_discussionArguments",
+        "type": "object"
+      },
+      "name": "create_forum_discussion"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Crea el evento personal exacto confirmado mediante una vista previa reciente.",
+      "inputSchema": {
+        "properties": {
+          "confirmation_token": {
+            "title": "Confirmation Token",
+            "type": "string"
+          },
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "duration": {
+            "default": 0,
+            "title": "Duration",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "repeats": {
+            "default": 0,
+            "title": "Repeats",
+            "type": "integer"
+          },
+          "timestart": {
+            "title": "Timestart",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "timestart",
+          "confirmation_token"
+        ],
+        "title": "create_personal_calendar_eventArguments",
+        "type": "object"
+      },
+      "name": "create_personal_calendar_event"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Borra solo el evento personal o serie exactos aprobados en la vista previa.",
+      "inputSchema": {
+        "properties": {
+          "confirmation_token": {
+            "title": "Confirmation Token",
+            "type": "string"
+          },
+          "event_id": {
+            "title": "Event Id",
+            "type": "integer"
+          },
+          "scope": {
+            "default": "single",
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "confirmation_token"
+        ],
+        "title": "delete_personal_calendar_eventArguments",
+        "type": "object"
+      },
+      "name": "delete_personal_calendar_event"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Elimina todos los archivos de una entrega editable tras confirmación.",
+      "inputSchema": {
+        "properties": {
+          "assignment_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignment Id"
+          },
+          "confirmation_token": {
+            "title": "Confirmation Token",
+            "type": "string"
+          },
+          "course_module_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Course Module Id"
+          }
+        },
+        "required": [
+          "assignment_id",
+          "confirmation_token"
+        ],
+        "title": "delete_submission_filesArguments",
+        "type": "object"
+      },
+      "name": "delete_submission_files"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Explica para qué sirve este MCP, sus límites y su modelo de seguridad, sin usar la red.",
+      "inputSchema": {
+        "properties": {},
+        "title": "describe_mcp_uscArguments",
+        "type": "object"
+      },
+      "name": "describe_mcp_usc"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Descarga los archivos confirmados; con sesión, Moodle registra que se abrieron.",
+      "inputSchema": {
+        "properties": {
+          "confirmation_token": {
+            "title": "Confirmation Token",
+            "type": "string"
+          },
+          "course_id": {
+            "title": "Course Id",
+            "type": "integer"
+          },
+          "module_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Module Ids"
+          }
+        },
+        "required": [
+          "course_id",
+          "module_ids",
+          "confirmation_token"
+        ],
+        "title": "download_course_filesArguments",
+        "type": "object"
+      },
+      "name": "download_course_files"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Ejecuta la acción Moodle exacta aprobada mediante una previsualización reciente.",
+      "inputSchema": {
+        "properties": {
+          "arguments": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Arguments"
+          },
+          "confirmation_token": {
+            "title": "Confirmation Token",
+            "type": "string"
+          },
+          "function": {
+            "title": "Function",
+            "type": "string"
+          }
+        },
+        "required": [
+          "function",
+          "arguments",
+          "confirmation_token"
+        ],
+        "title": "execute_student_actionArguments",
+        "type": "object"
+      },
+      "name": "execute_student_action"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Devuelve tus próximas entregas como un calendario iCalendar (RFC 5545), en texto.\n\nEs el `campus calendario --ics` de la CLI, con lo que el Campus ya contesta: fechas de entrega\ny de cuestionarios. No incluye clases ni exámenes oficiales (eso necesita el módulo de\nhorarios y la web de la USC). El texto va en la respuesta para que quien lo pida decida dónde\nlo guarda: aquí no se escribe ningún archivo ni se devuelve ninguna ruta.\n",
+      "inputSchema": {
+        "properties": {
+          "course_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Course Ids"
+          },
+          "days": {
+            "default": 60,
+            "title": "Days",
+            "type": "integer"
+          },
+          "max_events": {
+            "default": 200,
+            "title": "Max Events",
+            "type": "integer"
+          }
+        },
+        "title": "export_calendar_icsArguments",
+        "type": "object"
+      },
+      "name": "export_calendar_ics"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Finaliza el intento exacto ya previsualizado; normalmente es irreversible.",
+      "inputSchema": {
+        "properties": {
+          "attempt_id": {
+            "title": "Attempt Id",
+            "type": "integer"
+          },
+          "confirmation_token": {
+            "title": "Confirmation Token",
+            "type": "string"
+          },
+          "preflight_data": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Preflight Data"
+          },
+          "responses": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Responses"
+          },
+          "time_up": {
+            "default": false,
+            "title": "Time Up",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "attempt_id",
+          "confirmation_token"
+        ],
+        "title": "finish_quizArguments",
+        "type": "object"
+      },
+      "name": "finish_quiz"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Consulta el horario de la titulación elegida y agrega sus centros sin mezclar planes.",
+      "inputSchema": {
+        "properties": {
+          "academic_year": {
+            "title": "Academic Year",
+            "type": "string"
+          },
+          "course_number": {
+            "title": "Course Number",
+            "type": "integer"
+          },
+          "date_in_week": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Date In Week"
+          },
+          "degree_url": {
+            "title": "Degree Url",
+            "type": "string"
+          },
+          "group_codes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Group Codes"
+          },
+          "program_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Program Id"
+          },
+          "semester": {
+            "default": 1,
+            "title": "Semester",
+            "type": "integer"
+          },
+          "subject_query": {
+            "default": "",
+            "title": "Subject Query",
+            "type": "string"
+          }
+        },
+        "required": [
+          "degree_url",
+          "course_number",
+          "academic_year"
+        ],
+        "title": "get_degree_class_timetableArguments",
+        "type": "object"
+      },
+      "name": "get_degree_class_timetable"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Consulta el horario usando el perfil académico local, sin pedir sus identificadores.",
+      "inputSchema": {
+        "properties": {
+          "academic_year": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Academic Year"
+          },
+          "date_in_week": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Date In Week"
+          },
+          "semester": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Semester"
+          },
+          "subject_query": {
+            "default": "",
+            "title": "Subject Query",
+            "type": "string"
+          }
+        },
+        "title": "get_my_class_timetableArguments",
+        "type": "object"
+      },
+      "name": "get_my_class_timetable"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Consulta progreso y finalización propios sin marcar actividades como completadas.",
+      "inputSchema": {
+        "properties": {
+          "course_id": {
+            "title": "Course Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "course_id"
+        ],
+        "title": "get_my_completionArguments",
+        "type": "object"
+      },
+      "name": "get_my_completion"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Lee las calificaciones propias globales o de una materia; no registra visita al informe.",
+      "inputSchema": {
+        "properties": {
+          "course_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Course Id"
+          }
+        },
+        "title": "get_my_gradesArguments",
+        "type": "object"
+      },
+      "name": "get_my_grades"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Fechas oficiales de examen de las materias de mis cursos Moodle, de cualquier grado.",
+      "inputSchema": {
+        "properties": {
+          "academic_year": {
+            "title": "Academic Year",
+            "type": "string"
+          },
+          "degree_keys": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Degree Keys"
+          },
+          "degree_urls": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Degree Urls"
+          }
+        },
+        "required": [
+          "academic_year"
+        ],
+        "title": "get_my_official_exam_scheduleArguments",
+        "type": "object"
+      },
+      "name": "get_my_official_exam_schedule"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Lee preferencias propias; no cambia idioma, avisos ni configuración de mensajes.",
+      "inputSchema": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Name"
+          }
+        },
+        "title": "get_my_preferencesArguments",
+        "type": "object"
+      },
+      "name": "get_my_preferences"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Lee el perfil de la cuenta autenticada sin registrar una visita al perfil.",
+      "inputSchema": {
+        "properties": {},
+        "title": "get_my_profileArguments",
+        "type": "object"
+      },
+      "name": "get_my_profile"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Horario semanal solo de mis asignaturas, de cualquier curso o grado USC.",
+      "inputSchema": {
+        "properties": {
+          "academic_year": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Academic Year"
+          },
+          "date_in_week": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Date In Week"
+          },
+          "group_codes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Group Codes"
+          },
+          "semester": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Semester"
+          },
+          "subject_codes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Subject Codes"
+          }
+        },
+        "title": "get_my_subjects_timetableArguments",
+        "type": "object"
+      },
+      "name": "get_my_subjects_timetable"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Fechas oficiales de examen de materias de cualquier grado USC por código G y curso.",
+      "inputSchema": {
+        "properties": {
+          "academic_year": {
+            "title": "Academic Year",
+            "type": "string"
+          },
+          "degree_keys": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Degree Keys"
+          },
+          "degree_urls": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Degree Urls"
+          },
+          "subject_codes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Subject Codes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "subject_codes",
+          "academic_year"
+        ],
+        "title": "get_official_exam_datesArguments",
+        "type": "object"
+      },
+      "name": "get_official_exam_dates"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Consulta cuotas y recuentos de archivos privados; no crea borradores ni descarga nada.",
+      "inputSchema": {
+        "properties": {},
+        "title": "get_private_files_infoArguments",
+        "type": "object"
+      },
+      "name": "get_private_files_info"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Bloqueada: Moodle puede cambiar el intento al leer; usa el flujo inspect confirmado.",
+      "inputSchema": {
+        "properties": {
+          "attempt_id": {
+            "title": "Attempt Id",
+            "type": "integer"
+          },
+          "page": {
+            "default": 0,
+            "title": "Page",
+            "type": "integer"
+          },
+          "preflight_data": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Preflight Data"
+          }
+        },
+        "required": [
+          "attempt_id"
+        ],
+        "title": "get_quiz_attempt_pageArguments",
+        "type": "object"
+      },
+      "name": "get_quiz_attempt_page"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Lee la revisión permitida de un intento finalizado sin registrar una visita.",
+      "inputSchema": {
+        "properties": {
+          "attempt_id": {
+            "title": "Attempt Id",
+            "type": "integer"
+          },
+          "page": {
+            "default": -1,
+            "title": "Page",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "attempt_id"
+        ],
+        "title": "get_quiz_attempt_reviewArguments",
+        "type": "object"
+      },
+      "name": "get_quiz_attempt_review"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Bloqueada: Moodle puede procesar un timeout; usa el flujo inspect confirmado.",
+      "inputSchema": {
+        "properties": {
+          "attempt_id": {
+            "title": "Attempt Id",
+            "type": "integer"
+          },
+          "preflight_data": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Preflight Data"
+          }
+        },
+        "required": [
+          "attempt_id"
+        ],
+        "title": "get_quiz_attempt_summaryArguments",
+        "type": "object"
+      },
+      "name": "get_quiz_attempt_summary"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Consulta la mejor calificación propia que Moodle permite mostrar para un cuestionario.",
+      "inputSchema": {
+        "properties": {
+          "quiz_id": {
+            "title": "Quiz Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "quiz_id"
+        ],
+        "title": "get_quiz_best_gradeArguments",
+        "type": "object"
+      },
+      "name": "get_quiz_best_grade"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Consulta borrador, archivos, texto, feedback y permisos actuales de una entrega.",
+      "inputSchema": {
+        "properties": {
+          "assignment_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignment Id"
+          },
+          "course_module_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Course Module Id"
+          }
+        },
+        "required": [
+          "assignment_id"
+        ],
+        "title": "get_submission_statusArguments",
+        "type": "object"
+      },
+      "name": "get_submission_status"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Obtiene el detalle visible de un evento/tarea por su identificador Moodle.",
+      "inputSchema": {
+        "properties": {
+          "event_id": {
+            "title": "Event Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "event_id"
+        ],
+        "title": "get_work_itemArguments",
+        "type": "object"
+      },
+      "name": "get_work_item"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Lee posts confirmados; Moodle puede marcarlos como leídos y registrar seguimiento.",
+      "inputSchema": {
+        "properties": {
+          "confirmation_token": {
+            "title": "Confirmation Token",
+            "type": "string"
+          },
+          "discussion_id": {
+            "title": "Discussion Id",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 50,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "title": "Offset",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "discussion_id",
+          "confirmation_token"
+        ],
+        "title": "inspect_discussion_postsArguments",
+        "type": "object"
+      },
+      "name": "inspect_discussion_posts"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Abre la vista confirmada; Moodle puede procesar el vencimiento y cambiar el intento.",
+      "inputSchema": {
+        "properties": {
+          "attempt_id": {
+            "title": "Attempt Id",
+            "type": "integer"
+          },
+          "confirmation_token": {
+            "title": "Confirmation Token",
+            "type": "string"
+          },
+          "page": {
+            "default": 0,
+            "title": "Page",
+            "type": "integer"
+          },
+          "preflight_data": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Preflight Data"
+          },
+          "summary": {
+            "default": false,
+            "title": "Summary",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "attempt_id",
+          "confirmation_token"
+        ],
+        "title": "inspect_quiz_attemptArguments",
+        "type": "object"
+      },
+      "name": "inspect_quiz_attempt"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Abre una vez la entrega confirmada; Moodle puede registrar vista/completion.",
+      "inputSchema": {
+        "properties": {
+          "confirmation_token": {
+            "title": "Confirmation Token",
+            "type": "string"
+          },
+          "course_module_id": {
+            "title": "Course Module Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "course_module_id",
+          "confirmation_token"
+        ],
+        "title": "inspect_submission_statusArguments",
+        "type": "object"
+      },
+      "name": "inspect_submission_status"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Lee avisos recientes de los foros de novedades/anuncios de las materias.",
+      "inputSchema": {
+        "properties": {
+          "course_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Course Ids"
+          },
+          "limit": {
+            "default": 30,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "since_days": {
+            "default": 30,
+            "title": "Since Days",
+            "type": "integer"
+          }
+        },
+        "title": "list_announcementsArguments",
+        "type": "object"
+      },
+      "name": "list_announcements",
+      "outputSchema": {
+        "properties": {
+          "result": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Result",
+            "type": "array"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "list_announcementsOutput",
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Lista tareas configuradas en Moodle, incluidos plazos y tipos de entrega.",
+      "inputSchema": {
+        "properties": {
+          "course_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Course Ids"
+          }
+        },
+        "title": "list_assignmentsArguments",
+        "type": "object"
+      },
+      "name": "list_assignments"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Lee todos los eventos visibles de un intervalo, no solo acciones del Timeline.",
+      "inputSchema": {
+        "properties": {
+          "course_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Course Ids"
+          },
+          "end": {
+            "title": "End",
+            "type": "integer"
+          },
+          "include_site_events": {
+            "default": true,
+            "title": "Include Site Events",
+            "type": "boolean"
+          },
+          "include_user_events": {
+            "default": true,
+            "title": "Include User Events",
+            "type": "boolean"
+          },
+          "start": {
+            "title": "Start",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "start",
+          "end"
+        ],
+        "title": "list_calendar_eventsArguments",
+        "type": "object"
+      },
+      "name": "list_calendar_events"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Qué hay de nuevo desde la última instantánea guardada de tu cuenta: altas, cambios y bajas.\n\nEs el `campus cambios` de la CLI, con las instantáneas de este servidor (una por cuenta, en\nel disco local). Mira entregas, contenidos de cada asignatura, notas y avisos, y solo compara\nlas fuentes que respondieron completas en las dos instantáneas: una lista que no se pudo leer\nno es una lista de bajas. `since` acepta 2026-12-01, 7d, 12h, hoxe, onte, semana, mes o todas.\nNo escribe nada: para mover la línea base, usa preview_save_campus_snapshot y después\nsave_campus_snapshot.\n",
+      "inputSchema": {
+        "properties": {
+          "days": {
+            "default": 60,
+            "title": "Days",
+            "type": "integer"
+          },
+          "max_courses": {
+            "default": 20,
+            "title": "Max Courses",
+            "type": "integer"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Since"
+          }
+        },
+        "title": "list_campus_changesArguments",
+        "type": "object"
+      },
+      "name": "list_campus_changes"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Lee mensajes y miembros visibles de una conversación; no envía ni borra nada.",
+      "inputSchema": {
+        "properties": {
+          "conversation_id": {
+            "title": "Conversation Id",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 50,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "newest": {
+            "default": true,
+            "title": "Newest",
+            "type": "boolean"
+          },
+          "offset": {
+            "default": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "time_from": {
+            "default": 0,
+            "title": "Time From",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "conversation_id"
+        ],
+        "title": "list_conversation_messagesArguments",
+        "type": "object"
+      },
+      "name": "list_conversation_messages"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Compatibilidad: falla cerrado; usa list_messages para evitar un write oculto de Moodle.",
+      "inputSchema": {
+        "properties": {
+          "conversation_type": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Conversation Type"
+          },
+          "favourites": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Favourites"
+          },
+          "limit": {
+            "default": 20,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "title": "Offset",
+            "type": "integer"
+          }
+        },
+        "title": "list_conversationsArguments",
+        "type": "object"
+      },
+      "name": "list_conversations"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Lista secciones, actividades, páginas, enlaces y archivos visibles de una materia.",
+      "inputSchema": {
+        "properties": {
+          "course_id": {
+            "title": "Course Id",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 50,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "section_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Section Id"
+          }
+        },
+        "required": [
+          "course_id"
+        ],
+        "title": "list_course_contentsArguments",
+        "type": "object"
+      },
+      "name": "list_course_contents"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Lista únicamente los participantes que Moodle permite ver en una materia.",
+      "inputSchema": {
+        "properties": {
+          "course_id": {
+            "title": "Course Id",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 50,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "title": "Offset",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "course_id"
+        ],
+        "title": "list_course_participantsArguments",
+        "type": "object"
+      },
+      "name": "list_course_participants"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Lista archivos descargables y crea referencias locales seguras para leerlos.",
+      "inputSchema": {
+        "properties": {
+          "course_id": {
+            "title": "Course Id",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 50,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "section_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Section Id"
+          }
+        },
+        "required": [
+          "course_id"
+        ],
+        "title": "list_course_resourcesArguments",
+        "type": "object"
+      },
+      "name": "list_course_resources"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Lista las materias del usuario. No modifica matrículas ni favoritos.",
+      "inputSchema": {
+        "properties": {
+          "include_archived": {
+            "default": false,
+            "title": "Include Archived",
+            "type": "boolean"
+          }
+        },
+        "title": "list_coursesArguments",
+        "type": "object"
+      },
+      "name": "list_courses",
+      "outputSchema": {
+        "properties": {
+          "result": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Result",
+            "type": "array"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "list_coursesOutput",
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Descubre horarios oficiales por curso desde la página USC de una titulación.",
+      "inputSchema": {
+        "properties": {
+          "course_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Course Number"
+          },
+          "degree_url": {
+            "title": "Degree Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "degree_url"
+        ],
+        "title": "list_degree_timetablesArguments",
+        "type": "object"
+      },
+      "name": "list_degree_timetables"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Bloqueada: Moodle puede marcar posts; usa el flujo inspect confirmado.",
+      "inputSchema": {
+        "properties": {
+          "discussion_id": {
+            "title": "Discussion Id",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 50,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "title": "Offset",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "discussion_id"
+        ],
+        "title": "list_discussion_postsArguments",
+        "type": "object"
+      },
+      "name": "list_discussion_posts"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Muestra calendarios oficiales integrados y páginas/PDF configuradas por el usuario.",
+      "inputSchema": {
+        "properties": {},
+        "title": "list_exam_sourcesArguments",
+        "type": "object"
+      },
+      "name": "list_exam_sources"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Lista discusiones de cualquier foro visible, no solo los anuncios.",
+      "inputSchema": {
+        "properties": {
+          "forum_id": {
+            "title": "Forum Id",
+            "type": "integer"
+          },
+          "page": {
+            "default": 0,
+            "title": "Page",
+            "type": "integer"
+          },
+          "per_page": {
+            "default": 20,
+            "title": "Per Page",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "forum_id"
+        ],
+        "title": "list_forum_discussionsArguments",
+        "type": "object"
+      },
+      "name": "list_forum_discussions"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Lista todos los foros visibles de las materias seleccionadas.",
+      "inputSchema": {
+        "properties": {
+          "course_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Course Ids"
+          },
+          "limit": {
+            "default": 50,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "title": "Offset",
+            "type": "integer"
+          }
+        },
+        "title": "list_forumsArguments",
+        "type": "object"
+      },
+      "name": "list_forums"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Lee mensajes recibidos o enviados sin crear conversaciones ni marcarlos como leídos.",
+      "inputSchema": {
+        "properties": {
+          "direction": {
+            "default": "received",
+            "title": "Direction",
+            "type": "string"
+          },
+          "limit": {
+            "default": 50,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "message_type": {
+            "default": "conversations",
+            "title": "Message Type",
+            "type": "string"
+          },
+          "newest": {
+            "default": true,
+            "title": "Newest",
+            "type": "boolean"
+          },
+          "offset": {
+            "default": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "read_status": {
+            "default": "all",
+            "title": "Read Status",
+            "type": "string"
+          }
+        },
+        "title": "list_messagesArguments",
+        "type": "object"
+      },
+      "name": "list_messages"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Lista únicamente las insignias visibles de la cuenta autenticada.",
+      "inputSchema": {
+        "properties": {
+          "course_id": {
+            "default": 0,
+            "title": "Course Id",
+            "type": "integer"
+          },
+          "page": {
+            "default": 0,
+            "title": "Page",
+            "type": "integer"
+          },
+          "per_page": {
+            "default": 50,
+            "title": "Per Page",
+            "type": "integer"
+          }
+        },
+        "title": "list_my_badgesArguments",
+        "type": "object"
+      },
+      "name": "list_my_badges"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Lista los grupos de la cuenta autenticada dentro de una materia.",
+      "inputSchema": {
+        "properties": {
+          "course_id": {
+            "title": "Course Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "course_id"
+        ],
+        "title": "list_my_groupsArguments",
+        "type": "object"
+      },
+      "name": "list_my_groups"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Lista notificaciones sin marcarlas como leídas ni vaciar la cola de sesión.",
+      "inputSchema": {
+        "properties": {
+          "limit": {
+            "default": 20,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "status": {
+            "default": "unread",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "title": "list_notificationsArguments",
+        "type": "object"
+      },
+      "name": "list_notifications"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Lista las ediciones y crosswalks institucionales admitidos para resolver exámenes.",
+      "inputSchema": {
+        "properties": {},
+        "title": "list_official_exam_degreesArguments",
+        "type": "object"
+      },
+      "name": "list_official_exam_degrees"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Descubre códigos y fichas desde los planes oficiales del curso académico exacto.",
+      "inputSchema": {
+        "properties": {
+          "academic_year": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Academic Year"
+          },
+          "degree_keys": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Degree Keys"
+          }
+        },
+        "title": "list_official_exam_subjectsArguments",
+        "type": "object"
+      },
+      "name": "list_official_exam_subjects"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Lista tareas, cuestionarios y acciones pendientes del Timeline de Moodle.",
+      "inputSchema": {
+        "properties": {
+          "course_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Course Ids"
+          },
+          "days": {
+            "default": 60,
+            "title": "Days",
+            "type": "integer"
+          },
+          "include_overdue": {
+            "default": true,
+            "title": "Include Overdue",
+            "type": "boolean"
+          },
+          "limit": {
+            "default": 50,
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        "title": "list_pending_workArguments",
+        "type": "object"
+      },
+      "name": "list_pending_work",
+      "outputSchema": {
+        "properties": {
+          "result": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Result",
+            "type": "array"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "list_pending_workOutput",
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Lista los intentos propios de un cuestionario sin modificar su estado.",
+      "inputSchema": {
+        "properties": {
+          "course_module_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Course Module Id"
+          },
+          "include_previews": {
+            "default": false,
+            "title": "Include Previews",
+            "type": "boolean"
+          },
+          "quiz_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quiz Id"
+          },
+          "status": {
+            "default": "all",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "quiz_id"
+        ],
+        "title": "list_quiz_attemptsArguments",
+        "type": "object"
+      },
+      "name": "list_quiz_attempts"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Lista cuestionarios visibles, fechas, límites y configuración; no inicia intentos.",
+      "inputSchema": {
+        "properties": {
+          "course_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Course Ids"
+          }
+        },
+        "title": "list_quizzesArguments",
+        "type": "object"
+      },
+      "name": "list_quizzes"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Cataloga APIs de alumno permitidas y, con token REST, cuáles están habilitadas.",
+      "inputSchema": {
+        "properties": {
+          "access": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Access"
+          },
+          "available_only": {
+            "default": false,
+            "title": "Available Only",
+            "type": "boolean"
+          },
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Category"
+          }
+        },
+        "title": "list_student_capabilitiesArguments",
+        "type": "object"
+      },
+      "name": "list_student_capabilities"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Lista próximos eventos accionables del calendario del Campus.",
+      "inputSchema": {
+        "properties": {
+          "course_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Course Ids"
+          },
+          "days": {
+            "default": 60,
+            "title": "Days",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 50,
+            "title": "Limit",
+            "type": "integer"
+          }
+        },
+        "title": "list_upcoming_eventsArguments",
+        "type": "object"
+      },
+      "name": "list_upcoming_events",
+      "outputSchema": {
+        "properties": {
+          "result": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Result",
+            "type": "array"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "list_upcoming_eventsOutput",
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Lista las titulaciones actuales enlazadas por el catálogo público oficial USC.",
+      "inputSchema": {
+        "properties": {},
+        "title": "list_usc_degreesArguments",
+        "type": "object"
+      },
+      "name": "list_usc_degrees"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Localiza códigos G exactos en los planes oficiales de todos los grados actuales.",
+      "inputSchema": {
+        "properties": {
+          "academic_year": {
+            "title": "Academic Year",
+            "type": "string"
+          },
+          "area_slugs": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Area Slugs"
+          },
+          "concurrency": {
+            "default": 8,
+            "title": "Concurrency",
+            "type": "integer"
+          },
+          "degree_urls": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Degree Urls"
+          },
+          "subject_codes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Subject Codes",
+            "type": "array"
+          }
+        },
+        "required": [
+          "subject_codes",
+          "academic_year"
+        ],
+        "title": "locate_usc_subject_codesArguments",
+        "type": "object"
+      },
+      "name": "locate_usc_subject_codes"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Marca como completado el curso propio confirmado por Moodle y el usuario.",
+      "inputSchema": {
+        "properties": {
+          "confirmation_token": {
+            "title": "Confirmation Token",
+            "type": "string"
+          },
+          "course_id": {
+            "title": "Course Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "course_id",
+          "confirmation_token"
+        ],
+        "title": "mark_course_self_completedArguments",
+        "type": "object"
+      },
+      "name": "mark_course_self_completed"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Previsualiza retirar todas las respuestas Choice de la cuenta actual; no cambia nada.",
+      "inputSchema": {
+        "properties": {
+          "choice_id": {
+            "title": "Choice Id",
+            "type": "integer"
+          },
+          "course_id": {
+            "title": "Course Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "course_id",
+          "choice_id"
+        ],
+        "title": "preview_cancel_choice_responseArguments",
+        "type": "object"
+      },
+      "name": "preview_cancel_choice_response"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Resuelve foro, permisos y audiencia; no publica la discusión ni envía avisos.",
+      "inputSchema": {
+        "properties": {
+          "course_id": {
+            "title": "Course Id",
+            "type": "integer"
+          },
+          "forum_id": {
+            "title": "Forum Id",
+            "type": "integer"
+          },
+          "group_id": {
+            "default": 0,
+            "title": "Group Id",
+            "type": "integer"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          }
+        },
+        "required": [
+          "course_id",
+          "forum_id",
+          "subject",
+          "message"
+        ],
+        "title": "preview_create_forum_discussionArguments",
+        "type": "object"
+      },
+      "name": "preview_create_forum_discussion"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Previsualiza un evento personal; no crea ni modifica nada en Moodle.",
+      "inputSchema": {
+        "properties": {
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "duration": {
+            "default": 0,
+            "title": "Duration",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "repeats": {
+            "default": 0,
+            "title": "Repeats",
+            "type": "integer"
+          },
+          "timestart": {
+            "title": "Timestart",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "timestart"
+        ],
+        "title": "preview_create_personal_calendar_eventArguments",
+        "type": "object"
+      },
+      "name": "preview_create_personal_calendar_event"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Verifica propietario y alcance antes de borrar un evento personal; no lo borra.",
+      "inputSchema": {
+        "properties": {
+          "event_id": {
+            "title": "Event Id",
+            "type": "integer"
+          },
+          "scope": {
+            "default": "single",
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id"
+        ],
+        "title": "preview_delete_personal_calendar_eventArguments",
+        "type": "object"
+      },
+      "name": "preview_delete_personal_calendar_event"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Previsualiza la eliminación de todos los archivos; conserva el texto online.",
+      "inputSchema": {
+        "properties": {
+          "assignment_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignment Id"
+          },
+          "course_module_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Course Module Id"
+          }
+        },
+        "required": [
+          "assignment_id"
+        ],
+        "title": "preview_delete_submission_filesArguments",
+        "type": "object"
+      },
+      "name": "preview_delete_submission_files"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Prepara descargar los archivos de una materia a la carpeta local; no descarga nada.",
+      "inputSchema": {
+        "properties": {
+          "course_id": {
+            "title": "Course Id",
+            "type": "integer"
+          },
+          "module_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Module Ids"
+          }
+        },
+        "required": [
+          "course_id"
+        ],
+        "title": "preview_download_course_filesArguments",
+        "type": "object"
+      },
+      "name": "preview_download_course_files"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Previsualiza la finalización irreversible de un intento; nunca lo envía.",
+      "inputSchema": {
+        "properties": {
+          "attempt_id": {
+            "title": "Attempt Id",
+            "type": "integer"
+          },
+          "preflight_data": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Preflight Data"
+          },
+          "responses": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Responses"
+          },
+          "time_up": {
+            "default": false,
+            "title": "Time Up",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "attempt_id"
+        ],
+        "title": "preview_finish_quizArguments",
+        "type": "object"
+      },
+      "name": "preview_finish_quiz"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Previsualiza abrir posts; no consulta la discusión ni cambia su lectura.",
+      "inputSchema": {
+        "properties": {
+          "discussion_id": {
+            "title": "Discussion Id",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 50,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "title": "Offset",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "discussion_id"
+        ],
+        "title": "preview_inspect_discussion_postsArguments",
+        "type": "object"
+      },
+      "name": "preview_inspect_discussion_posts"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Previsualiza abrir un intento; no lo abre ni procesa su temporizador.",
+      "inputSchema": {
+        "properties": {
+          "attempt_id": {
+            "title": "Attempt Id",
+            "type": "integer"
+          },
+          "page": {
+            "default": 0,
+            "title": "Page",
+            "type": "integer"
+          },
+          "preflight_data": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Preflight Data"
+          },
+          "summary": {
+            "default": false,
+            "title": "Summary",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "attempt_id"
+        ],
+        "title": "preview_inspect_quiz_attemptArguments",
+        "type": "object"
+      },
+      "name": "preview_inspect_quiz_attempt"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Previsualiza inspeccionar una entrega por sesion sin abrir su pagina.",
+      "inputSchema": {
+        "properties": {
+          "course_module_id": {
+            "title": "Course Module Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "course_module_id"
+        ],
+        "title": "preview_inspect_submission_statusArguments",
+        "type": "object"
+      },
+      "name": "preview_inspect_submission_status"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Comprueba si Moodle permite auto-completar el curso; no cambia el progreso.",
+      "inputSchema": {
+        "properties": {
+          "course_id": {
+            "title": "Course Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "course_id"
+        ],
+        "title": "preview_mark_course_self_completedArguments",
+        "type": "object"
+      },
+      "name": "preview_mark_course_self_completed"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Previsualiza un mensaje Moodle y crea un token; nunca realiza el envío.",
+      "inputSchema": {
+        "properties": {
+          "recipient_user_id": {
+            "title": "Recipient User Id",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "recipient_user_id",
+          "text"
+        ],
+        "title": "preview_messageArguments",
+        "type": "object"
+      },
+      "name": "preview_message"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Previsualiza la eliminación destructiva de toda una entrega editable.",
+      "inputSchema": {
+        "properties": {
+          "assignment_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignment Id"
+          },
+          "course_module_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Course Module Id"
+          }
+        },
+        "required": [
+          "assignment_id"
+        ],
+        "title": "preview_remove_submissionArguments",
+        "type": "object"
+      },
+      "name": "preview_remove_submission"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Valida y previsualiza el reemplazo completo de archivos; no sube nada.",
+      "inputSchema": {
+        "properties": {
+          "assignment_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignment Id"
+          },
+          "course_module_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Course Module Id"
+          },
+          "file_paths": {
+            "items": {
+              "type": "string"
+            },
+            "title": "File Paths",
+            "type": "array"
+          }
+        },
+        "required": [
+          "assignment_id",
+          "file_paths"
+        ],
+        "title": "preview_replace_submission_filesArguments",
+        "type": "object"
+      },
+      "name": "preview_replace_submission_files"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Previsualiza una respuesta pública sin adjuntos y comprueba su audiencia.",
+      "inputSchema": {
+        "properties": {
+          "course_id": {
+            "title": "Course Id",
+            "type": "integer"
+          },
+          "forum_id": {
+            "title": "Forum Id",
+            "type": "integer"
+          },
+          "group_id": {
+            "default": 0,
+            "title": "Group Id",
+            "type": "integer"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "parent_post_id": {
+            "title": "Parent Post Id",
+            "type": "integer"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Subject"
+          }
+        },
+        "required": [
+          "course_id",
+          "forum_id",
+          "parent_post_id",
+          "message"
+        ],
+        "title": "preview_reply_forum_postArguments",
+        "type": "object"
+      },
+      "name": "preview_reply_forum_post"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Enseña qué instantánea se guardaría y sus parámetros; no escribe nada ni envía nada fuera.\n\nUna instantánea es lo que compara `list_campus_changes`: ids, títulos, fechas y notas, nunca\ncuerpos de mensajes ni comentarios. Se guarda en el disco de este ordenador, aparte por\ncuenta. Esto abre la misma lectura que `list_campus_changes` y devuelve un token de un solo\nuso para `save_campus_snapshot`; nada se guarda hasta entonces.\n",
+      "inputSchema": {
+        "properties": {
+          "days": {
+            "default": 60,
+            "title": "Days",
+            "type": "integer"
+          },
+          "max_courses": {
+            "default": 20,
+            "title": "Max Courses",
+            "type": "integer"
+          }
+        },
+        "title": "preview_save_campus_snapshotArguments",
+        "type": "object"
+      },
+      "name": "preview_save_campus_snapshot"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Previsualiza el reemplazo del texto online; nunca modifica la entrega.",
+      "inputSchema": {
+        "properties": {
+          "assignment_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignment Id"
+          },
+          "course_module_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Course Module Id"
+          },
+          "online_text": {
+            "title": "Online Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "assignment_id",
+          "online_text"
+        ],
+        "title": "preview_save_online_submissionArguments",
+        "type": "object"
+      },
+      "name": "preview_save_online_submission"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Previsualiza campos y valores exactos; nunca guarda respuestas en el intento.",
+      "inputSchema": {
+        "properties": {
+          "attempt_id": {
+            "title": "Attempt Id",
+            "type": "integer"
+          },
+          "page": {
+            "default": 0,
+            "title": "Page",
+            "type": "integer"
+          },
+          "preflight_data": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Preflight Data"
+          },
+          "responses": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Responses",
+            "type": "object"
+          }
+        },
+        "required": [
+          "attempt_id",
+          "responses"
+        ],
+        "title": "preview_save_quiz_answersArguments",
+        "type": "object"
+      },
+      "name": "preview_save_quiz_answers"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Previsualiza el inicio de un intento; nunca activa el cuestionario ni su temporizador.",
+      "inputSchema": {
+        "properties": {
+          "course_module_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Course Module Id"
+          },
+          "force_new": {
+            "default": false,
+            "title": "Force New",
+            "type": "boolean"
+          },
+          "preflight_data": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Preflight Data"
+          },
+          "quiz_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quiz Id"
+          }
+        },
+        "required": [
+          "quiz_id"
+        ],
+        "title": "preview_start_quizArguments",
+        "type": "object"
+      },
+      "name": "preview_start_quiz"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Previsualiza una acción estudiantil permitida; no la ejecuta ni cambia estado.",
+      "inputSchema": {
+        "properties": {
+          "arguments": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Arguments"
+          },
+          "function": {
+            "title": "Function",
+            "type": "string"
+          }
+        },
+        "required": [
+          "function"
+        ],
+        "title": "preview_student_actionArguments",
+        "type": "object"
+      },
+      "name": "preview_student_action"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Previsualiza el envío para calificación; nunca bloquea ni entrega el borrador.",
+      "inputSchema": {
+        "properties": {
+          "accept_submission_statement": {
+            "default": false,
+            "title": "Accept Submission Statement",
+            "type": "boolean"
+          },
+          "assignment_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignment Id"
+          },
+          "course_module_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Course Module Id"
+          }
+        },
+        "required": [
+          "assignment_id"
+        ],
+        "title": "preview_submit_assignmentArguments",
+        "type": "object"
+      },
+      "name": "preview_submit_assignment"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Resuelve textos visibles a opciones Choice; no guarda ninguna respuesta.",
+      "inputSchema": {
+        "properties": {
+          "choice_id": {
+            "title": "Choice Id",
+            "type": "integer"
+          },
+          "course_id": {
+            "title": "Course Id",
+            "type": "integer"
+          },
+          "option_texts": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Option Texts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "course_id",
+          "choice_id",
+          "option_texts"
+        ],
+        "title": "preview_submit_choice_responseArguments",
+        "type": "object"
+      },
+      "name": "preview_submit_choice_response"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Comprueba un módulo propio con finalización manual; no cambia su estado.",
+      "inputSchema": {
+        "properties": {
+          "cmid": {
+            "title": "Cmid",
+            "type": "integer"
+          },
+          "completed": {
+            "title": "Completed",
+            "type": "boolean"
+          },
+          "course_id": {
+            "title": "Course Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "course_id",
+          "cmid",
+          "completed"
+        ],
+        "title": "preview_update_activity_completion_status_manuallyArguments",
+        "type": "object"
+      },
+      "name": "preview_update_activity_completion_status_manually"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Descarga por HTTP una referencia reciente y extrae texto de PDF, Office o texto.",
+      "inputSchema": {
+        "properties": {
+          "max_bytes": {
+            "default": 26214400,
+            "title": "Max Bytes",
+            "type": "integer"
+          },
+          "max_chars": {
+            "default": 100000,
+            "title": "Max Chars",
+            "type": "integer"
+          },
+          "max_pdf_pages": {
+            "default": 100,
+            "title": "Max Pdf Pages",
+            "type": "integer"
+          },
+          "resource_token": {
+            "title": "Resource Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "resource_token"
+        ],
+        "title": "read_course_resourceArguments",
+        "type": "object"
+      },
+      "name": "read_course_resource"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Elimina una entrega completa si la versión y permisos de Moodle lo permiten.",
+      "inputSchema": {
+        "properties": {
+          "assignment_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignment Id"
+          },
+          "confirmation_token": {
+            "title": "Confirmation Token",
+            "type": "string"
+          },
+          "course_module_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Course Module Id"
+          }
+        },
+        "required": [
+          "assignment_id",
+          "confirmation_token"
+        ],
+        "title": "remove_submissionArguments",
+        "type": "object"
+      },
+      "name": "remove_submission"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Sube y reemplaza el conjunto de archivos exacto previamente confirmado.",
+      "inputSchema": {
+        "properties": {
+          "assignment_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignment Id"
+          },
+          "confirmation_token": {
+            "title": "Confirmation Token",
+            "type": "string"
+          },
+          "course_module_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Course Module Id"
+          },
+          "file_paths": {
+            "items": {
+              "type": "string"
+            },
+            "title": "File Paths",
+            "type": "array"
+          }
+        },
+        "required": [
+          "assignment_id",
+          "file_paths",
+          "confirmation_token"
+        ],
+        "title": "replace_submission_filesArguments",
+        "type": "object"
+      },
+      "name": "replace_submission_files"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Publica la respuesta pública exacta aprobada mediante una vista previa reciente.",
+      "inputSchema": {
+        "properties": {
+          "confirmation_token": {
+            "title": "Confirmation Token",
+            "type": "string"
+          },
+          "course_id": {
+            "title": "Course Id",
+            "type": "integer"
+          },
+          "forum_id": {
+            "title": "Forum Id",
+            "type": "integer"
+          },
+          "group_id": {
+            "default": 0,
+            "title": "Group Id",
+            "type": "integer"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "parent_post_id": {
+            "title": "Parent Post Id",
+            "type": "integer"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Subject"
+          }
+        },
+        "required": [
+          "course_id",
+          "forum_id",
+          "parent_post_id",
+          "message",
+          "confirmation_token"
+        ],
+        "title": "reply_forum_postArguments",
+        "type": "object"
+      },
+      "name": "reply_forum_post"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Guarda la instantánea previsualizada para esta cuenta y mueve la línea base; solo local.\n\nNo escribe en el Campus: el archivo es de este ordenador y de esta cuenta. Exige el token de\n`preview_save_campus_snapshot` y los mismos parámetros; si la cuenta cambió entre la vista\nprevia y la confirmación, no se guarda nada.\n",
+      "inputSchema": {
+        "properties": {
+          "confirmation_token": {
+            "title": "Confirmation Token",
+            "type": "string"
+          },
+          "days": {
+            "default": 60,
+            "title": "Days",
+            "type": "integer"
+          },
+          "max_courses": {
+            "default": 20,
+            "title": "Max Courses",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "confirmation_token"
+        ],
+        "title": "save_campus_snapshotArguments",
+        "type": "object"
+      },
+      "name": "save_campus_snapshot"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Reemplaza el texto online por el contenido exacto previamente confirmado.",
+      "inputSchema": {
+        "properties": {
+          "assignment_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignment Id"
+          },
+          "confirmation_token": {
+            "title": "Confirmation Token",
+            "type": "string"
+          },
+          "course_module_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Course Module Id"
+          },
+          "online_text": {
+            "title": "Online Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "assignment_id",
+          "online_text",
+          "confirmation_token"
+        ],
+        "title": "save_online_submissionArguments",
+        "type": "object"
+      },
+      "name": "save_online_submission"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Guarda las respuestas exactas ya previsualizadas sin finalizar el intento.",
+      "inputSchema": {
+        "properties": {
+          "attempt_id": {
+            "title": "Attempt Id",
+            "type": "integer"
+          },
+          "confirmation_token": {
+            "title": "Confirmation Token",
+            "type": "string"
+          },
+          "page": {
+            "default": 0,
+            "title": "Page",
+            "type": "integer"
+          },
+          "preflight_data": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Preflight Data"
+          },
+          "responses": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "title": "Responses",
+            "type": "object"
+          }
+        },
+        "required": [
+          "attempt_id",
+          "responses",
+          "confirmation_token"
+        ],
+        "title": "save_quiz_answersArguments",
+        "type": "object"
+      },
+      "name": "save_quiz_answers"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Busca un texto en los nombres, secciones, descripciones y materiales de tus asignaturas.\n\nEs la búsqueda de `campus buscar`, sin abrir ninguna página: lee `core_course_get_contents`,\nque no registra visitas ni marca nada como leído. Las tildes y las mayúsculas no importan y\ntodas las palabras deben aparecer en el mismo elemento. `kind` acepta material, actividad,\nseccion, foro, tarea, cuestionario o el nombre de un módulo de Moodle. Devuelve el enlace del\nCampus, el fragmento donde coincidió y el total, con `offset` para seguir. No lee el texto de\nlos PDF: eso descarga documentos y esta herramienta no descarga nada.\n",
+      "inputSchema": {
+        "properties": {
+          "course_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Course Ids"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Kind"
+          },
+          "limit": {
+            "default": 20,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "max_courses": {
+            "default": 10,
+            "title": "Max Courses",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "query": {
+            "title": "Query",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "title": "search_campus_contentArguments",
+        "type": "object"
+      },
+      "name": "search_campus_content"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Busca evidencias de fechas en páginas/PDF oficiales USC y conserva URL/página.",
+      "inputSchema": {
+        "properties": {
+          "max_documents": {
+            "default": 8,
+            "title": "Max Documents",
+            "type": "integer"
+          },
+          "query": {
+            "default": "",
+            "title": "Query",
+            "type": "string"
+          },
+          "source_urls": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Source Urls"
+          }
+        },
+        "title": "search_exam_datesArguments",
+        "type": "object"
+      },
+      "name": "search_exam_dates"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Busca destinatarios de mensajería Moodle y devuelve IDs; no envía nada.",
+      "inputSchema": {
+        "properties": {
+          "limit": {
+            "default": 20,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "query": {
+            "title": "Query",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "title": "search_message_contactsArguments",
+        "type": "object"
+      },
+      "name": "search_message_contacts",
+      "outputSchema": {
+        "properties": {
+          "result": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Result",
+            "type": "array"
+          }
+        },
+        "required": [
+          "result"
+        ],
+        "title": "search_message_contactsOutput",
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Envía el mensaje exacto previsualizado; exige aprobación humana y token de un solo uso.",
+      "inputSchema": {
+        "properties": {
+          "confirmation_token": {
+            "title": "Confirmation Token",
+            "type": "string"
+          },
+          "recipient_user_id": {
+            "title": "Recipient User Id",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "recipient_user_id",
+          "text",
+          "confirmation_token"
+        ],
+        "title": "send_messageArguments",
+        "type": "object"
+      },
+      "name": "send_message"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Media ponderada con los pesos y las notas que supongas tú, y qué haría falta para llegar.\n\nNo lee el Campus y no dice «aprobado»: dice si la *media ponderada* alcanza el objetivo, con\ncada decisión escrita como supuesto. Moodle no expone con qué fórmula agrega un curso (medias\nde categorías, descartar la peor nota, mínimos, bonificaciones…), así que aquí no se adivina:\nsi la fórmula importa, la pregunta es para el profesorado. `parts` es una lista de\n`{«name»: «Prácticas», «weight»: 30, «grade»: 7.5, «minimum»: 4}`, con los pesos sumando 100;\nsin `grade`, esa parte queda pendiente y se calcula lo que haría falta sacar.\n",
+      "inputSchema": {
+        "properties": {
+          "decimals": {
+            "default": 2,
+            "title": "Decimals",
+            "type": "integer"
+          },
+          "parts": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Parts",
+            "type": "array"
+          },
+          "scale": {
+            "default": 10,
+            "title": "Scale",
+            "type": "number"
+          },
+          "target": {
+            "default": 5,
+            "title": "Target",
+            "type": "number"
+          }
+        },
+        "required": [
+          "parts"
+        ],
+        "title": "simulate_gradeArguments",
+        "type": "object"
+      },
+      "name": "simulate_grade"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Inicia el intento previsualizado; puede activar inmediatamente un temporizador.",
+      "inputSchema": {
+        "properties": {
+          "confirmation_token": {
+            "title": "Confirmation Token",
+            "type": "string"
+          },
+          "course_module_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Course Module Id"
+          },
+          "force_new": {
+            "default": false,
+            "title": "Force New",
+            "type": "boolean"
+          },
+          "preflight_data": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Preflight Data"
+          },
+          "quiz_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quiz Id"
+          }
+        },
+        "required": [
+          "quiz_id",
+          "confirmation_token"
+        ],
+        "title": "start_quizArguments",
+        "type": "object"
+      },
+      "name": "start_quiz"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Envía para calificación el borrador previamente revisado y confirmado.",
+      "inputSchema": {
+        "properties": {
+          "accept_submission_statement": {
+            "default": false,
+            "title": "Accept Submission Statement",
+            "type": "boolean"
+          },
+          "assignment_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignment Id"
+          },
+          "confirmation_token": {
+            "title": "Confirmation Token",
+            "type": "string"
+          },
+          "course_module_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Course Module Id"
+          }
+        },
+        "required": [
+          "assignment_id",
+          "confirmation_token"
+        ],
+        "title": "submit_assignmentArguments",
+        "type": "object"
+      },
+      "name": "submit_assignment"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Guarda únicamente las opciones Choice exactas aprobadas en la vista previa.",
+      "inputSchema": {
+        "properties": {
+          "choice_id": {
+            "title": "Choice Id",
+            "type": "integer"
+          },
+          "confirmation_token": {
+            "title": "Confirmation Token",
+            "type": "string"
+          },
+          "course_id": {
+            "title": "Course Id",
+            "type": "integer"
+          },
+          "option_texts": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Option Texts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "course_id",
+          "choice_id",
+          "option_texts",
+          "confirmation_token"
+        ],
+        "title": "submit_choice_responseArguments",
+        "type": "object"
+      },
+      "name": "submit_choice_response"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Marca o desmarca la finalización manual del módulo propio confirmado.",
+      "inputSchema": {
+        "properties": {
+          "cmid": {
+            "title": "Cmid",
+            "type": "integer"
+          },
+          "completed": {
+            "title": "Completed",
+            "type": "boolean"
+          },
+          "confirmation_token": {
+            "title": "Confirmation Token",
+            "type": "string"
+          },
+          "course_id": {
+            "title": "Course Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "course_id",
+          "cmid",
+          "completed",
+          "confirmation_token"
+        ],
+        "title": "update_activity_completion_status_manuallyArguments",
+        "type": "object"
+      },
+      "name": "update_activity_completion_status_manually"
+    }
+  ],
+  "huella": "97196a35566053ede1af392db6f96513eac62989d645a32cd7cf719aa1d1bd4a",
+  "origen": {
+    "revision": {
+      "commit": "d2c58673ff52d3220eea55080fd35714eb9e3cab",
+      "rama": "rust/parity-harness",
+      "sujeto": "Documentación: consolidación local, matriz de PR subsumidas y registro al día"
+    },
+    "tipo": "oraculo-python"
+  },
+  "prompts": [
+    {
+      "arguments": [
+        {
+          "name": "course_query",
+          "required": false
+        },
+        {
+          "name": "days",
+          "required": false
+        }
+      ],
+      "description": "Resume tareas y entregas sin abrir páginas potencialmente stateful.",
+      "name": "assignment_review",
+      "title": "Revisar tareas"
+    },
+    {
+      "arguments": [
+        {
+          "name": "days",
+          "required": false
+        },
+        {
+          "name": "include_archived",
+          "required": false
+        }
+      ],
+      "description": "Prioriza pendientes, calendario, avisos y notificaciones mediante lecturas puras.",
+      "name": "daily_briefing",
+      "title": "Resumen académico"
+    },
+    {
+      "arguments": [
+        {
+          "name": "academic_year",
+          "required": true
+        }
+      ],
+      "description": "Construye un calendario de exámenes con curso y fuentes oficiales explícitos.",
+      "name": "exam_planning",
+      "title": "Planificar exámenes"
+    },
+    {
+      "arguments": [
+        {
+          "name": "assignment_id",
+          "required": true
+        },
+        {
+          "name": "intended_change",
+          "required": false
+        }
+      ],
+      "description": "Guía una previsualización de entrega y obliga a detenerse antes del efecto.",
+      "name": "prepare_assignment_submission",
+      "title": "Preparar una entrega"
+    }
+  ],
+  "protocolo": "2025-06-18",
+  "recursos": [
+    {
+      "description": "Propósito, alcance, límites e inventario del servidor; contenido local sin red.",
+      "mimeType": "application/json",
+      "name": "mcp_usc_about",
+      "title": "Acerca de mcp-usc",
+      "uri": "usc://about"
+    },
+    {
+      "description": "Matriz local de protocolo, Python, sistemas operativos y transportes Moodle.",
+      "mimeType": "application/json",
+      "name": "mcp_usc_compatibility",
+      "title": "Compatibilidad",
+      "uri": "usc://compatibility"
+    },
+    {
+      "description": "Reglas invariantes para lecturas, confirmaciones, secretos y contenido remoto.",
+      "mimeType": "text/markdown",
+      "name": "mcp_usc_safety",
+      "title": "Contrato de seguridad",
+      "uri": "usc://safety"
+    },
+    {
+      "description": "Catálogo local de prompts y sus efectos; no ejecuta ninguna herramienta.",
+      "mimeType": "application/json",
+      "name": "mcp_usc_workflows",
+      "title": "Flujos guiados",
+      "uri": "usc://workflows"
+    }
+  ],
+  "servidor": {
+    "name": "USC Campus",
+    "version": "1.30.0"
+  }
+}
