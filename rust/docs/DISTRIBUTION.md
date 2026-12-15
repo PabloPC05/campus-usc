@@ -45,6 +45,12 @@ Los identificadores, las plataformas y las máquinas son los mismos que ya usan 
 escritorio: `packaging/chatgpt/plataformas.json` (#38) y `packaging/motor/targets.py` (#41). No hay
 dos listas de destinos en el repositorio; esta añade el triple de Rust y el runner.
 
+**`packaging/` no está en esta rama.** Esas dos rutas —y todas las que empiezan por `packaging/` en
+este documento— viven en las ramas de #38 y #41; aquí no hay ni un fichero de esas carpetas. Este
+documento describe la **costura** contra esos paquetes, no los paquetes: quien busque `packaging/` en
+esta rama no lo va a encontrar, y no le falta nada. Lo que sí está aquí es el nombre que esa costura
+espera (`bin/campus-usc-mcp`) y el manifiesto de cliente que lo declara.
+
 «Sin documentar» no habla del binario: habla de que el fabricante del cliente no publica que su
 aplicación cargue un servidor MCP local en ese destino. El binario se construye y se prueba; el
 cliente no se promete. Son dos columnas distintas y en los informes van separadas. El manifiesto
@@ -267,7 +273,7 @@ Y esto es lo que se comprobó entonces, en local (macOS arm64) y en los seis run
 | Cosa | Resultado | Cómo se comprobó |
 | --- | --- | --- |
 | Empaquetado reproducible | **Sí**: dos ejecuciones dan el mismo sha256 del archivo | `empaquetar` dos veces, misma fecha → mismo `.sha256` |
-| Recompilación reproducible | **Sí, en el mismo directorio y en los seis destinos**: borrar el binario, recompilar → mismo sha256 | `cargo clean -p` y volver a construir |
+| Recompilación reproducible | **Sí, entonces, con un solo binario**: borrar el binario y recompilar → mismo sha256 | `cargo clean -p` y volver a construir. **Con dos componentes esto no vale así**: ver «Reproducibilidad: qué reproduce, y qué no» |
 | Windows sin `/Brepro` | **No reproduce**: `8a2421f6…` y `0250025d…` en dos enlaces del mismo código | Dos compilaciones en el runner de Windows |
 | Windows con `/Brepro` | **Sí reproduce**: `49ac9ec6…` dos veces y el manifiesto | `-C link-arg=/Brepro` en la matriz, medido |
 | Extracción con `tar` | **Sí**: `tar -xf` deja el binario con `0755` | `tar -tf`, `tar -xf`, `ls -l` |
@@ -278,10 +284,40 @@ Y esto es lo que se comprobó entonces, en local (macOS arm64) y en los seis run
 | Instalar y desinstalar | **Limpio**: el recibo se lleva sus ficheros y no queda carpeta | `instalar.sh` y `instalar.sh --desinstalar` |
 | Tamaño del binario | 2.177.792 bytes (2,08 MiB) | `ls -l` |
 
+### Reproducibilidad: qué reproduce, y qué no
+
+Medido en macOS arm64 sobre este artefacto de dos componentes. Son dos cosas distintas y conviene no
+mezclarlas:
+
+| Qué se repite | Resultado | Cómo se comprobó |
+| --- | --- | --- |
+| **Empaquetar** dos veces con la misma fecha | **Sí, byte a byte**: el `.tar`, el `.mcpb`, `artefacto.json` de dentro y de fuera, y la carpeta desplegada | dos ejecuciones con el mismo `SOURCE_DATE_EPOCH` → mismo sha256 del archivo y del `.mcpb`, y la carpeta idéntica |
+| **Recompilar los dos paquetes a la vez y en la misma orden**: `cargo build --release --locked -p campus-cli -p campus-ui-desktop` | **Sí**: los dos sha256 vuelven a ser los que declara el manifiesto | borrar los dos binarios y repetir la misma invocación, con las mismas banderas |
+| **Recompilar un solo paquete** con `-p` | **No** | ver la tabla de abajo |
+
+Y el «no», con sus números:
+
+| Qué se recompiló | Bytes que salen | sha256 que sale | Lo que declara el manifiesto |
+| --- | --- | --- | --- |
+| sólo el MCP (`-p campus-cli`) | 2.177.792 | `1994e336…` | 2.177.808 y `d97a5712…` |
+| sólo la ventana (`-p campus-ui-desktop`) | 4.959.392 | `01c0bd8a…` | 4.926.416 y `7caca511…` |
+
+No es el código ni la versión de `rustc`: es la **lista de `-p`**. Cargo unifica las features de una
+dependencia compartida entre los paquetes del workspace que se compilan en la misma invocación;
+compilar uno solo deja esa unión más pequeña, y el código que sale —su tamaño y sus bytes— cambia. Por
+eso el CI compila los dos en una sola orden y compara los dos hashes del manifiesto, y por eso quien
+reconstruya a mano tiene que usar **la misma invocación y las mismas banderas** si quiere el mismo
+sha256: un `-p` suelto no reproduce.
+
+En **Windows** hay que sumar `-C link-arg=/Brepro` a esa invocación: el motivo y la medida están en la
+sección siguiente. Y en macOS y Linux, las banderas de remapeo de rutas de «Higiene del binario: las
+rutas que se quedan dentro» forman parte del «mismas banderas»: sin ellas el sha256 depende de dónde
+viva el registro de Cargo.
+
 ### Por qué dos compilaciones dan hashes distintos (medido, y sigue siendo cierto)
 
-Esto no depende del artefacto, depende del enlazador, y por eso se cuenta aquí aunque se midiera
-entonces; el CI de esta fase lo vuelve a medir, por destino, con los dos binarios.
+Esto no depende del artefacto, depende del enlazador de cada sistema, y es otra causa distinta de la de
+arriba; el CI de esta fase lo vuelve a medir, por destino, con los dos binarios.
 
 Dos compilaciones del mismo código en **directorios distintos** no dan el mismo sha256 en macOS:
 difieren 48 bytes. No es el código: son los 16 bytes del `LC_UUID` que inserta el enlazador de Apple
@@ -290,10 +326,10 @@ tamaño— es idéntico.
 
 Se probó `-C link-arg=-Wl,-no_uuid` para quitarlo: **no sirve**. El binario resultante no arranca
 (`dyld: missing LC_UUID load command`). Así que la reproducibilidad se afirma donde es cierta —misma
-máquina, mismo directorio de trabajo, misma orden— y no donde no lo es. Cualquier persona que
-reconstruya en su propio directorio obtendrá el mismo tamaño y los mismos contenidos, y un sha256
-distinto en macOS; en Linux y Windows el flujo de trabajo lo mide por destino y lo dirá con sus
-números, no con esta suposición.
+máquina, mismo directorio de trabajo, misma invocación de `cargo` con los dos `-p`, mismas banderas— y
+no donde no lo es. Cualquier persona que reconstruya en su propio directorio obtendrá el mismo tamaño y
+los mismos contenidos, y un sha256 distinto en macOS; en Linux y Windows el flujo de trabajo lo mide por
+destino y lo dirá con sus números, no con esta suposición.
 
 En **Windows** hay un segundo motivo, y también está medido: sin banderas, dos compilaciones del mismo
 código en el mismo directorio daban binarios distintos, porque el enlazador de MSVC incrusta en el
@@ -311,22 +347,62 @@ no cambia el binario: solo la fecha de los ficheros del archivo.
 
 [PENDIENTE-INFORME]
 
-Esta sección la rellena el informe del agente de validación, que mide **este** artefacto —dos
-componentes, manifiesto esquema 2— en macOS arm64. Aquí no hay cifras porque no se han medido en esta
-máquina y escribirlas de memoria sería justo lo que este documento evita. Cuando llegue el informe,
-dirá:
+Esta sección se rellena con el informe de la revisión independiente (`rust/validation-audit`), que mide
+**este** artefacto —dos componentes, manifiesto esquema 2— en macOS arm64. Las filas ya están puestas
+para que el informe se transcriba, no para que se interprete: cada `[PENDIENTE-INFORME]` es un dato que
+falta, y mientras falte no se escribe una cifra de memoria.
 
-- los bytes y el sha256 de cada componente, y el tamaño del archivo, en `macos-arm64`;
-- las 25 comprobaciones con su detalle, no solo un «25 y 0 fallos»;
-- el recuento que emite el verificador, «4 de 100 del inventario del oráculo»;
-- la instalación, el arranque de los dos binarios desde donde los deja el instalador, y la
-  desinstalación sin rastro;
-- `--resumen` de la ventana: cuántos caracteres imprime y si deja procesos hijo;
-- los tiempos de `verificar` y del arranque del servidor.
+| Dato | En qué forma |
+| --- | --- |
+| La medición: sistema, `rustc --version`, commit y fecha | [PENDIENTE-INFORME] |
+| `bin/campus-usc-mcp`: bytes, sha256 y arquitectura | [PENDIENTE-INFORME] |
+| `bin/campus-usc-ui`: bytes, sha256 y arquitectura | [PENDIENTE-INFORME] |
+| El archivo de `macos-arm64`: bytes y sha256 (`sha256_archivo`) | [PENDIENTE-INFORME] |
+| El `.mcpb`: bytes y sha256 (`sha256_mcpb`) | [PENDIENTE-INFORME] |
+| La verificación: las 25 comprobaciones, una a una, con su detalle | [PENDIENTE-INFORME] |
+| El recuento del inventario: «N de M» tal como lo emite el verificador | [PENDIENTE-INFORME] |
+| Instalación y desinstalación: qué deja, y que no queda rastro | [PENDIENTE-INFORME] |
+| La ventana: `--version`, `--resumen` (caracteres) y procesos hijo | [PENDIENTE-INFORME] |
+| Tiempos: arranque del servidor, `campus-dist verificar` y `--resumen` | [PENDIENTE-INFORME] |
+| Los otros cinco destinos | sólo CI: nombre del flujo de trabajo y de la ejecución |
 
-Los otros cinco destinos **solo se miden en CI**, cada uno en su runner: aquí no hay máquina Windows
-ni Linux, y no se va a extrapolar. Lo que salga allí se añadirá con el nombre del flujo de trabajo y
-la ejecución, no como si se hubiera medido en local.
+Los otros cinco destinos **solo se miden en CI**, cada uno en su runner: aquí no hay máquina Windows ni
+Linux, y no se extrapola. Lo que salga allí se añadirá con el nombre del flujo de trabajo y la
+ejecución, no como si se hubiera medido en local.
+
+## Higiene del binario: las rutas que se quedan dentro
+
+Los dos ejecutables llevan dentro cadenas con rutas del directorio donde se compilaron: **127 en el MCP
+y 308 en la ventana**, con la forma `/Users/<usuario>/.cargo/registry/src/...`. No son un descuido del
+código de este repositorio: son las `Location` que el compilador incrusta para las consultas de pánico
+de las dependencias, y `strip = "symbols"` —que el perfil de release sí lleva— no las quita, porque no
+son símbolos. Se ven sin desensamblar nada, con `strings <binario> | grep '/Users/'`; las cifras de
+arriba son del informe de la revisión independiente y cuentan apariciones.
+
+Consecuencia doble, y las dos se notan:
+
+- **el nombre de la cuenta que compiló viaja dentro del fichero** que alguien descarga;
+- **el sha256 depende de dónde viva el registro de Cargo**: dos máquinas con el registro en rutas
+  distintas sacan hashes distintos del mismo código, aunque compilen con la misma invocación.
+
+No es un secreto ni un dato personal más allá del nombre de usuario, y no se va a dramatizar: son un
+nombre de cuenta y una ruta de instalación. Pero viajan, y quien descargue el artefacto tiene derecho a
+saberlo.
+
+Qué se hace, por sistema:
+
+| Destino | Qué se hace | Por qué |
+| --- | --- | --- |
+| `macos-*`, `linux-*` | se compila con `--remap-path-prefix` en `RUSTFLAGS`: `[PENDIENTE-BANDERAS]` | con el prefijo fijo, la ruta deja de nombrar a nadie y el sha256 deja de depender de dónde esté el registro |
+| `windows-*` | **no** se remapea | el `bash` del runner traduce las rutas al estilo MSYS y el remapeo saldría mal; allí las rutas que quedan son las de la cuenta del runner, no las de una persona |
+
+`[PENDIENTE-BANDERAS]` no es un olvido: las banderas exactas se copian del flujo de trabajo cuando
+estén puestas, porque escribir aquí una bandera que el CI no lleva sería justo el tipo de afirmación que
+este documento evita. Lo que no cambia es la decisión: en macOS y Linux se remapea, en Windows no.
+
+Y la consecuencia práctica, la misma que ya está dicha para `/Brepro`: quien recompile a mano y quiera
+el mismo sha256 tiene que usar **las mismas banderas**. Sin el remapeo el binario funciona igual y no
+coincide con el del manifiesto.
 
 ## Firma y notarización: el estado real
 
@@ -389,7 +465,8 @@ este documento se queda con el artefacto y su verificación.
 Cómo se enchufa el binario en cada paquete de escritorio, sin tocar sus empaquetadores:
 
 - **#41 Claude**: `python3 packaging/claude/build.py build --target macos-arm64 --runtime native
-  --executable <ruta al campus-usc-mcp>`. El manifiesto sale con `server.type: "binary"` y
+  --executable <ruta al campus-usc-mcp>` —esa orden se ejecuta en la rama de #41, no aquí, donde no
+  existe el script—. El manifiesto sale con `server.type: "binary"` y
   `entry_point: server/bin/campus-usc-mcp`, sin intérprete y sin `PYTHONPATH`. Este binario ya se
   llama `campus-usc-mcp`, que es el nombre que ese camino copia.
 - **#38 ChatGPT**: la entrada de `mcp.json` cambia de `python3 runtime/arranque.py` al binario de al
@@ -521,7 +598,7 @@ toolkit— están en [`docs/UI-NATIVA.md`](UI-NATIVA.md), que es otro documento.
 | `rust/Cargo.toml` | piloto (#43), tocado aquí para los dos crates de la ventana | dos miembros y `eframe`; el `exclude` de siempre sigue igual |
 | `rust/Cargo.lock` | piloto (#43) | lo mueve la incorporación de los crates de la ventana, no el empaquetado |
 | `rust/parity-harness/**` | #44 | **sin tocar** |
-| `packaging/**` | #38 y #41 | **sin tocar**; este trabajo solo genera la costura |
+| `packaging/**` | #38 y #41 | **no existe en esta rama**: vive en las suyas; aquí solo se describe la costura |
 | `rust/docs/UI-NATIVA.md`, `rust/docs/CLIENTES.md` | otros trabajos | este documento solo los enlaza |
 
 ### Delta para el integrador

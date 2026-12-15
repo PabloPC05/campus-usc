@@ -34,7 +34,7 @@ manifiesto y los documentos no pueden discrepar sobre dónde están las cosas.
 
 | Campo | Valor | Por qué |
 | --- | --- | --- |
-| `$schema` | `https://agent-plugins.org/schemas/1.0.0/mcp.schema.json` | el mismo que ya usa `packaging/chatgpt/mcp.json` (#38) |
+| `$schema` | `https://agent-plugins.org/schemas/1.0.0/mcp.schema.json` | el mismo que ya usa `packaging/chatgpt/mcp.json` (en la rama de #38: esa carpeta no está aquí) |
 | `mcpServers` | exactamente uno, `campus-usc` | un paquete, un servidor: dos obligarían a elegir y nadie elegiría |
 | `.type` | `stdio` | el binario habla MCP por stdio y no abre ningún puerto |
 | `.command` | `${PLUGIN_ROOT}/bin/campus-usc-mcp` (`.exe` en Windows) | el ejecutable que viaja al lado, no un intérprete |
@@ -202,7 +202,8 @@ hecho para que #41 lo pueda montar sin reescribirlo. Lo que falta no se finge: s
 | `linux-x64` | **no** | hay Claude Desktop para Linux en beta y escritorio de ChatGPT en preview, pero ninguna página del fabricante dice que carguen `.mcpb`: `unverified` |
 | `linux-arm64` | **no** | igual |
 
-Las citas que sostienen esa columna están recogidas en `packaging/claude/README.md` (#41); la tabla de
+Las citas que sostienen esa columna están recogidas en `packaging/claude/README.md` (#41, en su rama:
+`packaging/` no está en este árbol); la tabla de
 arriba no añade ninguna promesa a lo que dicen. «Sin documentar» habla del cliente, no del binario: el
 binario se construye y se verifica en su propio sistema en los seis destinos.
 

@@ -25,7 +25,11 @@
 #   verificar   — se descomprime con `tar` o `Expand-Archive` (las herramientas que usará quien
 #                 descargue) y `campus-dist verificar` valida el manifiesto, los dos componentes, sus
 #                 permisos y el contrato stdio contra el dorado y el inventario del oráculo, que usa
-#                 por defecto. El informe se publica además en JSON.
+#                 por defecto. Valida además los documentos de cliente que viajan dentro
+#                 (`cliente/mcp.json`, `cliente/plugin.json` y `cliente/manifest.json`) y el paquete
+#                 `.mcpb` que va al lado del archivo, abriéndolo: que su manifiesto esté en la raíz,
+#                 que su binario sea el mismo del componente `mcp-cli` y que su sha256 sea el que
+#                 declara el manifiesto de fuera. El informe se publica además en JSON.
 #   ventana     — `campus-usc-ui --version` y `--resumen` contestan **sin pantalla** (sin `DISPLAY`
 #                 ni `WAYLAND_DISPLAY`), sin abrir ventana y sin dejar procesos hijos: es lo que
 #                 demuestra que el binario de la ventana arranca de verdad.
@@ -44,7 +48,8 @@
 #
 # Lo que este flujo de trabajo **no** hace, a propósito: no firma, no notariza, no publica releases
 # (ni `gh release`), no usa credenciales ni secretos y no toca la configuración de ningún cliente. Lo
-# único que sube es el artefacto de la ejecución, y caduca en 7 días.
+# único que sube es el artefacto de la ejecución —el `.tar` o el `.zip`, su `.sha256`, el manifiesto,
+# el informe de la verificación y el paquete de cliente `.mcpb` con su `.sha256`—, y caduca en 7 días.
 #
 # Sobre Linux: `campus-ui-desktop` arrastra eframe y, en Linux, no compila sin dos bibliotecas de
 # desarrollo (ver el paso de dependencias de sistema). El binario de la ventana las necesita también
@@ -168,25 +173,46 @@ jobs:
       run:
         shell: bash
 
-    env:
-      # En Windows, el enlazador de MSVC no es reproducible por defecto: dos enlaces del mismo código
-      # incrustan firmas distintas del PDB. `/Brepro` las hace deterministas. Está medido en
-      # docs/DISTRIBUTION.md: sin esta bandera, recompilar cambiaba el binario. Va en `RUSTFLAGS`, así
-      # que lo lleva **cada** compilación del trabajo: el MCP y la ventana.
-      RUSTFLAGS: ${{ matrix.rustflags }}
-
     steps:
       - name: Check out repository
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
 
+      # Las banderas del compilador se componen aquí, en un solo sitio, y de aquí salen por
+      # `GITHUB_ENV` para todas las compilaciones del trabajo: así no hay dos verdades que se puedan
+      # desincronizar.
+      #
+      # 1) Windows: `/Brepro`. El enlazador de MSVC no es reproducible por defecto —dos enlaces del
+      #    mismo código incrustan firmas distintas del PDB— y `/Brepro` las hace deterministas. Está
+      #    medido en docs/DISTRIBUTION.md: sin la bandera, recompilar cambiaba el binario.
+      #
+      # 2) macOS y Linux: dos `--remap-path-prefix`. `strip = "symbols"` no quita las localizaciones
+      #    de pánico, y las de las dependencias van dentro del ejecutable con la forma
+      #    `/Users/<usuario>/.cargo/registry/src/…`. No son un secreto, pero sí el nombre de quien
+      #    compiló, y atan el sha256 a dónde viva el registro de cargo de esa máquina. Medido en
+      #    macOS con este árbol: apariciones de `/Users/` en el MCP 93 → 0 y en la ventana 323 → 0;
+      #    los dos binarios siguen reproduciendo byte a byte con las banderas puestas.
+      #    Se remapan las dos raíces —el registro (`$HOME/.cargo`, o `CARGO_HOME`) y la raíz del
+      #    árbol de trabajo— a `/cargo` y `/build`. La opción se puede repetir y gana el prefijo más
+      #    largo, así que `…/rust/crates/…` cae en `/build`.
+      #
+      # 3) Windows **no** lleva remapeo, a propósito: bash del runner le pasa rutas MSYS (`/d/a/…`) a
+      #    un rustc nativo, el prefijo no casaría con lo que rustc ve y el remapeo saldría mal. Allí
+      #    las rutas que quedan dentro del ejecutable son las de la cuenta del propio runner
+      #    (`C:\Users\runneradmin`), de nadie más.
       - name: Install Rust stable
         run: |
           rustup toolchain install stable --profile minimal
           rustup default stable
           rustc --version
-          echo "RUSTFLAGS=${RUSTFLAGS:-(ninguna)}"
+          banderas="${{ matrix.rustflags }}"
+          if [ "$RUNNER_OS" != "Windows" ]; then
+            banderas="${banderas:+$banderas }--remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo"
+            banderas="$banderas --remap-path-prefix=$(pwd)=/build"
+          fi
+          echo "RUSTFLAGS=$banderas" >> "$GITHUB_ENV"
+          echo "RUSTFLAGS=${banderas:-(ninguna)}"
 
       # eframe no compila en Linux sin bibliotecas de sistema, y sin este paso el trabajo falla en las
       # dependencias, no en el código. Qué hace falta de verdad, leído de los `build.rs` de las
@@ -533,6 +559,17 @@ jobs:
       # el manifiesto para cada rol, no con uno solo: el manifiesto describe dos componentes y los dos
       # tienen que cuadrar. (En macOS, dos directorios distintos dan hashes distintos por el LC_UUID
       # del enlazador; está medido y contado en docs/DISTRIBUTION.md.)
+      #
+      # Lo medido, para que nadie cambie el comando por uno que «parece lo mismo»: reconstruir los
+      # DOS paquetes juntos (`-p campus-cli -p campus-ui-desktop`) reproduce el sha256 del manifiesto.
+      # Recompilar un solo paquete con `-p` **no** lo reproduce: en el MCP, 2.177.792 bytes y
+      # `1994e336…` con `-p campus-cli` a secas frente a 2.177.808 y `d97a5712…` con los dos juntos
+      # (cifras tomadas antes del remapeo de rutas de arriba: con otras banderas los números son
+      # otros, y lo que no cambia es que un solo `-p` no reproduce). La causa es la unificación de
+      # features del conjunto: la misma crate se compila distinto según con quién comparta el grafo,
+      # y eso cambia los bytes del binario sin cambiar una línea de código. Y el hash sólo casa con
+      # las mismas banderas (`RUSTFLAGS`, arriba) y en el mismo orden: con otras banderas, u otro
+      # conjunto de paquetes, el número es otro aunque el código sea el mismo.
       - name: Recompilar los dos y comparar con el manifiesto
         run: |
           hash_de() {
