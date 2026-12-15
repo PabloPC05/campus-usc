@@ -49,7 +49,7 @@ from campus_usc_remote.simulated import SimulatedReadProvider
 from campus_usc_remote.state import InMemoryStateStore, SqliteStateStore
 from campus_usc_remote.store import AuthStore
 from campus_usc_remote.tickets import TicketAuthority
-from campus_usc_remote.writes import WriteService, grants_from_config
+from campus_usc_remote.writes import IDEMPOTENCY, WriteService, grants_from_config
 
 from .conftest import (
     ALFA,
@@ -711,6 +711,84 @@ def test_a_revocation_survives_a_restart(tmp_path) -> None:
     )
     assert second.refresh(pair.refresh_token) is None
     second.state.close()
+
+
+def test_a_declared_refusal_in_the_remote_mode_is_not_dressed_as_unknown(state) -> None:
+    """DEFECTO D1 (reproducido en 73e459e): el modo remoto confunde un «no» con un «no sé».
+
+    En el modo atómico un `Conflict` del proveedor (la versión se movió, no se escribió nada)
+    sube tal cual y la transacción se deshace. En el modo remoto el mismo `Conflict` —que es una
+    negativa *declarada*, o sea un no-write cierto— se convierte en `outcome: unknown` con
+    `do_not_retry: true`, y la reserva de idempotencia se queda en `unknown` para siempre: la
+    clave queda envenenada 24 h por una escritura que el servidor sabe que no ocurrió. Medido en
+    73e459e; los dos modos tienen que responder lo mismo ante la misma negativa.
+    """
+
+    clock = _Clock()
+    provider = _DeclaresConflict(state, clock)
+    service = _service(state, clock, provider, transactional=False)
+    who = _alfa()
+
+    viewed = service.preview(who, "foro.responder", POST)
+    service.approvals.approve(
+        principal_key=who.key,
+        ticket_id=viewed["preview_id"],
+        shown_digest=viewed["summary_digest"],
+        previews=service.previews,
+    )
+
+    with pytest.raises((Conflict, Exception)) as raised:  # noqa: PT011 - the code is asserted next
+        service.execute(
+            who,
+            "foro.responder",
+            POST,
+            confirmation_token=viewed["confirmation_token"],
+            idempotency_key="clave-conflicto-01",
+        )
+    assert getattr(raised.value, "code", "") == "resource_conflict"
+
+    with state.transaction() as transaction:
+        poisoned = transaction.get(IDEMPOTENCY, f"{who.key}|foro.responder|clave-conflicto-01")
+    assert poisoned is None, "una negativa cierta no puede dejar la clave marcada como incierta"
+    assert service.approvals.pending(who.key) == (), (
+        "una aprobación cuyo nonce ya se gastó no puede quedarse esperando a nadie"
+    )
+
+
+def test_an_unknown_outcome_leaves_nothing_that_can_never_be_used(state) -> None:
+    """DEFECTO D3 (reproducido en 73e459e): una aprobación colgada que ya no vale.
+
+    El modo remoto gasta el nonce del ticket *antes* de llamar al proveedor, y es correcto. Pero
+    cuando el resultado queda en `unknown`, la aprobación sigue listada en la superficie humana:
+    el titular ve «Aprobadas, esperando al conector» sobre algo que ya no se puede usar, porque
+    su nonce está gastado. Una petición que nadie puede responder es peor que ninguna.
+    """
+
+    clock = _Clock()
+    provider = _BreaksEveryTime(state, clock)
+    service = _service(state, clock, provider, transactional=False)
+    who = _alfa()
+
+    viewed = service.preview(who, "foro.responder", POST)
+    service.approvals.approve(
+        principal_key=who.key,
+        ticket_id=viewed["preview_id"],
+        shown_digest=viewed["summary_digest"],
+        previews=service.previews,
+    )
+    answer = service.execute(
+        who,
+        "foro.responder",
+        POST,
+        confirmation_token=viewed["confirmation_token"],
+        idempotency_key="clave-unknown-01",
+    )
+    assert answer["outcome"] == "unknown" and answer["do_not_retry"] is True
+
+    assert service.approvals.pending(who.key) == (), (
+        "una aprobación gastada no puede seguir anunciándose como pendiente"
+    )
+    assert service.previews.pending(who.key) == ()
 
 
 # ---------------------------------------------------------------------------------------------

@@ -41,9 +41,10 @@ from typing import Any, Literal
 from .approvals import ApprovalRegistry, Preview, PreviewRegistry
 from .attachments import SyntheticAttachment, attachment_digest, validate_attachments
 from .audit import AuditFull, AuditTrail
-from .contract import Principal, PrincipalNotFound, ProviderError
+from .contract import Principal, PrincipalNotFound, ProviderError, ResourceNotFound
 from .inventory import (
     Action,
+    ActionNotRemotely,
     ApprovalRequired,
     Conflict,
     Forbidden,
@@ -62,6 +63,23 @@ from .inventory import (
 from .provider import RESOURCES
 from .state import StateStore, Transaction
 from .tickets import TicketAuthority, TicketClaims
+
+# A refusal that means "the request was rejected before anything was written": the caller learns
+# the real code and the reservation is released. `Unavailable` is deliberately **not** here — it
+# is what `_apply` raises when a provider does not answer at all, and an unanswered call is the
+# single case where this surface is not entitled to say what happened to the store behind it.
+_CERTAIN_REFUSALS = (
+    ActionNotRemotely,
+    ApprovalRequired,
+    Conflict,
+    Forbidden,
+    IdempotencyConflict,
+    PayloadInvalid,
+    ResourceNotFound,
+    Revoked,
+    TicketInvalid,
+    UnknownAction,
+)
 
 IDEMPOTENCY = "writes.idempotency"
 IDEMPOTENCY_TTL = 24 * 3_600
@@ -447,6 +465,16 @@ class WriteService:
                 attachments=files,
                 expected_version=claims.resource_version,
             )
+        except _CERTAIN_REFUSALS:
+            # A refusal that means "the request was rejected before anything was written" is a
+            # **certain** non-write. Two things follow, and both were wrong before: the refusal
+            # travels as itself — which is what the atomic mode already does with the same code —
+            # and the reservation disappears, because a key marked `unknown` for a write that
+            # certainly did not happen is poisoned for 24 hours and tells the connector the one
+            # thing it must not be told here ("it may have happened"). The confirmation is spent
+            # by now, so it goes with it: the caller needs a new preview, not a stranded one.
+            self._release(principal, action, idempotency_key, claims)
+            raise
         except Exception:
             # The provider did not answer for itself — or answered something that is not a
             # write — and here that is not a 503: the reservation is already `unknown`, so the
@@ -576,6 +604,32 @@ class WriteService:
             "provider": self._provider.provider_id,
             "content_is_untrusted": True,
         }
+
+    def _release(
+        self,
+        principal: Principal,
+        action: Action,
+        key: str,
+        claims: TicketClaims,
+    ) -> None:
+        """Undo what a *certain* non-write left behind: the reservation and the spent consent.
+
+        Only called when the provider refused with a declared code, so there is nothing to
+        reconcile: no row of ours was written, and the same key must be usable again.
+        """
+
+        identifier = self._idempotency_id(principal, action, key)
+        with self._state.transaction() as transaction:
+            transaction.delete(IDEMPOTENCY, identifier)
+            self.approvals.discard(transaction, claims)
+            self.previews.drop(transaction, claims.ticket_id)
+
+    def _discard_consent(self, claims: TicketClaims) -> None:
+        """Drop an approval that is already spent, so it stops being offered to a person."""
+
+        with suppress(Exception), self._state.transaction() as transaction:
+            self.approvals.discard(transaction, claims)
+            self.previews.drop(transaction, claims.ticket_id)
 
     def _mark_unknown(
         self,
@@ -805,6 +859,11 @@ class WriteService:
         # that matters here — do not retry — because a 503 would invite the retry that `unknown`
         # exists to prevent. Nothing of the provider is logged from here: the row is precisely
         # what the trail could not write.
+        #
+        # The consent is spent by the time we are here, so it is dropped: an approval whose nonce
+        # is gone can never be confirmed, and listing it asks a person for an answer that no
+        # longer exists.
+        self._discard_consent(claims)
         with suppress(Unavailable):
             self._audit(
                 request_id,
