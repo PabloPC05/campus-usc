@@ -1,0 +1,72 @@
+{
+  "schema_version": 1,
+  "synthetic": true,
+  "name": "Campus USC (ejemplo sintético)",
+  "description": "Conector MCP remoto de EJEMPLO: responde con datos ficticios y no accede al Campus, a usc.gal ni a ninguna cuenta. Sirve para verificar el alta en Claude, el flujo OAuth y las anotaciones de las herramientas antes de decidir un despliegue real.",
+  "transport": "streamable-http",
+  "mcp_path": "/mcp",
+  "mcp_url": "https://example.invalid/mcp",
+  "local_url": "http://127.0.0.1:8765/mcp",
+  "public_url": null,
+  "auth": {
+    "type": "oauth_dcr",
+    "issuer": "https://example.invalid",
+    "protected_resource_metadata": "https://example.invalid/.well-known/oauth-protected-resource/mcp",
+    "authorization_server_metadata": "https://example.invalid/.well-known/oauth-authorization-server",
+    "registration_endpoint": "https://example.invalid/register",
+    "authorization_endpoint": "https://example.invalid/authorize",
+    "token_endpoint": "https://example.invalid/token",
+    "revocation_endpoint": "https://example.invalid/revoke",
+    "pkce": "S256",
+    "client_type": "public",
+    "scopes": ["usc:public"],
+    "claude_callback": "https://claude.ai/api/mcp/auth_callback",
+    "claude_code_callback": "loopback http://localhost y http://127.0.0.1, cualquier puerto",
+    "refresh_tokens": "rotación en cada uso",
+    "endpoint_budget_seconds": 10,
+    "refresh_budget_seconds": 30
+  },
+  "tools": [
+    {
+      "name": "demo_degree_catalog",
+      "title": "Catálogo de titulaciones (ficticio)",
+      "readOnlyHint": true,
+      "returns": "dos titulaciones inventadas con código, centro y source_url de ejemplo"
+    },
+    {
+      "name": "demo_exam_calendar",
+      "title": "Calendario de exámenes (ficticio)",
+      "readOnlyHint": true,
+      "returns": "exámenes inventados con materia, fecha y aula"
+    },
+    {
+      "name": "demo_timetable",
+      "title": "Horario de clases (ficticio)",
+      "readOnlyHint": true,
+      "returns": "sesiones inventadas con grupo, día y hora"
+    }
+  ],
+  "limits": {
+    "https_port": 443,
+    "public_internet": true,
+    "anthropic_outbound_ranges": ["160.79.104.0/21", "153.61.208.0/20"],
+    "notes": "Claude conecta desde su nube, no desde el dispositivo: el servidor debe ser alcanzable desde esas direcciones y no vale otro puerto que el 443."
+  },
+  "budget_eur_per_month": 5,
+  "costs": [
+    "El ejemplo local no cuesta nada: no hay host, ni dominio, ni cuenta de terceros.",
+    "Un despliegue real cabe en el tramo gratuito de un host estático o de Workers; solo se paga si se supera el tramo gratuito o se justifica Workers Paid."
+  ],
+  "links": {
+    "custom_connectors": "https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp",
+    "authentication": "https://claude.com/docs/connectors/building/authentication.md",
+    "add_unlisted": "https://claude.com/docs/connectors/custom/add-unlisted.md",
+    "submission": "https://claude.com/docs/connectors/building/submission.md",
+    "ip_addresses": "https://platform.claude.com/docs/en/api/ip-addresses"
+  },
+  "notes": [
+    "Ninguna URL de este fichero está publicada: example.invalid es el dominio reservado para documentación.",
+    "No contiene secretos, cookies, tokens ni datos de estudiantes.",
+    "El consentimiento del ejemplo es automático porque no hay cuenta; un servicio real necesita una persona que autorice."
+  ]
+}

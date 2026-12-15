@@ -1,0 +1,22 @@
+{
+  "manifest_version": "0.2",
+  "name": "campus-usc-ejemplo",
+  "display_name": "Campus USC (ejemplo, escritorio)",
+  "version": "0.11.0",
+  "description": "Ejemplo NO empaquetado de extensión de escritorio (MCPB). Canal secundario: lanza el servidor local por stdio y no incluye ninguna configuración de la nube.",
+  "author": {
+    "name": "PabloPC05",
+    "url": "https://github.com/PabloPC05/campus-usc"
+  },
+  "server": {
+    "type": "python",
+    "entry_point": "src/mcp_usc/server.py",
+    "mcp_config": {
+      "command": "python",
+      "args": ["-m", "mcp_usc"],
+      "env": {}
+    }
+  },
+  "user_config": {},
+  "privacy_policies": ["https://github.com/PabloPC05/campus-usc/blob/main/README.md"]
+}
