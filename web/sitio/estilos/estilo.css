@@ -571,6 +571,74 @@ a.tarjeta:focus-visible {
   }
 }
 
+/* Pantallas de demostración: se ven como una app, pero no lo son.
+   El borde discontinuo y la insignia lo dicen sin depender del color. ----- */
+
+.demo {
+  display: grid;
+  gap: 1.1rem;
+  margin: 0 0 1.5rem;
+  max-width: var(--medida);
+}
+
+.demo__pantalla {
+  border: 2px dashed var(--borde-fuerte);
+  border-radius: var(--radio);
+  padding: 0.9rem;
+  background: var(--fondo);
+}
+
+.demo__insignia {
+  display: inline-block;
+  margin: 0 0 0.5rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 4px;
+  background: var(--aviso-fondo);
+  border: 1px solid var(--aviso);
+  color: var(--aviso);
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.demo__pantalla h2 {
+  margin-top: 0;
+  font-size: 1.15rem;
+}
+
+.demo__marco {
+  border: 1px solid var(--borde);
+  border-radius: calc(var(--radio) + 2px);
+  background: var(--papel);
+  padding: 0.9rem;
+}
+
+.demo__titulo {
+  font-weight: 660;
+  margin: 0 0 0.6rem;
+}
+
+.demo__opciones {
+  margin: 0 0 0.6rem;
+}
+
+.demo__opciones li {
+  margin-bottom: 0.4rem;
+}
+
+.demo__nota,
+.demo__pie {
+  font-size: 0.9rem;
+  color: var(--tinta-suave);
+  margin: 0;
+}
+
+.demo__pie {
+  margin-top: 0.6rem;
+  max-width: none;
+}
+
 /* La lista de la app: un formulario y una lista de la compra, en móvil. --- */
 
 .lista {

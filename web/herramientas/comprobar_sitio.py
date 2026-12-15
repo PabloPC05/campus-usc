@@ -45,6 +45,28 @@ RASTREADORES = (
 )
 
 # Extensiones que solo tendría sentido enlazar si hubiera una versión publicada.
+# Nada de credenciales: ni campos de contraseña, ni de sesión, ni de tokens.
+SOSPECHOSOS = (
+    "contrasinal",
+    "contraseña",
+    "contrasena",
+    "password",
+    "cookie",
+    "sesion",
+    "sesión",
+    "session",
+    "token",
+    "credencial",
+)
+
+# Frases que serían mentira mientras no haya un mecanismo autorizado de acceso.
+AFIRMACIONES_PROHIBIDAS = (
+    "ya puedes conectar",
+    "acceso ya disponible",
+    "login usc operativo",
+    "conecta tu campus en un clic",
+)
+
 ARTEFACTOS = re.compile(r"\.(zip|whl|dmg|exe|msi|tar\.gz|tgz|pkg|deb|rpm)$", re.IGNORECASE)
 
 INTERESANTES = {"title", "h1", "h2", "h3", "h4", "h5", "h6", "button", "footer", "caption"}
@@ -356,6 +378,36 @@ def revisar(sitio: Path = SITIO) -> list[str]:
             if campo.get("id") not in identificadores:
                 fallo("campo de formulario sin id ni aria-label")
 
+        # El sitio no recoge credenciales: ni contraseñas, ni sesiones, ni tokens.
+        for campo in pagina.campos:
+            tipo = (campo.get("type") or "").lower()
+            if tipo == "password":
+                fallo("campo de contraseña: este sitio no recoge credenciales")
+                continue
+            huella = " ".join(
+                campo.get(clave, "") for clave in ("name", "id", "autocomplete", "placeholder")
+            ).lower()
+            for sospechoso in SOSPECHOSOS:
+                if sospechoso in huella:
+                    fallo(f"campo que parece pedir «{sospechoso}»: no se admiten credenciales")
+                    break
+
+        # Las pantallas de demostración se identifican una a una, y dicen de qué son.
+        pantallas = crudo.count('class="demo__pantalla"')
+        if pantallas:
+            insignias = len(re.findall(r'class="demo__insignia">[^<]*Demostraci', crudo))
+            if insignias != pantallas:
+                fallo(
+                    f"{pantallas} pantallas de demostración y {insignias} con su insignia: "
+                    "toda pantalla falsa tiene que identificarse"
+                )
+            if "fictici" not in crudo.lower():
+                fallo("la demostración no dice que el proveedor es ficticio")
+
+        for afirmacion in AFIRMACIONES_PROHIBIDAS:
+            if afirmacion in crudo.lower():
+                fallo(f"afirma «{afirmacion}», que hoy no es cierto")
+
         # Marcas de plantilla y rastreadores.
         minusculas = crudo.lower()
         for marca in PROHIBIDO:
@@ -434,10 +486,11 @@ def revisar(sitio: Path = SITIO) -> list[str]:
             destino = resolver(ruta, enlace.get("href", ""), sitio)
             if destino is not None:
                 destinos_nav.add(relativa(destino, sitio))
-        if destinos_nav:
+        # El 404 es una isla a propósito: no manda sobre la navegación del resto.
+        if destinos_nav and ruta.name != "404.html":
             nav_de.setdefault(idioma, destinos_nav)
         pie = pagina.texto("pie")
-        if pie:
+        if pie and ruta.name != "404.html":
             pie_de.setdefault(idioma, pie)
 
         # Par de idiomas: cada página apunta a su gemela.
@@ -494,10 +547,42 @@ def revisar(sitio: Path = SITIO) -> list[str]:
         if idioma_de(ruta, sitio) == idioma_de(gemela, sitio):
             problemas.append(f"{relativa(ruta, sitio)}: el par de idioma es del mismo idioma")
 
+    problemas.extend(_revisar_alcanzables(datos, sitio))
     problemas.extend(_revisar_manifiesto(sitio))
     problemas.extend(_revisar_service_worker(sitio))
     problemas.extend(_revisar_hoja(sitio))
     problemas.extend(_revisar_404(sitio))
+    return problemas
+
+
+def _revisar_alcanzables(datos: dict[Path, "Pagina"], sitio: Path) -> list[str]:
+    """Ninguna página puede quedar sin camino desde la portada."""
+
+    inicio = sitio / "index.html"
+    if inicio not in datos:
+        return ["no hay portada: no se puede comprobar el alcance"]
+
+    vistos = {inicio}
+    pendientes = [inicio]
+    while pendientes:
+        actual = pendientes.pop()
+        for enlace in datos[actual].enlaces:
+            href = enlace.get("href", "")
+            if not href or es_externo(href):
+                continue
+            destino = resolver(actual, href, sitio)
+            if destino is None or not destino.exists() or destino in vistos:
+                continue
+            if destino.suffix != ".html":
+                continue
+            vistos.add(destino)
+            pendientes.append(destino)
+
+    problemas = []
+    for ruta in datos:
+        if ruta.name == "404.html" or ruta in vistos:
+            continue
+        problemas.append(f"{relativa(ruta, sitio)}: no se llega a esta página desde la portada")
     return problemas
 
 

@@ -48,7 +48,7 @@ Consecuencias, que están escritas en el sitio:
 - `manifest.json`: nombre, `start_url` y `scope` relativos (`"."`), para que
   funcione igual en la raíz de un dominio y en un proyecto de GitHub Pages
   servido en `/campus-usc/`.
-- `sw.js`: precarga las 25 páginas y los recursos; las navegaciones van a la red
+- `sw.js`: precarga las 31 páginas y los recursos; las navegaciones van a la red
   y, si no hay, a la copia guardada; los recursos van a la caché y se refrescan
   por detrás. Solo se cachean peticiones `GET` del mismo origen.
 - `pwa.js`: registra el service worker en todas las páginas. Es el único script

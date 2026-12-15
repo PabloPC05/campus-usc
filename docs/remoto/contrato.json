@@ -1,0 +1,132 @@
+{
+  "version": "0.1.0",
+  "estado": "diseno",
+  "nota": "Contrato de diseño para el acceso privado desde iPhone/iPad. Proveedor ficticio y datos inventados: nada de esto se conecta con el Campus ni con ninguna cuenta real. No sustituye a una autorización de la USC, que no existe.",
+  "proveedor": {
+    "id": "proveedor-ficticio",
+    "nombre": "Campus de Exemplo",
+    "real": false,
+    "nota": "Identidad de mentira para las pantallas de demostración. Nunca pide contraseña ni sesión: no las necesita para enseñar el flujo."
+  },
+  "asistentes": [
+    {
+      "id": "claude",
+      "nombre": "Claude",
+      "estado": "diseno",
+      "nota": "Conector remoto. Sujeto a los planes, límites y condiciones del proveedor."
+    },
+    {
+      "id": "chatgpt",
+      "nombre": "ChatGPT",
+      "estado": "pendiente",
+      "nota": "Plugin o conector sujeto a aprobación y disponibilidad. Sin fecha."
+    }
+  ],
+  "alcances": [
+    {
+      "id": "campus.leer",
+      "titulo": "Leer tu Campus",
+      "descripcion": "Entregas, notas, avisos, foros, lista de materiales y calendario.",
+      "escritura": false,
+      "confirmacion": "ninguna",
+      "por_defecto": true
+    },
+    {
+      "id": "campus.entregar",
+      "titulo": "Entregar trabajos",
+      "descripcion": "Subir un archivo a una tarea y, si lo pides, enviarlo para cualificar.",
+      "escritura": true,
+      "confirmacion": "previa",
+      "por_defecto": false
+    },
+    {
+      "id": "campus.retirar",
+      "titulo": "Retirar entregas",
+      "descripcion": "Quitar una entrega ya subida, como «Eliminar entrega» en la web.",
+      "escritura": true,
+      "confirmacion": "previa",
+      "por_defecto": false
+    },
+    {
+      "id": "campus.mensaxes",
+      "titulo": "Escribir mensajes y respuestas",
+      "descripcion": "Mensaje privado a una persona o respuesta en un foro.",
+      "escritura": true,
+      "confirmacion": "previa",
+      "por_defecto": false
+    },
+    {
+      "id": "campus.marcar",
+      "titulo": "Marcar como leído",
+      "descripcion": "Notificaciones y avisos que ya has leído.",
+      "escritura": true,
+      "confirmacion": "previa",
+      "por_defecto": false
+    }
+  ],
+  "operaciones": [
+    {"id": "listar_entregas", "alcance": "campus.leer", "titulo": "Ver entregas", "confirmacion": "ninguna", "irreversible": false, "limite_por_hora": 120},
+    {"id": "ver_notas", "alcance": "campus.leer", "titulo": "Ver notas", "confirmacion": "ninguna", "irreversible": false, "limite_por_hora": 60},
+    {"id": "listar_materiais", "alcance": "campus.leer", "titulo": "Ver materiales", "confirmacion": "ninguna", "irreversible": false, "limite_por_hora": 60},
+    {"id": "entregar_arquivo", "alcance": "campus.entregar", "titulo": "Subir un archivo a una tarea", "confirmacion": "previa", "irreversible": false, "limite_por_hora": 10},
+    {"id": "enviar_para_cualificar", "alcance": "campus.entregar", "titulo": "Enviar la entrega para cualificar", "confirmacion": "previa", "irreversible": true, "limite_por_hora": 10},
+    {"id": "retirar_entrega", "alcance": "campus.retirar", "titulo": "Retirar una entrega", "confirmacion": "previa", "irreversible": true, "limite_por_hora": 10},
+    {"id": "escribir_mensaxe", "alcance": "campus.mensaxes", "titulo": "Enviar un mensaje privado", "confirmacion": "previa", "irreversible": true, "limite_por_hora": 20},
+    {"id": "responder_foro", "alcance": "campus.mensaxes", "titulo": "Responder en un foro", "confirmacion": "previa", "irreversible": true, "limite_por_hora": 20},
+    {"id": "marcar_notificacion", "alcance": "campus.marcar", "titulo": "Marcar una notificación como leída", "confirmacion": "previa", "irreversible": false, "limite_por_hora": 60}
+  ],
+  "confirmacion": {
+    "mecanismo": "vista previa y testigo de un solo uso",
+    "campos_de_la_vista_previa": ["operación", "asignatura", "tarea o destinatario", "archivo o texto", "efecto", "si tiene vuelta atrás"],
+    "testigo": {
+      "un_solo_uso": true,
+      "validez_segundos": 300,
+      "ligado_a": "resumen criptográfico del contenido exacto que se va a ejecutar",
+      "maximo_activo_por_operacion": 1,
+      "se_invalida_": ["al usarse", "al caducar", "al cambiar los permisos", "al revocar el acceso"]
+    },
+    "reglas": [
+      "Toda operación de escritura exige confirmación humana explícita; sin testigo no se ejecuta.",
+      "El testigo no se enseña al modelo ni se puede reutilizar en otra operación.",
+      "Si la vista previa no se puede mostrar, no hay operación.",
+      "Las operaciones de solo lectura no piden confirmación, pero quedan en el registro local."
+    ]
+  },
+  "revocacion": {
+    "desde": ["los ajustes del conector", "el propio asistente", "el registro de la cuenta"],
+    "granularidad": ["todos los permisos", "un permiso concreto"],
+    "efecto": [
+      "deja de haber acceso desde el asistente en el acto",
+      "se borran los testigos de confirmación pendientes",
+      "se invalidan los tokens del conector",
+      "el registro local del estudiante se conserva y se puede exportar"
+    ],
+    "no_borra": "lo que ya ocurrió en el Campus: una entrega enviada o un mensaje mandado siguen ahí"
+  },
+  "auditoria": {
+    "donde": "en el dispositivo del estudiante",
+    "que": ["operación", "alcance", "fecha", "confirmación usada", "resultado"],
+    "conservacion_dias": 90,
+    "exportable": true,
+    "se_envia_al_mantenedor": false
+  },
+  "identidad": {
+    "contrasenas": "nunca",
+    "sesiones_del_campus": "nunca se copian ni se guardan en un servidor",
+    "login_de_la_usc": "no está resuelto ni se promete",
+    "oauth_del_conector": "identifica al estudiante ante el conector; no da permisos en la USC",
+    "bloqueador": "No existe un mecanismo autorizado para que un tercero lea el Campus en nombre del estudiante. Moodle tiene desactivado el servicio web para aplicaciones y la USC no ofrece OAuth."
+  },
+  "limites": {
+    "por_operacion_y_hora": "ver cada operación",
+    "por_estudiante": "un conector activo por cuenta, dos como máximo con confirmación",
+    "backoff": "429 con espera creciente; nunca reintentos en silencio sobre escrituras"
+  },
+  "pendiente_de_otras_lineas": {
+    "remoto-2": "aislamiento multiusuario: códigos de autorización, PKCE, rotación y endpoint de revocación",
+    "remoto-4": "escrituras seguras: vista previa, testigo, claves de idempotencia y operaciones irreversibles",
+    "remoto-5": "ChatGPT: qué alcances permite pedir un plugin y qué exige su revisión",
+    "remoto-6": "Claude: registro del conector remoto y texto del consentimiento",
+    "remoto-7": "este contrato y las pantallas de onboarding en el móvil (esta línea)"
+  }
+}

@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="gl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Permisos por separado e confirmación en cada escritura · campus-usc</title>
+<meta name="description" content="Os cinco permisos do acceso remoto, as nove operacións coa súa confirmación, como funciona o testemuño dun só uso e como se revoga o acceso.">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../iconos/apple-touch-icon.png">
+<meta name="theme-color" content="#0f6b62">
+<link rel="manifest" href="../../manifest.json">
+<link rel="stylesheet" href="../../estilos/estilo.css">
+</head>
+<body>
+<a class="salto" href="#contenido">Ir ao contido</a>
+
+<header class="cabecera">
+  <div class="envoltorio cabecera__interior">
+    <a class="marca" href="../../gl/index.html">
+      <img src="../../favicon.svg" alt="" width="24" height="24">
+      campus-usc <span>non oficial</span>
+    </a>
+    <nav class="navegacion" aria-label="Principal">
+      <ul>
+        <li><a href="../../gl/index.html">Inicio</a></li>
+        <li><a href="../../gl/conectar/">Conectar</a></li>
+        <li><a href="../../gl/permisos/" aria-current="page">Permisos</a></li>
+        <li><a href="../../gl/demo/">Demo</a></li>
+        <li><a href="../../gl/movil/">No móbil</a></li>
+        <li><a href="../../gl/claude/">Claude</a></li>
+        <li><a href="../../gl/chatgpt/">ChatGPT</a></li>
+        <li><a href="../../gl/ordenador/">Ordenador</a></li>
+        <li><a href="../../gl/cli/">CLI</a></li>
+      </ul>
+    </nav>
+    <nav class="idioma" aria-label="Idioma">
+      <a href="../../permisos/" lang="es" hreflang="es">ES<span class="oculto-visual"> Castelán</span></a>
+      <a href="../../gl/permisos/" aria-current="true" lang="gl" hreflang="gl">GL<span class="oculto-visual"> Galego</span></a>
+    </nav>
+  </div>
+</header>
+
+<main id="contenido" class="envoltorio">
+<h1>Permisos e confirmación</h1>
+  <p class="entradilla">Cinco permisos, nove operacións e unha regra: se algo escribe no teu Campus,
+    confírmalo ti antes. Todo isto é o deseño do acceso remoto; hoxe non hai conector que o
+    execute.</p>
+
+  <h2>Os cinco permisos</h2>
+  <p>Cada permiso concédese e revógase por separado. Só <code>campus.leer</code> vén activado ao
+    autorizar; o resto actívaos ti.</p>
+
+  <div class="tabla-desplazable" role="region" aria-label="Permisos do acceso remoto" tabindex="0">
+    <table>
+      <caption>Que deixa facer cada permiso e se pide confirmación</caption>
+      <thead>
+        <tr>
+          <th scope="col">Permiso</th>
+          <th scope="col">Que deixa facer</th>
+          <th scope="col">Confirmación</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row"><code>campus.leer</code><br>Ler o teu Campus</th>
+          <td>Entregas, cualificacións, avisos, foros, lista de materiais e calendario.</td>
+          <td>Ningunha</td>
+        </tr>
+        <tr>
+          <th scope="row"><code>campus.entregar</code><br>Entregar traballos</th>
+          <td>Subir un ficheiro a unha tarefa e envialo para cualificar.</td>
+          <td>Previa, sempre</td>
+        </tr>
+        <tr>
+          <th scope="row"><code>campus.retirar</code><br>Retirar entregas</th>
+          <td>Quitar unha entrega xa subida, como «Eliminar entrega» na web.</td>
+          <td>Previa, sempre</td>
+        </tr>
+        <tr>
+          <th scope="row"><code>campus.mensaxes</code><br>Escribir mensaxes e respostas</th>
+          <td>Mensaxe privada a unha persoa ou resposta nun foro.</td>
+          <td>Previa, sempre</td>
+        </tr>
+        <tr>
+          <th scope="row"><code>campus.marcar</code><br>Marcar como lido</th>
+          <td>Notificacións e avisos que xa liches.</td>
+          <td>Previa, sempre</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>As nove operacións</h2>
+  <p>Son as mesmas que xa existen no programa de terminal e no servidor local: non se inventa unha
+    paridade que non hai.</p>
+
+  <div class="tabla-desplazable" role="region" aria-label="Operacións e a súa confirmación" tabindex="0">
+    <table>
+      <caption>Cada operación, o seu permiso e se ten volta atrás</caption>
+      <thead>
+        <tr>
+          <th scope="col">Operación</th>
+          <th scope="col">Permiso</th>
+          <th scope="col">Confirmación</th>
+          <th scope="col">¿Volta atrás?</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><th scope="row">Ver entregas</th><td>Ler</td><td>Non</td><td>—</td></tr>
+        <tr><th scope="row">Ver cualificacións</th><td>Ler</td><td>Non</td><td>—</td></tr>
+        <tr><th scope="row">Ver materiais</th><td>Ler</td><td>Non</td><td>—</td></tr>
+        <tr><th scope="row">Subir un ficheiro a unha tarefa</th><td>Entregar</td><td>Vista previa e testemuño</td><td>Si, ata enviala</td></tr>
+        <tr><th scope="row">Enviar a entrega para cualificar</th><td>Entregar</td><td>Vista previa e testemuño</td><td><strong>Non</strong></td></tr>
+        <tr><th scope="row">Retirar unha entrega</th><td>Retirar</td><td>Vista previa e testemuño</td><td><strong>Non</strong></td></tr>
+        <tr><th scope="row">Enviar unha mensaxe privada</th><td>Mensaxes</td><td>Vista previa e testemuño</td><td><strong>Non</strong></td></tr>
+        <tr><th scope="row">Responder nun foro</th><td>Mensaxes</td><td>Vista previa e testemuño</td><td><strong>Non</strong></td></tr>
+        <tr><th scope="row">Marcar unha notificación como lida</th><td>Marcar</td><td>Vista previa e testemuño</td><td>Si</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Como se confirma unha escritura</h2>
+  <p>O asistente non pode escribir pola súa conta. Antes de executar, amósache unha vista previa con
+    estes campos, sempre os mesmos:</p>
+  <ul>
+    <li>a operación, a materia e a tarefa ou o destinatario;</li>
+    <li>o ficheiro ou o texto exacto que se enviará;</li>
+    <li>o efecto, e se ten volta atrás.</li>
+  </ul>
+  <p>Se dis que si, emítese un <strong>testemuño dun só uso</strong>:</p>
+  <ul>
+    <li>vale 300 segundos e só para esa operación;</li>
+    <li>está ligado ao contido exacto: se cambia un byte, non vale;</li>
+    <li>só pode haber un activo por operación;</li>
+    <li>inválidase ao usarse, ao caducar, ao cambiar os permisos ou ao revogar o acceso;</li>
+    <li>non se lle ensina ao modelo.</li>
+  </ul>
+  <p>Sen testemuño non se executa nada, e se a vista previa non se pode amosar, tampouco. As
+    lecturas non piden confirmación, pero quedan no rexistro.</p>
+
+  <h2 id="revogar">Revogar o acceso</h2>
+  <p>Revógase desde os axustes do conector, desde o propio asistente ou desde o rexistro da conta, e
+    pódese revogar todo ou un permiso concreto.</p>
+  <ul>
+    <li>O acceso desde o asistente remata no acto.</li>
+    <li>Bórranse os testemuños de confirmación pendentes.</li>
+    <li>Invalídanse os tokens do conector.</li>
+    <li>O teu rexistro local consérvase e podes exportalo.</li>
+  </ul>
+  <p><strong>O que non desfai:</strong> o que xa ocorreu no Campus. Unha entrega enviada, unha
+    mensaxe mandada ou unha retirada feita seguen aí; revogar pecha a porta, non rebobina.</p>
+
+  <h2>O rexistro, no teu dispositivo</h2>
+  <p>Cada operación queda apuntada co seu permiso, a data, o testemuño usado e o resultado. Gárdase
+    90 días, pódese exportar e non se envía ao mantenedor do proxecto.</p>
+
+  <h2>Límites que tamén son parte do deseño</h2>
+  <ul>
+    <li>Un tope de operacións por hora e por permiso, para que un erro non se convirta en cen.</li>
+    <li>Un conector activo por conta, dous como máximo e con confirmación.</li>
+    <li>Ante un exceso de peticións, espera crecente; nunca reintentos silenciosos sobre algo que
+      escribe.</li>
+  </ul>
+
+  <p>O detalle técnico está no repositorio, en <code>docs/remoto/contrato.md</code> e a súa versión
+    lexible por máquina. As pantallas, na <a href="../demo/">demostración</a>.</p>
+</main>
+
+<footer class="pie">
+  <div class="envoltorio">
+    <ul>
+      <li><a href="../../gl/descargas/">Descargas</a></li>
+      <li><a href="../../gl/faq/">FAQ</a></li>
+      <li><a href="../../gl/privacidade/">Privacidade</a></li>
+      <li><a href="../../gl/accesibilidade/">Accesibilidade</a></li>
+      <li><a href="../../gl/beta/">Beta voluntaria</a></li>
+      <li><a href="../../gl/app/">App sen conexión</a></li>
+      <li><a href="https://github.com/PabloPC05/campus-usc">Repositorio</a></li>
+      <li><a href="https://github.com/PabloPC05/campus-usc/issues">Incidencias</a></li>
+    </ul>
+    <p>Proxecto non oficial, feito por un estudante. Non está vencellado á Universidade de Santiago de Compostela nin conta co seu aval. «Campus Virtual» e «USC» nómbranse só para dicir de que web fala. Licenza MIT.</p>
+    <p>Estas páxinas non usan cookies, analítica nin recursos externos.</p>
+  </div>
+</footer>
+<script src="../../pwa.js" data-sw="../../sw.js" defer></script>
+</body>
+</html>

@@ -15,6 +15,7 @@ Se ejecutan sin dependencias, con la biblioteca estándar:
 
 from __future__ import annotations
 
+import json
 import re
 import shutil
 import sys
@@ -29,6 +30,7 @@ SITIO = WEB / "sitio"
 # Los slugs no siempre son el mismo nombre en los dos idiomas.
 PAREJAS = {"privacidad/": "privacidade/", "accesibilidad/": "accesibilidade/"}
 INVERSA = {gallego: castellano for castellano, gallego in PAREJAS.items()}
+CONTRATO = WEB.parent / "docs" / "remoto" / "contrato.json"
 HERRAMIENTAS = WEB / "herramientas"
 sys.path.insert(0, str(HERRAMIENTAS))
 
@@ -135,12 +137,12 @@ class NoSePrometeLoQueNoHay(unittest.TestCase):
 
     def test_claude_remoto_sigue_sin_estar_desplegado(self):
         texto = self.leer("claude/index.html")
-        self.assertIn("no está desplegada", texto)
-        self.assertIn("No hay fecha", texto)
-        self.assertIn("no se promete", texto)
+        self.assertIn("no hay servidor desplegado", texto)
+        self.assertIn("Diseño", texto)
         self.assertIn("estado--futuro", texto)
         # Ni un botón que prometa conectarlo.
         self.assertNotIn("conectar ahora", texto.lower())
+        self.assertNotIn("ya disponible", texto.lower())
 
     def test_index_ensena_el_movil_antes_que_la_terminal(self):
         texto = self.leer("index.html")
@@ -255,10 +257,180 @@ class LasComprobacionesDetectanFallos(unittest.TestCase):
             )
             self.assertDetecta(destino, "se precarga algo que no existe")
 
+    def test_campo_de_contrasena(self):
+        with CopiaDelSitio() as destino:
+            ruta = destino / "conectar" / "index.html"
+            ruta.write_text(
+                ruta.read_text(encoding="utf-8").replace(
+                    "</main>",
+                    '<form><label for="p">Contraseña</label>'
+                    '<input id="p" type="password"></form></main>',
+                ),
+                encoding="utf-8",
+            )
+            self.assertDetecta(destino, "campo de contraseña")
+
+    def test_campo_que_pide_la_sesion(self):
+        with CopiaDelSitio() as destino:
+            ruta = destino / "conectar" / "index.html"
+            ruta.write_text(
+                ruta.read_text(encoding="utf-8").replace(
+                    "</main>",
+                    '<form><label for="s">Sesión</label>'
+                    '<input id="s" name="moodle_session"></form></main>',
+                ),
+                encoding="utf-8",
+            )
+            self.assertDetecta(destino, "no se admiten credenciales")
+
+    def test_pantalla_de_demostracion_sin_identificar(self):
+        with CopiaDelSitio() as destino:
+            ruta = destino / "demo" / "index.html"
+            ruta.write_text(
+                ruta.read_text(encoding="utf-8").replace(
+                    "</main>",
+                    '<section class="demo__pantalla"><h2>Otra</h2></section></main>',
+                    1,
+                ),
+                encoding="utf-8",
+            )
+            self.assertDetecta(destino, "con su insignia")
+
+    def test_pagina_huerfana(self):
+        with CopiaDelSitio() as destino:
+            (destino / "suelta").mkdir()
+            (destino / "suelta" / "index.html").write_text(
+                (destino / "faq" / "index.html").read_text(encoding="utf-8"), encoding="utf-8"
+            )
+            self.assertDetecta(destino, "no se llega a esta página desde la portada")
+
+    def test_afirmar_que_ya_se_puede_conectar(self):
+        with CopiaDelSitio() as destino:
+            ruta = destino / "conectar" / "index.html"
+            ruta.write_text(
+                ruta.read_text(encoding="utf-8").replace(
+                    "</main>", "<p>Ya puedes conectar tu Campus desde el móvil.</p></main>"
+                ),
+                encoding="utf-8",
+            )
+            self.assertDetecta(destino, "que hoy no es cierto")
+
     def test_icono_del_manifiesto_que_no_existe(self):
         with CopiaDelSitio() as destino:
             (destino / "iconos" / "icono-512.png").unlink()
             self.assertDetecta(destino, "icono que no existe")
+
+
+class ElContratoDelRemoto(unittest.TestCase):
+    """El contrato es la fuente de la verdad: si se rompe, las pantallas mienten."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.contrato = json.loads(CONTRATO.read_text(encoding="utf-8"))
+
+    def test_el_proveedor_es_ficticio_y_lo_dice(self):
+        self.assertFalse(self.contrato["proveedor"]["real"])
+        self.assertIn("ficticio", self.contrato["proveedor"]["id"])
+        self.assertIn("ficticio", self.contrato["nota"])
+
+    def test_no_se_repiten_identificadores(self):
+        for clave in ("alcances", "operaciones", "asistentes"):
+            identificadores = [elemento["id"] for elemento in self.contrato[clave]]
+            self.assertEqual(len(identificadores), len(set(identificadores)), clave)
+
+    def test_toda_escritura_pide_confirmacion(self):
+        for alcance in self.contrato["alcances"]:
+            if alcance["escritura"]:
+                self.assertEqual(
+                    alcance["confirmacion"], "previa", f"{alcance['id']} escribe y no pide confirmación"
+                )
+
+    def test_lee_sin_confirmacion_y_no_escribe(self):
+        for alcance in self.contrato["alcances"]:
+            if not alcance["escritura"]:
+                self.assertEqual(alcance["confirmacion"], "ninguna", alcance["id"])
+
+    def test_cada_operacion_usa_un_alcance_declarado(self):
+        declarados = {alcance["id"] for alcance in self.contrato["alcances"]}
+        for operacion in self.contrato["operaciones"]:
+            self.assertIn(operacion["alcance"], declarados, operacion["id"])
+
+    def test_lo_irreversible_se_confirma_siempre(self):
+        for operacion in self.contrato["operaciones"]:
+            if operacion["irreversible"]:
+                self.assertEqual(operacion["confirmacion"], "previa", operacion["id"])
+
+    def test_las_escrituras_estan_limitadas(self):
+        for operacion in self.contrato["operaciones"]:
+            if operacion["confirmacion"] == "previa":
+                self.assertGreater(operacion["limite_por_hora"], 0, operacion["id"])
+                self.assertLessEqual(operacion["limite_por_hora"], 60, operacion["id"])
+
+    def test_el_testigo_caduca_y_es_de_un_solo_uso(self):
+        testigo = self.contrato["confirmacion"]["testigo"]
+        self.assertTrue(testigo["un_solo_uso"])
+        self.assertLessEqual(testigo["validez_segundos"], 600)
+        self.assertEqual(testigo["maximo_activo_por_operacion"], 1)
+
+    def test_identidad_sin_contrasenas_ni_sesiones(self):
+        identidad = self.contrato["identidad"]
+        self.assertEqual(identidad["contrasenas"], "nunca")
+        self.assertTrue(identidad["sesiones_del_campus"].startswith("nunca"))
+        self.assertIn("no está resuelto", identidad["login_de_la_usc"])
+        self.assertIn("no da permisos", identidad["oauth_del_conector"])
+
+    def test_la_revocacion_es_inmediata_y_no_rebobina(self):
+        revocacion = self.contrato["revocacion"]
+        self.assertIn("en el acto", " ".join(revocacion["efecto"]))
+        self.assertIn("ya ocurrió", revocacion["no_borra"])
+
+    def test_la_auditoria_no_sale_del_dispositivo(self):
+        auditoria = self.contrato["auditoria"]
+        self.assertFalse(auditoria["se_envia_al_mantenedor"])
+        self.assertTrue(auditoria["exportable"])
+
+    def test_cada_linea_pendiente_esta_nombrada(self):
+        pendiente = self.contrato["pendiente_de_otras_lineas"]
+        for linea in ("remoto-2", "remoto-4", "remoto-5", "remoto-6", "remoto-7"):
+            self.assertIn(linea, pendiente)
+
+
+class ElSitioYElContratoDicenLoMismo(unittest.TestCase):
+    """Si alguien cambia el contrato y no las pantallas, esto falla."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.contrato = json.loads(CONTRATO.read_text(encoding="utf-8"))
+
+    def plano(self, ruta: str) -> str:
+        return " ".join((SITIO / ruta).read_text(encoding="utf-8").split())
+
+    def test_cada_permiso_aparece_en_los_dos_idiomas(self):
+        for ruta in ("permisos/index.html", "gl/permisos/index.html"):
+            texto = self.plano(ruta)
+            for alcance in self.contrato["alcances"]:
+                self.assertIn(alcance["id"], texto, f"{alcance['id']} en {ruta}")
+
+    def test_lo_irreversible_aparece_en_la_confirmacion_de_la_demo(self):
+        texto = self.plano("demo/index.html")
+        for operacion in self.contrato["operaciones"]:
+            if operacion["irreversible"]:
+                self.assertIn(operacion["titulo"], texto)
+
+    def test_la_demo_ensena_los_pasos_del_contrato(self):
+        texto = self.plano("demo/index.html")
+        for palabra in ("autorizar", "permisos", "confirmar", "revocar", "ficticio"):
+            self.assertIn(palabra, texto.lower())
+
+    def test_los_dos_asistentes_estan_en_la_pagina_de_conectar(self):
+        texto = self.plano("conectar/index.html")
+        for asistente in self.contrato["asistentes"]:
+            self.assertIn(asistente["nombre"], texto)
+
+    def test_el_bloqueo_se_declara_en_las_dos_lenguas(self):
+        for ruta in ("conectar/index.html", "gl/conectar/index.html"):
+            texto = self.plano(ruta).lower()
+            self.assertIn("mecanismo autorizado", texto)
 
 
 class LaConstruccionFunciona(unittest.TestCase):

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Claude y el Campus: local hoy, remoto solo cuando sea viable · campus-usc</title>
-<meta name="description" content="Cómo se conecta hoy el Campus con Claude desde un ordenador, qué falta para que funcione desde el móvil y por qué no hay ningún botón para conectarlo.">
+<title>Claude y el Campus: local hoy, remoto en diseño · campus-usc</title>
+<meta name="description" content="El servidor MCP local funciona en un ordenador. La vía remota para iPhone o iPad está en diseño, con permisos y confirmación: qué existe hoy y qué no.">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../iconos/apple-touch-icon.png">
@@ -24,14 +24,14 @@
     <nav class="navegacion" aria-label="Principal">
       <ul>
         <li><a href="../index.html">Inicio</a></li>
+        <li><a href="../conectar/">Conectar</a></li>
+        <li><a href="../permisos/">Permisos</a></li>
+        <li><a href="../demo/">Demo</a></li>
         <li><a href="../movil/">En el móvil</a></li>
-        <li><a href="../ordenador/">Ordenador</a></li>
         <li><a href="../claude/" aria-current="page">Claude</a></li>
         <li><a href="../chatgpt/">ChatGPT</a></li>
+        <li><a href="../ordenador/">Ordenador</a></li>
         <li><a href="../cli/">CLI</a></li>
-        <li><a href="../descargas/">Descargas</a></li>
-        <li><a href="../faq/">FAQ</a></li>
-        <li><a href="../privacidad/">Privacidad</a></li>
       </ul>
     </nav>
     <nav class="idioma" aria-label="Idioma">
@@ -43,9 +43,9 @@
 
 <main id="contenido" class="envoltorio">
 <h1>Claude y el Campus</h1>
-  <p class="entradilla">Hoy hay una pieza que funciona y otra que no. La que funciona se ejecuta en
-    tu ordenador y se configura con un comando. La que serviría desde un iPhone o un iPad no está
-    desplegada, y no hay botón que finja que sí.</p>
+  <p class="entradilla">Dos vías distintas, y solo una funciona: el servidor local en un ordenador.
+    La remota, la que serviría desde un iPhone o un iPad, tiene diseño y demostración, y ninguna
+    conexión.</p>
 
   <div class="tabla-desplazable" role="region" aria-label="Estado de cada vía" tabindex="0">
     <table>
@@ -64,9 +64,9 @@
           <td>macOS, Linux o Windows, con Python instalado. Nunca en un iPhone o iPad.</td>
         </tr>
         <tr>
-          <th scope="row">MCP remoto</th>
-          <td><span class="estado estado--futuro">Solo investigación</span></td>
-          <td>En ningún sitio: no hay servicio desplegado ni cuentas.</td>
+          <th scope="row">Conector remoto</th>
+          <td><span class="estado estado--futuro">Diseño</span></td>
+          <td>En ningún sitio: hay flujo, permisos y contrato, y no hay servidor desplegado.</td>
         </tr>
       </tbody>
     </table>
@@ -92,28 +92,19 @@ mcp-usc client-config  # las órdenes y el JSON, para pegarlos a mano</code></pr
       compatibilidad.</li>
   </ul>
 
-  <h2>Claude remoto: solo cuando sea viable</h2>
-  <p>Un iPhone o un iPad no puede ejecutar el servidor local, porque no ejecuta Python ni tiene una
-    terminal donde dejarlo corriendo. Para que el asistente del móvil vea el Campus haría falta un
-    servidor remoto, y eso hoy no existe. Antes de escribirlo hay decisiones que no son técnicas,
-    y todas están pendientes:</p>
-  <ul>
-    <li>Dónde se aloja, con qué aislamiento por cuenta y qué límites de uso y de coste.</li>
-    <li>Un inicio de sesión propio del servicio, que no da ningún permiso en la USC: entrar en ese
-      servicio nunca será entrar en el Campus.</li>
-    <li>Qué pasa con tu sesión del Campus. La respuesta de hoy es que no se centraliza.</li>
-    <li>Revisión de seguridad, de protección de datos y de las condiciones de los proveedores
-      implicados, y consentimiento y revocación comprensibles.</li>
-    <li>Que la vía elegida deje las credenciales en tu dispositivo, o explique con mucho detalle
-      por qué no.</li>
-  </ul>
-  <p>No hay fecha, no hay lista de espera y no se promete. Si algún día existe, esta página
-    cambiará antes que cualquier botón.</p>
+  <h2>La vía remota, para el móvil</h2>
+  <p>Un iPhone o un iPad no puede ejecutar el servidor local: no ejecuta Python ni tiene terminal
+    donde dejarlo corriendo. Para que el asistente del móvil vea el Campus hace falta un conector
+    remoto, y eso está diseñado, no construido. El flujo, los permisos por separado, la confirmación
+    de cada escritura y la revocación están en <a href="../conectar/">conectar</a> y en
+    <a href="../permisos/">permisos</a>, con las pantallas en <a href="../demo/">la demostración</a>.</p>
+  <p>Lo que falta no es interfaz: falta un mecanismo autorizado para que un tercero acceda al Campus
+    en tu nombre. Mientras no exista, nada de esto se anuncia como disponible, y el
+    <code>login</code> del conector no se presenta como autorización de la USC.</p>
 
   <h2>Lo que no va a pasar</h2>
   <ul>
-    <li>Estas páginas no van a pedirte la contraseña de la USC ni a leer tu sesión: una web en otro
-      dominio no puede, y quien diga que puede está pidiendo tu cuenta.</li>
+    <li>Estas páginas no te van a pedir la contraseña de la USC ni a leer tu sesión.</li>
     <li>No habrá un botón de «conectar con el Campus» mientras no haya algo publicado detrás.</li>
     <li>El asistente no recibe más datos que los que pides en cada pregunta, y eso se explica en
       <a href="../privacidad/">privacidad</a>.</li>
@@ -123,6 +114,9 @@ mcp-usc client-config  # las órdenes y el JSON, para pegarlos a mano</code></pr
 <footer class="pie">
   <div class="envoltorio">
     <ul>
+      <li><a href="../descargas/">Descargas</a></li>
+      <li><a href="../faq/">FAQ</a></li>
+      <li><a href="../privacidad/">Privacidad</a></li>
       <li><a href="../accesibilidad/">Accesibilidad</a></li>
       <li><a href="../beta/">Beta voluntaria</a></li>
       <li><a href="../app/">App sin conexión</a></li>

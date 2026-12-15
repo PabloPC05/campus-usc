@@ -8,11 +8,14 @@
  * proyecto de GitHub Pages servido en /campus-usc/.
  */
 
-const VERSION = "campus-usc-v1";
+const VERSION = "campus-usc-v2";
 
 const PAGINAS = [
   "",
   "404.html",
+  "conectar/",
+  "permisos/",
+  "demo/",
   "movil/",
   "ordenador/",
   "claude/",
@@ -25,6 +28,9 @@ const PAGINAS = [
   "beta/",
   "app/",
   "gl/",
+  "gl/conectar/",
+  "gl/permisos/",
+  "gl/demo/",
   "gl/movil/",
   "gl/ordenador/",
   "gl/claude/",

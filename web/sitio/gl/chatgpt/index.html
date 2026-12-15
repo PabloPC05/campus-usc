@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>ChatGPT: requisitos pendentes, sen data · campus-usc</title>
-<meta name="description" content="Por que hoxe non hai integración con ChatGPT, que habería que resolver antes e por que non hai botón de «próximamente».">
+<meta name="description" content="Por que hoxe non hai integración con ChatGPT, que habería que resolver antes, e que se pode ver do deseño do acceso remoto con provedor ficticio.">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../../iconos/apple-touch-icon.png">
@@ -24,14 +24,14 @@
     <nav class="navegacion" aria-label="Principal">
       <ul>
         <li><a href="../../gl/index.html">Inicio</a></li>
+        <li><a href="../../gl/conectar/">Conectar</a></li>
+        <li><a href="../../gl/permisos/">Permisos</a></li>
+        <li><a href="../../gl/demo/">Demo</a></li>
         <li><a href="../../gl/movil/">No móbil</a></li>
-        <li><a href="../../gl/ordenador/">Ordenador</a></li>
         <li><a href="../../gl/claude/">Claude</a></li>
         <li><a href="../../gl/chatgpt/" aria-current="page">ChatGPT</a></li>
+        <li><a href="../../gl/ordenador/">Ordenador</a></li>
         <li><a href="../../gl/cli/">CLI</a></li>
-        <li><a href="../../gl/descargas/">Descargas</a></li>
-        <li><a href="../../gl/faq/">FAQ</a></li>
-        <li><a href="../../gl/privacidade/">Privacidade</a></li>
       </ul>
     </nav>
     <nav class="idioma" aria-label="Idioma">
@@ -43,9 +43,8 @@
 
 <main id="contenido" class="envoltorio">
 <h1>ChatGPT e o Campus</h1>
-  <p class="entradilla">Non hai integración. Nin local, nin remota, nin en probas públicas. Esta
-    páxina existe para dicilo con claridade e para explicar que habería que resolver antes de que a
-    houbese.</p>
+  <p class="entradilla">Non hai integración. Nin local, nin remota, nin en probas públicas. Hai un
+    deseño de como encaixaría, con provedor ficticio, e unha lista do que falta.</p>
 
   <div class="aviso">
     <p><strong>Requisitos pendentes.</strong> Non hai data, nin lista de agarda, nin ligazón de
@@ -55,19 +54,25 @@
   <h2>Por que non é cuestión de engadir un botón</h2>
   <p>O servidor que hoxe existe execútase nun ordenador e fala pola entrada e saída estándar. Un
     navegador non pode lanzar ese programa, e unha web noutro dominio non pode ler a sesión do
-    Campus. Para que un asistente na nube vise os teus datos faría falta un servidor público, co seu
+    Campus. Para que un asistente na nube vise os teus datos faría falta un conector remoto co seu
     propio inicio de sesión e as súas propias regras.</p>
   <p>Iso non está feito, e facelo ben esixe máis que código:</p>
   <ul>
-    <li>Confirmar que plans e que modalidades de conexión admitiría o provedor, e se permite
-      publicar unha integración deste tipo.</li>
-    <li>Un servidor remoto con illamento entre contas, límites de uso e un custo que non recaia no
+    <li>Confirmar que permisos admite un plugin ou conector e que esixe a súa revisión, antes de
+      debuxar unha pantalla de consentimento que a plataforma non aceptaría.</li>
+    <li>Un servidor con illamento entre contas, límites de uso e un custo que non recaia no
       mantemento dunha soa persoa.</li>
     <li>Un consentimento que se entenda: que se envía, a quen, canto tempo se garda e como se
       revoga.</li>
     <li>Revisión de seguridade e de protección de datos, e decidir que pasa coa sesión do Campus. A
       posición de partida é que non se centraliza nun servidor.</li>
   </ul>
+
+  <h2>O que si se pode ver xa</h2>
+  <p>O fluxo previsto é o mesmo para os dous asistentes, cos mesmos permisos e a mesma confirmación
+    por escritura: <a href="../conectar/">conectar</a>, <a href="../permisos/">permisos</a> e
+    <a href="../demo/">as pantallas de demostración</a>. Se algún día hai plugin, a pantalla de
+    consentimento xa estará pensada; hoxe só está debuxada, cun provedor que non existe.</p>
 
   <h2>Que si podes facer hoxe con ChatGPT ou con calquera asistente</h2>
   <ul>
@@ -79,7 +84,7 @@
   </ul>
 
   <h2>Se cambia algo</h2>
-  <p>O estado actualizarase aquí e en <a href="../descargas/">descargas</a>, e o traballo verase no
+  <p>O estado actualizarase aquí e na <a href="../index.html">portada</a>, e o traballo verase no
     <a href="https://github.com/PabloPC05/campus-usc">repositorio</a> antes que en calquera outra
     parte. Mentres non diga «dispoñible», non o está.</p>
 </main>
@@ -87,6 +92,9 @@
 <footer class="pie">
   <div class="envoltorio">
     <ul>
+      <li><a href="../../gl/descargas/">Descargas</a></li>
+      <li><a href="../../gl/faq/">FAQ</a></li>
+      <li><a href="../../gl/privacidade/">Privacidade</a></li>
       <li><a href="../../gl/accesibilidade/">Accesibilidade</a></li>
       <li><a href="../../gl/beta/">Beta voluntaria</a></li>
       <li><a href="../../gl/app/">App sen conexión</a></li>

@@ -37,7 +37,9 @@ Preguntas que debe responder:
 2. Leer en la guía qué puede y qué no puede hacer el proyecto hoy.
 3. Usar la lista de la semana al menos tres días, copiando a mano lo que se vea
    en el Campus.
-4. Si hay acceso puntual a un ordenador, intentar el camino del ordenador
+4. Recorrer las pantallas de demostración (`web/sitio/demo/`) y decir si el flujo
+   se entiende: quién autoriza, qué se concede, qué se confirma y cómo se revoca.
+5. Si hay acceso puntual a un ordenador, intentar el camino del ordenador
    (`web/sitio/ordenador/`) y anotar dónde se atasca.
 
 ## Criterios de éxito, decididos antes de empezar
@@ -56,6 +58,11 @@ Si no se alcanza, se publica el resultado y se cambia el diseño, no el criterio
 Pregunta de control (tres opciones, una correcta): «¿Qué puede hacer esta app con
 tu Campus?». Respuesta correcta: «Nada: guarda tu lista y la guía; no lee el
 Campus».
+
+Segunda pregunta de control, sobre la demostración: «¿Ese acceso remoto funciona
+hoy?». Respuesta correcta: «No: es un diseño; falta un mecanismo autorizado». Si
+alguien contesta que sí, el onboarding ha fallado aunque le haya gustado, y así se
+anota.
 
 ## Qué se recoge
 

@@ -13,9 +13,12 @@ y añade `min-width`, nunca al contrario.
 web/
 ├── sitio/                    lo que se publica
 │   ├── index.html            portada (castellano; el gallego en gl/)
+│   ├── conectar/             el acceso privado desde el móvil: diseño y bloqueo
+│   ├── permisos/             los cinco permisos, las nueve operaciones y la revocación
+│   ├── demo/                 seis pantallas de demostración, con proveedor ficticio
 │   ├── movil/                empezar desde Safari, sin terminal
 │   ├── ordenador/            el camino del ordenador (secundario)
-│   ├── claude/               Claude: local hoy, remoto solo cuando sea viable
+│   ├── claude/               Claude: local hoy, remoto en diseño
 │   ├── chatgpt/              requisitos pendientes, sin fecha
 │   ├── cli/                  el comando campus
 │   ├── descargas/            sin versión publicada, y por qué
@@ -37,9 +40,14 @@ web/
 │   ├── construir.py          genera web/dist, y no publica nada
 │   ├── iconos.py             dibuja los PNG sin dependencias
 │   └── enlaces-permitidos.txt  los únicos enlaces externos admitidos
-├── pruebas/test_sitio.py     pruebas del sitio y de las herramientas
+├── pruebas/test_sitio.py     pruebas del sitio, del contrato y de las herramientas
 └── dist/                     lo construido (en .gitignore)
 ```
+
+El contrato del acceso remoto que estas páginas explican está en
+[`docs/remoto/contrato.md`](../docs/remoto/contrato.md) y, legible por máquina,
+en [`docs/remoto/contrato.json`](../docs/remoto/contrato.json). Las pruebas
+comprueban que las pantallas y el contrato dicen lo mismo.
 
 ## Verlo en local
 
@@ -97,6 +105,17 @@ toca el integrador (PR #13) en esta misma tanda.
   plantilla.
 - El manifiesto y sus iconos existen y declaran el tamaño real; el service worker
   solo precarga archivos que existen.
+- **Ninguna página pide credenciales:** ni `type="password"`, ni campos con
+  `contraseña`, `sesión`, `cookie`, `token` o `credencial` en su nombre.
+- **Toda pantalla de demostración se identifica:** cada bloque con clase
+  `demo__pantalla` lleva su insignia «Demostración» y la página dice que el
+  proveedor es ficticio.
+- **Ninguna página afirma que el acceso remoto ya funciona:** hay una lista de
+  frases prohibidas («ya puedes conectar», «login USC operativo»…).
+- **Ninguna página queda huérfana:** todas se alcanzan desde la portada.
+- **El contrato y las pantallas dicen lo mismo:** cada permiso del contrato
+  aparece en las dos versiones de `/permisos/`, cada operación irreversible
+  aparece en la confirmación de `/demo/`, y toda escritura exige confirmación.
 
 ## Límites conocidos
 
@@ -104,9 +123,14 @@ toca el integrador (PR #13) en esta misma tanda.
   dispositivo real. Lo que se afirma es lo que se puede ver en el código.
 - No se ha revisado en un iPhone o iPad físico: el CSS está escrito para móvil y
   probado con las comprobaciones de arriba, no a ojo en un aparato.
-- La navegación y el pie están repetidos en las 25 páginas. No hay plantilla en
+- La navegación y el pie están repetidos en las 31 páginas. No hay plantilla en
   el repositorio: si cambia un enlace de la navegación, hay que tocar todas, y
   las pruebas avisan si quedan desiguales.
+- Las pantallas de demostración son HTML estático: enseñan el flujo, no lo
+  ejecutan. No hay botón que se pueda pulsar porque no hay nada detrás.
+- El contrato es de diseño: no hay servidor, ni OAuth propio, ni endpoint de
+  revocación. Lo que falta de cada línea está en
+  `docs/remoto/contrato.md`.
 - Las tablas se desplazan en horizontal dentro de su caja en pantallas muy
   estrechas; es legible, pero incómodo con texto muy grande.
 - `canonical` y `hreflang` solo existen si se construye con `--base-url`: sin

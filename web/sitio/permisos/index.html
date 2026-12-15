@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Permisos por separado y confirmación en cada escritura · campus-usc</title>
+<meta name="description" content="Los cinco permisos del acceso remoto, las nueve operaciones con su confirmación, cómo funciona el testigo de un solo uso y cómo se revoca el acceso.">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../iconos/apple-touch-icon.png">
+<meta name="theme-color" content="#0f6b62">
+<link rel="manifest" href="../manifest.json">
+<link rel="stylesheet" href="../estilos/estilo.css">
+</head>
+<body>
+<a class="salto" href="#contenido">Saltar al contenido</a>
+
+<header class="cabecera">
+  <div class="envoltorio cabecera__interior">
+    <a class="marca" href="../index.html">
+      <img src="../favicon.svg" alt="" width="24" height="24">
+      campus-usc <span>no oficial</span>
+    </a>
+    <nav class="navegacion" aria-label="Principal">
+      <ul>
+        <li><a href="../index.html">Inicio</a></li>
+        <li><a href="../conectar/">Conectar</a></li>
+        <li><a href="../permisos/" aria-current="page">Permisos</a></li>
+        <li><a href="../demo/">Demo</a></li>
+        <li><a href="../movil/">En el móvil</a></li>
+        <li><a href="../claude/">Claude</a></li>
+        <li><a href="../chatgpt/">ChatGPT</a></li>
+        <li><a href="../ordenador/">Ordenador</a></li>
+        <li><a href="../cli/">CLI</a></li>
+      </ul>
+    </nav>
+    <nav class="idioma" aria-label="Idioma">
+      <a href="../permisos/" aria-current="true" lang="es" hreflang="es">ES<span class="oculto-visual"> Castellano</span></a>
+      <a href="../gl/permisos/" lang="gl" hreflang="gl">GL<span class="oculto-visual"> Galego</span></a>
+    </nav>
+  </div>
+</header>
+
+<main id="contenido" class="envoltorio">
+<h1>Permisos y confirmación</h1>
+  <p class="entradilla">Cinco permisos, nueve operaciones y una regla: si algo escribe en tu Campus,
+    lo confirmas tú antes. Todo esto es el diseño del acceso remoto; hoy no hay conector que lo
+    ejecute.</p>
+
+  <h2>Los cinco permisos</h2>
+  <p>Cada permiso se concede y se revoca por separado. Solo <code>campus.leer</code> viene activado
+    al autorizar; el resto los activas tú.</p>
+
+  <div class="tabla-desplazable" role="region" aria-label="Permisos del acceso remoto" tabindex="0">
+    <table>
+      <caption>Qué deja hacer cada permiso y si pide confirmación</caption>
+      <thead>
+        <tr>
+          <th scope="col">Permiso</th>
+          <th scope="col">Qué deja hacer</th>
+          <th scope="col">Confirmación</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row"><code>campus.leer</code><br>Leer tu Campus</th>
+          <td>Entregas, notas, avisos, foros, lista de materiales y calendario.</td>
+          <td>Ninguna</td>
+        </tr>
+        <tr>
+          <th scope="row"><code>campus.entregar</code><br>Entregar trabajos</th>
+          <td>Subir un archivo a una tarea y enviarlo para cualificar.</td>
+          <td>Previa, siempre</td>
+        </tr>
+        <tr>
+          <th scope="row"><code>campus.retirar</code><br>Retirar entregas</th>
+          <td>Quitar una entrega ya subida, como «Eliminar entrega» en la web.</td>
+          <td>Previa, siempre</td>
+        </tr>
+        <tr>
+          <th scope="row"><code>campus.mensaxes</code><br>Escribir mensajes y respuestas</th>
+          <td>Mensaje privado a una persona o respuesta en un foro.</td>
+          <td>Previa, siempre</td>
+        </tr>
+        <tr>
+          <th scope="row"><code>campus.marcar</code><br>Marcar como leído</th>
+          <td>Notificaciones y avisos que ya has leído.</td>
+          <td>Previa, siempre</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Las nueve operaciones</h2>
+  <p>Son las mismas que ya existen en el programa de terminal y en el servidor local: no se inventa
+    una paridad que no hay.</p>
+
+  <div class="tabla-desplazable" role="region" aria-label="Operaciones y su confirmación" tabindex="0">
+    <table>
+      <caption>Cada operación, su permiso y si tiene vuelta atrás</caption>
+      <thead>
+        <tr>
+          <th scope="col">Operación</th>
+          <th scope="col">Permiso</th>
+          <th scope="col">Confirmación</th>
+          <th scope="col">¿Vuelta atrás?</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><th scope="row">Ver entregas</th><td>Leer</td><td>No</td><td>—</td></tr>
+        <tr><th scope="row">Ver notas</th><td>Leer</td><td>No</td><td>—</td></tr>
+        <tr><th scope="row">Ver materiales</th><td>Leer</td><td>No</td><td>—</td></tr>
+        <tr><th scope="row">Subir un archivo a una tarea</th><td>Entregar</td><td>Vista previa y testigo</td><td>Sí, hasta enviarla</td></tr>
+        <tr><th scope="row">Enviar la entrega para cualificar</th><td>Entregar</td><td>Vista previa y testigo</td><td><strong>No</strong></td></tr>
+        <tr><th scope="row">Retirar una entrega</th><td>Retirar</td><td>Vista previa y testigo</td><td><strong>No</strong></td></tr>
+        <tr><th scope="row">Enviar un mensaje privado</th><td>Mensajes</td><td>Vista previa y testigo</td><td><strong>No</strong></td></tr>
+        <tr><th scope="row">Responder en un foro</th><td>Mensajes</td><td>Vista previa y testigo</td><td><strong>No</strong></td></tr>
+        <tr><th scope="row">Marcar una notificación como leída</th><td>Marcar</td><td>Vista previa y testigo</td><td>Sí</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Cómo se confirma una escritura</h2>
+  <p>El asistente no puede escribir por su cuenta. Antes de ejecutar, te enseña una vista previa
+    con estos campos, siempre los mismos:</p>
+  <ul>
+    <li>la operación, la asignatura y la tarea o el destinatario;</li>
+    <li>el archivo o el texto exacto que se enviará;</li>
+    <li>el efecto, y si tiene vuelta atrás.</li>
+  </ul>
+  <p>Si dices que sí, se emite un <strong>testigo de un solo uso</strong>:</p>
+  <ul>
+    <li>vale 300 segundos y solo para esa operación;</li>
+    <li>está ligado al contenido exacto: si cambia un byte, no vale;</li>
+    <li>solo puede haber uno activo por operación;</li>
+    <li>se invalida al usarse, al caducar, al cambiar los permisos o al revocar el acceso;</li>
+    <li>no se le enseña al modelo.</li>
+  </ul>
+  <p>Sin testigo no se ejecuta nada, y si la vista previa no se puede mostrar, tampoco. Las lecturas
+    no piden confirmación, pero quedan en el registro.</p>
+
+  <h2 id="revocar">Revocar el acceso</h2>
+  <p>Se revoca desde los ajustes del conector, desde el propio asistente o desde el registro de la
+    cuenta, y se puede revocar todo o un permiso concreto.</p>
+  <ul>
+    <li>El acceso desde el asistente termina en el acto.</li>
+    <li>Se borran los testigos de confirmación pendientes.</li>
+    <li>Se invalidan los tokens del conector.</li>
+    <li>Tu registro local se conserva y lo puedes exportar.</li>
+  </ul>
+  <p><strong>Lo que no deshace:</strong> lo que ya ocurrió en el Campus. Una entrega enviada, un
+    mensaje mandado o una retirada hecha siguen ahí; revocar cierra la puerta, no rebobina.</p>
+
+  <h2>El registro, en tu dispositivo</h2>
+  <p>Cada operación queda apuntada con su permiso, la fecha, el testigo usado y el resultado. Se
+    guarda 90 días, se puede exportar y no se envía al mantenedor del proyecto.</p>
+
+  <h2>Límites que también son parte del diseño</h2>
+  <ul>
+    <li>Un tope de operaciones por hora y por permiso, para que un error no se convierta en cien.</li>
+    <li>Un conector activo por cuenta, dos como máximo y con confirmación.</li>
+    <li>Ante un exceso de peticiones, espera creciente; nunca reintentos silenciosos sobre algo que
+      escribe.</li>
+  </ul>
+
+  <p>El detalle técnico está en el repositorio, en <code>docs/remoto/contrato.md</code> y su versión
+    legible por máquina. Las pantallas, en <a href="../demo/">la demostración</a>.</p>
+</main>
+
+<footer class="pie">
+  <div class="envoltorio">
+    <ul>
+      <li><a href="../descargas/">Descargas</a></li>
+      <li><a href="../faq/">FAQ</a></li>
+      <li><a href="../privacidad/">Privacidad</a></li>
+      <li><a href="../accesibilidad/">Accesibilidad</a></li>
+      <li><a href="../beta/">Beta voluntaria</a></li>
+      <li><a href="../app/">App sin conexión</a></li>
+      <li><a href="https://github.com/PabloPC05/campus-usc">Repositorio</a></li>
+      <li><a href="https://github.com/PabloPC05/campus-usc/issues">Incidencias</a></li>
+    </ul>
+    <p>Proyecto no oficial, hecho por un estudiante. No está afiliado a la Universidade de Santiago de Compostela ni cuenta con su respaldo. «Campus Virtual» y «USC» se nombran solo para decir de qué web habla. Licencia MIT.</p>
+    <p>Estas páginas no usan cookies, analítica ni recursos externos.</p>
+  </div>
+</footer>
+<script src="../pwa.js" data-sw="../sw.js" defer></script>
+</body>
+</html>

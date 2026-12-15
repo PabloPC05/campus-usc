@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>O Campus da USC no móbil · campus-usc</title>
-<meta name="description" content="Proxecto non oficial e gratuíto para o Campus Virtual da USC, pensado primeiro para iPhone e iPad: guía, app lixeira sen conexión e beta voluntaria.">
+<title>O teu Campus privado desde o iPhone: deseño e demostración · campus-usc</title>
+<meta name="description" content="Obxectivo do proxecto: usar o Campus privado da USC desde un iPhone ou iPad, con permisos por separado e confirmación en cada escritura. Hoxe, deseño con provedor ficticio.">
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../iconos/apple-touch-icon.png">
@@ -24,14 +24,14 @@
     <nav class="navegacion" aria-label="Principal">
       <ul>
         <li><a href="../gl/index.html" aria-current="page">Inicio</a></li>
+        <li><a href="../gl/conectar/">Conectar</a></li>
+        <li><a href="../gl/permisos/">Permisos</a></li>
+        <li><a href="../gl/demo/">Demo</a></li>
         <li><a href="../gl/movil/">No móbil</a></li>
-        <li><a href="../gl/ordenador/">Ordenador</a></li>
         <li><a href="../gl/claude/">Claude</a></li>
         <li><a href="../gl/chatgpt/">ChatGPT</a></li>
+        <li><a href="../gl/ordenador/">Ordenador</a></li>
         <li><a href="../gl/cli/">CLI</a></li>
-        <li><a href="../gl/descargas/">Descargas</a></li>
-        <li><a href="../gl/faq/">FAQ</a></li>
-        <li><a href="../gl/privacidade/">Privacidade</a></li>
       </ul>
     </nav>
     <nav class="idioma" aria-label="Idioma">
@@ -43,23 +43,25 @@
 
 <main id="contenido" class="envoltorio">
 <div class="portada">
-    <h1>O Campus da USC, no móbil</h1>
-    <p class="entradilla">Proxecto non oficial e gratuíto, pensado primeiro para iPhone e iPad.
-      Desde Safari, sen instalar nada máis, hoxe podes ter a guía e unha app lixeira que funciona
-      sen conexión. Ler os teus datos do Campus desde o móbil aínda non está: é o que a beta
-      voluntaria ten que facer posible, e non se promete antes de estar.</p>
+    <h1>O teu Campus privado, desde o iPhone</h1>
+    <p class="entradilla">Ese é o obxectivo: entregas, cualificacións, avisos e materiais no teu
+      asistente, desde un iPhone ou un iPad, sen ordenador e sen terminal. Hoxe hai un
+      <strong>deseño con demostración</strong> —permisos, confirmacións e revogación, cun provedor
+      ficticio— e unha guía que xa funciona sen conexión. O que non hai é conexión co Campus, e esta
+      web non a vai simular.</p>
   </div>
 
   <div class="aviso">
-    <p><strong>Non é oficial.</strong> Faino e mantéño un estudante. A Universidade de Santiago de
-      Compostela non avala este proxecto nin ten relación con estas páxinas.</p>
+    <p><strong>Non é oficial, e o acceso remoto non está dispoñible.</strong> Faino e mantéño un
+      estudante. A Universidade de Santiago de Compostela non avala este proxecto nin ten relación
+      con estas páxinas. Ningunha pantalla deste sitio conecta co teu Campus.</p>
   </div>
 
-  <p><a class="boton" href="movil/">Empezar desde Safari</a></p>
+  <p><a class="boton" href="demo/">Ver as pantallas de demostración</a></p>
 
   <h2>Que hai hoxe, sen adornos</h2>
-  <p>Esta táboa é o resumo honesto de todo o proxecto. O que aparece como pendente non está
-    publicado, e non hai botóns que o simulen.</p>
+  <p>Este é o resumo honesto de todo o proxecto. O pendente non está publicado, e non hai botóns que
+    o simulen.</p>
 
   <div class="tabla-desplazable" role="region" aria-label="Estado do proxecto" tabindex="0">
     <table>
@@ -73,31 +75,31 @@
       </thead>
       <tbody>
         <tr>
-          <th scope="row"><a href="movil/">Guía e app en iPhone ou iPad</a></th>
-          <td><span class="estado estado--hoy">Dispoñible</span></td>
-          <td>Ábrese desde Safari e pódese engadir á pantalla de inicio. Funciona sen conexión e
-            non pide conta.</td>
+          <th scope="row"><a href="conectar/">Acceso privado desde o móbil</a></th>
+          <td><span class="estado estado--futuro">Deseño</span></td>
+          <td>Hai fluxo, permisos, contrato e pantallas cun provedor ficticio. Non hai conexión: falta
+            un mecanismo autorizado de acceso ao Campus.</td>
         </tr>
         <tr>
-          <th scope="row">Ler o Campus desde o móbil</th>
-          <td><span class="estado estado--pendiente">Non dispoñible</span></td>
-          <td>Ningunha web pode ler a túa sesión do Campus desde outro dominio. Necesita outra vía,
-            e está en estudo: é o obxectivo da beta.</td>
+          <th scope="row"><a href="movil/">Guía e app en iPhone ou iPad</a></th>
+          <td><span class="estado estado--hoy">Dispoñible</span></td>
+          <td>Ábrese desde Safari, engádese á pantalla de inicio e funciona sen conexión. Non le o
+            Campus.</td>
         </tr>
         <tr>
           <th scope="row"><a href="claude/">Claude co Campus</a></th>
-          <td><span class="estado estado--hoy">No repositorio, nun ordenador</span></td>
-          <td>O servidor local funciona nun ordenador. A versión remota, a que serviría a un
-            iPhone, non está despregada.</td>
+          <td><span class="estado estado--hoy">Nun ordenador</span></td>
+          <td>O servidor local funciona. A vía remota, a que serviría ao móbil, está en deseño e non
+            está despregada.</td>
         </tr>
         <tr>
           <th scope="row"><a href="chatgpt/">ChatGPT</a></th>
           <td><span class="estado estado--pendiente">Requisitos pendentes</span></td>
-          <td>Non hai integración, nin local nin remota.</td>
+          <td>Sen integración, nin local nin remota, e sen data.</td>
         </tr>
         <tr>
           <th scope="row"><a href="cli/">CLI <code>campus</code></a></th>
-          <td><span class="estado estado--hoy">No repositorio, nun ordenador</span></td>
+          <td><span class="estado estado--hoy">Nun ordenador</span></td>
           <td>Funciona en macOS, Linux e Windows. Nun iPhone ou iPad non se pode executar.</td>
         </tr>
         <tr>
@@ -109,47 +111,60 @@
     </table>
   </div>
 
-  <h2>O que si podes facer agora, co móbil</h2>
+  <h2>O bloqueo, dito claro</h2>
+  <p>Para que un asistente lea o teu Campus no teu nome fai falta un mecanismo <em>autorizado</em>
+    de acceso delegado, e hoxe non existe: Moodle ten desactivado o servizo web para aplicacións e a
+    USC non ofrece OAuth a estudantes. Sen iso, o que se pode facer é deseñar o fluxo e probalo con
+    datos inventados. Que o conector che pida iniciar sesión non che dá ningún permiso no teu Campus:
+    son dúas cousas distintas e convén non confundilas.</p>
+
+  <h2>O que se pode ver xa</h2>
   <ul class="rejilla">
     <li>
+      <a class="tarjeta" href="conectar/">
+        <span class="tarjeta__titulo">Conectar <span class="estado estado--futuro">Deseño</span></span>
+        <p>Os cinco pasos, Claude ou ChatGPT, e por que aínda non se pode.</p>
+      </a>
+    </li>
+    <li>
+      <a class="tarjeta" href="permisos/">
+        <span class="tarjeta__titulo">Permisos e confirmación</span>
+        <p>Cinco permisos, nove operacións e un testemuño dun só uso por escritura.</p>
+      </a>
+    </li>
+    <li>
+      <a class="tarjeta" href="demo/">
+        <span class="tarjeta__titulo">Pantallas de demostración</span>
+        <p>Seis pantallas con provedor ficticio: autorizar, escoller permisos, confirmar, revogar.</p>
+      </a>
+    </li>
+    <li>
       <a class="tarjeta" href="movil/">
-        <span class="tarjeta__titulo">Engadila á pantalla de inicio</span>
-        <p>Un toque en Compartir e outro en «Engadir á pantalla de inicio». Queda como unha app e
-          abre sen conexión.</p>
-      </a>
-    </li>
-    <li>
-      <a class="tarjeta" href="app/">
-        <span class="tarjeta__titulo">A túa lista da semana</span>
-        <p>Anotas o que tes que entregar ou estudar e queda no teu dispositivo. Nin conta nin
-          servidor: é un caderno, non unha integración.</p>
-      </a>
-    </li>
-    <li>
-      <a class="tarjeta" href="faq/">
-        <span class="tarjeta__titulo">As dúbidas de sempre</span>
-        <p>Por que non se pode ler o Campus desde unha web, que se garda e que non, e que pasa se a
-          USC cambia o seu Campus.</p>
+        <span class="tarjeta__titulo">Empezar desde Safari</span>
+        <p>O que si funciona hoxe no móbil: a guía sen conexión e a túa lista.</p>
       </a>
     </li>
   </ul>
 
   <h2>E nun ordenador</h2>
-  <p>A parte que le o Campus —entregas, cualificacións, avisos, materiais, horario— existe e
-    funciona, pero só en macOS, Linux e Windows, co comando <code>campus</code> ou como servidor
-    para un asistente de IA. Está en <a href="ordenador/">Ordenador</a> e en <a href="cli/">CLI</a>.
-    Non fai falta para usar o do móbil, e nada disto require darlle o teu contrasinal ao programa.</p>
+  <p>Ler o Campus de verdade, hoxe, require un ordenador con macOS, Linux ou Windows: o comando
+    <code>campus</code> ou o servidor local para un asistente. Está en
+    <a href="ordenador/">Ordenador</a> e en <a href="cli/">CLI</a>. Nada disto che pide o contrasinal
+    da USC.</p>
 
   <h2>Beta voluntaria con alumnado de só iPad ou iPhone</h2>
-  <p>Buscamos estudantes de Medicina, Enfermaría, Dereito e outras titulacións que usen o móbil ou
-    a tableta como único equipo, para medir se o camiño sen terminal serve de verdade. Sen
-    recoller cualificacións, materiais nin credenciais. As condicións están no
+  <p>Buscamos estudantes que usen o móbil ou a tableta como único equipo —Medicina, Enfermaría,
+    Dereito e outras titulacións— para medir o oco real e o onboarding que xa existe. Sen recoller
+    cualificacións, materiais nin credenciais. As condicións están no
     <a href="beta/">plan da beta</a>.</p>
 </main>
 
 <footer class="pie">
   <div class="envoltorio">
     <ul>
+      <li><a href="../gl/descargas/">Descargas</a></li>
+      <li><a href="../gl/faq/">FAQ</a></li>
+      <li><a href="../gl/privacidade/">Privacidade</a></li>
       <li><a href="../gl/accesibilidade/">Accesibilidade</a></li>
       <li><a href="../gl/beta/">Beta voluntaria</a></li>
       <li><a href="../gl/app/">App sen conexión</a></li>

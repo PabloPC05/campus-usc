@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="gl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pantallas de demostración do acceso remoto, con provedor ficticio · campus-usc</title>
+<meta name="description" content="Seis pantallas de demostración do onboarding: escoller asistente, autorizar cun provedor ficticio, escoller permisos, confirmar unha escritura e revogar. Datos inventados.">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../iconos/apple-touch-icon.png">
+<meta name="theme-color" content="#0f6b62">
+<link rel="manifest" href="../../manifest.json">
+<link rel="stylesheet" href="../../estilos/estilo.css">
+</head>
+<body>
+<a class="salto" href="#contenido">Ir ao contido</a>
+
+<header class="cabecera">
+  <div class="envoltorio cabecera__interior">
+    <a class="marca" href="../../gl/index.html">
+      <img src="../../favicon.svg" alt="" width="24" height="24">
+      campus-usc <span>non oficial</span>
+    </a>
+    <nav class="navegacion" aria-label="Principal">
+      <ul>
+        <li><a href="../../gl/index.html">Inicio</a></li>
+        <li><a href="../../gl/conectar/">Conectar</a></li>
+        <li><a href="../../gl/permisos/">Permisos</a></li>
+        <li><a href="../../gl/demo/" aria-current="page">Demo</a></li>
+        <li><a href="../../gl/movil/">No móbil</a></li>
+        <li><a href="../../gl/claude/">Claude</a></li>
+        <li><a href="../../gl/chatgpt/">ChatGPT</a></li>
+        <li><a href="../../gl/ordenador/">Ordenador</a></li>
+        <li><a href="../../gl/cli/">CLI</a></li>
+      </ul>
+    </nav>
+    <nav class="idioma" aria-label="Idioma">
+      <a href="../../demo/" lang="es" hreflang="es">ES<span class="oculto-visual"> Castelán</span></a>
+      <a href="../../gl/demo/" aria-current="true" lang="gl" hreflang="gl">GL<span class="oculto-visual"> Galego</span></a>
+    </nav>
+  </div>
+</header>
+
+<main id="contenido" class="envoltorio">
+<h1>Pantallas de demostración</h1>
+  <p class="entradilla">Como se vería conectar o Campus desde o móbil, pantalla a pantalla. Todo é
+    ficticio: o provedor chámase «Campus de Exemplo», os datos están inventados e non hai ningunha
+    conexión detrás.</p>
+
+  <div class="aviso">
+    <p><strong>Demostración, non produto.</strong> Estas pantallas non conectan coa USC, non len o teu
+      Campus, non gardan nada e non piden contrasinal nin sesión. Ningunha delas funciona hoxe nun
+      iPhone ou un iPad: son un debuxo do fluxo, con datos inventados.</p>
+  </div>
+
+  <div class="demo">
+
+    <section class="demo__pantalla" aria-labelledby="demo-1">
+      <p class="demo__insignia">Demostración 1 de 6 · provedor ficticio</p>
+      <h2 id="demo-1">Escoller asistente</h2>
+      <div class="demo__marco">
+        <p class="demo__titulo">¿Con que asistente queres usar o teu Campus?</p>
+        <ul class="demo__opciones">
+          <li><strong>Claude</strong> — conector remoto · <em>non dispoñible hoxe</em></li>
+          <li><strong>ChatGPT</strong> — require aprobación · <em>non dispoñible hoxe</em></li>
+        </ul>
+        <p class="demo__nota">Ningún dos dous botóns faría nada: nesta demostración están desactivados
+          a propósito.</p>
+      </div>
+      <p class="demo__pie">Pódese cambiar de asistente despois, sen volver autorizar.</p>
+    </section>
+
+    <section class="demo__pantalla" aria-labelledby="demo-2">
+      <p class="demo__insignia">Demostración 2 de 6 · provedor ficticio</p>
+      <h2 id="demo-2">Autorizar co provedor</h2>
+      <div class="demo__marco">
+        <p class="demo__titulo">Campus de Exemplo quere autorizar a «campus-usc»</p>
+        <ul class="demo__opciones">
+          <li>Quen es: <em>estudante de exemplo</em></li>
+          <li>Que se comparte: <em>só o teu identificador de exemplo</em></li>
+          <li>Contrasinal: <em>non se pide en ningún momento</em></li>
+        </ul>
+        <p class="demo__nota">Esta pantalla é de mentira. Un provedor real pediría aquí o seu propio
+          inicio de sesión, e iso non dá ningún permiso no teu Campus.</p>
+      </div>
+      <p class="demo__pie">O asistente nunca ve o teu contrasinal nin a túa sesión.</p>
+    </section>
+
+    <section class="demo__pantalla" aria-labelledby="demo-3">
+      <p class="demo__insignia">Demostración 3 de 6 · provedor ficticio</p>
+      <h2 id="demo-3">Escoller permisos</h2>
+      <div class="demo__marco">
+        <p class="demo__titulo">¿Que pode facer o asistente?</p>
+        <ul class="demo__opciones">
+          <li><strong>Ler o teu Campus</strong> · activado, non se pode quitar aquí</li>
+          <li><strong>Entregar traballos</strong> · desactivado</li>
+          <li><strong>Retirar entregas</strong> · desactivado</li>
+          <li><strong>Escribir mensaxes e respostas</strong> · desactivado</li>
+          <li><strong>Marcar como lido</strong> · desactivado</li>
+        </ul>
+        <p class="demo__nota">Os permisos de escritura actívanse dun en un e pódense revogar dun en
+          un.</p>
+      </div>
+      <p class="demo__pie">O detalle de cada permiso está en <a href="../permisos/">permisos e
+        confirmación</a>.</p>
+    </section>
+
+    <section class="demo__pantalla" aria-labelledby="demo-4">
+      <p class="demo__insignia">Demostración 4 de 6 · provedor ficticio</p>
+      <h2 id="demo-4">Conectado</h2>
+      <div class="demo__marco">
+        <p class="demo__titulo">Conectado con Campus de Exemplo</p>
+        <ul class="demo__opciones">
+          <li>Permisos activos: <em>ler</em></li>
+          <li>Última comprobación: <em>hai un momento (inventado)</em></li>
+          <li>Operacións de escritura: <em>ningunha activada</em></li>
+        </ul>
+        <p class="demo__nota">Desde aquí revógase todo, e desde aquí vese que está activo sen buscar
+          en menús.</p>
+      </div>
+      <p class="demo__pie">Se o Campus de verdade caducase a sesión, diríao aquí, sen inventar
+        datos.</p>
+    </section>
+
+    <section class="demo__pantalla" aria-labelledby="demo-5">
+      <p class="demo__insignia">Demostración 5 de 6 · provedor ficticio</p>
+      <h2 id="demo-5">Confirmar unha escritura</h2>
+      <div class="demo__marco">
+        <p class="demo__titulo">Vista previa: entregar en «Práctica 4 (exemplo)»</p>
+        <ul class="demo__opciones">
+          <li>Materia: <em>Redes (exemplo)</em></li>
+          <li>Ficheiro: <em>practica.pdf · 240 kB (inventado)</em></li>
+          <li>Efecto: <em>substitúe o entregado antes</em></li>
+          <li>¿Volta atrás? <em>si, ata enviala para cualificar</em></li>
+        </ul>
+        <p class="demo__nota">Testemuño dun só uso: <code>7C4F-2A91</code> · vale 300 segundos e só
+          para este contido.</p>
+      </div>
+      <p class="demo__pie">O que non ten volta atrás e por iso se confirma sempre: «Enviar a entrega
+        para cualificar», «Retirar unha entrega», «Enviar unha mensaxe privada» e «Responder nun
+        foro».</p>
+    </section>
+
+    <section class="demo__pantalla" aria-labelledby="demo-6">
+      <p class="demo__insignia">Demostración 6 de 6 · provedor ficticio</p>
+      <h2 id="demo-6">Revogar o acceso</h2>
+      <div class="demo__marco">
+        <p class="demo__titulo">¿Revogar o acceso de campus-usc?</p>
+        <ul class="demo__opciones">
+          <li>Pódese revogar todo ou un permiso concreto.</li>
+          <li>Os testemuños pendentes bórranse.</li>
+          <li>O xa entregado ou enviado segue no Campus.</li>
+        </ul>
+        <p class="demo__nota">Despois de revogar, o asistente deixa de ver o Campus no acto.</p>
+      </div>
+      <p class="demo__pie">O teu rexistro local consérvase e pódese exportar.</p>
+    </section>
+
+  </div>
+
+  <h2>Que non amosa esta demostración</h2>
+  <ul>
+    <li>Non hai conexión co Campus, nin con Moodle, nin coa USC.</li>
+    <li>Os datos das pantallas están inventados: a materia, o ficheiro e o testemuño.</li>
+    <li>O provedor «Campus de Exemplo» non existe; a súa pantalla é un debuxo.</li>
+    <li>Ningunha pantalla pide contrasinal, sesión nin cookies, porque o deseño non as necesita.</li>
+  </ul>
+
+  <h2>O que si se pode ler xa</h2>
+  <p>As regras completas están en <a href="../permisos/">permisos e confirmación</a>, o porqué do
+    bloqueo en <a href="../conectar/">conectar</a>, e o detalle técnico no repositorio:
+    <code>docs/remoto/contrato.md</code>.</p>
+</main>
+
+<footer class="pie">
+  <div class="envoltorio">
+    <ul>
+      <li><a href="../../gl/descargas/">Descargas</a></li>
+      <li><a href="../../gl/faq/">FAQ</a></li>
+      <li><a href="../../gl/privacidade/">Privacidade</a></li>
+      <li><a href="../../gl/accesibilidade/">Accesibilidade</a></li>
+      <li><a href="../../gl/beta/">Beta voluntaria</a></li>
+      <li><a href="../../gl/app/">App sen conexión</a></li>
+      <li><a href="https://github.com/PabloPC05/campus-usc">Repositorio</a></li>
+      <li><a href="https://github.com/PabloPC05/campus-usc/issues">Incidencias</a></li>
+    </ul>
+    <p>Proxecto non oficial, feito por un estudante. Non está vencellado á Universidade de Santiago de Compostela nin conta co seu aval. «Campus Virtual» e «USC» nómbranse só para dicir de que web fala. Licenza MIT.</p>
+    <p>Estas páxinas non usan cookies, analítica nin recursos externos.</p>
+  </div>
+</footer>
+<script src="../../pwa.js" data-sw="../../sw.js" defer></script>
+</body>
+</html>
