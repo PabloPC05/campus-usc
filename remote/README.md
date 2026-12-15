@@ -67,6 +67,11 @@ transacción del servicio. Un proveedor que no lo declara (o declara otro) se si
 así y el reintento responde `do_not_retry`. Ese camino es honesto, y estas son sus consecuencias,
 que conviene leer juntas:
 
+- `unknown` es para lo que de verdad no se sabe: un proveedor que no contesta. Una negativa que el
+  proveedor **declara** (`Conflict` por una versión que se movió, `Forbidden`, `PayloadInvalid`…)
+  no es un resultado incierto, es un no-write cierto, y sale como el código que es —igual que en
+  el modo atómico— liberando la clave de idempotencia y retirando la aprobación ya gastada. La
+  revisión 6 lo encontró al revés y lo dejó así;
 - no hay reconciliación automática: `unknown` es terminal hasta que caduca el TTL, y sólo una
   comprobación contra el proveedor podría moverlo;
 - volver a aprobar con **clave nueva** sí vuelve a aplicar, porque es una escritura nueva: por eso
