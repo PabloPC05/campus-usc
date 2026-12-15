@@ -57,6 +57,40 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
+
+
+def pico_rss_mb() -> float | None:
+    """Pico de memoria residente de **este** proceso, en MB; `None` si no se puede medir.
+
+    En POSIX sale de `resource` (máximo histórico del propio proceso, que es lo único que
+    no se puede «comprimir» cuando la máquina está cargada). En Windows no hay `resource`:
+    el módulo no existe, y por eso el banco fallaba allí. Se usa `PeakWorkingSetSize` de
+    `Win32_Process`, que es la misma magnitud expresada en bytes; si la consulta falla, se
+    devuelve `None` en vez de inventar un número.
+    """
+
+    if sys.platform == "win32":  # pragma: no cover - no hay Windows en este equipo
+        guion = (
+            "Get-CimInstance Win32_Process -Filter \"ProcessId="
+            f"{os.getpid()}\" | Select-Object -ExpandProperty PeakWorkingSetSize"
+        )
+        try:
+            salida = subprocess.run(
+                ["powershell", "-NoProfile", "-NonInteractive", "-Command", guion],
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                check=False,
+                timeout=60,
+            )
+            return round(int(salida.stdout.strip()) / 1048576, 1)
+        except (OSError, ValueError, subprocess.SubprocessError):
+            return None
+    import resource
+
+    pico = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    return round(pico / 1048576 if sys.platform == "darwin" else pico / 1024, 1)
 SERVIDOR_SINTETICO = ROOT / "mcp" / "tests" / "seguridad"
 
 # Versión de protocolo que anuncia el cliente. El servidor responde con la suya y esa
@@ -313,12 +347,14 @@ def _texto(resultado: dict[str, Any]) -> Any:
 def _tabla_procesos() -> dict[int, tuple[int, int, float]]:
     """pid -> (ppid, RSS en kB, CPU acumulada en segundos). POSIX vía `ps`."""
 
-    if os.name == "nt":  # pragma: no cover - sin CI de Windows en este repo
+    if os.name == "nt":  # pragma: no cover - la matriz de CI lo cubre en Windows
         return _tabla_windows()
     salida = subprocess.run(
         ["ps", "-eo", "pid=,ppid=,rss=,time="],
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         check=False,
     ).stdout
     tabla: dict[int, tuple[int, int, float]] = {}
@@ -365,6 +401,8 @@ def _tabla_windows() -> dict[int, tuple[int, int, float]]:  # pragma: no cover
         ["powershell", "-NoProfile", "-NonInteractive", "-Command", guion],
         capture_output=True,
         text=True,
+        encoding="utf-8",
+        errors="replace",
         check=False,
     ).stdout
     tabla: dict[int, tuple[int, int, float]] = {}
@@ -448,7 +486,12 @@ def _nombres_procesos(pids: list[int]) -> dict[int, str]:
     nombres: dict[int, str] = {}
     for pid in pids:
         salida = subprocess.run(
-            ["ps", "-o", "comm=", "-p", str(pid)], capture_output=True, text=True, check=False
+            ["ps", "-o", "comm=", "-p", str(pid)],
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            check=False,
         ).stdout.strip()
         if salida:
             nombres[pid] = salida
@@ -558,7 +601,6 @@ def _servidor() -> int:  # pragma: no cover - se ejecuta en el proceso hijo
     """Arranca `mcp-usc` con el Campus sintético delante y deja su diagnóstico al salir."""
 
     sys.path.insert(0, str(SERVIDOR_SINTETICO))
-    import resource
 
     import httpx
     import moodle_sintetico
@@ -619,10 +661,8 @@ def _servidor() -> int:  # pragma: no cover - se ejecuta en el proceso hijo
         ruta = os.getenv("MCP_BENCH_DIAG")
         if not ruta:
             return
-        pico = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
-        pico_mb = pico / 1048576 if sys.platform == "darwin" else pico / 1024
         datos = {
-            "pico_rss_mb": round(pico_mb, 1),
+            "pico_rss_mb": pico_rss_mb(),
             "modulos": len(sys.modules),
             "conexiones_reales": conexiones,
             "playwright": "playwright" in sys.modules,
@@ -1027,18 +1067,43 @@ def _leer_diagnostico(ruta: Path) -> dict[str, Any]:
 def _importaciones() -> dict[str, Any]:
     """Coste de importar el servidor, en un intérprete limpio."""
 
-    codigo = (
-        "import json, resource, sys, time\n"
-        "t = time.perf_counter()\n"
-        "import mcp_usc.server\n"
-        "ms = (time.perf_counter() - t) * 1000\n"
-        "pico = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss\n"
-        "pico = pico / 1048576 if sys.platform == 'darwin' else pico / 1024\n"
-        "print(json.dumps({'ms': round(ms, 1), 'pico_mb': round(pico, 1),"
-        " 'modulos': len(sys.modules)}))\n"
+    # El hijo mide el pico con `resource` donde existe y con `PeakWorkingSetSize` en
+    # Windows: `resource` no existe allí, y por eso este paso fallaba en la matriz.
+    codigo = """
+import json, os, subprocess, sys, time
+
+t = time.perf_counter()
+import mcp_usc.server
+ms = (time.perf_counter() - t) * 1000
+pico = None
+try:
+    import resource
+    valor = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    pico = valor / 1048576 if sys.platform == 'darwin' else valor / 1024
+except ImportError:
+    guion = (
+        "Get-CimInstance Win32_Process -Filter 'ProcessId=" + sys.argv[1] + "' | "
+        "Select-Object -ExpandProperty PeakWorkingSetSize"
     )
     salida = subprocess.run(
-        [sys.executable, "-c", codigo], capture_output=True, text=True, check=False, cwd=str(ROOT)
+        ['powershell', '-NoProfile', '-NonInteractive', '-Command', guion],
+        capture_output=True, text=True, encoding='utf-8', errors='replace', check=False,
+    )
+    try:
+        pico = int(salida.stdout.strip()) / 1048576
+    except ValueError:
+        pico = None
+print(json.dumps({'ms': round(ms, 1), 'pico_mb': None if pico is None else round(pico, 1),
+                  'modulos': len(sys.modules)}))
+"""
+    salida = subprocess.run(
+        [sys.executable, "-c", codigo, str(os.getpid())],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+        cwd=str(ROOT),
     )
     if salida.returncode != 0:
         return {"error": salida.stderr.strip()[-400:]}
