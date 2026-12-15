@@ -97,6 +97,18 @@ se publican juntas y se piden entre sí con `==0.11.0`.
   etiqueta no existe o si, habiendo ya una `v*` publicada, alguna sigue apuntando a una rama).
   `.github/workflows/publicar.yml` construye y publica solo al empujar una etiqueta; no se ha
   publicado ninguna todavía, y `main` no se ha tocado.
+- **El instalador va fijado, y el canal de desarrollo se pide.** `instalar.sh` e `instalar.ps1` se
+  descargaban de `main` y de ahí bajaban `instalar.py`: los wheels se verificaban, pero la pieza
+  que los verifica era la única que nadie miraba. Ahora la release **publica su instalador**
+  (`instalar.py` y las dos plantillas) y la plantilla viene rellena con la etiqueta de la que lee y
+  el sha256 que el `instalar.py` tiene que dar, comprobado antes de ejecutar una sola línea suya.
+  Se elimina el fallback implícito: que no haya versión publicada, o que la API no conteste, ya no
+  significa «instala `main`», sino un error que dice cómo pedirlo con `--desarrollo` (la misma
+  regla que ya aplicaba `campus upgrade`). `ci/dependencias_internas.py` vigila los tres ficheros
+  y `ci/distribucion.py verificar` no da por buena una release con el instalador sin fijar. Los
+  límites de confianza —qué prueba un hash, qué probaría un atestado y qué una firma— están en
+  `DISTRIBUCION.md`.
+
 
 ### Integración de la fase 1 de la hoja de ruta (#13)
 

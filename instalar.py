@@ -11,14 +11,17 @@ puede ejecutar a mano: `uv run instalar.py`. Solo usa la biblioteca estándar.
     --horarios / --sin-horarios
     --navegador / --sin-navegador
     --version 0.11.0      instala (o vuelve a) esa versión publicada
-    --desarrollo          instala lo último de main: no hay release de por medio
+    --desarrollo          instala lo último de main, a sabiendas: se mueve y no hay hashes
     --simular             enseña el plan y no instala nada
 
 De dónde se instala: de la última versión **publicada**, con los cuatro wheels de su release y
 los hashes de su manifiesto (``artefactos.json``). Los ficheros se descargan a una carpeta
 temporal, se comprueba su sha256 antes de instalar nada y `uv` no busca en ningún índice: las
-cuatro piezas salen de esos wheels y las de fuera, fijadas en ``constraints.txt``. Mientras el
-repositorio no tenga ninguna release, el canal es el de desarrollo (``main``), y se dice.
+cuatro piezas salen de esos wheels y las de fuera, fijadas en ``constraints.txt``. Si no hay
+ninguna versión publicada, o no se puede preguntar, **no** se instala lo último de ``main``: se
+dice y se para. El canal de desarrollo se pide con ``--desarrollo``, que instala la rama sabiendo
+que se mueve y que no hay hashes que comprobar. Es la misma regla que ya aplica `campus upgrade`,
+que se niega a actualizar desde ``main``.
 """
 
 from __future__ import annotations
@@ -130,7 +133,7 @@ def look() -> Machine:
 class Plan:
     horarios: bool
     navegador: bool
-    version: str | None = None  # una versión publicada; None: lo último de main
+    version: str | None = None  # una versión publicada; None: el canal de desarrollo pedido
 
     def extras(self) -> list[str]:
         return [
@@ -274,7 +277,8 @@ def summary(plan: Plan) -> list[str]:
     origin = (
         f"la versión {plan.version} publicada, con los hashes de su manifiesto"
         if plan.version
-        else "lo último de main (canal de desarrollo: todavía no hay ninguna versión publicada)"
+        else "lo último de main (canal de desarrollo, pedido con --desarrollo: no es una versión "
+        "y no hay hashes)"
     )
     return [
         "",
@@ -542,7 +546,12 @@ def argv(uv: str, plan: Plan, carpeta: Path | None = None) -> list[str]:
 
 
 def resolver(version: str | None, *, desarrollo: bool = False) -> Publicada | None:
-    """Qué versión publicada se instala, o ``None`` para el canal de desarrollo."""
+    """Qué versión publicada se instala, o ``None`` con ``--desarrollo``.
+
+    Que no haya versión publicada, o que no se pueda preguntar, **no** es motivo para instalar lo
+    último de ``main``: eso se mueve, no es una versión y no tiene hashes que comprobar. Se dice y
+    se para; el canal de desarrollo es una decisión de quien instala, y se pide.
+    """
 
     if desarrollo:
         print(
@@ -552,18 +561,27 @@ def resolver(version: str | None, *, desarrollo: bool = False) -> Publicada | No
     try:
         found = publicada(version)
     except (SinRed, ArtefactoAlterado) as error:
-        print(muted(f"  (No puedo consultar las versiones publicadas: {error})"))
-        if version is not None:
-            raise SystemExit(
-                1
-            ) from error  # pidió una versión concreta: sin red no se sabe si existe
-        return None
-    if found is None and version is not None:
-        print(f"  No hay ninguna versión publicada {version}.")
-        raise SystemExit(1)
+        print(f"  No puedo consultar las versiones publicadas: {error}", file=sys.stderr)
+        raise SystemExit(_pide_desarrollo()) from error
     if found is None:
-        print(muted("  (Todavía no hay ninguna versión publicada: canal de desarrollo, main.)"))
+        if version is not None:
+            print(f"  No hay ninguna versión publicada {version}.", file=sys.stderr)
+        else:
+            print("  No hay ninguna versión estable publicada.", file=sys.stderr)
+        raise SystemExit(_pide_desarrollo())
     return found
+
+
+def _pide_desarrollo() -> int:
+    """Lo que hay que decir cuando no hay versión: por qué no se instala `main` por su cuenta."""
+
+    print(
+        "  No instalo lo último de main por mi cuenta: se mueve, y sus ficheros no tienen hashes\n"
+        "  que comprobar. Si es lo que quieres, pídelo:\n"
+        "    … | sh -s -- --desarrollo",
+        file=sys.stderr,
+    )
+    return 1
 
 
 # --- installing --------------------------------------------------------------------------------
@@ -616,7 +634,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--sin-navegador", dest="navegador", action="store_false")
     parser.add_argument("--version", default=None, help="La versión publicada (0.11.0)")
     parser.add_argument(
-        "--desarrollo", action="store_true", help="Lo último de main, sin versión publicada"
+        "--desarrollo",
+        action="store_true",
+        help="Lo último de main, a sabiendas: se mueve y no hay hashes",
     )
     parser.add_argument("--simular", action="store_true", help="Enseña el plan sin instalar")
     options = parser.parse_args(argv)

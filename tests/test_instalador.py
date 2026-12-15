@@ -49,6 +49,42 @@ def test_a_published_version_is_an_exact_requirement():
     assert instalar.Plan(True, False, version="0.11.0").target() == "campus-usc[horarios]==0.11.0"
 
 
+# --- the channel is decided, never guessed ------------------------------------------------
+
+
+def test_without_a_published_version_it_does_not_install_main(monkeypatch, capsys):
+    """No release is not a reason to install a branch behind your back."""
+
+    monkeypatch.setattr(instalar, "publicada", lambda version=None: None)
+    with pytest.raises(SystemExit):
+        instalar.resolver(None)
+    output = capsys.readouterr()
+    assert "--desarrollo" in output.out + output.err
+
+
+def test_a_network_failure_is_not_a_reason_to_install_main(monkeypatch, capsys):
+    def sin_red(version=None):
+        raise instalar.SinRed("sin red")
+
+    monkeypatch.setattr(instalar, "publicada", sin_red)
+    with pytest.raises(SystemExit):
+        instalar.resolver(None)
+    assert "No instalo lo último de main" in capsys.readouterr().err
+
+
+def test_a_version_that_was_never_published_is_not_installed(monkeypatch, capsys):
+    monkeypatch.setattr(instalar, "publicada", lambda version=None: None)
+    with pytest.raises(SystemExit):
+        instalar.resolver("0.10.0")
+    assert "No hay ninguna versión publicada 0.10.0" in capsys.readouterr().err
+
+
+def test_the_development_channel_is_asked_for_and_does_not_even_ask_github(monkeypatch, capsys):
+    monkeypatch.setattr(instalar, "publicada", lambda version=None: pytest.fail("preguntó"))
+    assert instalar.resolver(None, desarrollo=True) is None
+    assert "canal de desarrollo" in capsys.readouterr().out
+
+
 def test_si_takes_the_recommendation_without_asking(monkeypatch):
     monkeypatch.setattr("builtins.input", lambda prompt: pytest.fail("asked"))
     options = instalar.argparse.Namespace(si=True, horarios=None, navegador=None)

@@ -233,6 +233,9 @@ def main(argv: list[str] | None = None) -> int:
             dist = Path(folder) / "dist"
             print(f"  Construyendo {version} en {dist}")
             distribucion.construir(root, dist)
+            # El instalador fijado va con la versión: la carpeta que se prueba es la que se
+            # publica, y esa carpeta incluye lo que comprueba los hashes.
+            distribucion.escribir_bootstrap(root, dist, f"v{version}")
             manifiesto = distribucion.manifiesto(root, dist, ref=f"v{version}", commit="0" * 40)
             distribucion.escribir_manifiesto(manifiesto, dist)
             distribucion.escribir_checksums(dist)

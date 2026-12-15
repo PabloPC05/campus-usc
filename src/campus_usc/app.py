@@ -445,8 +445,16 @@ def _modulos(args: argparse.Namespace) -> int:
         lines.append(muted(f"    {verb}:") + f" {modulos.install_command(wanted)}")
         lines.append("")
     lines.append(muted("  O vuelve a ejecutar el instalador, que te explica cada parte:"))
-    installer = "https://raw.githubusercontent.com/PabloPC05/campus-usc/main/instalar.sh"
+    from . import __version__
+
+    # El instalador de la versión que tienes, no el de `main`: el de la release viene fijado a su
+    # etiqueta y al sha256 del `instalar.py` que ejecuta. Una rama se mueve; un asset de una
+    # release, no.
+    installer = (
+        f"https://github.com/PabloPC05/campus-usc/releases/download/v{__version__}/instalar.sh"
+    )
     lines.append(f"    curl -LsSf {installer} | sh")
+
     out(lines)
     return 0
 

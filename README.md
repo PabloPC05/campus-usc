@@ -310,14 +310,21 @@ CalDAV ni se suscribe: es un fichero que importas tú.
 Un solo comando. En Mac o Linux, abre la app Terminal y pega:
 
 ```sh
-curl -LsSf https://raw.githubusercontent.com/PabloPC05/campus-usc/main/instalar.sh | sh
+curl -LsSf https://github.com/PabloPC05/campus-usc/releases/download/v0.11.0/instalar.sh | sh
 ```
 
 En Windows, abre PowerShell y pega:
 
 ```powershell
-powershell -ExecutionPolicy ByPass -c "irm https://raw.githubusercontent.com/PabloPC05/campus-usc/main/instalar.ps1 | iex"
+powershell -ExecutionPolicy ByPass -c "irm https://github.com/PabloPC05/campus-usc/releases/download/v0.11.0/instalar.ps1 | iex"
 ```
+
+Ese enlace es un **asset de la release de la versión**, no de `main`: el `.sh`/`.ps1` que se
+descarga viene fijado en el propio fichero a la etiqueta de la que lee su instalador y al sha256
+que ese instalador tiene que dar. Sustituye `0.11.0` por la versión que quieras instalar (o
+volver a instalar). Un enlace de `main` también existe, pero instala lo que la rama diga en ese
+momento y hay que pedirlo **a sabiendas**: `… | sh -s -- --desarrollo`. Qué se comprueba y qué no
+está en [DISTRIBUCION.md](DISTRIBUCION.md).
 
 El instalador mira tu ordenador (sistema, navegador, si hay pantalla) y te explica, antes de
 instalar nada, las tres partes y lo que cambia cada una:
@@ -336,8 +343,10 @@ programas de Python.
 A mano, sin menú, se instala una **versión publicada** con sus hashes: descarga los wheels de esa
 release (el CLI, el motor y, si quieres, el módulo) y pásalos con `--constraint` y `--find-links`;
 `campus modulos` imprime la línea exacta de la versión que tengas. Para volver a una versión
-anterior: `… | sh -s -- --version 0.10.0`. Cómo se empaqueta y qué garantiza cada hash está en
-[DISTRIBUCION.md](DISTRIBUCION.md).
+anterior, usa el instalador **de esa versión** (es el que viene fijado a sus hashes):
+`…/releases/download/v0.10.0/instalar.sh | sh`. Cómo se empaqueta, qué garantiza cada hash y qué
+no, está en [DISTRIBUCION.md](DISTRIBUCION.md).
+
 
 ### Poner al día el programa
 
