@@ -188,3 +188,41 @@ async def test_a_huge_revocation_body_is_refused_not_buffered(client) -> None:
         headers={"content-type": "application/x-www-form-urlencoded"},
     )
     assert response.status_code == 413
+
+
+async def test_a_write_cannot_carry_a_campus_credential_as_an_argument(
+    clock, store, writable_config
+) -> None:
+    recorder = RecordingWrites()
+    app = create_app(config=writable_config, store=store, clock=clock, writes=recorder)
+    transport = httpx.ASGITransport(app=app)
+    async with httpx.AsyncClient(transport=transport, base_url=ISSUER) as http:
+        tokens = await tokens_for(http, scope=f"{READ_SCOPE} {WRITE_SCOPE}")
+        smuggled = await call_tool(
+            http,
+            tokens["access_token"],
+            "entregar",
+            {"course_id": 9102, "confirmation_id": "c", "cookie": "MoodleSession=abc"},
+        )
+        assert smuggled.status_code == 400
+        assert smuggled.json()["error"] == "argumentos_invalidos"
+
+        in_the_text = await call_tool(
+            http,
+            tokens["access_token"],
+            "entregar",
+            {"course_id": 9102, "confirmation_id": "c", "text": "usa MoodleSession=abc"},
+        )
+        assert in_the_text.status_code == 400
+        assert recorder.calls == []
+
+
+async def test_an_infinite_number_is_a_bad_request_not_a_crash(client) -> None:
+    tokens = await tokens_for(client)
+    response = await client.post(
+        "/v1/tools/novedades",
+        content=b'{"arguments": {"limit": 1e400}}',
+        headers={**bearer(tokens["access_token"]), "content-type": "application/json"},
+    )
+    assert response.status_code == 400
+    assert response.json()["error"] == "argumentos_invalidos"

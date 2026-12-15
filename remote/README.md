@@ -53,7 +53,7 @@ vez de un modelo paralelo.
 
 ## Qué se prueba, y con qué
 
-Todo con datos ficticios y en proceso: `pytest` dentro de `remote/`.
+Todo con datos ficticios y en proceso: `pytest` dentro de `remote/` — **126 pruebas**.
 
 | Prueba | Qué intenta romper |
 |---|---|
@@ -65,8 +65,33 @@ Todo con datos ficticios y en proceso: `pytest` dentro de `remote/`.
 | `test_revocation.py` | Revocar y seguir entrando; revocar el refresh y que el access siga vivo; rotación reutilizada |
 | `test_isolation.py` | Dos principales, tokens cruzados, curso de otro, caché compartida |
 | `test_concurrency.py` | Peticiones intercaladas de dos principales y canje simultáneo del mismo código |
-| `test_sensitive_logs.py` | Que un token, un código o un secreto de cliente acabe en un log o en una respuesta |
-| `test_gateway.py` | Herramientas desconocidas, escrituras, cabeceras de sesión del Campus |
+| `test_sensitive_logs.py` | Que un token, un código o un secreto de cliente acabe en un log, también desde un logger hijo, y en `repr()` de los objetos |
+| `test_gateway.py` | Herramientas desconocidas, escrituras (incluido un intento de colar una sesión como argumento), cabeceras de sesión del Campus, `Infinity` en los números |
+
+## Lo que cambió tras una revisión independiente
+
+Se pidió a un revisor aparte que intentara refutar estas propiedades con código, no con prosa.
+Aguantaron el aislamiento, PKCE, audiencia, rotación, revocación y el gate de escritura. Lo que
+no aguantó está corregido aquí, con su prueba:
+
+* **La redacción de secretos no se aplicaba.** `addFilter` en `logging.getLogger("campus_usc_remote")`
+  no ve los registros de `campus_usc_remote.app` ni `…tokens`: Python aplica filtros en el logger
+  emisor y en los handlers, nunca en los ancestros. Ahora se instala una *factoría de registros*
+  (`logging.setLogRecordFactory`), que reescribe cada registro al crearse. Además la regla cubre
+  JSON entrecomillado (`"access_token": "…"`), `Cookie:`, `sesskey`, `x-usc-moodle-session` y un
+  token suelto `ars_…`.
+* **El POST de consentimiento no tenía defensa cross-site.** Se rechaza `Sec-Fetch-Site:
+  cross-site` y un `Origin` que no sea el nuestro (403, sin código). Hoy la identidad es ficticia;
+  el día que `identity.py` mire una sesión real, sin esto un POST de otro sitio emitiría un código
+  a nombre de la víctima.
+* **`/authorize` crecía sin límite** y nadie llamaba a `sweep()`. Ahora hay tope por cliente (20) y
+  global, se barren los caducados en cada inserción y se responde `temporarily_unavailable` en vez
+  de asignar más memoria.
+* **Los argumentos de `entregar` llegaban íntegros al `WriteProvider`.** Hay lista blanca de
+  argumentos y se rechaza cualquier clave con forma de credencial, además de un valor que parezca
+  una sesión del Campus: el `WriteProvider` no puede recibir lo que la política no ha visto.
+* **`1e400` en un número era un 500.** Ahora es un 400.
+* **`repr(TokenPair)` imprimía los tokens.** Ya no.
 
 ## Configuración, y por qué falla cerrada
 
@@ -89,6 +114,8 @@ institucional y la decisión de despliegue que este trabajo no toma.
 
 ## Bloqueadores y límites (sin adornos)
 
+0. **El almacén es de un proceso** y el tope de `/authorize` es una defensa local: no sustituye a
+   un almacén compartido ni a un rate limit de borde.
 1. **El acceso real sigue bloqueado.** Nada aquí lee `cv.usc.es` ni puede: no hay credencial que
    este servicio pueda obtener legítimamente. El prototipo lo demuestra en vez de esquivarlo.
 2. **El OAuth es nuestro, no del Campus.** Identifica al cliente (Claude, ChatGPT, la PWA) ante

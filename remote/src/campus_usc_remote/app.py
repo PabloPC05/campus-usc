@@ -21,6 +21,7 @@ from __future__ import annotations
 import html
 import json
 import logging
+import re
 import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
@@ -73,6 +74,26 @@ _CACHE_CONTROL = {"Cache-Control": "no-store", "Pragma": "no-cache"}
 _CREDENTIAL_HEADERS = {b"x-usc-moodle-session", b"x-usc-moodle-token"}
 _MAX_ARGUMENT_BYTES = 4_096
 _MAX_REVOCATION_BYTES = 64 * 1_024
+# What `entregar` may carry. Anything else is refused before a WriteIntent exists, so a model
+# cannot smuggle a Campus session into the write provider as an "argument".
+_WRITE_ARGUMENTS = frozenset({"course_id", "target", "text", "confirmation_id"})
+_CREDENTIAL_NAMES = frozenset(
+    {
+        "authorization",
+        "cookie",
+        "cookies",
+        "moodle_session",
+        "password",
+        "sesskey",
+        "session",
+        "wstoken",
+        "x-usc-moodle-session",
+        "x-usc-moodle-token",
+    }
+)
+# A value, not a key: the case where a model writes "manda esto: MoodleSession=…" into the text
+# of a submission. Narrow on purpose, so ordinary prose about a "session" is not rejected.
+_CREDENTIAL_VALUE = re.compile(r"(?i)(x-usc-moodle|moodlesession|sesskey|wstoken|\bsession\s*[=:])")
 
 
 class RejectCredentialHeaders:
@@ -265,7 +286,7 @@ class Gateway:
             return 404, {"error": "no_encontrado", "principal": principal.principal_id}
         except PrincipalNotFound:
             return 401, {"error": "invalid_token"}
-        except (KeyError, TypeError, ValueError):
+        except (ArithmeticError, KeyError, TypeError, ValueError):
             return 400, {"error": "argumentos_invalidos"}
         self._cache.put(principal, self._config.audience, key, result)
         return 200, {"result": result, "principal": principal.principal_id, "cached": False}
@@ -292,6 +313,14 @@ class Gateway:
     def _write(
         self, principal: Principal, tool: str, arguments: Mapping[str, Any]
     ) -> tuple[int, dict[str, Any]]:
+        unknown = {key for key in arguments if key not in _WRITE_ARGUMENTS}
+        credential = {
+            key
+            for key, value in arguments.items()
+            if key.casefold() in _CREDENTIAL_NAMES or _CREDENTIAL_VALUE.search(str(value))
+        }
+        if unknown or credential:
+            return 400, {"error": "argumentos_invalidos"}
         intent = WriteIntent(
             action=tool,
             course_id=arguments.get("course_id")
@@ -336,6 +365,22 @@ def _principal_of(request: Request) -> Principal | None:
         return Principal(principal_id=token.subject, display_name=token.subject)
     except ValueError:
         return None
+
+
+def _same_origin(request: Request, issuer_url: str) -> bool:
+    """True unless a browser tells us the consent form came from somewhere else.
+
+    Non-browser clients (tests, curl) send neither header, and the consent POST already needs a
+    ``request_id`` this server minted; the check exists for the day the identity is real.
+    """
+
+    site = request.headers.get("sec-fetch-site", "").casefold()
+    if site == "cross-site":
+        return False
+    origin = request.headers.get("origin")
+    if origin is None:
+        return True
+    return origin.rstrip("/") == issuer_url.rstrip("/")
 
 
 def _scopes_of(request: Request) -> frozenset[str]:
@@ -429,6 +474,15 @@ def create_app(
         )
 
     async def consent_submit(request: Request) -> Response:
+        if not _same_origin(request, cfg.issuer_url):
+            # Once `identity.py` is a real login, a cross-site POST here would issue a code for
+            # the victim's identity to the attacker's client. The check has to exist before that
+            # day, not after: RFC 6819 §4.4.1.9.
+            return HTMLResponse(
+                "<!doctype html><html lang='es'><body><p>Origen no permitido.</p></body></html>",
+                status_code=403,
+                headers=_CACHE_CONTROL,
+            )
         form = await request.form()
         request_id = form.get("request_id")
         if not isinstance(request_id, str) or not request_id:
@@ -463,12 +517,19 @@ def create_app(
         except PrincipalNotFound:
             return JSONResponse({"error": "invalid_token"}, status_code=401, headers=_CACHE_CONTROL)
         body: Any = None
-        raw = await request.body()
-        if raw:
+        declared = request.headers.get("content-length", "")
+        if declared.isdigit() and int(declared) > _MAX_ARGUMENT_BYTES:
+            return JSONResponse(
+                {"error": "peticion_demasiado_grande"}, status_code=413, headers=_CACHE_CONTROL
+            )
+        raw = b""
+        async for chunk in request.stream():
+            raw += chunk
             if len(raw) > _MAX_ARGUMENT_BYTES:
                 return JSONResponse(
                     {"error": "peticion_demasiado_grande"}, status_code=413, headers=_CACHE_CONTROL
                 )
+        if raw:
             try:
                 body = json.loads(raw)
             except ValueError:

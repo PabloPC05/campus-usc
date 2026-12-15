@@ -260,3 +260,71 @@ async def test_confidential_client_must_authenticate_at_the_token_endpoint(clien
 async def test_confidential_endpoints_require_client_authentication(client, path) -> None:
     response = await client.post(path, data={"grant_type": "authorization_code"})
     assert response.status_code in {400, 401}
+
+
+async def test_a_cross_site_consent_post_is_refused_and_issues_no_code(client) -> None:
+    registered = await register(client)
+    _, challenge = pkce()
+    request_id = await start_authorization(client, registered["client_id"], challenge=challenge)
+    response = await client.post(
+        "/consent",
+        data={"request_id": request_id, "subject": ALFA},
+        headers={"origin": "https://atacante.example", "sec-fetch-site": "cross-site"},
+    )
+    assert response.status_code == 403
+    assert "code=" not in response.text
+
+    # The legitimate same-origin submission still works afterwards.
+    location = await client.post(
+        "/consent",
+        data={"request_id": request_id, "subject": ALFA},
+        headers={"origin": ISSUER, "sec-fetch-site": "same-origin"},
+    )
+    assert location.status_code == 303
+    assert "code" in query_of(location.headers["location"])
+
+
+async def test_pending_authorizations_are_capped_per_client(client) -> None:
+    registered = await register(client)
+    _, challenge = pkce()
+    for _ in range(20):
+        await start_authorization(client, registered["client_id"], challenge=pkce()[1])
+    refused = await client.get(
+        "/authorize",
+        params={
+            "client_id": registered["client_id"],
+            "redirect_uri": REDIRECT,
+            "response_type": "code",
+            "code_challenge": pkce()[1],
+            "code_challenge_method": "S256",
+            "resource": RESOURCE,
+            "scope": READ_SCOPE,
+            "state": "s",
+        },
+    )
+    assert refused.status_code == 302
+    params = query_of(refused.headers["location"])
+    assert params["error"] == "temporarily_unavailable"
+    assert "code" not in params
+
+
+async def test_expired_authorizations_are_swept(client, clock, config) -> None:
+    registered = await register(client)
+    for _ in range(20):
+        await start_authorization(client, registered["client_id"], challenge=pkce()[1])
+    clock.advance(config.pending_ttl + 1)
+    allowed = await client.get(
+        "/authorize",
+        params={
+            "client_id": registered["client_id"],
+            "redirect_uri": REDIRECT,
+            "response_type": "code",
+            "code_challenge": pkce()[1],
+            "code_challenge_method": "S256",
+            "resource": RESOURCE,
+            "scope": READ_SCOPE,
+            "state": "s",
+        },
+    )
+    assert allowed.status_code == 302
+    assert "request_id" in query_of(allowed.headers["location"])

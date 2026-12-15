@@ -186,6 +186,12 @@ class RemoteConfig:
                 MIN_PENDING_TTL,
                 MAX_PENDING_TTL,
             ),
+            client_secret_ttl=_bounded(
+                env.get("REMOTE_CLIENT_SECRET_TTL", str(DEFAULT_CLIENT_SECRET_TTL)),
+                "REMOTE_CLIENT_SECRET_TTL",
+                0,
+                MAX_REFRESH_TTL,
+            ),
             client_registration=_bool(
                 env.get("REMOTE_CLIENT_REGISTRATION", "true"), "REMOTE_CLIENT_REGISTRATION"
             ),

@@ -92,3 +92,38 @@ async def test_the_consent_page_does_not_contain_the_pkce_challenge(client) -> N
     request_id = await start_authorization(client, registered["client_id"], challenge=challenge)
     page = (await client.get("/consent", params={"request_id": request_id})).text
     assert challenge not in page
+
+
+def test_redaction_covers_json_quotes_and_campus_headers() -> None:
+    assert "ars_secreto" not in redact('{"access_token": "ars_secreto123456"}')
+    assert "ars_secreto" not in redact("Cookie: MoodleSession=ars_secreto123456")
+    assert "ars_secreto" not in redact("x-usc-moodle-session=ars_secreto123456")
+    assert "ars_secreto" not in redact("sesskey=ars_secreto123456")
+    assert "ars_secreto" not in redact("quedó suelto ars_secreto123456 por el mensaje")
+    assert redact('{"scope": "campus.lectura"}') == '{"scope": "campus.lectura"}'
+
+
+def test_the_filter_runs_for_child_loggers_not_only_the_package(caplog, app) -> None:
+    # The bug this covers: a filter on `campus_usc_remote` never sees records emitted by
+    # `campus_usc_remote.tokens`, because logging applies filters on the emitting logger and on
+    # handlers, not on ancestors.
+    logging.getLogger("campus_usc_remote.tokens").warning(
+        "Authorization: Bearer ars_secreto_de_prueba_0123456789"
+    )
+    assert "ars_secreto_de_prueba_0123456789" not in caplog.text
+    assert "redactado" in caplog.text
+
+
+async def test_a_token_pair_does_not_print_its_tokens(client, store) -> None:
+    tokens = await tokens_for(client)
+    pair = store.issue_tokens(
+        client_id="c",
+        subject=ALFA,
+        scopes=("campus.lectura",),
+        resource="http://127.0.0.1:9080/v1",
+        access_ttl=900,
+        refresh_ttl=3_600,
+    )
+    assert pair.access_token not in repr(pair)
+    assert pair.refresh_token not in repr(pair)
+    assert tokens["access_token"] not in repr(pair)

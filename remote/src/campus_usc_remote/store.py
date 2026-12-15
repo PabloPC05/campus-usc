@@ -4,6 +4,11 @@ What is stored is a digest, not the token: a heap dump, a log line or an acciden
 of this object cannot be replayed as a bearer token. The plaintext exists once, in the
 response of the endpoint that mints it, and nowhere else.
 
+One documented exception: the client secret stays readable in memory, because the library's
+client authenticator compares it in constant time against the registered value. A real
+deployment would store a hash and own its ``/token`` handler; the tokens and codes here do not
+have that excuse, and are digests.
+
 Three properties the tests rely on, and which the call sites must not undermine:
 
 * **single use** — authorization codes and pending consent requests are removed when taken,
@@ -31,6 +36,17 @@ from mcp.shared.auth import OAuthClientInformationFull
 _ACCESS_PREFIX = "ars_"  # recognisable on purpose: a leaked token is easy to grep for
 _REFRESH_PREFIX = "rt_"
 _CODE_PREFIX = "cd_"
+
+# `/authorize` needs no credential, so it is the cheapest way to exhaust a process. These are
+# caps, not tuning knobs: when they are reached the answer is a refusal, and expired rows are
+# swept on every insert so a slow client cannot pin memory for ever.
+MAX_PENDING_TOTAL = 2_000
+MAX_PENDING_PER_CLIENT = 20
+MAX_CODES = 4_000
+
+
+class GrantStoreFull(RuntimeError):
+    """The store is at its cap; the caller must refuse instead of allocating more."""
 
 
 def digest(value: str) -> str:
@@ -91,8 +107,10 @@ class PendingRequest:
 
 @dataclass(frozen=True, slots=True)
 class TokenPair:
-    access_token: str
-    refresh_token: str
+    # `repr=False`: the plaintext exists for the caller that writes the HTTP response, and a
+    # future `logger.debug("%s", pair)` must not undo the rest of this module.
+    access_token: str = field(repr=False)
+    refresh_token: str = field(repr=False)
     expires_in: int
     scopes: tuple[str, ...]
     family_id: str
@@ -153,6 +171,15 @@ class AuthStore:
 
     def put_pending(self, pending: PendingRequest) -> None:
         with self._lock:
+            self.sweep_locked()
+            same_client = sum(
+                1 for item in self._state.pending.values() if item.client_id == pending.client_id
+            )
+            if (
+                len(self._state.pending) >= MAX_PENDING_TOTAL
+                or same_client >= MAX_PENDING_PER_CLIENT
+            ):
+                raise GrantStoreFull("demasiadas peticiones de consentimiento pendientes")
             self._state.pending[pending.request_id] = pending
 
     def take_pending(self, request_id: str) -> PendingRequest | None:
@@ -192,6 +219,9 @@ class AuthStore:
             expires_at=self._clock() + ttl,
         )
         with self._lock:
+            self.sweep_locked()
+            if len(self._state.codes) >= MAX_CODES:
+                raise GrantStoreFull("demasiados códigos pendientes")
             self._state.codes[digest(code)] = record
         return code
 
@@ -401,22 +431,24 @@ class AuthStore:
     def sweep(self) -> int:
         """Drop expired records; returns how many disappeared."""
 
+        with self._lock:
+            return self.sweep_locked()
+
+    def sweep_locked(self) -> int:
+        """`sweep` for a caller that already holds the lock."""
+
         now = self._clock()
         removed = 0
-        with self._lock:
-            for key in [key for key, item in self._state.codes.items() if item.expires_at <= now]:
-                del self._state.codes[key]
-                removed += 1
-            for key in [key for key, item in self._state.pending.items() if item.expires_at <= now]:
-                del self._state.pending[key]
-                removed += 1
-            for key in [key for key, item in self._state.access.items() if item.expires_at <= now]:
-                del self._state.access[key]
-                removed += 1
-            for key in [key for key, item in self._state.refresh.items() if item.expires_at <= now]:
-                del self._state.refresh[key]
-                removed += 1
-        return removed
+        for bucket in (
+            self._state.codes,
+            self._state.pending,
+            self._state.access,
+            self._state.refresh,
+        ):
+            expired = [key for key, item in bucket.items() if item.expires_at <= now]
+            for key in expired:
+                del bucket[key]
+            removed += len(expired)
 
     def _forget_refresh(self, key: str, record: _Refresh) -> None:
         self._state.refresh.pop(key, None)

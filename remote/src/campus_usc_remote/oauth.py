@@ -41,7 +41,7 @@ from mcp.shared.auth import OAuthClientInformationFull, OAuthToken
 
 from .config import READ_SCOPE, RemoteConfig
 from .contract import Principal, PrincipalDirectory, PrincipalNotFound
-from .store import AuthStore, CodeRecord, PendingRequest, TokenPair
+from .store import AuthStore, CodeRecord, GrantStoreFull, PendingRequest, TokenPair
 
 logger = logging.getLogger(__name__)
 
@@ -154,20 +154,28 @@ class AuthorizationServer:
             )
 
         request_id = secrets.token_urlsafe(24)
-        self._store.put_pending(
-            PendingRequest(
-                request_id=request_id,
-                client_id=client.client_id or "",
-                client_name=client.client_name or client.client_id or "cliente sin nombre",
-                scopes=scopes,
-                resource=self._config.audience,
-                code_challenge=params.code_challenge,
-                redirect_uri=str(params.redirect_uri),
-                redirect_uri_provided_explicitly=params.redirect_uri_provided_explicitly,
-                state=params.state,
-                expires_at=self._clock() + self._config.pending_ttl,
+        try:
+            self._store.put_pending(
+                PendingRequest(
+                    request_id=request_id,
+                    client_id=client.client_id or "",
+                    client_name=client.client_name or client.client_id or "cliente sin nombre",
+                    scopes=scopes,
+                    resource=self._config.audience,
+                    code_challenge=params.code_challenge,
+                    redirect_uri=str(params.redirect_uri),
+                    redirect_uri_provided_explicitly=params.redirect_uri_provided_explicitly,
+                    state=params.state,
+                    expires_at=self._clock() + self._config.pending_ttl,
+                )
             )
-        )
+        except GrantStoreFull as exc:
+            # `/authorize` needs no credential: a cap is the only thing standing between one
+            # anonymous client and the process's memory.
+            raise AuthorizeError(
+                error="temporarily_unavailable",
+                error_description="demasiadas autorizaciones pendientes; inténtalo en un minuto",
+            ) from exc
         return _with_query(f"{self._config.issuer_url}/consent", request_id=request_id)
 
     def pending(self, request_id: str) -> PendingRequest | None:
@@ -200,16 +208,24 @@ class AuthorizationServer:
                 error_description="no se ha acreditado ninguna identidad",
                 **({"state": pending.state} if pending.state else {}),
             )
-        code = self._store.issue_code(
-            client_id=pending.client_id,
-            subject=who.principal_id,
-            scopes=pending.scopes,
-            resource=pending.resource,
-            code_challenge=pending.code_challenge,
-            redirect_uri=pending.redirect_uri,
-            redirect_uri_provided_explicitly=pending.redirect_uri_provided_explicitly,
-            ttl=self._config.code_ttl,
-        )
+        try:
+            code = self._store.issue_code(
+                client_id=pending.client_id,
+                subject=who.principal_id,
+                scopes=pending.scopes,
+                resource=pending.resource,
+                code_challenge=pending.code_challenge,
+                redirect_uri=pending.redirect_uri,
+                redirect_uri_provided_explicitly=pending.redirect_uri_provided_explicitly,
+                ttl=self._config.code_ttl,
+            )
+        except GrantStoreFull:
+            return _with_query(
+                pending.redirect_uri,
+                error="temporarily_unavailable",
+                error_description="demasiados códigos pendientes; inténtalo en un minuto",
+                **({"state": pending.state} if pending.state else {}),
+            )
         extra = {"state": pending.state} if pending.state else {}
         return _with_query(pending.redirect_uri, code=code, **extra)
 
