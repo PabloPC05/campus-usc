@@ -92,22 +92,31 @@ impl Cuenta {
     }
 }
 
-/// Por dónde se obtuvo la sesión, de los caminos que el oráculo considera oficiales.
+/// Por dónde se obtuvo la sesión.
+///
+/// Los dos primeros son los caminos oficiales del oráculo (ventana y cuenta recordada). El tercero
+/// es el del acceso **local** de la fase 2: un token REST de mínimo privilegio que una persona pega
+/// en su propio equipo, sin navegador, sin cookies, sin OAuth y sin MFA. Es un método distinto a
+/// propósito y no se disfraza de ninguno de los otros dos: un lector del contrato tiene que poder
+/// saber que esta sesión no salió de una ventana de la USC.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Metodo {
     /// La ventana del navegador en la web oficial de la USC.
     VentanaOficial,
     /// La cuenta recordada, sin ventana.
     RenovacionSilenciosa,
+    /// Un token REST de mínimo privilegio pegado en este equipo (`rust/docs/ACCESO-LOCAL.md`).
+    TokenPegado,
 }
 
 impl Metodo {
-    /// El nombre del contrato (`browser_window`, `silent_renewal`).
+    /// El nombre del contrato (`browser_window`, `silent_renewal`, `pasted_rest_token`).
     #[must_use]
     pub fn como_texto(self) -> &'static str {
         match self {
             Self::VentanaOficial => "browser_window",
             Self::RenovacionSilenciosa => "silent_renewal",
+            Self::TokenPegado => "pasted_rest_token",
         }
     }
 
@@ -117,6 +126,7 @@ impl Metodo {
         match texto {
             "browser_window" => Some(Self::VentanaOficial),
             "silent_renewal" => Some(Self::RenovacionSilenciosa),
+            "pasted_rest_token" => Some(Self::TokenPegado),
             _ => None,
         }
     }
@@ -256,10 +266,16 @@ impl Peticion {
     }
 }
 
-/// Lo que el flujo oficial obtuvo: la sesión y de quién es.
+/// Lo que el flujo obtuvo: la sesión, de quién es (si se sabe) y por dónde entró.
+///
+/// La cuenta es opcional porque hay un camino —el token REST pegado— en el que **no se puede saber
+/// sin preguntar al Campus**, y preguntarlo aquí sería abrir una petición de red en el único sitio
+/// que está escrito para no hacer ninguna. Una sesión sin cuenta no hereda nada de nadie: la
+/// primera lectura que sí hable con el Campus dirá de quién es, y hasta entonces el contrato dice
+/// `account: null` en vez de inventarse un `user_id`.
 pub struct SesionObtenida {
     secreto: Secreto,
-    cuenta: Cuenta,
+    cuenta: Option<Cuenta>,
     metodo: Metodo,
     expira_en: Option<f64>,
 }
@@ -285,6 +301,25 @@ impl SesionObtenida {
         metodo: Metodo,
         expira_en: Option<f64>,
     ) -> Option<Self> {
+        Self::con(secreto, Some(cuenta), metodo, expira_en)
+    }
+
+    /// Una sesión de la que todavía no se sabe de quién es (el token REST pegado).
+    #[must_use]
+    pub fn sin_cuenta(
+        secreto: impl Into<String>,
+        metodo: Metodo,
+        expira_en: Option<f64>,
+    ) -> Option<Self> {
+        Self::con(secreto, None, metodo, expira_en)
+    }
+
+    fn con(
+        secreto: impl Into<String>,
+        cuenta: Option<Cuenta>,
+        metodo: Metodo,
+        expira_en: Option<f64>,
+    ) -> Option<Self> {
         let secreto = Secreto::nuevo(secreto);
         if secreto.esta_vacio() {
             return None;
@@ -297,10 +332,10 @@ impl SesionObtenida {
         })
     }
 
-    /// De quién es.
+    /// De quién es, si el flujo lo sabía sin preguntar al Campus.
     #[must_use]
-    pub fn cuenta(&self) -> &Cuenta {
-        &self.cuenta
+    pub fn cuenta(&self) -> Option<&Cuenta> {
+        self.cuenta.as_ref()
     }
 
     /// Por dónde se obtuvo.
@@ -782,7 +817,19 @@ impl Gestor {
         consentimiento: &Consentimiento,
     ) -> Result<SesionAutorizada, ErrorSesion> {
         let cuenta = match self.estado() {
-            Estado::Conectada => self.metadatos().cuenta.ok_or(ErrorSesion::SinSesion)?,
+            // Una sesión sin cuenta es un token pegado: no hay nada que renovar, porque el token no
+            // caduca en este equipo (no se conoce su vencimiento) y volver a pegarlo es la orden.
+            Estado::Conectada => match self.metadatos().cuenta {
+                Some(cuenta) => cuenta,
+                None => {
+                    return Err(ErrorSesion::FlujoNoDisponible {
+                        motivo: "not_renewable".to_owned(),
+                        detalle: "la sesión guardada es un token pegado y no se renueva sola: \
+                                  pega uno nuevo con «campus-mcp-rs acceso»"
+                            .to_owned(),
+                    });
+                }
+            },
             Estado::Caducada => return Err(ErrorSesion::Caducada),
             Estado::Revocada => return Err(ErrorSesion::Revocada),
             Estado::Autorizando | Estado::SinSesion | Estado::Error { .. } => {
@@ -909,7 +956,7 @@ impl Gestor {
             return Err(ErrorSesion::GeneracionCambiada);
         }
         let metadatos = Metadatos {
-            cuenta: Some(obtenida.cuenta().clone()),
+            cuenta: obtenida.cuenta().cloned(),
             metodo: Some(obtenida.metodo()),
             expira_en: obtenida.expira_en(),
             obtenida_en: Some(self.reloj.ahora()),

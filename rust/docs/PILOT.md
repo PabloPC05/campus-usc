@@ -44,12 +44,13 @@ Un cliente MCP lo lanza igual que lanza el servidor Python: sin argumentos, por 
 `CAMPUS_USC_RS_AHORA` congela el reloj en segundos UTC; existe para las pruebas y para el arnés de
 paridad, no para el uso normal.
 
-## Dos modos, y el de por defecto está cerrado
+## Tres modos, y el de por defecto está cerrado
 
-| `CAMPUS_USC_RS_FIXTURES` | Transporte | Qué contesta |
-| --- | --- | --- |
-| ausente (o cualquier cosa que no sea un sí) | `campus-auth::sin_credencial::SinCredencial` | `SinSesion` en **todas** las llamadas, con el texto del oráculo |
-| `1`, `si`, `sí`, `true`, `yes` | `campus-auth::sintetico::Sintetico` | el Campus inventado de las fixtures |
+| `CAMPUS_USC_RS_FIXTURES` | credencial en el almacén | Transporte | Qué contesta |
+| --- | --- | --- | --- |
+| ausente (o cualquier cosa que no sea un sí) | no | `campus-auth::sin_credencial::SinCredencial` | `SinSesion` en **todas** las llamadas, con el texto del oráculo |
+| ausente | sí (`campus-mcp-rs acceso`) | `campus-auth::http::TransporteHttp` | el Campus de verdad, solo por `https://cv.usc.es` |
+| `1`, `si`, `sí`, `true`, `yes` | da igual | `campus-auth::sintetico::Sintetico` | el Campus inventado de las fixtures |
 
 El defecto es el cerrado por una razón concreta: **no hay caída a datos sintéticos**. Si el binario
 contestara el Campus de mentira sin que nadie lo pida, un cliente no tendría forma de distinguir
@@ -57,10 +58,21 @@ esos cursos de los suyos, y un «no hay sesión» se convertiría en una respues
 herramientas se siguen anunciando —el oráculo también las anuncia sin sesión— pero ninguna contesta
 nada hasta que hay credencial o hasta que alguien enciende el modo fixtures a propósito.
 
-`campus-mcp-rs doctor` dice cuál está puesto, `campus-mcp-rs manifest` lo publica en
-`server.source` (`closed` o `synthetic`), y las instrucciones del servidor cambian con el modo: en
-producción dicen que no hay sesión, no que haya un Campus sintético. Hay pruebas de las dos ramas en
-`crates/campus-cli/tests/stdio.rs`, contra el binario, por stdio.
+El tercer modo es el **acceso local**: el alumno pega un token REST de mínimo privilegio con
+`campus-mcp-rs acceso` (se lee de la entrada estándar, nunca de un argumento) y el binario habla con
+el Campus con esa credencial, solo por `https://cv.usc.es`. No hay navegador, ni cookies del
+navegador de nadie, ni llavero del sistema, ni OAuth, ni MFA: lo que hay es un token que una persona
+ya tenía. `campus-mcp-rs salir` la borra. Como el modo se decide por lo que hay en el almacén de este
+equipo, **fixtures manda**: con la variable puesta no se construye ni un cliente HTTP, para que
+quien mide la paridad no acabe haciendo tráfico real por tener una sesión guardada. Y una sesión que
+venga del entorno (`USC_MOODLE_SESSION`) no se usa: la pone cualquiera.
+
+`campus-mcp-rs doctor` dice cuál está puesto —y, en modo acceso, **no** pregunta al Campus—,
+`campus-mcp-rs manifest` lo publica en `server.source` (`closed`, `access` o `synthetic`), y las
+instrucciones del servidor cambian con el modo: en producción dicen que no hay sesión, no que haya
+un Campus sintético. Hay pruebas de las tres ramas en `crates/campus-cli/tests/stdio.rs`, contra el
+binario, por stdio. El contrato de la credencial y lo que queda bloqueado están en
+`docs/ACCESO-LOCAL.md`.
 
 ## El Campus sintético
 

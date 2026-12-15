@@ -109,6 +109,11 @@ pub fn capacidades(gestor: &Gestor, flujo: &dyn FlujoOficial, intento_en_curso: 
     if presente {
         metodos.push(Metodo::RenovacionSilenciosa.como_texto());
     }
+    // El acceso local (token REST pegado) se anuncia como lo que es: un método más, distinto de los
+    // dos de la ventana, que una interfaz tiene que poder nombrar sin llamarlo «navegador».
+    if metodo_guardado(gestor) == Some(Metodo::TokenPegado) {
+        metodos.push(Metodo::TokenPegado.como_texto());
+    }
     json!({
         "window": ventana,
         "system_browser": "",
@@ -124,6 +129,11 @@ pub fn capacidades(gestor: &Gestor, flujo: &dyn FlujoOficial, intento_en_curso: 
         "state": gestor.estado_con(intento_en_curso).como_json(),
         "session": sesion,
     })
+}
+
+/// Por dónde entró la sesión guardada, si se sabe.
+fn metodo_guardado(gestor: &Gestor) -> Option<Metodo> {
+    gestor.metadatos().metodo
 }
 
 /// Si hay sesión, dónde está y qué generación manda. Sin el valor de nada.
