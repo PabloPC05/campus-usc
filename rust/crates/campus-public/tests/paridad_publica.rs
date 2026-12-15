@@ -17,7 +17,8 @@ use campus_public::web;
 use serde_json::Value;
 
 fn dorado() -> Value {
-    let ruta = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/golden/public_cases.json");
+    let ruta =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/golden/public_cases.json");
     let texto = std::fs::read_to_string(&ruta)
         .unwrap_or_else(|error| panic!("no se pudo leer {}: {error}", ruta.display()));
     serde_json::from_str(&texto).expect("el dorado no es JSON válido")
@@ -76,7 +77,11 @@ fn el_escapado_de_texto_es_el_del_oraculo() {
     for caso in casos(&documento, "escapados") {
         let entrada = caso["entrada"].as_str().expect("entrada es texto");
         let esperado = caso["esperado"].as_str().expect("esperado es texto");
-        assert_eq!(ics::escapar_texto(entrada), esperado, "escapar({entrada:?})");
+        assert_eq!(
+            ics::escapar_texto(entrada),
+            esperado,
+            "escapar({entrada:?})"
+        );
     }
 }
 
@@ -260,11 +265,17 @@ fn metadatos_de_json(valor: &Value) -> Metadatos {
     };
     Metadatos {
         estado,
-        url_pedida: valor["requested_url"].as_str().unwrap_or_default().to_owned(),
+        url_pedida: valor["requested_url"]
+            .as_str()
+            .unwrap_or_default()
+            .to_owned(),
         url_final: valor["final_url"].as_str().unwrap_or_default().to_owned(),
         exito_cache: valor["cache_hit"].as_bool().unwrap_or(false),
         obtenida_en: valor["fetched_at"].as_str().unwrap_or_default().to_owned(),
-        validada_en: valor["validated_at"].as_str().unwrap_or_default().to_owned(),
+        validada_en: valor["validated_at"]
+            .as_str()
+            .unwrap_or_default()
+            .to_owned(),
         edad_segundos: valor["age_seconds"].as_f64().unwrap_or(0.0),
         ttl_segundos: valor["ttl_seconds"].as_f64().unwrap_or(0.0),
         tipo_medio: valor["media_type"].as_str().unwrap_or_default().to_owned(),

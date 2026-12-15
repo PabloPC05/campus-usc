@@ -82,6 +82,9 @@ actual solo copia `campus-mcp-rs` a `dist/`; añadir `campus-fuentes` es una lí
 | --- | --- | --- |
 | Cliente HTTPS a la USC | pendiente | TLS, verificación de host y pausa entre peticiones: línea propia |
 | Lectura de PDF de convocatorias | pendiente | el oráculo usa `pypdf`; aquí no hay extractor |
+| `locate_usc_subject_codes` | pendiente | recorre todas las titulaciones: necesita el cliente HTTP |
+| Resolución de exámenes por ficha | pendiente | `_fill_from_subject_sheets` descarga cada ficha |
+| Persistencia de búsquedas | pendiente | `StudentSubjectSearch` guarda en disco |
 | Historial por identidad | fuera de esta línea | depende de la sesión del alumno (coordinar con auth) y de instantáneas en disco (`campus-history`) |
 | Anuncio de herramientas en el servidor MCP | **no se toca** | el servidor del piloto anuncia cuatro herramientas; esta línea no añade ninguna al cable |
 
@@ -112,5 +115,7 @@ cargo run --release -p campus-public --bin campus-fuentes -- fuentes
   misma lista. El conflicto es de una línea; el orden de `members` da igual.
 - **`rust/docs/`**: esta línea solo añade dos ficheros con nombre propio.
 - **`rust/fixtures/golden/`**: `public_cases.json` es nuevo; los demás dorados son del piloto.
-- **Los cuatro parsers** (`catalogo`, `planes`, `horarios`, `examenes`) los escribe otra rama de
-  esta misma línea; el punto de unión es `src/lib.rs`, que ya los declara.
+- **Los cuatro parsers** (`catalogo`, `planes`, `horarios`, `examenes`) vinieron de tres ramas de
+  esta misma línea y ya están en el crate; el punto de unión fue `src/lib.rs`, que los declara
+  desde el primer commit. `horarios` y `planes` reutilizan los ayudantes de texto y de ruta de
+  `catalogo`, que es el único orden de dependencia entre ellos.

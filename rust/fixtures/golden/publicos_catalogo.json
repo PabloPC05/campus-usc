@@ -1,0 +1,345 @@
+{
+  "oraculo": "Python campus-usc",
+  "generado_con": "rust/tools/python-oracle/make_public_catalogo_goldens.py",
+  "catalogo": {
+    "fixture": "rust/fixtures/public/catalogo.html",
+    "url_fuente": "https://www.usc.gal/gl/estudos/graos",
+    "esperado": {
+      "source_url": "https://www.usc.gal/gl/estudos/graos",
+      "degrees": [
+        {
+          "name": "Grao en Enxeñaría Informática",
+          "url": "https://www.usc.gal/gl/estudos/graos/enxenaria-arquitectura/grao-enxenaria-informatica",
+          "area_slug": "enxenaria-arquitectura",
+          "campus": "Campus de Santiago",
+          "content_is_untrusted": true
+        },
+        {
+          "name": "Dobre Grao en Enxeñaría Informática e en Matemáticas",
+          "url": "https://www.usc.gal/gl/estudos/graos/enxenaria-arquitectura/dobre-grao-enxenaria-informatica-e-matematicas",
+          "area_slug": "enxenaria-arquitectura",
+          "campus": "Campus de Santiago e Lugo",
+          "content_is_untrusted": true
+        },
+        {
+          "name": "Grao en Matemáticas",
+          "url": "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas",
+          "area_slug": "ciencias",
+          "campus": null,
+          "content_is_untrusted": true
+        },
+        {
+          "name": "Grao en Enfermaría",
+          "url": "https://www.usc.gal/gl/estudos/graos/ciencias-da-saude/grao-en-enfermaria",
+          "area_slug": "ciencias-da-saude",
+          "campus": "Campus de Lugo",
+          "content_is_untrusted": true
+        },
+        {
+          "name": "Grao en Dereito",
+          "url": "https://www.usc.gal/gl/estudos/graos/ciencias-sociais-e-xuridicas/grao-en-dereito",
+          "area_slug": "ciencias-sociais-e-xuridicas",
+          "campus": "Campus de Santiago",
+          "content_is_untrusted": true
+        }
+      ]
+    }
+  },
+  "esquemas": [
+    {
+      "nombre": "sin_componente",
+      "html": "<html><body><main><p>Sen catálogo</p></main></body></html>",
+      "error": "Se esperaba un único componente oficial con titulaciones",
+      "url_fuente": "https://www.usc.gal/gl/estudos/graos"
+    },
+    {
+      "nombre": "dos_componentes",
+      "html": "<html><body><main><section class=\"org-tier\"><usc-content-filter-tier><div class=\"tier-content\"><article class=\"is-m ml-banner is-studies is-light\">\n  <a class=\"banner-link\" href=\"/gl/estudos/graos/ciencias/grao-a\">\n    <h2 class=\"at-title\">Grao de proba</h2>\n    <div class=\"at-text\"><p>Campus de proba</p></div>\n  </a>\n</article></div></usc-content-filter-tier></section><section class=\"org-tier\"><usc-content-filter-tier><div class=\"tier-content\"><article class=\"is-m ml-banner is-studies is-light\">\n  <a class=\"banner-link\" href=\"/gl/estudos/graos/ciencias/grao-b\">\n    <h2 class=\"at-title\">Grao de proba</h2>\n    <div class=\"at-text\"><p>Campus de proba</p></div>\n  </a>\n</article></div></usc-content-filter-tier></section></main></body></html>",
+      "error": "Se esperaba un único componente oficial con titulaciones",
+      "url_fuente": "https://www.usc.gal/gl/estudos/graos"
+    },
+    {
+      "nombre": "tarjeta_sin_estructura",
+      "html": "<html><body><main><section class=\"org-tier\"><usc-content-filter-tier><div class=\"tier-content\"><article class=\"ml-banner is-studies\"><a class=\"banner-link\" href=\"/gl/estudos/graos/ciencias/grao-a\"><h2 class=\"at-title\">Grao de proba</h2></a></article></div></usc-content-filter-tier></section><section class=\"org-tier\"><usc-content-filter-tier><div class=\"tier-content\"></div></usc-content-filter-tier></section></main></body></html>",
+      "error": "Una tarjeta no conserva la estructura de titulación",
+      "url_fuente": "https://www.usc.gal/gl/estudos/graos"
+    },
+    {
+      "nombre": "sin_enlace",
+      "html": "<html><body><main><section class=\"org-tier\"><usc-content-filter-tier><div class=\"tier-content\"><article class=\"is-m ml-banner is-studies is-light\"><a class=\"banner-link\" href=\"/gl/estudos/graos/ciencias/grao-a\"><h2 class=\"at-title\">Grao de proba</h2></a><a class=\"banner-link\" href=\"/gl/estudos/graos/ciencias/grao-b\"><h2 class=\"at-title\">Outro</h2></a></article></div></usc-content-filter-tier></section><section class=\"org-tier\"><usc-content-filter-tier><div class=\"tier-content\"></div></usc-content-filter-tier></section></main></body></html>",
+      "error": "Tarjeta de titulación sin un único enlace",
+      "url_fuente": "https://www.usc.gal/gl/estudos/graos"
+    },
+    {
+      "nombre": "sin_titulo",
+      "html": "<html><body><main><section class=\"org-tier\"><usc-content-filter-tier><div class=\"tier-content\"><article class=\"is-m ml-banner is-studies is-light\"><a class=\"banner-link\" href=\"/gl/estudos/graos/ciencias/grao-a\"><div class=\"at-text\"><p>Campus de proba</p></div></a></article></div></usc-content-filter-tier></section><section class=\"org-tier\"><usc-content-filter-tier><div class=\"tier-content\"></div></usc-content-filter-tier></section></main></body></html>",
+      "error": "Tarjeta de titulación sin un único título",
+      "url_fuente": "https://www.usc.gal/gl/estudos/graos"
+    },
+    {
+      "nombre": "campus_ambiguo",
+      "html": "<html><body><main><section class=\"org-tier\"><usc-content-filter-tier><div class=\"tier-content\"><article class=\"is-m ml-banner is-studies is-light\"><a class=\"banner-link\" href=\"/gl/estudos/graos/ciencias/grao-a\"><h2 class=\"at-title\">Grao de proba</h2><div class=\"at-text\"><p>Campus de Santiago</p><p>Campus de Lugo</p></div></a></article></div></usc-content-filter-tier></section><section class=\"org-tier\"><usc-content-filter-tier><div class=\"tier-content\"></div></usc-content-filter-tier></section></main></body></html>",
+      "error": "Tarjeta con información de campus ambigua",
+      "url_fuente": "https://www.usc.gal/gl/estudos/graos"
+    },
+    {
+      "nombre": "ruta_que_no_es_titulacion",
+      "html": "<html><body><main><section class=\"org-tier\"><usc-content-filter-tier><div class=\"tier-content\"><article class=\"is-m ml-banner is-studies is-light\">\n  <a class=\"banner-link\" href=\"/gl/centro/escola/x\">\n    <h2 class=\"at-title\">Grao de proba</h2>\n    <div class=\"at-text\"><p>Campus de proba</p></div>\n  </a>\n</article></div></usc-content-filter-tier></section><section class=\"org-tier\"><usc-content-filter-tier><div class=\"tier-content\"></div></usc-content-filter-tier></section></main></body></html>",
+      "error": "La URL no es una titulación oficial permitida",
+      "url_fuente": "https://www.usc.gal/gl/estudos/graos"
+    },
+    {
+      "nombre": "duplicada",
+      "html": "<html><body><main><section class=\"org-tier\"><usc-content-filter-tier><div class=\"tier-content\"><article class=\"is-m ml-banner is-studies is-light\">\n  <a class=\"banner-link\" href=\"/gl/estudos/graos/ciencias/grao-a\">\n    <h2 class=\"at-title\">Grao de proba</h2>\n    <div class=\"at-text\"><p>Campus de proba</p></div>\n  </a>\n</article><article class=\"is-m ml-banner is-studies is-light\">\n  <a class=\"banner-link\" href=\"/gl/estudos/graos/ciencias/grao-a\">\n    <h2 class=\"at-title\">Outro nome</h2>\n    <div class=\"at-text\"><p>Campus de proba</p></div>\n  </a>\n</article></div></usc-content-filter-tier></section><section class=\"org-tier\"><usc-content-filter-tier><div class=\"tier-content\"></div></usc-content-filter-tier></section></main></body></html>",
+      "error": "El catálogo contiene titulaciones duplicadas",
+      "url_fuente": "https://www.usc.gal/gl/estudos/graos"
+    },
+    {
+      "nombre": "fuente_que_no_es_el_catalogo",
+      "html": "<!doctype html>\n<!--\n  Fixture SINTÉTICO del catálogo público de grados.\n\n  No reproduce ninguna página real de la USC: las titulaciones, las áreas, los campus y los\n  enlaces están inventados. Lo que sí reproduce es la estructura que exige el catálogo del\n  oráculo: un único `usc-content-filter-tier` con titulaciones, tarjetas `is-meta` que son\n  áreas y no titulaciones, y dentro de cada tarjeta un `a.banner-link` con un `h2.at-title`\n  y, opcionalmente, un `.at-text p` con el campus.\n\n  Casos que ejercita a propósito:\n    - cuatro áreas distintas (`area_slug` sale de la ruta, no de la tarjeta);\n    - una tarjeta `is-meta` (área) que no es titulación;\n    - un segundo componente sin titulaciones, para que el filtro no se confunda;\n    - clases en otro orden y un `href` absoluto y otro relativo;\n    - una titulación sin `.at-text` (campus nulo) y un nombre con espacios repetidos.\n-->\n<html lang=\"gl\">\n  <head>\n    <meta charset=\"utf-8\">\n    <title>Graos (fixture sintético)</title>\n  </head>\n  <body>\n    <main>\n      <section class=\"org-tier\">\n        <usc-content-filter-tier>\n          <div class=\"tier-content\">\n            <article class=\"ml-banner is-studies is-meta is-light\">\n              <a class=\"banner-link\" href=\"/gl/estudos/graos\">\n                <h2 class=\"at-title\">Áreas de coñecemento</h2>\n              </a>\n            </article>\n            <article class=\"is-m ml-banner is-studies is-light\">\n              <a class=\"banner-link\" href=\"/gl/estudos/graos/enxenaria-arquitectura/grao-enxenaria-informatica\">\n                <h2 class=\"at-title\">Grao en\n                  Enxeñaría   Informática</h2>\n                <div class=\"at-text\"><p>Campus de Santiago</p></div>\n              </a>\n            </article>\n            <article class=\"is-m ml-banner is-studies is-light\">\n              <a class=\"banner-link\" href=\"https://www.usc.gal/gl/estudos/graos/enxenaria-arquitectura/dobre-grao-enxenaria-informatica-e-matematicas\">\n                <h2 class=\"at-title\">Dobre Grao en Enxeñaría Informática e en Matemáticas</h2>\n                <div class=\"at-text\"><p>Campus de Santiago e Lugo</p></div>\n              </a>\n            </article>\n            <article class=\"ml-banner is-light is-m is-studies\">\n              <a class=\"banner-link\" href=\"/gl/estudos/graos/ciencias/grao-en-matematicas\">\n                <h2 class=\"at-title\">Grao en Matem&aacute;ticas</h2>\n              </a>\n            </article>\n            <article class=\"is-m ml-banner is-studies is-light\">\n              <a class=\"banner-link\" href=\"/gl/estudos/graos/ciencias-da-saude/grao-en-enfermaria\">\n                <h2 class=\"at-title\">Grao en Enfermaría</h2>\n                <div class=\"at-text\"><p>  Campus   de Lugo  </p></div>\n              </a>\n            </article>\n            <article class=\"is-m ml-banner is-studies is-light\">\n              <a class=\"banner-link\" href=\"graos/ciencias-sociais-e-xuridicas/grao-en-dereito\">\n                <h2 class=\"at-title\">Grao en Dereito</h2>\n                <div class=\"at-text\"><p>Campus de Santiago</p></div>\n              </a>\n            </article>\n          </div>\n        </usc-content-filter-tier>\n      </section>\n      <section class=\"org-tier\">\n        <usc-content-filter-tier>\n          <div class=\"tier-content\">\n            <article class=\"ml-banner is-light\">\n              <h2 class=\"at-title\">Sen titulacións neste filtro</h2>\n              <div class=\"at-text\"><p>Fixture sintético</p></div>\n            </article>\n          </div>\n        </usc-content-filter-tier>\n      </section>\n    </main>\n  </body>\n</html>\n",
+      "error": "La URL no es el catálogo oficial de grados USC",
+      "url_fuente": "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba"
+    },
+    {
+      "nombre": "fuente_con_consulta",
+      "html": "<!doctype html>\n<!--\n  Fixture SINTÉTICO del catálogo público de grados.\n\n  No reproduce ninguna página real de la USC: las titulaciones, las áreas, los campus y los\n  enlaces están inventados. Lo que sí reproduce es la estructura que exige el catálogo del\n  oráculo: un único `usc-content-filter-tier` con titulaciones, tarjetas `is-meta` que son\n  áreas y no titulaciones, y dentro de cada tarjeta un `a.banner-link` con un `h2.at-title`\n  y, opcionalmente, un `.at-text p` con el campus.\n\n  Casos que ejercita a propósito:\n    - cuatro áreas distintas (`area_slug` sale de la ruta, no de la tarjeta);\n    - una tarjeta `is-meta` (área) que no es titulación;\n    - un segundo componente sin titulaciones, para que el filtro no se confunda;\n    - clases en otro orden y un `href` absoluto y otro relativo;\n    - una titulación sin `.at-text` (campus nulo) y un nombre con espacios repetidos.\n-->\n<html lang=\"gl\">\n  <head>\n    <meta charset=\"utf-8\">\n    <title>Graos (fixture sintético)</title>\n  </head>\n  <body>\n    <main>\n      <section class=\"org-tier\">\n        <usc-content-filter-tier>\n          <div class=\"tier-content\">\n            <article class=\"ml-banner is-studies is-meta is-light\">\n              <a class=\"banner-link\" href=\"/gl/estudos/graos\">\n                <h2 class=\"at-title\">Áreas de coñecemento</h2>\n              </a>\n            </article>\n            <article class=\"is-m ml-banner is-studies is-light\">\n              <a class=\"banner-link\" href=\"/gl/estudos/graos/enxenaria-arquitectura/grao-enxenaria-informatica\">\n                <h2 class=\"at-title\">Grao en\n                  Enxeñaría   Informática</h2>\n                <div class=\"at-text\"><p>Campus de Santiago</p></div>\n              </a>\n            </article>\n            <article class=\"is-m ml-banner is-studies is-light\">\n              <a class=\"banner-link\" href=\"https://www.usc.gal/gl/estudos/graos/enxenaria-arquitectura/dobre-grao-enxenaria-informatica-e-matematicas\">\n                <h2 class=\"at-title\">Dobre Grao en Enxeñaría Informática e en Matemáticas</h2>\n                <div class=\"at-text\"><p>Campus de Santiago e Lugo</p></div>\n              </a>\n            </article>\n            <article class=\"ml-banner is-light is-m is-studies\">\n              <a class=\"banner-link\" href=\"/gl/estudos/graos/ciencias/grao-en-matematicas\">\n                <h2 class=\"at-title\">Grao en Matem&aacute;ticas</h2>\n              </a>\n            </article>\n            <article class=\"is-m ml-banner is-studies is-light\">\n              <a class=\"banner-link\" href=\"/gl/estudos/graos/ciencias-da-saude/grao-en-enfermaria\">\n                <h2 class=\"at-title\">Grao en Enfermaría</h2>\n                <div class=\"at-text\"><p>  Campus   de Lugo  </p></div>\n              </a>\n            </article>\n            <article class=\"is-m ml-banner is-studies is-light\">\n              <a class=\"banner-link\" href=\"graos/ciencias-sociais-e-xuridicas/grao-en-dereito\">\n                <h2 class=\"at-title\">Grao en Dereito</h2>\n                <div class=\"at-text\"><p>Campus de Santiago</p></div>\n              </a>\n            </article>\n          </div>\n        </usc-content-filter-tier>\n      </section>\n      <section class=\"org-tier\">\n        <usc-content-filter-tier>\n          <div class=\"tier-content\">\n            <article class=\"ml-banner is-light\">\n              <h2 class=\"at-title\">Sen titulacións neste filtro</h2>\n              <div class=\"at-text\"><p>Fixture sintético</p></div>\n            </article>\n          </div>\n        </usc-content-filter-tier>\n      </section>\n    </main>\n  </body>\n</html>\n",
+      "error": "URL no permitida para el catálogo público USC",
+      "url_fuente": "https://www.usc.gal/gl/estudos/graos?page=2"
+    }
+  ],
+  "codigos": [
+    {
+      "entrada": "G4011101",
+      "esperado": "G4011101"
+    },
+    {
+      "entrada": "g4011101",
+      "esperado": "G4011101"
+    },
+    {
+      "entrada": "  G4011101B  ",
+      "esperado": "G4011101B"
+    },
+    {
+      "entrada": "G4011101b",
+      "esperado": "G4011101B"
+    },
+    {
+      "entrada": "G401110",
+      "error": "El código de asignatura debe tener el formato G, 7 cifras y un sufijo A-Z opcional"
+    },
+    {
+      "entrada": "G40111011",
+      "error": "El código de asignatura debe tener el formato G, 7 cifras y un sufijo A-Z opcional"
+    },
+    {
+      "entrada": "X4011101",
+      "error": "El código de asignatura debe tener el formato G, 7 cifras y un sufijo A-Z opcional"
+    },
+    {
+      "entrada": "G4011101-B",
+      "error": "El código de asignatura debe tener el formato G, 7 cifras y un sufijo A-Z opcional"
+    },
+    {
+      "entrada": "",
+      "error": "El código de asignatura debe tener el formato G, 7 cifras y un sufijo A-Z opcional"
+    },
+    {
+      "entrada": "G4011101B2",
+      "error": "El código de asignatura debe tener el formato G, 7 cifras y un sufijo A-Z opcional"
+    }
+  ],
+  "codigos_extraidos": [
+    {
+      "entradas": [
+        "sen código"
+      ],
+      "esperado": null
+    },
+    {
+      "entradas": [
+        "materia G4011101 de proba"
+      ],
+      "esperado": "G4011101"
+    },
+    {
+      "entradas": [
+        "materia g4011101b",
+        "G4011101"
+      ],
+      "esperado": "G4011101B"
+    },
+    {
+      "entradas": [
+        "G4011101",
+        "G4011102"
+      ],
+      "esperado": "G4011101"
+    },
+    {
+      "entradas": [
+        "XG4011101"
+      ],
+      "esperado": null
+    },
+    {
+      "entradas": [
+        "G4011101X"
+      ],
+      "esperado": "G4011101X"
+    },
+    {
+      "entradas": [
+        "materia G401110"
+      ],
+      "esperado": null
+    },
+    {
+      "entradas": [
+        "G40111011"
+      ],
+      "esperado": null
+    },
+    {
+      "entradas": [
+        "",
+        "anexo G4011101"
+      ],
+      "esperado": "G4011101"
+    }
+  ],
+  "titulos": [
+    {
+      "entrada": "Análise Matemática",
+      "esperado": "análise matemática"
+    },
+    {
+      "entrada": "  ANÁLISE   Matemática ",
+      "esperado": "análise matemática"
+    },
+    {
+      "entrada": "Álxebra Lineal",
+      "esperado": "álxebra lineal"
+    },
+    {
+      "entrada": "Straße",
+      "esperado": "strasse"
+    },
+    {
+      "entrada": "",
+      "esperado": ""
+    }
+  ],
+  "cursos": [
+    {
+      "entrada": "2025/2026",
+      "esperado": "2025/2026"
+    },
+    {
+      "entrada": " 2025/2026 ",
+      "esperado": "2025/2026"
+    },
+    {
+      "entrada": "2025/2027",
+      "error": "academic_year debe contener dos años consecutivos"
+    },
+    {
+      "entrada": "2026/2025",
+      "error": "academic_year debe contener dos años consecutivos"
+    },
+    {
+      "entrada": "25/26",
+      "error": "academic_year debe tener el formato 2025/2026"
+    },
+    {
+      "entrada": "2025-2026",
+      "error": "academic_year debe tener el formato 2025/2026"
+    },
+    {
+      "entrada": "2025/2026 ",
+      "esperado": "2025/2026"
+    },
+    {
+      "entrada": "",
+      "error": "academic_year debe tener el formato 2025/2026"
+    }
+  ],
+  "cursos_extraidos": [
+    {
+      "entradas": [
+        "sen curso"
+      ],
+      "esperado": null
+    },
+    {
+      "entradas": [
+        "curso 2025/2026"
+      ],
+      "esperado": "2025/2026"
+    },
+    {
+      "entradas": [
+        "curso 2025-2026",
+        "curso 2026/2027"
+      ],
+      "esperado": "2025/2026"
+    },
+    {
+      "entradas": [
+        "curso 2025-26"
+      ],
+      "esperado": "2025/2026"
+    },
+    {
+      "entradas": [
+        "curso 2025 / 2026"
+      ],
+      "esperado": "2025/2026"
+    },
+    {
+      "entradas": [
+        "12025/2026"
+      ],
+      "esperado": null
+    },
+    {
+      "entradas": [
+        "2025/2027"
+      ],
+      "esperado": null
+    },
+    {
+      "entradas": [
+        "",
+        "no ano 2024/2025"
+      ],
+      "esperado": "2024/2025"
+    }
+  ],
+  "perfiles_examen": [
+    {
+      "key": "double_degree_current",
+      "name": "Dobre Grao en Enxeñaría Informática e en Matemáticas",
+      "study_plan_url": "https://www.usc.gal/gl/estudos/graos/enxenaria-arquitectura/dobre-grao-enxenaria-informatica-matematicas-0",
+      "study_plan_catalog_id": 20872,
+      "calendar_plan_id": 19955,
+      "calendar_urls": [
+        "https://www.usc.gal/gl/centro/escola-tecnica-superior-enxenaria/calendarios/convocatorias",
+        "https://www.usc.gal/gl/centro/facultade-matematicas/calendarios/convocatorias"
+      ],
+      "crosswalk_method": "curated_and_live_exact_subject_match_verified"
+    },
+    {
+      "key": "double_degree_second_edition",
+      "name": "Dobre Grao en Enxeñaría Informática e en Matemáticas (2ª edición)",
+      "study_plan_url": "https://www.usc.gal/gl/estudos/graos/enxenaria-arquitectura/dobre-grao-enxenaria-informatica-matematicas-2a-edicion",
+      "study_plan_catalog_id": 18399,
+      "calendar_plan_id": 17573,
+      "calendar_urls": [
+        "https://www.usc.gal/gl/centro/escola-tecnica-superior-enxenaria/calendarios/convocatorias",
+        "https://www.usc.gal/gl/centro/facultade-matematicas/calendarios/convocatorias"
+      ],
+      "crosswalk_method": "curated_and_live_exact_subject_match_verified"
+    }
+  ]
+}

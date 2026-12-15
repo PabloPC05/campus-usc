@@ -18,10 +18,11 @@
 //! de loopback y le sirven los mismos bytes que un fixture.
 
 use std::collections::BTreeMap;
+use std::fmt::Write as _;
 use std::io::{Read as _, Write as _};
 use std::net::{TcpListener, TcpStream};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
@@ -99,8 +100,9 @@ impl std::fmt::Display for ErrorHttp {
             Self::Estado(codigo) => {
                 write!(formatter, "La fuente USC respondió con HTTP {codigo}")
             }
-            Self::Transitorio(detalle) => formatter.write_str(detalle),
-            Self::Protocolo(detalle) => formatter.write_str(detalle),
+            Self::Transitorio(detalle) | Self::Protocolo(detalle) => {
+                formatter.write_str(detalle)
+            }
             Self::SoloLoopback => formatter.write_str(
                 "Este cliente solo habla HTTP en claro con 127.0.0.1: el adaptador HTTPS es otra pieza",
             ),
@@ -202,12 +204,11 @@ impl ClienteLoopback {
         );
         for (nombre, valor) in cabeceras {
             // Solo cabeceras de la política: nada de cookies ni de credenciales.
-            if nombre.eq_ignore_ascii_case("cookie")
-                || nombre.eq_ignore_ascii_case("authorization")
+            if nombre.eq_ignore_ascii_case("cookie") || nombre.eq_ignore_ascii_case("authorization")
             {
                 continue;
             }
-            peticion.push_str(&format!("{nombre}: {valor}\r\n"));
+            let _ = write!(peticion, "{nombre}: {valor}\r\n");
         }
         peticion.push_str("\r\n");
         flujo
@@ -265,7 +266,9 @@ impl FuenteHttp for ClienteLoopback {
             let destino = respuesta
                 .cabeceras
                 .get("location")
-                .ok_or(ErrorHttp::Protocolo(String::from("Redirección sin destino")))?;
+                .ok_or(ErrorHttp::Protocolo(String::from(
+                    "Redirección sin destino",
+                )))?;
             let resuelto = url::resolver(&actual, destino);
             if url::host(&resuelto) != host_inicial {
                 return Err(ErrorHttp::RedireccionAjena);
@@ -399,10 +402,13 @@ impl<'a> LectorPublico<'a> {
         }
         match self.cliente.obtener(url, &condicionales) {
             Ok(respuesta) if respuesta.estado == 304 => {
-                match self
-                    .cache
-                    .revalidada(url, Some(respuesta.cabeceras()), referencia, ahora_pared, ahora)
-                {
+                match self.cache.revalidada(
+                    url,
+                    Some(respuesta.cabeceras()),
+                    referencia,
+                    ahora_pared,
+                    ahora,
+                ) {
                     Ok(revalidada) => Ok(revalidada),
                     Err(error) => Err(ErrorHttp::Transitorio(error.mensaje().to_owned())),
                 }
@@ -411,13 +417,13 @@ impl<'a> LectorPublico<'a> {
                 let codigo = respuesta.estado;
                 if (500..600).contains(&codigo) || codigo == 429 || codigo == 408 {
                     // Un fallo del servidor es transitorio: la copia caducada sirve de respaldo.
-                    if let Some(degradada) =
-                        self.cache
-                            .degradada(url, "la fuente respondió con error de servidor", ahora)
+                    if let Some(degradada) = self.cache.degradada(
+                        url,
+                        "la fuente respondió con error de servidor",
+                        ahora,
+                    ) && degradada.contenido.len() <= self.max_bytes
                     {
-                        if degradada.contenido.len() <= self.max_bytes {
-                            return Ok(degradada);
-                        }
+                        return Ok(degradada);
                     }
                 }
                 Err(ErrorHttp::Estado(codigo))
@@ -438,15 +444,15 @@ impl<'a> LectorPublico<'a> {
                     return Err(ErrorHttp::Protocolo(motivo));
                 }
                 let devuelta = candidata.clone();
-                self.cache.comprometer(candidata, ahora);
+                self.cache.comprometer(&candidata, ahora);
                 Ok(devuelta)
             }
             Err(error) if error.es_transitorio() => {
                 let motivo = String::from("fallo transitorio de transporte");
-                if let Some(degradada) = self.cache.degradada(url, &motivo, ahora) {
-                    if degradada.contenido.len() <= self.max_bytes {
-                        return Ok(degradada);
-                    }
+                if let Some(degradada) = self.cache.degradada(url, &motivo, ahora)
+                    && degradada.contenido.len() <= self.max_bytes
+                {
+                    return Ok(degradada);
                 }
                 Err(ErrorHttp::Transitorio(String::from(
                     "No se pudo leer la fuente pública USC",
@@ -475,7 +481,10 @@ impl RespuestaFija {
     pub fn html(cuerpo: impl Into<Vec<u8>>) -> Self {
         Self {
             estado: 200,
-            cabeceras: vec![(String::from("content-type"), String::from("text/html; charset=utf-8"))],
+            cabeceras: vec![(
+                String::from("content-type"),
+                String::from("text/html; charset=utf-8"),
+            )],
             cuerpo: cuerpo.into(),
         }
     }
@@ -606,11 +615,7 @@ fn atender(
         }
     }
     let texto = String::from_utf8_lossy(&crudo);
-    let ruta = texto
-        .split_whitespace()
-        .nth(1)
-        .unwrap_or("/")
-        .to_owned();
+    let ruta = texto.split_whitespace().nth(1).unwrap_or("/").to_owned();
     let mut cabeceras = BTreeMap::new();
     for linea in texto.split("\r\n").skip(1) {
         if let Some((nombre, valor)) = linea.split_once(':') {
@@ -634,12 +639,13 @@ fn atender(
         });
     let mut salida = format!("HTTP/1.1 {} OK\r\n", respuesta.estado);
     for (nombre, valor) in &respuesta.cabeceras {
-        salida.push_str(&format!("{nombre}: {valor}\r\n"));
+        let _ = write!(salida, "{nombre}: {valor}\r\n");
     }
-    salida.push_str(&format!(
+    let _ = write!(
+        salida,
         "content-length: {}\r\nconnection: close\r\n\r\n",
         respuesta.cuerpo.len()
-    ));
+    );
     let _ = flujo.write_all(salida.as_bytes());
     let _ = flujo.write_all(&respuesta.cuerpo);
     let _ = flujo.flush();
@@ -681,8 +687,14 @@ mod pruebas {
         let crudo = b"HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nETag: \"x\"\r\n\r\nhola";
         let respuesta = analizar_respuesta(crudo, "http://127.0.0.1/x", 1_000).expect("vale");
         assert_eq!(respuesta.estado, 200);
-        assert_eq!(respuesta.cabeceras.get("content-type").map(String::as_str), Some("text/html"));
-        assert_eq!(respuesta.cabeceras.get("etag").map(String::as_str), Some("\"x\""));
+        assert_eq!(
+            respuesta.cabeceras.get("content-type").map(String::as_str),
+            Some("text/html")
+        );
+        assert_eq!(
+            respuesta.cabeceras.get("etag").map(String::as_str),
+            Some("\"x\"")
+        );
         assert_eq!(respuesta.cuerpo, b"hola".to_vec());
     }
 
@@ -716,9 +728,7 @@ mod pruebas {
         let cliente = ClienteLoopback::default();
         let cabeceras = BTreeMap::new();
         let url = format!("{}/gl/estudos", servidor.base());
-        let respuesta = cliente
-            .obtener(&url, &cabeceras)
-            .expect("la página se lee");
+        let respuesta = cliente.obtener(&url, &cabeceras).expect("la página se lee");
         assert_eq!(respuesta.estado, 200);
         assert_eq!(respuesta.cuerpo, b"<p>Graos</p>".to_vec());
     }
@@ -740,6 +750,6 @@ mod pruebas {
             .una_peticion(&url, &BTreeMap::new())
             .expect("la respuesta llega");
         assert_eq!(error.estado, 302);
-        assert!(error.cabeceras.get("location").is_none());
+        assert!(!error.cabeceras.contains_key("location"));
     }
 }

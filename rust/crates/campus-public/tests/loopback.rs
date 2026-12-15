@@ -15,7 +15,9 @@
 use std::collections::BTreeMap;
 
 use campus_public::cache::{CachePublica, Estado, Opciones};
-use campus_public::http::{ClienteLoopback, ErrorHttp, LectorPublico, RespuestaFija, ServidorLoopback};
+use campus_public::http::{
+    ClienteLoopback, ErrorHttp, LectorPublico, RespuestaFija, ServidorLoopback,
+};
 
 fn rutas(pares: &[(&str, RespuestaFija)]) -> BTreeMap<String, RespuestaFija> {
     pares
@@ -33,14 +35,14 @@ fn cache() -> CachePublica {
     .expect("opciones válidas")
 }
 
-const PAGINA: &str = "<html><body><h1>Convocatorias</h1><p>Exame de Redes 15/12/2026</p></body></html>";
+const PAGINA: &str =
+    "<html><body><h1>Convocatorias</h1><p>Exame de Redes 15/12/2026</p></body></html>";
 
 fn html_con_etag() -> RespuestaFija {
     let mut respuesta = RespuestaFija::html(PAGINA);
-    respuesta.cabeceras.push((
-        String::from("etag"),
-        String::from("\"v1\""),
-    ));
+    respuesta
+        .cabeceras
+        .push((String::from("etag"), String::from("\"v1\"")));
     respuesta
 }
 
@@ -54,7 +56,14 @@ fn la_primera_lectura_descarga_y_la_segunda_sale_de_la_cache() {
     let cabeceras = BTreeMap::new();
 
     let primera = lector
-        .leer(&url, &cabeceras, false, 10.0, "2025-12-15T10:00:00+00:00", |_| Ok(()))
+        .leer(
+            &url,
+            &cabeceras,
+            false,
+            10.0,
+            "2025-12-15T10:00:00+00:00",
+            |_| Ok(()),
+        )
         .expect("la primera lectura funciona");
     assert_eq!(primera.metadatos.estado, Estado::Fresca);
     assert!(!primera.metadatos.exito_cache);
@@ -63,7 +72,14 @@ fn la_primera_lectura_descarga_y_la_segunda_sale_de_la_cache() {
     assert_eq!(primera.metadatos.tipo_medio, "text/html");
 
     let segunda = lector
-        .leer(&url, &cabeceras, false, 20.0, "2025-12-15T10:00:10+00:00", |_| Ok(()))
+        .leer(
+            &url,
+            &cabeceras,
+            false,
+            20.0,
+            "2025-12-15T10:00:10+00:00",
+            |_| Ok(()),
+        )
         .expect("la segunda lectura sale de la caché");
     assert!(segunda.metadatos.exito_cache);
     assert_eq!(segunda.metadatos.estado, Estado::Fresca);
@@ -82,13 +98,27 @@ fn caducada_se_revalida_con_el_etag_y_un_304_la_refresca() {
     let cabeceras = BTreeMap::new();
 
     lector
-        .leer(&url, &cabeceras, false, 10.0, "2025-12-15T10:00:00+00:00", |_| Ok(()))
+        .leer(
+            &url,
+            &cabeceras,
+            false,
+            10.0,
+            "2025-12-15T10:00:00+00:00",
+            |_| Ok(()),
+        )
         .expect("primera lectura");
 
     // El servidor pasa a contestar 304 y la copia caduca.
     servidor.cambiar("/gl/exames", RespuestaFija::sin_cambios());
     let revalidada = lector
-        .leer(&url, &cabeceras, false, 500.0, "2025-12-15T10:08:20+00:00", |_| Ok(()))
+        .leer(
+            &url,
+            &cabeceras,
+            false,
+            500.0,
+            "2025-12-15T10:08:20+00:00",
+            |_| Ok(()),
+        )
         .expect("la revalidación funciona");
     assert_eq!(revalidada.metadatos.estado, Estado::Revalidada);
     assert_eq!(revalidada.contenido, PAGINA.as_bytes().to_vec());
@@ -96,7 +126,10 @@ fn caducada_se_revalida_con_el_etag_y_un_304_la_refresca() {
     let peticiones = servidor.peticiones();
     assert_eq!(peticiones.len(), 2);
     assert_eq!(
-        peticiones[1].cabeceras.get("if-none-match").map(String::as_str),
+        peticiones[1]
+            .cabeceras
+            .get("if-none-match")
+            .map(String::as_str),
         Some("\"v1\""),
         "la segunda petición tiene que ser condicional"
     );
@@ -112,7 +145,14 @@ fn si_la_fuente_falla_sirve_la_copia_caducada_marcada() {
     let cabeceras = BTreeMap::new();
 
     lector
-        .leer(&url, &cabeceras, false, 10.0, "2025-12-15T10:00:00+00:00", |_| Ok(()))
+        .leer(
+            &url,
+            &cabeceras,
+            false,
+            10.0,
+            "2025-12-15T10:00:00+00:00",
+            |_| Ok(()),
+        )
         .expect("primera lectura");
 
     // La fuente empieza a contestar 500.
@@ -125,7 +165,14 @@ fn si_la_fuente_falla_sirve_la_copia_caducada_marcada() {
         },
     );
     let degradada = lector
-        .leer(&url, &cabeceras, false, 400.0, "2025-12-15T10:06:40+00:00", |_| Ok(()))
+        .leer(
+            &url,
+            &cabeceras,
+            false,
+            400.0,
+            "2025-12-15T10:06:40+00:00",
+            |_| Ok(()),
+        )
         .expect("la copia caducada sirve de respaldo");
     assert_eq!(degradada.metadatos.estado, Estado::Degradada);
     assert_eq!(
@@ -145,7 +192,14 @@ fn pasada_la_ventana_de_copia_caducada_el_fallo_se_propaga() {
     let cabeceras = BTreeMap::new();
 
     lector
-        .leer(&url, &cabeceras, false, 0.0, "2025-12-15T10:00:00+00:00", |_| Ok(()))
+        .leer(
+            &url,
+            &cabeceras,
+            false,
+            0.0,
+            "2025-12-15T10:00:00+00:00",
+            |_| Ok(()),
+        )
         .expect("primera lectura");
     servidor.cambiar(
         "/gl/exames",
@@ -172,16 +226,35 @@ fn lo_que_no_valida_el_llamante_no_se_guarda() {
     let cabeceras = BTreeMap::new();
 
     let error = lector
-        .leer(&url, &cabeceras, false, 10.0, "2025-12-15T10:00:00+00:00", |_| {
-            Err(String::from("el esquema de la página cambió"))
-        })
+        .leer(
+            &url,
+            &cabeceras,
+            false,
+            10.0,
+            "2025-12-15T10:00:00+00:00",
+            |_| Err(String::from("el esquema de la página cambió")),
+        )
         .expect_err("la validación falla");
-    assert_eq!(error, ErrorHttp::Protocolo(String::from("el esquema de la página cambió")));
-    assert_eq!(lector.cache().cuantas_entradas(), 0, "no se guarda nada sin validar");
+    assert_eq!(
+        error,
+        ErrorHttp::Protocolo(String::from("el esquema de la página cambió"))
+    );
+    assert_eq!(
+        lector.cache().cuantas_entradas(),
+        0,
+        "no se guarda nada sin validar"
+    );
 
     // Y la siguiente lectura vuelve a pedirla, porque no había nada guardado.
     lector
-        .leer(&url, &cabeceras, false, 20.0, "2025-12-15T10:00:10+00:00", |_| Ok(()))
+        .leer(
+            &url,
+            &cabeceras,
+            false,
+            20.0,
+            "2025-12-15T10:00:10+00:00",
+            |_| Ok(()),
+        )
         .expect("esta vez valida");
     assert_eq!(servidor.peticiones().len(), 2);
 }
@@ -189,8 +262,9 @@ fn lo_que_no_valida_el_llamante_no_se_guarda() {
 #[test]
 fn un_cuerpo_demasiado_grande_se_rechaza_sin_guardarlo() {
     let grande = "x".repeat(5_000);
-    let servidor = ServidorLoopback::arrancar(rutas(&[("/gl/grande", RespuestaFija::html(grande))]))
-        .expect("servidor de loopback");
+    let servidor =
+        ServidorLoopback::arrancar(rutas(&[("/gl/grande", RespuestaFija::html(grande))]))
+            .expect("servidor de loopback");
     let cliente = ClienteLoopback::default();
     let mut lector = LectorPublico::de_loopback(&cliente, cache(), 1_024);
     let url = servidor.url("/gl/grande");
@@ -240,8 +314,9 @@ fn el_lector_publico_no_habla_con_http_ni_con_otro_host() {
 
 #[test]
 fn la_pagina_de_loopback_se_parsea_con_el_mismo_lector_de_lineas() {
-    let servidor = ServidorLoopback::arrancar(rutas(&[("/gl/exames", RespuestaFija::html(PAGINA))]))
-        .expect("servidor de loopback");
+    let servidor =
+        ServidorLoopback::arrancar(rutas(&[("/gl/exames", RespuestaFija::html(PAGINA))]))
+            .expect("servidor de loopback");
     let cliente = ClienteLoopback::default();
     let mut lector = LectorPublico::de_loopback(&cliente, cache(), 1_000_000);
     let respuesta = lector
@@ -253,7 +328,11 @@ fn la_pagina_de_loopback_se_parsea_con_el_mismo_lector_de_lineas() {
             "2025-12-15T10:00:00+00:00",
             |respuesta| {
                 // El llamante valida el esquema antes de que se guarde nada.
-                if respuesta.cuerpo.windows(5).any(|ventana| ventana == b"<html") {
+                if respuesta
+                    .cuerpo
+                    .windows(5)
+                    .any(|ventana| ventana == b"<html")
+                {
                     Ok(())
                 } else {
                     Err(String::from("no parece una página"))

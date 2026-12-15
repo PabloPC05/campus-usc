@@ -1,0 +1,78 @@
+<!doctype html>
+<!--
+  Fixture SINTÉTICO del catálogo público de grados.
+
+  No reproduce ninguna página real de la USC: las titulaciones, las áreas, los campus y los
+  enlaces están inventados. Lo que sí reproduce es la estructura que exige el catálogo del
+  oráculo: un único `usc-content-filter-tier` con titulaciones, tarjetas `is-meta` que son
+  áreas y no titulaciones, y dentro de cada tarjeta un `a.banner-link` con un `h2.at-title`
+  y, opcionalmente, un `.at-text p` con el campus.
+
+  Casos que ejercita a propósito:
+    - cuatro áreas distintas (`area_slug` sale de la ruta, no de la tarjeta);
+    - una tarjeta `is-meta` (área) que no es titulación;
+    - un segundo componente sin titulaciones, para que el filtro no se confunda;
+    - clases en otro orden y un `href` absoluto y otro relativo;
+    - una titulación sin `.at-text` (campus nulo) y un nombre con espacios repetidos.
+-->
+<html lang="gl">
+  <head>
+    <meta charset="utf-8">
+    <title>Graos (fixture sintético)</title>
+  </head>
+  <body>
+    <main>
+      <section class="org-tier">
+        <usc-content-filter-tier>
+          <div class="tier-content">
+            <article class="ml-banner is-studies is-meta is-light">
+              <a class="banner-link" href="/gl/estudos/graos">
+                <h2 class="at-title">Áreas de coñecemento</h2>
+              </a>
+            </article>
+            <article class="is-m ml-banner is-studies is-light">
+              <a class="banner-link" href="/gl/estudos/graos/enxenaria-arquitectura/grao-enxenaria-informatica">
+                <h2 class="at-title">Grao en
+                  Enxeñaría   Informática</h2>
+                <div class="at-text"><p>Campus de Santiago</p></div>
+              </a>
+            </article>
+            <article class="is-m ml-banner is-studies is-light">
+              <a class="banner-link" href="https://www.usc.gal/gl/estudos/graos/enxenaria-arquitectura/dobre-grao-enxenaria-informatica-e-matematicas">
+                <h2 class="at-title">Dobre Grao en Enxeñaría Informática e en Matemáticas</h2>
+                <div class="at-text"><p>Campus de Santiago e Lugo</p></div>
+              </a>
+            </article>
+            <article class="ml-banner is-light is-m is-studies">
+              <a class="banner-link" href="/gl/estudos/graos/ciencias/grao-en-matematicas">
+                <h2 class="at-title">Grao en Matem&aacute;ticas</h2>
+              </a>
+            </article>
+            <article class="is-m ml-banner is-studies is-light">
+              <a class="banner-link" href="/gl/estudos/graos/ciencias-da-saude/grao-en-enfermaria">
+                <h2 class="at-title">Grao en Enfermaría</h2>
+                <div class="at-text"><p>  Campus   de Lugo  </p></div>
+              </a>
+            </article>
+            <article class="is-m ml-banner is-studies is-light">
+              <a class="banner-link" href="graos/ciencias-sociais-e-xuridicas/grao-en-dereito">
+                <h2 class="at-title">Grao en Dereito</h2>
+                <div class="at-text"><p>Campus de Santiago</p></div>
+              </a>
+            </article>
+          </div>
+        </usc-content-filter-tier>
+      </section>
+      <section class="org-tier">
+        <usc-content-filter-tier>
+          <div class="tier-content">
+            <article class="ml-banner is-light">
+              <h2 class="at-title">Sen titulacións neste filtro</h2>
+              <div class="at-text"><p>Fixture sintético</p></div>
+            </article>
+          </div>
+        </usc-content-filter-tier>
+      </section>
+    </main>
+  </body>
+</html>

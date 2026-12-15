@@ -91,7 +91,11 @@ pub fn lineas_y_enlaces(contenido: &[u8]) -> Pagina {
         let href = nodo.atributo("href").unwrap_or_default();
         let etiqueta = html_to_text(Some(&nodo.texto(" ", true)), 8_000).to_lowercase();
         let es_pdf = href.to_lowercase().ends_with(".pdf");
-        if es_pdf || TERMINOS_DE_EXAMEN.iter().any(|termino| etiqueta.contains(termino)) {
+        if es_pdf
+            || TERMINOS_DE_EXAMEN
+                .iter()
+                .any(|termino| etiqueta.contains(termino))
+        {
             enlaces.push(href.to_owned());
         }
     }
@@ -133,8 +137,7 @@ pub fn palabras(texto: &str) -> Vec<String> {
 }
 
 fn es_palabra_vacia(palabra: &str) -> bool {
-    PALABRAS_VACIAS.contains(&palabra)
-        || PALABRAS_VACIAS_EXTRA.contains(&palabra)
+    PALABRAS_VACIAS.contains(&palabra) || PALABRAS_VACIAS_EXTRA.contains(&palabra)
 }
 
 /// `difflib.SequenceMatcher(None, a, b).ratio()`, sin la heurística `autojunk`.
@@ -188,11 +191,13 @@ fn bloque_mas_largo(
     let mut mejor_i = alo;
     let mut mejor_j = blo;
     let mut mejor_tamano = 0_usize;
-    let mut longitudes: std::collections::BTreeMap<usize, usize> = std::collections::BTreeMap::new();
-    for i in alo..ahi {
-        let mut nuevas: std::collections::BTreeMap<usize, usize> = std::collections::BTreeMap::new();
-        for j in blo..bhi {
-            if a[i] != b[j] {
+    let mut longitudes: std::collections::BTreeMap<usize, usize> =
+        std::collections::BTreeMap::new();
+    for (i, valor_a) in a.iter().enumerate().take(ahi).skip(alo) {
+        let mut nuevas: std::collections::BTreeMap<usize, usize> =
+            std::collections::BTreeMap::new();
+        for (j, valor_b) in b.iter().enumerate().take(bhi).skip(blo) {
+            if valor_a != valor_b {
                 continue;
             }
             let previa = if j == 0 {
@@ -210,10 +215,7 @@ fn bloque_mas_largo(
         }
         longitudes = nuevas;
     }
-    while mejor_i > alo
-        && mejor_j > blo
-        && a[mejor_i - 1] == b[mejor_j - 1]
-    {
+    while mejor_i > alo && mejor_j > blo && a[mejor_i - 1] == b[mejor_j - 1] {
         mejor_i -= 1;
         mejor_j -= 1;
         mejor_tamano += 1;
@@ -234,18 +236,16 @@ pub fn coincide(linea: &str, terminos: &[String], exigir_fecha: bool) -> bool {
     let palabras_de_linea = palabras(&plegada);
 
     let coincide_termino = |termino: &str| -> bool {
-        let plegado = normalizar(termino);
-        plegado.is_empty()
-            || plegada.contains(&plegado)
+        let buscado = normalizar(termino);
+        buscado.is_empty()
+            || plegada.contains(&buscado)
             || palabras_de_linea
                 .iter()
-                .any(|candidata| ratio(&plegado, candidata) >= 0.84)
+                .any(|candidata| ratio(&buscado, candidata) >= 0.84)
     };
 
     if !terminos.is_empty() {
-        return terminos
-            .iter()
-            .all(|termino| coincide_termino(termino));
+        return terminos.iter().all(|termino| coincide_termino(termino));
     }
     if exigir_fecha {
         return buscar_fecha(linea);
@@ -442,7 +442,10 @@ fn palabra_igual(caracteres: &[char], inicio: usize, palabra: &str) -> Option<us
 
 fn contar_espacios(caracteres: &[char], inicio: usize) -> usize {
     let mut indice = inicio;
-    while caracteres.get(indice).is_some_and(|caracter| caracter.is_whitespace()) {
+    while caracteres
+        .get(indice)
+        .is_some_and(|caracter| caracter.is_whitespace())
+    {
         indice += 1;
     }
     indice - inicio
@@ -458,21 +461,19 @@ fn dos_digitos(caracteres: &[char], inicio: usize, decena_maxima: char) -> Optio
         return None;
     }
     match caracteres.get(inicio + 1).copied() {
-        Some(digito) if digito.is_ascii_digit() => {
-            (primero <= decena_maxima).then_some(inicio + 2)
-        }
+        Some(digito) if digito.is_ascii_digit() => (primero <= decena_maxima).then_some(inicio + 2),
         _ => Some(inicio + 1),
     }
 }
 
 /// `(?:20)?\d{2}`: dos dígitos, con `20` delante opcional.
 fn anio_corto(caracteres: &[char], inicio: usize) -> Option<usize> {
-    if caracteres.get(inicio) == Some(&'2') && caracteres.get(inicio + 1) == Some(&'0') {
-        if caracteres.get(inicio + 2).is_some_and(char::is_ascii_digit)
-            && caracteres.get(inicio + 3).is_some_and(char::is_ascii_digit)
-        {
-            return Some(inicio + 4);
-        }
+    if caracteres.get(inicio) == Some(&'2')
+        && caracteres.get(inicio + 1) == Some(&'0')
+        && caracteres.get(inicio + 2).is_some_and(char::is_ascii_digit)
+        && caracteres.get(inicio + 3).is_some_and(char::is_ascii_digit)
+    {
+        return Some(inicio + 4);
     }
     if caracteres.get(inicio).is_some_and(char::is_ascii_digit)
         && caracteres.get(inicio + 1).is_some_and(char::is_ascii_digit)
@@ -537,13 +538,20 @@ mod pruebas {
     #[test]
     fn empareja_por_terminos_y_tolera_una_errata() {
         let terminos = terminos_de_busqueda("examen redes");
-        assert_eq!(terminos, vec![String::from("examen"), String::from("redes")]);
+        assert_eq!(
+            terminos,
+            vec![String::from("examen"), String::from("redes")]
+        );
         assert!(coincide("Exame de Redes", &terminos, true));
         // «redez» se queda en 0.8 del ratio, por debajo del 0.84 del oráculo: no casa.
         assert!(!coincide("Examen de Redez", &terminos, true));
         assert!(!coincide("Examen de Matemáticas", &terminos, true));
         // Pero una palabra a la que solo le falta una letra sí casa por el ratio.
-        assert!(coincide("O 15 de decembr", &[String::from("decembro")], false));
+        assert!(coincide(
+            "O 15 de decembr",
+            &[String::from("decembro")],
+            false
+        ));
     }
 
     #[test]
@@ -552,7 +560,7 @@ mod pruebas {
             terminos_de_busqueda("exame de redes"),
             vec![String::from("exame"), String::from("redes")]
         );
-        assert!(terminos_de_busqueda("a y o").is_empty());
+        assert_eq!(terminos_de_busqueda("a y o"), Vec::<String>::new());
     }
 
     #[test]
@@ -570,6 +578,6 @@ mod pruebas {
         assert_eq!(encontrados.len(), 2);
         assert!(encontrados[0].starts_with("Convocatoria de decembro | Exame de Redes"));
         assert!(encontrados[0].contains("Aula 2.1"));
-        assert!(fragmentos(&lineas, &[], 0, true).is_empty());
+        assert_eq!(fragmentos(&lineas, &[], 0, true), Vec::<String>::new());
     }
 }

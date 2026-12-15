@@ -13,10 +13,9 @@ use std::io::Read as _;
 use std::process::ExitCode;
 
 use campus_core::grades::{Parte, parte_desde_json, simular};
-use serde_json::{Map, Value, json};
+use serde_json::{Value, json};
 
-use crate::ics;
-use crate::web;
+use crate::{catalogo, examenes, horarios, ics, planes, web};
 
 /// El nombre del binario.
 pub const NOMBRE: &str = "campus-fuentes";
@@ -45,6 +44,19 @@ Uso:
   campus-fuentes buscar <fichero.html> [--consulta TEXTO] [--max N] [--humano]
                                 líneas, enlaces y fragmentos con fecha de una página
                                 guardada; no descarga nada
+  campus-fuentes catalogo <fichero.html> [--url URL] [--humano]
+                                catálogo público de titulaciones
+  campus-fuentes planes <fichero.html> [--url URL] [--curso AAAA/AAAA] [--humano]
+                                asignaturas de un plan de estudios
+  campus-fuentes horarios <fichero.html> [--url URL] [--indice] [--humano]
+                                centros de una titulación, o índice de horarios
+  campus-fuentes semana <fichero.html> --url URL [--desde AAAA-MM-DD]
+                        [--hasta AAAA-MM-DD] [--etiqueta TEXTO] [--humano]
+                                sesiones de una semana de horario
+  campus-fuentes examenes <fichero.html> [--plan ID] [--materia TEXTO] [--humano]
+                                calendario oficial de exámenes
+  campus-fuentes ficha <fichero.html> --url URL [--humano]
+                                ficha oficial de una materia
   campus-fuentes completar <bash|zsh|fish>
                                 guion de autocompletado, sin red
   campus-fuentes --help         esta ayuda
@@ -100,13 +112,18 @@ pub fn ejecutar(argumentos: &[String]) -> ExitCode {
 #[must_use]
 pub fn despachar(argumentos: &[String]) -> Salida {
     match argumentos.first().map(String::as_str) {
-        None => Salida::bien(AYUDA),
-        Some("--help" | "-h" | "ayuda") => Salida::bien(AYUDA),
+        None | Some("--help" | "-h" | "ayuda") => Salida::bien(AYUDA),
         Some("--version" | "-V") => Salida::bien(format!("{NOMBRE} {VERSION}")),
         Some("fuentes") => inventario(&argumentos[1..]),
         Some("ics") => calendario(&argumentos[1..]),
         Some("simular") => simulacion(&argumentos[1..]),
         Some("buscar") => busqueda(&argumentos[1..]),
+        Some("catalogo") => catalogo(&argumentos[1..]),
+        Some("planes") => planes(&argumentos[1..]),
+        Some("horarios") => horarios(&argumentos[1..]),
+        Some("semana") => semana(&argumentos[1..]),
+        Some("examenes") => examenes(&argumentos[1..]),
+        Some("ficha") => ficha(&argumentos[1..]),
         Some("completar") => completado(&argumentos[1..]),
         Some(otra) => Salida::error(format!("orden desconocida: {otra}\n\n{AYUDA}"), USO),
     }
@@ -126,7 +143,15 @@ fn tiene(argumentos: &[String], nombre: &str) -> bool {
 
 /// Las opciones que no llevan valor detrás: si no se distinguen, `--humano` se comería el
 /// fichero que viene después.
-const OPCIONES_SIN_VALOR: [&str; 6] = ["--humano", "--json", "--help", "-h", "--version", "-V"];
+const OPCIONES_SIN_VALOR: [&str; 7] = [
+    "--humano",
+    "--json",
+    "--help",
+    "-h",
+    "--version",
+    "-V",
+    "--indice",
+];
 
 fn posicionales(argumentos: &[String]) -> Vec<&str> {
     let mut salida = Vec::new();
@@ -137,8 +162,8 @@ fn posicionales(argumentos: &[String]) -> Vec<&str> {
             continue;
         }
         if argumento.starts_with("--") || argumento == "-h" || argumento == "-V" {
-            let lleva_valor = !OPCIONES_SIN_VALOR.contains(&argumento.as_str())
-                && !argumento.contains('=');
+            let lleva_valor =
+                !OPCIONES_SIN_VALOR.contains(&argumento.as_str()) && !argumento.contains('=');
             saltar = lleva_valor;
             continue;
         }
@@ -170,7 +195,10 @@ pub fn inventario(argumentos: &[String]) -> Salida {
     } else {
         match serde_json::to_string_pretty(&documento) {
             Ok(texto) => Salida::bien(texto),
-            Err(error) => Salida::error(format!("no se pudo escribir el inventario: {error}"), INTERNO),
+            Err(error) => Salida::error(
+                format!("no se pudo escribir el inventario: {error}"),
+                INTERNO,
+            ),
         }
     }
 }
@@ -215,44 +243,44 @@ pub fn inventario_json() -> Value {
             {
                 "clave": "catalogo",
                 "titulo": "Catálogo de grados y códigos G",
-                "estado": estado_de("catalogo"),
+                "estado": "portado",
                 "herramientas": ["list_usc_degrees", "locate_usc_subject_codes", "list_official_exam_degrees"],
-                "detalle": "Catálogo público de titulaciones, códigos de asignatura y curso académico.",
-                "pendiente": pendiente_de("catalogo"),
+                "detalle": "Catálogo público de titulaciones, códigos G de asignatura, curso académico y los perfiles de examen institucionales.",
+                "pendiente": ["locate_usc_subject_codes recorre todas las titulaciones: es orquestación con el cliente HTTP"],
             },
             {
                 "clave": "planes",
                 "titulo": "Planes de estudio",
-                "estado": estado_de("planes"),
+                "estado": "portado",
                 "herramientas": ["list_official_exam_subjects", "locate_usc_subject_codes"],
-                "detalle": "Cursos, semestres y asignaturas de un plan oficial.",
-                "pendiente": pendiente_de("planes"),
+                "detalle": "Cursos, semestres y asignaturas de un plan oficial, con la URL de cada ficha.",
+                "pendiente": ["descubrir el endpoint del plan desde la página (discover_study_plan_endpoint) necesita el cliente", "la ficha del plan (parse_study_plan_sheet_html) no se ha portado"],
             },
             {
                 "clave": "horarios",
                 "titulo": "Horarios de clase",
-                "estado": estado_de("horarios"),
+                "estado": "portado",
                 "herramientas": [
                     "list_degree_timetables",
                     "get_degree_class_timetable",
                     "get_my_class_timetable",
                     "get_my_subjects_timetable"
                 ],
-                "detalle": "Descubrimiento por centro y tabla semanal de sesiones.",
-                "pendiente": pendiente_de("horarios"),
+                "detalle": "Centros de una titulación, índice de horarios y tabla semanal de sesiones con grupo y aula.",
+                "pendiente": ["descubrir el endpoint del curso (discover_timetable_year_endpoint) necesita el cliente", "caché de descubrimiento en disco"],
             },
             {
                 "clave": "examenes",
                 "titulo": "Calendario oficial de exámenes",
-                "estado": estado_de("examenes"),
+                "estado": "portado",
                 "herramientas": [
                     "get_official_exam_dates",
                     "get_my_official_exam_schedule",
                     "list_official_exam_subjects",
                     "search_exam_dates"
                 ],
-                "detalle": "Convocatorias por asignatura y plan, con la ficha de la asignatura.",
-                "pendiente": pendiente_de("examenes"),
+                "detalle": "Convocatorias por asignatura y plan, con la ficha de la asignatura y sus franjas.",
+                "pendiente": ["resolver la fecha por la ficha de la materia necesita el cliente HTTP", "los PDF de convocatorias: no hay extractor"],
             },
             {
                 "clave": "red",
@@ -268,22 +296,13 @@ pub fn inventario_json() -> Value {
             {
                 "clave": "historial",
                 "titulo": "Historial por identidad",
-                "estado": "fuera de esta línea",
+                "estado": "fuera de línea",
                 "herramientas": ["list_campus_changes", "preview_save_campus_snapshot", "save_campus_snapshot"],
                 "detalle": "Depende de la sesión del alumno y de instantáneas en disco: se coordina con la línea de auth y con campus-history.",
                 "pendiente": ["decisión de privacidad sobre dónde vive la instantánea"],
             }
         ],
     })
-}
-
-/// Los parsers que otra rama de esta línea está portando: su estado se lee del inventario.
-fn estado_de(_clave: &str) -> &'static str {
-    "pendiente"
-}
-
-fn pendiente_de(_clave: &str) -> Vec<&'static str> {
-    vec!["port en curso en otra rama de esta misma línea"]
 }
 
 fn inventario_texto(documento: &Value) -> String {
@@ -325,14 +344,12 @@ fn calendario(argumentos: &[String]) -> Salida {
     };
     let items = match entrada {
         Value::Array(items) => items,
-        Value::Object(ref mapa) if mapa.contains_key("events") => mapa["events"]
-            .as_array()
-            .cloned()
-            .unwrap_or_default(),
-        Value::Object(ref mapa) if mapa.contains_key("eventos") => mapa["eventos"]
-            .as_array()
-            .cloned()
-            .unwrap_or_default(),
+        Value::Object(ref mapa) if mapa.contains_key("events") => {
+            mapa["events"].as_array().cloned().unwrap_or_default()
+        }
+        Value::Object(ref mapa) if mapa.contains_key("eventos") => {
+            mapa["eventos"].as_array().cloned().unwrap_or_default()
+        }
         otro => {
             return Salida::error(
                 format!(
@@ -348,7 +365,7 @@ fn calendario(argumentos: &[String]) -> Salida {
         (Err(error), _) | (_, Err(error)) => return Salida::error(error, USO),
     };
     let limite = opcion(argumentos, "--limite")
-        .map(|valor| valor.parse::<usize>())
+        .map(str::parse::<usize>)
         .transpose();
     let limite = match limite {
         Ok(Some(valor)) => valor,
@@ -445,9 +462,8 @@ fn simulacion(argumentos: &[String]) -> Salida {
             return Salida::error(format!("los argumentos no son JSON válido: {error}"), USO);
         }
     };
-    let partes = match valor.get("parts").and_then(Value::as_array) {
-        Some(partes) => partes,
-        None => return Salida::error("faltan las partes: {\"parts\": [...]}", USO),
+    let Some(partes) = valor.get("parts").and_then(Value::as_array) else {
+        return Salida::error("faltan las partes: {\"parts\": [...]}", USO);
     };
     let mut leidas: Vec<Parte> = Vec::new();
     for (indice, parte) in partes.iter().enumerate() {
@@ -470,9 +486,10 @@ fn simulacion(argumentos: &[String]) -> Salida {
             } else {
                 match serde_json::to_string_pretty(&Value::Object(resultado.to_dict())) {
                     Ok(texto) => Salida::bien(texto),
-                    Err(error) => {
-                        Salida::error(format!("no se pudo escribir el resultado: {error}"), INTERNO)
-                    }
+                    Err(error) => Salida::error(
+                        format!("no se pudo escribir el resultado: {error}"),
+                        INTERNO,
+                    ),
                 }
             }
         }
@@ -481,10 +498,13 @@ fn simulacion(argumentos: &[String]) -> Salida {
 }
 
 fn decimal_de(valor: Option<&Value>, por_defecto: &str) -> rust_decimal::Decimal {
-    let texto = valor.map_or_else(|| por_defecto.to_owned(), |valor| match valor {
-        Value::String(texto) => texto.clone(),
-        otro => otro.to_string(),
-    });
+    let texto = valor.map_or_else(
+        || por_defecto.to_owned(),
+        |valor| match valor {
+            Value::String(texto) => texto.clone(),
+            otro => otro.to_string(),
+        },
+    );
     campus_core::decimal::numero_de_texto(&texto, "objetivo")
         .unwrap_or_else(|_| rust_decimal::Decimal::new(5, 0))
 }
@@ -536,15 +556,291 @@ fn busqueda(argumentos: &[String]) -> Salida {
     } else {
         match serde_json::to_string_pretty(&documento) {
             Ok(texto) => Salida::bien(texto),
-            Err(error) => Salida::error(format!("no se pudo escribir el resultado: {error}"), INTERNO),
+            Err(error) => Salida::error(
+                format!("no se pudo escribir el resultado: {error}"),
+                INTERNO,
+            ),
         }
+    }
+}
+
+// --- parsers de la web pública -------------------------------------------------------------
+//
+// Los cuatro parsers trabajan sobre un fichero que ya tienes: no descargan nada. La URL de la
+// fuente se pasa con `--url` porque el oráculo valida la ruta (idioma, centro, plan, semana) y
+// sin ella no hay forma de saber de qué página es el HTML.
+
+/// La URL por defecto de cada fuente: las institucionales que el propio oráculo cita.
+const URL_CATALOGO: &str = "https://www.usc.gal/gl/estudos/graos";
+const URL_PLAN: &str = "https://www.usc.gal/gl/course/20872/study-plan-by-course/19955";
+const URL_TITULACION: &str = "https://www.usc.gal/gl/estudos/graos/enxenaria-arquitectura/dobre-grao-enxenaria-informatica-matematicas-0";
+const URL_INDICE: &str =
+    "https://www.usc.gal/gl/centro/escola-tecnica-superior-enxenaria/horarios/cursos";
+
+fn leer_html(argumentos: &[String], orden: &str) -> Result<(String, bool), Salida> {
+    let humano = tiene(argumentos, "--humano");
+    let posicionales = posicionales(argumentos);
+    let Some(ruta) = posicionales.first() else {
+        return Err(Salida::error(
+            format!("falta el fichero HTML: campus-fuentes {orden} <fichero.html> [--url URL]"),
+            USO,
+        ));
+    };
+    let contenido = std::fs::read_to_string(ruta)
+        .map_err(|error| Salida::error(format!("no se pudo leer {ruta}: {error}"), FALLO))?;
+    Ok((contenido, humano))
+}
+
+fn url_de(argumentos: &[String], por_defecto: &str) -> String {
+    opcion(argumentos, "--url").map_or_else(|| por_defecto.to_owned(), str::to_owned)
+}
+
+fn respuesta(valor: &Value, humano: bool) -> Salida {
+    if humano {
+        return Salida::bien(resumen_humano(valor));
+    }
+    match serde_json::to_string_pretty(valor) {
+        Ok(texto) => Salida::bien(texto),
+        Err(error) => Salida::error(
+            format!("no se pudo escribir el resultado: {error}"),
+            INTERNO,
+        ),
+    }
+}
+
+/// Un resumen genérico: cada lista con su número y los escalares tal cual.
+///
+/// Es lo que se enseña con `--humano` cuando no hay una pantalla propia; el JSON es la
+/// respuesta buena y no se toca.
+fn resumen_humano(valor: &Value) -> String {
+    fn recorrer(valor: &Value, sangria: usize, lineas: &mut Vec<String>) {
+        let relleno = " ".repeat(sangria);
+        match valor {
+            Value::Array(items) => {
+                for (indice, item) in items.iter().take(10).enumerate() {
+                    lineas.push(format!("{relleno}{}.", indice + 1));
+                    recorrer(item, sangria + 2, lineas);
+                }
+                if items.len() > 10 {
+                    lineas.push(format!("{relleno}… y {} más", items.len() - 10));
+                }
+            }
+            Value::Object(mapa) => {
+                for (clave, interno) in mapa {
+                    match interno {
+                        Value::Array(items) => {
+                            lineas.push(format!("{relleno}{clave}: {} elemento(s)", items.len()));
+                        }
+                        Value::Object(_) => {
+                            lineas.push(format!("{relleno}{clave}:"));
+                            recorrer(interno, sangria + 2, lineas);
+                        }
+                        Value::String(texto) => {
+                            lineas.push(format!("{relleno}{clave}: {texto}"));
+                        }
+                        Value::Null => lineas.push(format!("{relleno}{clave}: —")),
+                        otro => lineas.push(format!("{relleno}{clave}: {otro}")),
+                    }
+                }
+            }
+            otro => lineas.push(format!("{relleno}{otro}")),
+        }
+    }
+    let mut lineas = Vec::new();
+    recorrer(valor, 0, &mut lineas);
+    lineas.join("\n")
+}
+
+fn catalogo(argumentos: &[String]) -> Salida {
+    let (html, humano) = match leer_html(argumentos, "catalogo") {
+        Ok(par) => par,
+        Err(salida) => return salida,
+    };
+    let url = url_de(argumentos, URL_CATALOGO);
+    match catalogo::parsear_catalogo(&html, &url) {
+        Ok(grados) => respuesta(&grados.public_dict(), humano),
+        Err(error) => Salida::error(error.mensaje().to_owned(), FALLO),
+    }
+}
+
+fn planes(argumentos: &[String]) -> Salida {
+    let (html, humano) = match leer_html(argumentos, "planes") {
+        Ok(par) => par,
+        Err(salida) => return salida,
+    };
+    let url = url_de(argumentos, URL_PLAN);
+    let curso = opcion(argumentos, "--curso");
+    match planes::parsear_plan_estudios(&html, &url, curso) {
+        Ok(asignaturas) => {
+            let valor = Value::Array(
+                asignaturas
+                    .iter()
+                    .map(planes::AsignaturaPlan::public_dict)
+                    .collect(),
+            );
+            respuesta(&valor, humano)
+        }
+        Err(error) => Salida::error(error.mensaje().to_owned(), FALLO),
+    }
+}
+
+fn horarios(argumentos: &[String]) -> Salida {
+    let (html, humano) = match leer_html(argumentos, "horarios") {
+        Ok(par) => par,
+        Err(salida) => return salida,
+    };
+    if tiene(argumentos, "--indice") {
+        let url = url_de(argumentos, URL_INDICE);
+        return match horarios::parsear_indice_horarios(&html, &url) {
+            Ok(paginas) => respuesta(
+                &Value::Array(
+                    paginas
+                        .iter()
+                        .map(horarios::PaginaHorario::diccionario_publico)
+                        .collect(),
+                ),
+                humano,
+            ),
+            Err(error) => Salida::error(error.mensaje().to_owned(), FALLO),
+        };
+    }
+    let url = url_de(argumentos, URL_TITULACION);
+    match horarios::parsear_pagina_titulacion(&html, &url) {
+        Ok((titulo, centros)) => respuesta(
+            &json!({
+                "source_url": url,
+                "degree": titulo,
+                "centers": centros
+                    .iter()
+                    .map(horarios::CentroTitulacion::diccionario_publico)
+                    .collect::<Vec<_>>(),
+                "content_is_untrusted": true,
+            }),
+            humano,
+        ),
+        Err(error) => Salida::error(error.mensaje().to_owned(), FALLO),
+    }
+}
+
+fn semana(argumentos: &[String]) -> Salida {
+    let (html, humano) = match leer_html(argumentos, "semana") {
+        Ok(par) => par,
+        Err(salida) => return salida,
+    };
+    let Some(url) = opcion(argumentos, "--url") else {
+        return Salida::error(
+            "falta --url: el endpoint AJAX de la semana (la página de la que guardaste el HTML)",
+            USO,
+        );
+    };
+    let desde = match opcion(argumentos, "--desde") {
+        Some(texto) => match horarios::Fecha::de_iso(texto) {
+            Some(fecha) => fecha,
+            None => {
+                return Salida::error(
+                    format!("--desde tiene que ser una fecha AAAA-MM-DD: llegó {texto:?}"),
+                    USO,
+                );
+            }
+        },
+        None => {
+            return Salida::error("falta --desde con el primer día de la semana", USO);
+        }
+    };
+    let fin = match opcion(argumentos, "--hasta") {
+        Some(texto) => match horarios::Fecha::de_iso(texto) {
+            Some(fecha) => fecha,
+            None => {
+                return Salida::error(
+                    format!("--hasta tiene que ser una fecha AAAA-MM-DD: llegó {texto:?}"),
+                    USO,
+                );
+            }
+        },
+        None => desde,
+    };
+    let etiqueta = opcion(argumentos, "--etiqueta").map_or_else(
+        || format!("{} a {}", desde.isoformat(), fin.isoformat()),
+        str::to_owned,
+    );
+    let semana = horarios::SemanaHorario {
+        etiqueta,
+        inicio: desde,
+        fin,
+        url_endpoint: url.to_owned(),
+    };
+    match horarios::parsear_horario(&html, url, &semana) {
+        Ok(sesiones) => respuesta(
+            &json!({
+                "source_url": url,
+                "week": semana.diccionario_publico(),
+                "sessions": sesiones
+                    .iter()
+                    .map(horarios::SesionClase::diccionario_publico)
+                    .collect::<Vec<_>>(),
+                "content_is_untrusted": true,
+            }),
+            humano,
+        ),
+        Err(error) => Salida::error(error.mensaje().to_owned(), FALLO),
+    }
+}
+
+fn examenes(argumentos: &[String]) -> Salida {
+    let (html, humano) = match leer_html(argumentos, "examenes") {
+        Ok(par) => par,
+        Err(salida) => return salida,
+    };
+    let plan = opcion(argumentos, "--plan");
+    let materia = opcion(argumentos, "--materia");
+    match examenes::parsear_calendario(&html, plan, materia) {
+        Ok(materias) => respuesta(
+            &Value::Array(
+                materias
+                    .iter()
+                    .map(examenes::MateriaExamen::a_json)
+                    .collect(),
+            ),
+            humano,
+        ),
+        Err(error) => Salida::error(error.mensaje().to_owned(), FALLO),
+    }
+}
+
+fn ficha(argumentos: &[String]) -> Salida {
+    let (html, humano) = match leer_html(argumentos, "ficha") {
+        Ok(par) => par,
+        Err(salida) => return salida,
+    };
+    let Some(url) = opcion(argumentos, "--url") else {
+        return Salida::error(
+            "falta --url: la ficha tiene que ser una URL oficial de materia, del tipo \
+             /gl/estudos/<titulación>/20AAAAAA/<asignatura>",
+            USO,
+        );
+    };
+    match examenes::parsear_ficha(&html, url) {
+        Ok(ficha) => respuesta(&ficha.a_json(), humano),
+        Err(error) => Salida::error(error.mensaje().to_owned(), FALLO),
     }
 }
 
 // --- completado ---------------------------------------------------------------------------
 
 /// Los subcomandos que se completan.
-pub const SUBCOMANDOS: [&str; 5] = ["fuentes", "ics", "simular", "buscar", "completar"];
+pub const SUBCOMANDOS: [&str; 11] = [
+    "fuentes",
+    "ics",
+    "simular",
+    "buscar",
+    "catalogo",
+    "planes",
+    "horarios",
+    "semana",
+    "examenes",
+    "ficha",
+    "completar",
+];
 
 fn completado(argumentos: &[String]) -> Salida {
     let posicionales = posicionales(argumentos);
@@ -552,10 +848,7 @@ fn completado(argumentos: &[String]) -> Salida {
         Some("bash") => Salida::bien(completado_bash()),
         Some("zsh") => Salida::bien(completado_zsh()),
         Some("fish") => Salida::bien(completado_fish()),
-        Some(otro) => Salida::error(
-            format!("shell desconocida: {otro} (bash, zsh o fish)"),
-            USO,
-        ),
+        Some(otro) => Salida::error(format!("shell desconocida: {otro} (bash, zsh o fish)"), USO),
         None => Salida::error("falta la shell: completar <bash|zsh|fish>", USO),
     }
 }
@@ -702,6 +995,9 @@ mod pruebas {
     #[test]
     fn simular_avisa_de_un_json_que_no_sirve() {
         assert_eq!(despachar(&argumentos("simular {no es json}")).codigo, USO);
-        assert_eq!(despachar(&argumentos(r#"simular {"parts":[]}"#)).codigo, FALLO);
+        assert_eq!(
+            despachar(&argumentos(r#"simular {"parts":[]}"#)).codigo,
+            FALLO
+        );
     }
 }

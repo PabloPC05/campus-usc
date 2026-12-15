@@ -291,8 +291,7 @@ impl CachePublica {
         Some(self.entradas.len() - 1)
     }
 
-    fn metadatos(
-        &self,
+    fn metadatos_de(
         clave: &str,
         entrada: &Entrada,
         estado: Estado,
@@ -325,14 +324,7 @@ impl CachePublica {
         }
         Some(Respuesta {
             contenido: entrada.contenido.clone(),
-            metadatos: self.metadatos(
-                clave,
-                entrada,
-                Estado::Fresca,
-                true,
-                None,
-                ahora,
-            ),
+            metadatos: Self::metadatos_de(clave, entrada, Estado::Fresca, true, None, ahora),
             clave: clave_guardada.clone(),
             guardable: false,
             es_candidata: false,
@@ -346,7 +338,7 @@ impl CachePublica {
         let (clave_guardada, entrada) = &self.entradas[posicion];
         Some(Respuesta {
             contenido: entrada.contenido.clone(),
-            metadatos: self.metadatos(clave, entrada, Estado::Fresca, true, None, ahora),
+            metadatos: Self::metadatos_de(clave, entrada, Estado::Fresca, true, None, ahora),
             clave: clave_guardada.clone(),
             guardable: false,
             es_candidata: false,
@@ -401,26 +393,22 @@ impl CachePublica {
         };
         let mut entrada = self.entradas[posicion].1.clone();
         if cabeceras.is_some_and(|mapa| mapa.contains_key("cache-control")) {
-            let (_, vida, permite) = politica_de_cache(
-                cabeceras.unwrap_or(&BTreeMap::new()),
-                self.ttl(referencia),
-            );
+            let (_, vida, permite) =
+                politica_de_cache(cabeceras.unwrap_or(&BTreeMap::new()), self.ttl(referencia));
             entrada.ttl_segundos = vida;
             entrada.permite_obsoleta = permite;
         }
-        entrada.validada_en_pared = ahora_pared.to_owned();
+        ahora_pared.clone_into(&mut entrada.validada_en_pared);
         entrada.validada_en_mono = ahora;
         if let Some(mapa) = cabeceras {
             if let Some(etag) = validador_seguro(mapa.get("etag").map(String::as_str)) {
                 entrada.etag = Some(etag);
             }
-            if let Some(ultima) =
-                validador_seguro(mapa.get("last-modified").map(String::as_str))
-            {
+            if let Some(ultima) = validador_seguro(mapa.get("last-modified").map(String::as_str)) {
                 entrada.ultima_modificacion = Some(ultima);
             }
         }
-        let metadatos = self.metadatos(clave, &entrada, Estado::Revalidada, true, None, ahora);
+        let metadatos = Self::metadatos_de(clave, &entrada, Estado::Revalidada, true, None, ahora);
         let contenido = entrada.contenido.clone();
         let permite_obsoleta = entrada.permite_obsoleta;
         self.entradas[posicion].1 = entrada;
@@ -443,14 +431,12 @@ impl CachePublica {
         let posicion = self.indice(clave)?;
         let (clave_guardada, entrada) = &self.entradas[posicion];
         let antiguedad = ahora - entrada.validada_en_mono - entrada.ttl_segundos;
-        if !entrada.permite_obsoleta
-            || antiguedad > self.opciones.obsoleta_si_error_segundos
-        {
+        if !entrada.permite_obsoleta || antiguedad > self.opciones.obsoleta_si_error_segundos {
             return None;
         }
         Some(Respuesta {
             contenido: entrada.contenido.clone(),
-            metadatos: self.metadatos(
+            metadatos: Self::metadatos_de(
                 clave,
                 entrada,
                 Estado::Degradada,
@@ -477,7 +463,8 @@ impl CachePublica {
         referencia: bool,
         ahora_pared: &str,
     ) -> Respuesta {
-        let (guardable, vida, permite_obsoleta) = politica_de_cache(cabeceras, self.ttl(referencia));
+        let (guardable, vida, permite_obsoleta) =
+            politica_de_cache(cabeceras, self.ttl(referencia));
         let tipo_medio = cabeceras
             .get("content-type")
             .map(|valor| valor.split(';').next().unwrap_or_default().trim())
@@ -510,12 +497,16 @@ impl CachePublica {
     }
 
     /// Guarda una respuesta **después** de que el llamante haya validado su esquema.
-    pub fn comprometer(&mut self, respuesta: Respuesta, ahora: f64) {
+    pub fn comprometer(&mut self, respuesta: &Respuesta, ahora: f64) {
         if !respuesta.es_candidata {
             return;
         }
         let clave = respuesta.clave.clone();
-        if let Some(posicion) = self.entradas.iter().position(|(guardada, _)| *guardada == clave) {
+        if let Some(posicion) = self
+            .entradas
+            .iter()
+            .position(|(guardada, _)| *guardada == clave)
+        {
             let (_, previa) = self.entradas.remove(posicion);
             self.bytes_totales -= previa.contenido.len();
         }
@@ -645,10 +636,10 @@ pub fn resumen_de_cache(metadatos: &[Metadatos]) -> Value {
         .unwrap_or(Estado::Fresca);
     let mut motivos: Vec<&str> = Vec::new();
     for item in metadatos {
-        if let Some(motivo) = item.motivo_degradado.as_deref() {
-            if !motivos.contains(&motivo) {
-                motivos.push(motivo);
-            }
+        if let Some(motivo) = item.motivo_degradado.as_deref()
+            && !motivos.contains(&motivo)
+        {
+            motivos.push(motivo);
         }
     }
     let degradadas: Vec<&Metadatos> = metadatos
@@ -744,30 +735,44 @@ mod pruebas {
             false,
             "2025-12-15T10:00:00+00:00",
         );
-        cache.comprometer(respuesta, ahora);
+        cache.comprometer(&respuesta, ahora);
     }
 
     #[test]
     fn rechaza_configuraciones_fuera_de_rango() {
-        let mut opciones = Opciones::default();
-        opciones.ttl_segundos = -1.0;
+        let opciones = Opciones {
+            ttl_segundos: -1.0,
+            ..Opciones::default()
+        };
         assert_eq!(
-            CachePublica::nueva(opciones).expect_err("ttl negativo").mensaje(),
+            CachePublica::nueva(opciones)
+                .expect_err("ttl negativo")
+                .mensaje(),
             "ttl_seconds debe estar entre 0 y 86400"
         );
-        let mut opciones = Opciones::default();
-        opciones.max_entradas = 0;
-        assert!(CachePublica::nueva(opciones).is_err());
-        let mut opciones = Opciones::default();
-        opciones.max_bytes = 0;
-        assert!(CachePublica::nueva(opciones).is_err());
+        assert!(
+            CachePublica::nueva(Opciones {
+                max_entradas: 0,
+                ..Opciones::default()
+            })
+            .is_err()
+        );
+        assert!(
+            CachePublica::nueva(Opciones {
+                max_bytes: 0,
+                ..Opciones::default()
+            })
+            .is_err()
+        );
     }
 
     #[test]
     fn una_entrada_es_fresca_hasta_su_ttl_y_luego_no() {
         let mut cache = cache();
         guardar(&mut cache, "https://www.usc.gal/a", b"hola", 100.0);
-        let fresca = cache.fresca("https://www.usc.gal/a", 200.0).expect("fresca");
+        let fresca = cache
+            .fresca("https://www.usc.gal/a", 200.0)
+            .expect("fresca");
         assert_eq!(fresca.metadatos.estado, Estado::Fresca);
         assert!(fresca.metadatos.exito_cache);
         assert_eq!(fresca.contenido, b"hola".to_vec());
@@ -780,7 +785,11 @@ mod pruebas {
         guardar(&mut cache, "https://www.usc.gal/a", b"hola", 0.0);
         // Dentro del margen: se sirve marcada como degradada.
         let degradada = cache
-            .degradada("https://www.usc.gal/a", "fallo transitorio de transporte", 400.0)
+            .degradada(
+                "https://www.usc.gal/a",
+                "fallo transitorio de transporte",
+                400.0,
+            )
             .expect("degradada");
         assert_eq!(degradada.metadatos.estado, Estado::Degradada);
         assert_eq!(
@@ -807,7 +816,7 @@ mod pruebas {
             "2025-12-15T10:00:00+00:00",
         );
         assert!(!respuesta.guardable);
-        cache.comprometer(respuesta, 0.0);
+        cache.comprometer(&respuesta, 0.0);
         assert_eq!(cache.cuantas_entradas(), 0);
 
         let mut sin_cache = CachePublica::nueva(Opciones {
@@ -823,7 +832,10 @@ mod pruebas {
     fn un_vary_del_llamante_no_se_guarda() {
         assert!(!cache_permitida(&cabeceras(&[("vary", "accept")])));
         assert!(!cache_permitida(&cabeceras(&[("vary", "Accept")])));
-        assert!(!cache_permitida(&cabeceras(&[("vary", "x-requested-with")])));
+        assert!(!cache_permitida(&cabeceras(&[(
+            "vary",
+            "x-requested-with"
+        )])));
         assert!(!cache_permitida(&cabeceras(&[("vary", "*")])));
         assert!(cache_permitida(&cabeceras(&[("vary", "accept-encoding")])));
         assert!(cache_permitida(&cabeceras(&[(
@@ -872,7 +884,7 @@ mod pruebas {
             false,
             "2025-12-15T10:00:00+00:00",
         );
-        cache.comprometer(respuesta, 0.0);
+        cache.comprometer(&respuesta, 0.0);
         let condicionales = cache.condicionales("https://www.usc.gal/a");
         assert_eq!(
             condicionales.get("If-None-Match").map(String::as_str),
@@ -903,7 +915,10 @@ mod pruebas {
         assert_eq!(validador_seguro(Some("")), None);
         assert_eq!(validador_seguro(Some("con\u{1}control")), None);
         assert_eq!(validador_seguro(Some(&"x".repeat(1_025))), None);
-        assert_eq!(validador_seguro(Some("W/\"abc\"")), Some("W/\"abc\"".to_owned()));
+        assert_eq!(
+            validador_seguro(Some("W/\"abc\"")),
+            Some("W/\"abc\"".to_owned())
+        );
     }
 
     #[test]
@@ -918,9 +933,7 @@ mod pruebas {
     fn el_resumen_ensenia_solo_lo_degradado_y_cuenta_estados() {
         let mut cache = cache();
         guardar(&mut cache, "https://www.usc.gal/a", b"a", 0.0);
-        let fresca = cache
-            .fresca("https://www.usc.gal/a", 10.0)
-            .expect("fresca");
+        let fresca = cache.fresca("https://www.usc.gal/a", 10.0).expect("fresca");
         let degradada = cache
             .degradada("https://www.usc.gal/a", "fallo transitorio", 400.0)
             .expect("degradada");
