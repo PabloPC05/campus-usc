@@ -35,14 +35,22 @@
 //! Y el contrato de credencial del transporte: [`credencial`] dice de dónde sale, [`secreto`] la
 //! mantiene opaca y [`redaccion`] la borra de cualquier mensaje antes de que llegue a una persona.
 //!
-//! Lo que este crate **no** hace, todavía y a propósito: no habla con la USC, no abre un navegador,
-//! no lee el llavero de esta plataforma y no tiene ningún flujo de acceso real. El adaptador del
-//! llavero ([`almacen::LlaveroBloqueado`]) y el del acceso ([`sesion::FlujoBloqueado`]) están
-//! bloqueados con un error explícito, y el resto está probado con un llavero y un flujo inyectados.
-//! `rust/docs/AUTH-SESION.md` dice qué hay que decidir para enchufar los de verdad.
+//! El eslabón entre las dos mitades —la sesión y el transporte— es [`acceso`]: el flujo del token
+//! REST de mínimo privilegio que una persona pega en su terminal ([`acceso::FlujoTokenPegado`]) y la
+//! única fuente de credencial que consulta al almacén en cada petición
+//! ([`acceso::FuenteDeSesion`]). No abre un navegador, no lee cookies, no pide una contraseña y no
+//! hace MFA: `rust/docs/ACCESO-LOCAL.md` dice lo que sí y lo que queda bloqueado.
+//!
+//! Lo que este crate **no** hace, a propósito: no habla con la USC por su cuenta, no abre un
+//! navegador, no lee el llavero de esta plataforma y no pide contraseñas. El adaptador del llavero
+//! ([`almacen::LlaveroBloqueado`]) y el del acceso por ventana ([`sesion::FlujoBloqueado`]) están
+//! bloqueados con un error explícito, y todo está probado con un llavero, un flujo y un servidor
+//! ficticio inyectados. `rust/docs/AUTH-SESION.md` dice qué hay que decidir para enchufar los de
+//! verdad; `rust/docs/ACCESO-LOCAL.md`, lo que ya está enchufado y lo que no.
 
 #![forbid(unsafe_code)]
 
+pub mod acceso;
 pub mod almacen;
 mod archivo;
 mod azar;

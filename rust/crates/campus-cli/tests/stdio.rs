@@ -6,7 +6,7 @@
 //! ve llamando a una función.
 
 use std::io::{BufRead, BufReader, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::time::{Duration, Instant};
 
@@ -24,6 +24,50 @@ const CORREO: &str = "CAMPUS_USC_RS_CORREO";
 
 /// El interruptor del Campus sintético. Sin él, el binario **no tiene datos** y falla cerrado.
 const FIXTURES: &str = "CAMPUS_USC_RS_FIXTURES";
+
+/// La credencial que el entorno del oráculo puede traer. Estas pruebas exigen que **no** la haya:
+/// una sesión en el entorno no es la del almacén de este equipo y no se usa.
+const SESION: &str = "USC_MOODLE_SESSION";
+
+/// Dónde se guarda la credencial y dónde la generación de la sesión. Las dos se mandan a una
+/// carpeta temporal propia: una prueba no puede leer ni escribir las credenciales de quien la lanza.
+const ARCHIVO: &str = "USC_CREDENTIALS_FILE";
+const ESTADO: &str = "USC_SESSION_STATE_FILE";
+
+/// La política estricta del llavero. Se quita para que el modo por defecto sea el del producto.
+const LLAVERO: &str = "USC_CREDENTIALS_KEYRING";
+
+/// Una carpeta temporal única para esta prueba.
+fn carpeta(etiqueta: &str) -> PathBuf {
+    use std::sync::atomic::{AtomicU32, Ordering};
+
+    static CONTADOR: AtomicU32 = AtomicU32::new(0);
+    let unico = CONTADOR.fetch_add(1, Ordering::Relaxed);
+    let casa = std::env::temp_dir().join(format!(
+        "campus-cli-stdio-{etiqueta}-{}-{unico}",
+        std::process::id()
+    ));
+    std::fs::create_dir_all(&casa).expect("carpeta temporal");
+    casa
+}
+
+/// Deja la orden sin nada del entorno de quien lanza la prueba: sin credencial en variable, sin
+/// llavero del sistema, y con el almacén y la generación en una carpeta que es de la prueba.
+fn aislar(orden: &mut Command, casa: &Path) {
+    orden
+        .env_remove(SESION)
+        .env_remove(LLAVERO)
+        .env(ARCHIVO, casa.join("credenciales.json"))
+        .env(ESTADO, casa.join("session-state.json"));
+}
+
+/// Una orden del binario, ya aislada.
+fn orden_aislada(casa: &Path) -> Command {
+    let mut orden = Command::new(env!("CARGO_BIN_EXE_campus-mcp-rs"));
+    orden.env("CAMPUS_USC_RS_AHORA", AHORA).env_remove(CORREO);
+    aislar(&mut orden, casa);
+    orden
+}
 
 struct Cliente {
     hijo: Child,
@@ -44,10 +88,11 @@ impl Cliente {
     }
 
     fn arrancar_con(fixtures: Option<&str>) -> Self {
-        let mut orden = Command::new(env!("CARGO_BIN_EXE_campus-mcp-rs"));
-        orden.env("CAMPUS_USC_RS_AHORA", AHORA).env_remove(CORREO);
+        let casa = carpeta("servidor");
+        let mut orden = orden_aislada(&casa);
         // El entorno se fija en los dos sentidos: una prueba no puede depender de si quien la
-        // lanza tiene la variable puesta en su propia sesión.
+        // lanza tiene la variable puesta en su propia sesión, ni de si tiene una credencial
+        // guardada en su equipo.
         match fixtures {
             Some(valor) => orden.env(FIXTURES, valor),
             None => orden.env_remove(FIXTURES),
@@ -314,11 +359,14 @@ fn la_orden_manifest_imprime_solo_las_cuatro_herramientas() {
 }
 
 fn manifiesto_con(fixtures: Option<&str>) -> Value {
-    let mut orden = Command::new(env!("CARGO_BIN_EXE_campus-mcp-rs"));
-    orden
-        .arg("manifest")
-        .env("CAMPUS_USC_RS_AHORA", AHORA)
-        .env_remove(CORREO);
+    let casa = carpeta("manifest");
+    manifiesto_en(&casa, fixtures)
+}
+
+/// El manifiesto de un almacén concreto, por si la prueba guardó antes una credencial.
+fn manifiesto_en(casa: &std::path::Path, fixtures: Option<&str>) -> Value {
+    let mut orden = orden_aislada(casa);
+    orden.arg("manifest");
     match fixtures {
         Some(valor) => orden.env(FIXTURES, valor),
         None => orden.env_remove(FIXTURES),
@@ -326,6 +374,50 @@ fn manifiesto_con(fixtures: Option<&str>) -> Value {
     let salida = orden.output().expect("no se pudo ejecutar manifest");
     assert!(salida.status.success());
     serde_json::from_slice(&salida.stdout).expect("el manifiesto es JSON")
+}
+
+/// La salida de `doctor` para un almacén concreto, en líneas.
+fn doctor_en(casa: &std::path::Path, fixtures: Option<&str>) -> Vec<String> {
+    let mut orden = orden_aislada(casa);
+    orden.arg("doctor");
+    match fixtures {
+        Some(valor) => orden.env(FIXTURES, valor),
+        None => orden.env_remove(FIXTURES),
+    };
+    let salida = orden.output().expect("no se pudo ejecutar doctor");
+    assert!(salida.status.success(), "doctor sale con 0");
+    String::from_utf8(salida.stdout)
+        .expect("la salida es texto")
+        .lines()
+        .map(str::to_owned)
+        .collect()
+}
+
+/// Ejecuta `acceso` con lo que se le pase por la entrada estándar.
+fn entrar_con(casa: &std::path::Path, entrada: &str) -> std::process::Output {
+    use std::io::Write as _;
+
+    let mut orden = orden_aislada(casa);
+    orden
+        .arg("acceso")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    let mut hijo = orden.spawn().expect("no se pudo ejecutar acceso");
+    {
+        let mut tuberia = hijo.stdin.take().expect("stdin");
+        tuberia
+            .write_all(entrada.as_bytes())
+            .expect("no se pudo escribir el token");
+    }
+    hijo.wait_with_output().expect("acceso termina")
+}
+
+/// Ejecuta `salir` sobre un almacén concreto.
+fn salir_en(casa: &std::path::Path) -> std::process::Output {
+    let mut orden = orden_aislada(casa);
+    orden.arg("salir");
+    orden.output().expect("no se pudo ejecutar salir")
 }
 
 #[test]
@@ -435,4 +527,212 @@ fn negotiate_la_version_con_los_clientes_que_hay() {
     assert_eq!(listado["result"]["tools"].as_array().map(Vec::len), Some(4));
     cliente.cerrar_entrada();
     assert!(cliente.esperar_salida(Duration::from_secs(10)).success());
+}
+
+// --- el tercer modo: el acceso local -----------------------------------------------------------
+
+/// El token del alumno de mentira. No es de nadie y no existe en la USC.
+const TOKEN: &str = "token-sintetico-0123456789";
+
+#[test]
+fn sin_credencial_doctor_dice_cerrado_y_no_hay_red() {
+    let casa = carpeta("doctor-cerrado");
+    let lineas = doctor_en(&casa, None);
+    assert_eq!(
+        lineas[0],
+        "transporte: cerrado (sin sesión, toda llamada falla cerrada)"
+    );
+    assert!(
+        lineas.iter().any(|linea| linea == "red: ninguna"),
+        "{lineas:?}"
+    );
+    assert!(
+        lineas
+            .iter()
+            .any(|linea| linea.contains("no hay ninguna credencial en el almacén")),
+        "doctor tiene que decir por qué está cerrado: {lineas:?}"
+    );
+}
+
+#[test]
+fn con_el_interruptor_de_fixtures_doctor_lo_dice_y_no_hay_red() {
+    let casa = carpeta("doctor-fixtures");
+    let lineas = doctor_en(&casa, Some("1"));
+    assert_eq!(
+        lineas[0],
+        "transporte: sintético (fixtures, sin red, sin credenciales)"
+    );
+    assert!(lineas.iter().any(|linea| linea == "red: ninguna"));
+}
+
+#[test]
+fn la_orden_acceso_guarda_el_token_y_el_binario_pasa_a_modo_acceso() {
+    let casa = carpeta("acceso");
+    // Antes de entrar, cerrado; el manifiesto lo dice.
+    assert_eq!(manifiesto_en(&casa, None)["server"]["source"], "closed");
+
+    let salida = entrar_con(&casa, &format!("{TOKEN}\n"));
+    assert!(
+        salida.status.success(),
+        "acceso termina bien: {}",
+        String::from_utf8_lossy(&salida.stderr)
+    );
+    let resumen = String::from_utf8(salida.stdout).expect("texto");
+    assert!(resumen.contains("pasted_rest_token"), "{resumen}");
+    assert!(
+        !resumen.contains(TOKEN),
+        "el resumen no puede llevar el token: {resumen}"
+    );
+    assert!(
+        !String::from_utf8_lossy(&salida.stderr).contains(TOKEN),
+        "ni el error"
+    );
+
+    // La credencial está en el archivo privado de la carpeta de la prueba (no hay llavero aquí).
+    let guardado = std::fs::read_to_string(casa.join("credenciales.json")).expect("hay almacén");
+    assert!(guardado.contains(TOKEN), "el token quedó guardado");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        let permisos = std::fs::metadata(casa.join("credenciales.json"))
+            .expect("el archivo existe")
+            .permissions()
+            .mode()
+            & 0o777;
+        assert_eq!(
+            permisos, 0o600,
+            "la credencial es de su dueño y de nadie más"
+        );
+    }
+
+    // Y ahora el binario está en modo acceso: `doctor` y `manifest` lo dicen, sin el token.
+    let lineas = doctor_en(&casa, None);
+    assert_eq!(
+        lineas[0],
+        "transporte: acceso local (token REST del almacén)"
+    );
+    assert!(
+        lineas
+            .iter()
+            .any(|linea| linea.starts_with("red: solo https://cv.usc.es")),
+        "{lineas:?}"
+    );
+    assert!(
+        lineas
+            .iter()
+            .any(|linea| linea.contains("credencial: private_file")),
+        "{lineas:?}"
+    );
+    for linea in &lineas {
+        assert!(
+            !linea.contains(TOKEN),
+            "doctor no imprime el token: {linea}"
+        );
+    }
+    let manifiesto = manifiesto_en(&casa, None);
+    assert_eq!(manifiesto["server"]["source"], "access");
+    assert_eq!(
+        manifiesto["tools"].as_array().map(Vec::len),
+        Some(4),
+        "el modo acceso no añade ni quita herramientas"
+    );
+    let publicado = manifiesto.to_string();
+    assert!(
+        !publicado.contains(TOKEN),
+        "el manifiesto no lleva el token"
+    );
+
+    // Cerrar sesión lo deja cerrado otra vez.
+    let salida = salir_en(&casa);
+    assert!(salida.status.success());
+    assert!(!String::from_utf8_lossy(&salida.stdout).contains(TOKEN));
+    let lineas = doctor_en(&casa, None);
+    assert_eq!(
+        lineas[0],
+        "transporte: cerrado (sin sesión, toda llamada falla cerrada)"
+    );
+    assert!(
+        !std::fs::read_to_string(casa.join("credenciales.json"))
+            .unwrap_or_default()
+            .contains(TOKEN),
+        "cerrar sesión borra la credencial"
+    );
+}
+
+#[test]
+fn en_modo_fixtures_una_credencial_guardada_no_hace_hablar_con_el_campus() {
+    let casa = carpeta("fixtures-manda");
+    assert!(entrar_con(&casa, &format!("{TOKEN}\n")).status.success());
+    // Con el interruptor puesto, el modo es fixtures aunque haya credencial: quien mide la paridad
+    // no puede acabar hablando con el Campus por tener una sesión guardada.
+    let lineas = doctor_en(&casa, Some("1"));
+    assert_eq!(
+        lineas[0],
+        "transporte: sintético (fixtures, sin red, sin credenciales)"
+    );
+    assert!(
+        lineas
+            .iter()
+            .any(|linea| linea.contains("la credencial del almacén no se usa")),
+        "{lineas:?}"
+    );
+    assert!(
+        lineas.iter().any(|linea| linea == "red: ninguna"),
+        "en modo fixtures no hay red aunque haya token: {lineas:?}"
+    );
+    assert_eq!(
+        manifiesto_en(&casa, Some("1"))["server"]["source"],
+        "synthetic"
+    );
+    for linea in &lineas {
+        assert!(!linea.contains(TOKEN));
+    }
+}
+
+#[test]
+fn un_token_vacio_no_se_guarda_y_el_binario_sigue_cerrado() {
+    let casa = carpeta("token-vacio");
+    let salida = entrar_con(&casa, "   \n");
+    assert_eq!(
+        salida.status.code(),
+        Some(65),
+        "un token vacío no es una entrada válida"
+    );
+    let error = String::from_utf8_lossy(&salida.stderr);
+    assert!(error.contains("El token está vacío"), "{error}");
+    assert!(
+        salida.stdout.is_empty(),
+        "no se anuncia una sesión que no hay"
+    );
+    assert!(!casa.join("credenciales.json").exists());
+    assert_eq!(manifiesto_en(&casa, None)["server"]["source"], "closed");
+}
+
+#[test]
+fn una_credencial_del_entorno_no_enciende_el_acceso_ni_se_anuncia() {
+    let casa = carpeta("entorno");
+    let mut orden = orden_aislada(&casa);
+    orden
+        .arg("doctor")
+        .env(SESION, "MoodleSession=de-otro-sitio");
+    let salida = orden.output().expect("doctor termina");
+    assert!(salida.status.success());
+    let texto = String::from_utf8(salida.stdout).expect("texto");
+    assert!(
+        texto.starts_with("transporte: cerrado"),
+        "una variable de entorno no enciende el acceso: {texto}"
+    );
+    assert!(
+        texto.contains("USC_MOODLE_SESSION está puesta y no se usa"),
+        "doctor tiene que decir que la vio y no la usa: {texto}"
+    );
+    assert!(!texto.contains("de-otro-sitio"), "ni repetir el valor");
+    // Y el manifiesto tampoco la anuncia.
+    let mut orden = orden_aislada(&casa);
+    orden
+        .arg("manifest")
+        .env(SESION, "MoodleSession=de-otro-sitio");
+    let salida = orden.output().expect("manifest termina");
+    let manifiesto: Value = serde_json::from_slice(&salida.stdout).expect("JSON");
+    assert_eq!(manifiesto["server"]["source"], "closed");
 }
