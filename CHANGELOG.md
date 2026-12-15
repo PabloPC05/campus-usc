@@ -40,6 +40,52 @@ se publican juntas y se piden entre sí con `==0.11.0`.
   `websockets.exceptions` sin importarlo: en websockets 15 cualquier fallo del navegador se
   convertía en `AttributeError` en vez de en su mensaje. Y `CAMPUS_NO_LOGIN=1` ahora también
   impide que `campus entrar` abra nada, no solo el refresco automático de datos.
+
+### Paquete local para ChatGPT Desktop (instalación privada, sin publicar)
+
+- **El paquete vive en `packaging/chatgpt/`**, con manifiesto portable (`plugin.json`, esquema
+  Agent Plugins 1.0.0), entrada MCP `stdio` en `mcp.json` (`python3 ${PLUGIN_ROOT}/runtime/arranque.py`)
+  y una variante `mcp.windows.json` que solo cambia `command` y `args` (`py -3`).
+- **No reimplementa la superficie del servidor.** El runtime es un proxy de stdio, solo con
+  biblioteca estándar: arranca el motor local (`mcp-usc`) que ya está instalado y reenvía sus
+  mensajes; con el motor del árbol, `tools/list` devuelve sus 100 herramientas más dos propias
+  (`campus_plugin_estado`, `campus_plugin_instrucciones`). Sin motor, el paquete sigue cargando y
+  la llamada devuelve un error estructurado con el motivo, no una traza.
+- **Nunca pide credenciales.** Ni contraseña, ni MFA, ni cookies: el acceso es la ventana oficial
+  del proyecto (`campus login`).
+- **Validador y ZIP reproducible.** `validar.py` hace 29 comprobaciones (manifiesto, rutas
+  `${PLUGIN_ROOT}`, frontmatter de skills, runtime sin red ni dependencias de terceros, sin
+  secretos, sin ramas ni zips mutables) y `empaquetar.py --verificar` exige el mismo sha256 en dos
+  builds. 44 pruebas `unittest`: 39 sintéticas con un motor de juguete y 5 de paridad contra el
+  motor real.
+- **Contrato del motor, ejecutable y agnóstico.** `conformidad.py` prueba cualquier comando contra
+  el protocolo stdio —JSON-RPC 2.0, `tools/list` con esquema, stdout sin una línea de más, cierre
+  limpio, cero sockets en reposo— y sirve igual para el runtime de hoy y para el binario nativo del
+  piloto de Rust autorizado. El binario **no viaja**: `motor.alternativo` en `plataformas.json`
+  declara comando, contrato y qué restricciones del cliente siguen igual (Desktop only, catálogo,
+  partner aprobado, preview de Linux, flujo oficial de acceso), y el validador falla si aparece
+  dentro del ZIP.
+- **Tres sistemas, dos arquitecturas, un artefacto.** `packaging/chatgpt/plataformas.json` es la
+  tabla de destinos: macOS arm64 y x64, Windows x64 y ARM64, Linux x86_64 y ARM64, con su
+  intérprete y su runner. El validador la cruza con los dos `mcp.json`, así que no puede mentir; la
+  CI la recorre con nueve combinaciones. Linux deja de ser un extra: es una fila más.
+- **El motor no es el cliente.** El motor habla stdio estándar y funciona en los tres sistemas; el
+  soporte de cada app propietaria se documenta aparte y con fuente. La app de ChatGPT para Linux
+  **existe en preview** (Ubuntu 24.04/26.04 LTS, Debian 13, Fedora 43/44, Arch; x64 y ARM64), pero
+  que esa app liste plugins no lo dice su documentación: queda como no verificado, no como promesa.
+- **Motor perezoso y sin sondeo.** Arrancar el paquete ya no lanza ningún proceso: se quitó el
+  `python -c "import mcp_usc"` que costaba un intérprete por sesión, y el motor se arranca con el
+  primer mensaje que lo necesita, una sola vez, sin reintentos si está roto. Medido: **0,000 s de
+  CPU en 3 s de reposo, 0 sockets, 1 proceso hijo** (el motor) y ninguno al empezar.
+- **Coste medido, no prometido.** `medir.py --verificar` comprueba tamaño (54 235 B de ZIP),
+  latencia de `initialize` (0,07 s sin motor, 0,25 s con el real), procesos, RSS, CPU en reposo y
+  sockets. El proxy ocupa 18,3 MiB; el motor real 75,6 MiB, y ese es el presupuesto de
+  `desktop/low-resource`, no de este paquete.
+- **Instalación privada, no publicación.** La app no instala carpetas ni ZIP: el camino
+  documentado es el catálogo (repo o personal) y el botón **+**. Publicar un plugin con MCP local
+  exige ser partner aprobado de OpenAI, así que no se ha publicado nada. Los límites y lo no
+  verificado están en `docs/CHATGPT-DESKTOP.md`.
+
 ### Revisión de seguridad del MCP remoto (arnés sintético)
 
 - **Un arnés que ejecuta el servidor real con dos alumnos inventados.** `mcp/tests/seguridad/`

@@ -1,0 +1,20 @@
+{
+  "name": "campus-usc-personal",
+  "interface": {
+    "displayName": "Campus USC (local)"
+  },
+  "plugins": [
+    {
+      "name": "campus-usc",
+      "source": {
+        "source": "local",
+        "path": "./.codex/plugins/campus-usc"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Education"
+    }
+  ]
+}
