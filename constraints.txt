@@ -1,0 +1,69 @@
+# Versiones exactas con las que se prueban y se construyen las cuatro piezas.
+#
+# `pyproject.toml` pide rangos (`httpx>=0.28,<1`) para no pelearse con lo que ya tenga
+# instalado quien use `campus`; este archivo fija *la combinación probada*, para que dos
+# instalaciones (o dos builds en CI) usen exactamente lo mismo. Se usa así:
+#
+#   uv pip install -c constraints.txt -e "./core[dev]"
+#   uv pip install -c constraints.txt mcp
+#
+# Para actualizar: cambia el pin a mano y ejecuta las pruebas;
+# `tests/test_dependencias_fijadas.py` avisa si una dependencia declarada se queda sin pin.
+#
+# Las cuatro piezas de este repositorio también van fijadas: la release publica esos mismos
+# wheels y el instalador los pasa con `--find-links`, así que estos pins son los que impiden que
+# se cuele otra versión de una pieza interna (o una copia de PyPI, que no existe).
+annotated-types==0.8.0
+anyio==4.16.0
+attrs==26.1.0
+beautifulsoup4==4.15.0
+certifi==2026.11.20
+cffi==2.1.1
+click==8.5.1
+cryptography==51.0.1
+h11==0.16.0
+hatchling==1.33.0
+httpcore==1.0.9
+httpx-sse==0.4.3
+httpx==0.29.0
+idna==3.22
+iniconfig==2.3.1
+jaraco-classes==3.4.0
+jaraco-context==6.1.2
+jaraco-functools==4.6.0
+jsonschema-specifications==2025.9.1
+jsonschema==4.26.0
+keyring==25.7.0
+mcp==1.30.0
+more-itertools==11.2.1
+packaging==26.4
+platformdirs==4.15.0
+playwright==1.66.0
+pluggy==1.7.0
+pycparser==3.12
+pydantic-core==2.50.5
+pydantic-settings==2.16.4
+pydantic==2.14.4
+pygments==2.21.0
+pyjwt==2.15.1
+pypdf==6.21.4
+pytest-asyncio==1.5.0
+pytest==8.4.2
+python-dotenv==1.2.4
+python-multipart==0.0.34
+referencing==0.37.0
+respx==0.23.1
+rpds-py==2026.9.1
+ruff==0.17.7
+soupsieve==2.10
+sse-starlette==3.8.0
+starlette==1.10.0
+typing-extensions==4.16.0
+typing-inspection==0.4.5
+tzdata==2026.6
+uvicorn==0.57.0
+websockets==15.0.1
+campus-usc==0.11.0
+campus-usc-core==0.11.0
+campus-usc-horarios==0.11.0
+mcp-usc==0.11.0

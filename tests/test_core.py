@@ -21,6 +21,10 @@ def _plain_terminal(tmp_path, monkeypatch):
     monkeypatch.setenv("MCP_USC_NO_BACKGROUND", "1")
     monkeypatch.setenv("NO_COLOR", "1")
     monkeypatch.setenv("COLUMNS", "100")
+    from campus_usc import store as _store
+
+    _store.learn_identity(4242)  # whose answers these are (invented id)
+
     # Offline by default: a test must never reach the real Campus through the keyring.
     monkeypatch.setattr(
         sources,
@@ -39,7 +43,9 @@ def _run(capsys, *argv: str) -> tuple[int, str]:
 
 
 def _age(key: str, seconds: float) -> None:
-    path = store.cache_dir() / f"{key.replace('/', '_')}.json"
+    folder = store.account_dir()
+    assert folder is not None
+    path = folder / f"{key.replace('/', '_')}.json"
     entry = json.loads(path.read_text(encoding="utf-8"))
     entry["saved_at"] = time.time() - seconds
     path.write_text(json.dumps(entry), encoding="utf-8")
@@ -56,20 +62,24 @@ COURSES = [
 
 
 def test_store_roundtrip_is_private_and_atomic():
-    store.write("horario/2026-11-16", {"sessions": [1, 2]})
+    assert store.write("horario/2026-11-16", {"sessions": [1, 2]})
     data, age = store.read("horario/2026-11-16")
     assert data == {"sessions": [1, 2]}
     assert age < 5
-    path = store.cache_dir() / "horario_2026-11-16.json"
+    folder = store.account_dir()
+    assert folder is not None and folder.name == "u4242"
+    path = folder / "horario_2026-11-16.json"
     if os.name != "nt":
         assert path.stat().st_mode & 0o777 == 0o600
-    assert not list(store.cache_dir().glob(".tmp-*"))
+    assert not list(folder.glob(".tmp-*"))
 
 
 def test_store_ignores_corrupt_or_foreign_files():
-    store.cache_dir().mkdir(parents=True)
-    (store.cache_dir() / "cursos.json").write_text("{not json", encoding="utf-8")
-    (store.cache_dir() / "perfil.json").write_text('{"v": 99, "data": 1}', encoding="utf-8")
+    folder = store.account_dir()
+    assert folder is not None
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "cursos.json").write_text("{not json", encoding="utf-8")
+    (folder / "perfil.json").write_text('{"v": 99, "data": 1}', encoding="utf-8")
     assert store.read("cursos") is None
     assert store.read("perfil") is None
     assert store.clear() == 2

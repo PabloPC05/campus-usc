@@ -1,9 +1,236 @@
 # Cambios
 
-## [0.1.0] - Sin publicar
+## [0.11.0] - Sin publicar
 
-Primera versión, separada de mcp-usc en su propio repositorio.
+Primera versión, separada de mcp-usc en su propio repositorio. Las cuatro piezas —el CLI, el motor
+(`campus-usc-core`), el servidor MCP (`mcp-usc`) y el módulo de horarios— comparten esta versión:
+se publican juntas y se piden entre sí con `==0.11.0`.
 
+### Corregido tras la auditoría (seguridad, compatibilidad y velocidad)
+
+- **La caché es de una cuenta, no del ordenador.** Cada respuesta se guarda bajo el
+  identificador de la cuenta que la dio (`user_id` de Moodle, aprendido en la primera respuesta
+  autenticada) y al cambiar de cuenta se borra la anterior, así que dos personas en el mismo
+  equipo no pueden leer las notas del otro. `USC_MOODLE_SESSION`/`USC_MOODLE_TOKEN` con otro
+  valor cuentan como otra cuenta. `campus salir` olvida también de quién era la caché. `campus
+  estado` enseña la carpeta de la cuenta en uso, no la raíz.
+- **Sin identidad no se toca nada privado, y lo viejo no se hereda.** `account_dir()` devuelve
+  `None` mientras no se sepa de quién es la sesión: `read`, `write`, `publish`, `entries` y
+  `claim_refresh` se niegan en vez de escribir en la carpeta raíz. Los ficheros del formato
+  anterior (los que se guardaron cuando la caché era del ordenador, no de una cuenta) **no** se
+  adoptan: se apartan a `_legacy-quarantine/<fecha>/` con permisos 0600 y no se leen nunca, y
+  `campus limpiar` los borra. Atribuirlos a la primera cuenta que entre sería enseñar los datos
+  de otra persona, que es justo lo que la caché por cuenta tiene que impedir. El contador de
+  identidad (`_state.json`, fuera de la carpeta de la cuenta) hace que una respuesta pedida para
+  una cuenta no se publique en otra.
+- **Entregar sin nadie delante ya no va por posición.** Con `--si`, `--enviar`, `--json` o sin
+  terminal, el número es el `module_id` de Moodle y una posición se rechaza con un mensaje que
+  dice cómo obtener el id (`campus entregar <asignatura> --json`). Una tarea nueva, oculta o
+  renombrada desplaza las posiciones, y entregar en la tarea equivocada no tiene vuelta atrás.
+  Con alguien delante se sigue pudiendo usar el número de la lista.
+- **Carrera entre cerrar sesión y refrescar el token.** Un contador de generación de sesión
+  (`campus_usc_core.session_state`, en un fichero, para que lo vean el CLI, el servidor MCP y el
+  refresco en segundo plano) se mueve en cada entrar/importar/salir. Una respuesta que llega
+  cuando ya no corresponde a la sesión actual se descarta y **no** reescribe su cookie rotada:
+  antes podía resucitar en el equipo una sesión recién cerrada. La generación es un contador
+  **y** un `nonce` nuevo en cada cambio: dos procesos que se pisen pueden perder un incremento,
+  pero nunca producir dos veces la misma generación, así que una respuesta vieja no puede pasar
+  por actual. Si el contador no se puede escribir (disco lleno, solo lectura), el fichero de
+  estado se borra y todo lo que esté en vuelo se descarta: falla cerrado, no abierto. La lectura
+  y la escritura del contador ocurren dentro del bloqueo real (`O_EXCL`), no antes de pedirlo.
+- **Publicar en caché va atado a la operación que empezó.** `sources._fetch_all` fija la
+  identidad, la credencial y la generación al empezar, pregunta primero de quién es la sesión
+  (sin tragarse el error: viaja en `Result.identity` y en `meta.identity_error`) y publica con
+  `store.publish(operación, clave, datos)`, que rechaza el resultado si la cuenta, la credencial
+  o la generación cambiaron mientras la respuesta venía de camino. Antes la escritura resolvía
+  la carpeta *después* del `await`, así que un cambio de cuenta a mitad podía guardar la
+  respuesta de una cuenta en la carpeta de la otra.
+- **`--fresco` es estricto de verdad.** No cae a lo guardado cuando el Campus no responde: sale
+  el error y el código 1. Sin `--fresco` se mantiene lo de siempre (lo último guardado, avisando).
+- **Contrato JSON uniforme, con antigüedad y error.** `--meta` (`CAMPUS_JSON_META=1`) envuelve la
+  respuesta en `{"meta": {…}, "datos": …}` para *todos* los comandos, con `ok`, `strict`,
+  `generated_at`, `error`, `identity_error` y, por fuente, `age_seconds`, `stale`, `refreshing`,
+  `truncated`, `login_needed` y `error`. `--fresco --json` siempre lo lleva. Sin la bandera, la
+  salida `--json` no cambia: `datos` es exactamente lo que daba `--json` a secas. Los comandos
+  que fallan antes de escribir nada también responden con el sobre (`ok: false`, `datos: null`,
+  el motivo en `meta.error`), así que un programa nunca recibe stdout vacío. `--meta` no cambia
+  nada en las pantallas de texto.
+- **Paginación explícita.** `contenidos`, `notificaciones` y `mensajes` recorren todas las páginas
+  de Moodle; si una lista no se puede terminar, es un error visible, no una lista a medias. El
+  Cronograma avisa cuando llega al techo de 200 tareas de Moodle, en la pantalla y en `--plano`.
+- **Bloqueos con dueño.** El fichero de bloqueo del refresco se crea con `O_EXCL` (dos procesos no
+  pueden creer que lo tienen), registra `pid`, `host` y un `token`, solo lo libera su dueño y un
+  bloqueo abandonado se toma de forma segura (renombrado atómico) tras 120 s.
+- **Credenciales y limpieza.** El orden entre las fuentes de credenciales (petición, entorno,
+  fichero de token, llavero, fichero privado) está documentado en el README; los errores siguen
+  llevando código y acción, nunca la cookie ni el token (`from None`: el mensaje del llavero no
+  se encadena, porque puede citar el valor); los temporales de un corte de luz se barren a la
+  hora.
+- **La credencial obsoleta ya no gana por antigüedad.** El fichero privado guarda `saved_at` y
+  los instantes del llavero viven en `credenciales-estado.json`: si el fichero es más nuevo (un
+  equipo que estuvo sin llavero y luego lo tuvo) gana y se migra al llavero; si es más viejo, o
+  viene del formato anterior sin fecha, pierde y se borra. Dos copias iguales se quedan en una.
+  `campus salir` borra las dos.
+
+### Distribución y pruebas
+
+- **Versiones fijadas y build reproducible.** Nuevo `constraints.txt` con la combinación exacta
+  probada; CI instala con `-c`. Con `SOURCE_DATE_EPOCH`, `ci/comprobar_reproducibilidad.py`
+  comprueba que dos builds de los cuatro paquetes dan el mismo wheel y sdist.
+- **Rendimiento medido en CI.** `benchmarks/rutas_calientes.py` mide las rutas calientes con
+  presupuesto y comparación contra la implementación anterior; el job `rendimiento` falla si hay
+  regresión.
+- **CI ampliada** (linux/windows/macOS × Python 3.11/3.14): lint (ahora también `ci` y
+  `benchmarks`), las tres suites, build de los paquetes, banco de pruebas y reproducibilidad.
+- **Pruebas de regresión** nuevas para cada corrección: `tests/test_cache_identity.py`,
+  `tests/test_fresco_estricto.py`, `tests/test_paginacion.py`,
+  `tests/test_dependencias_fijadas.py`, `tests/test_meta_contract.py`,
+  `tests/test_cache_publish.py`, `tests/test_dependencias_internas.py`,
+  `mcp/tests/test_session_generation.py` y `mcp/tests/test_credentials_stale.py`. Las de caché y
+  sesión intercalan procesos a propósito (dos escrituras, un cierre de sesión a mitad de una
+  respuesta) con datos inventados, sin red y sin datos académicos reales.
+- **Distribución versionada.** Las cuatro piezas se declaran entre sí por URL y apuntaban a
+  `main.zip`, un blanco móvil. Ahora hay un procedimiento de release y las herramientas que lo
+  hacen comprobable: `ci/dependencias_internas.py` (reglas), `ci/fijar_dependencias_internas.py
+  --ref vX.Y.Z` (fija las cuatro referencias, también `REPO_ZIP` de `instalar.py`) y
+  `ci/comprobar_dependencias_internas.py` (falla si las piezas vienen de refs distintas, si la
+  etiqueta no existe o si, habiendo ya una `v*` publicada, alguna sigue apuntando a una rama).
+  `.github/workflows/publicar.yml` construye y publica solo al empujar una etiqueta; no se ha
+  publicado ninguna todavía, y `main` no se ha tocado.
+
+### Integración de la fase 1 de la hoja de ruta (#13)
+
+- **`campus upgrade` instala versiones publicadas, no ramas.** El objetivo es una versión exacta
+  (`campus-usc[extras]==0.11.0`) y los bytes salen de la release: `artefactos.json` se valida, se
+  ata al commit de la etiqueta y se contrasta con `SHA256SUMS`, y cada wheel y `constraints.txt` se
+  comprueba por sha256 antes de que uv vea una ruta. Una release sin manifiesto, sin
+  `SHA256SUMS`, con un hash que no cuadra o con otra versión en alguna pieza no se instala y se
+  dice por qué. Los extras se conservan en el requisito, la instalación va con `--no-config
+  --constraint --find-links` (sin índice para las cuatro piezas) y volver atrás reinstala los
+  ficheros ya verificados, sin red. `--json --meta` lleva el sobre como el resto de comandos.
+  Queda pendiente el recibo de la instalación: los extras se siguen leyendo con `find_spec`.
+- **El historial de `campus cambios` se publica con la operación congelada.** `remember` usa
+  `store.publish(store.operation(), …)` y devuelve cuántas instantáneas quedaron: la pantalla ya no
+  puede decir «historial privado» sobre una carpeta donde no se escribió nada.
+- **La caché por cuenta elimina la capa de «atribución» anterior.** Con la identidad en el store,
+  un fichero de la caché es de esa cuenta: desaparecen `attributable`, `per_account_cache`,
+  `store_scope` y `ask_the_campus` (y su lectura extra del Campus), y con ellos los campos
+  `origen`/`sin_atribuir` de `--json`, que ya no podían variar. Sin identidad no se compara ni se
+  guarda nada, igual que antes.
+- **Una sola política de enlaces.** `ui.is_campus_url` decide qué URL cacheada se imprime o se
+  exporta: la usan `campus buscar` y `campus calendario --ics`, así que un enlace a otro sitio
+  guardado en la caché no llega ni a la pantalla ni al calendario.
+- **La generación de sesión se lee sin caché por `(mtime, tamaño)`.** En un sistema de ficheros
+  con marcas de un segundo, un cambio de generación con los mismos dígitos podía pasar inadvertido
+  y aceptar una respuesta de una sesión cerrada.
+- **`campus abrir` responde con el sobre uniforme** en las dos rutas (`--url` y abrir la
+  actividad), conservando `content_is_untrusted` en `datos`.
+- **Arreglo de un fallo real con websockets 15:** `websockets.exceptions` se resolvía de forma
+  perezosa dentro de un `except`, así que el manejador lanzaba `AttributeError`. Ahora se importa
+  la excepción antes.
+- **Importar no necesita el directorio personal.** En Windows, `Path.home()` lanza
+  `RuntimeError` cuando falta `USERPROFILE`, y la línea del navegador incluido se construía al
+  importar `campus_usc.auth` (con la carpeta de datos dentro), así que un intérprete con un
+  entorno mínimo —el del tabulador, o cualquier orden que importe todas las pantallas— caía
+  al arrancar. Esa línea se construye ahora al decirla, y la carpeta de artefactos tiene un
+  respaldo si el sistema no sabe cuál es el directorio personal.
+- **`ROADMAP.md` con la fase 1 y la prioridad móvil (iPhone/iPad primero).**
+
+### Novedades
+
+- **`campus descargar`: simulación, novedades y carpetas.** El manifiesto de cada carpeta pasa a
+  apuntar el id del material, su nombre, tamaño, fecha y SHA-256, así que ahora distingue lo nuevo,
+  lo que sigue igual, lo que desapareció de la carpeta y lo que has editado tú. Lo editado no se
+  sobrescribe sin `--forzar` (antes `--forzar` duplicaba el archivo: ahora lo reemplaza en su sitio).
+  Nuevos `--simular` (enseña el plan sin escribir ni abrir actividades), `--solo-nuevos`,
+  `--actualizados` (tamaño distinto según el Campus), `--destino` (alias de `--carpeta`),
+  `--sin-secciones` y `--todos`. Al terminar informa de descargados, ya estaban, sin tocar y
+  fallidos, con una línea por archivo en `--plano`. Cada archivo se escribe aparte y se mueve a su
+  sitio al terminar; nunca se escribe fuera de la carpeta ni a través de un enlace simbólico, y las
+  descargas directas van como mucho de cuatro en cuatro. El servidor MCP no cambia.
+- **`campus expediente`: resumen académico, explícitamente NO oficial.** Junta las dos fuentes que
+  ya existían («Os meus cursos» y «Cualificacións» de Moodle) en una lista por materia con su
+  nota tal como la publicó el profesorado, su curso académico, la fuente y la fecha del dato
+  (`--plano` y `--json`). No calcula nota media ni créditos aprobados, y no muestra ECTS: el plan
+  de estudios público no publica los créditos, así que no hay correspondencia fiable. Dice lo que
+  falta (materias sin cualificación, notas de cursos que no están en «Os meus cursos») y avisa
+  cuando no pudo leer una de las dos fuentes. El expediente oficial (actas y créditos) no se
+  automatiza: se pide en la Secretaría. No añade datos privados ni fuentes nuevas: usa la misma
+  caché y las mismas páginas que `campus notas`.
+- **`campus buscar`: buscar dentro de tus asignaturas.** Busca en nombres, descripciones, materiales
+  y secciones de lo que el Campus ya contó para «Os meus cursos», sin descargar ni abrir nada. Los
+  acentos y las mayúsculas dan igual, todas las palabras tienen que aparecer en el mismo elemento y
+  los resultados salen ordenados por coincidencia, cada uno con su asignatura, tipo, sección, id y
+  enlace. `--curso`, `--tipo` y `--max` acotan; `--plano` y `--json` añaden `truncado`, `parcial` y
+  `sin_leer` para decir qué parte falta, en vez de dar una lista a medias por buena. `--texto`
+  (explícito, 5 MB, 20 páginas y 40 documentos por búsqueda) lee además el texto de los materiales
+  autorizados, nunca foros ni mensajes. No hay índice persistente: cada búsqueda se hace en memoria
+  con lo que ya está en caché, y el texto del Campus viaja marcado como no fiable.
+- **`campus calendario --ics`: el calendario en un fichero.** Escribe esa pantalla como `.ics`
+  (RFC 5545) para tu agenda o tu móvil: entregas y, si tienes el módulo `horarios`, clases y
+  exámenes oficiales. Horas en UTC con `Europe/Madrid` como zona, día completo cuando la fecha no
+  trae hora, tildes y comas escapadas, líneas plegadas a 75 octetos y un identificador estable por
+  evento, así que reimportar actualiza y no duplica. Por stdout solo sale el fichero; `--desde`,
+  `--hasta`, `--salida`, `--solo` y `--forzar` lo acotan, y no sobrescribe un fichero existente sin
+  `--forzar`. Si falta el módulo o una fuente falla, no escribe nada y lo explica por stderr. El
+  módulo de horarios contribuye con dos hooks nuevos (`calendar_ics_keys`, `calendar_ics_events`).
+
+
+- **Simular la nota de una asignatura.** `campus notas <curso> --simular` calcula una media
+  ponderada simple con los pesos y las notas hipotéticas que escribes tú (`--peso Nombre=PESO`,
+  `--nota`, `--minimo`) y dice la nota que necesitas para un objetivo (`--objetivo`, 5 por
+  defecto), con `--escala` y `--decimales`. No adivina pesos, escalas, mínimos ni reglas de
+  agregación de Moodle: si los pesos no suman 100 se para y lo explica, y los casos imposibles se
+  dicen como tales. Nunca presenta el resultado como nota oficial ni promete aprobar. Sale en
+  texto, `--plano` y `--json`, no pide nada al Campus ni lo modifica, y `campus notas` sigue
+  igual. La cuenta vive en `simulacion.py` (solo `Decimal`, sin dependencias nuevas).
+
+- **Autocompletado con el tabulador, para bash, zsh, fish y PowerShell.** `campus completar
+  bash|zsh|fish|powershell` (o `campus autocompletar …`) imprime el script; lo activas tú, porque
+  no toca ningún `rc` ni escribe nada. Completa las órdenes, sus alias y sus opciones leyendo el
+  mismo registro de `argparse` que ejecuta `campus` (una orden nueva se completa sola), y los alias
+  de tus asignaturas solo desde la caché local y solo cuando se sabe de qué cuenta es: la caché
+  por cuenta ya lo dice, así que aparecen en cuanto has entrado, y sin identidad no se ofrece
+  ninguna (no hay bandera que lo declare a mano). Cada tabulador
+  pregunta `campus completar --linea`: unos 0,03 s, sin red, sin sesión y sin cargar el motor. El
+  texto que llega del Campus se reduce a `[0-9a-z]` y se entrecomilla para el shell; nunca se
+  evalúa. Los scripts salen en UTF-8 y con saltos de línea LF aunque sea Windows (bash no acepta
+  un fichero con `\r`). `campus ayuda` lista la orden nueva.
+
+
+- **`campus upgrade`: poner al día el programa, no los datos.** Nuevo comando (alias
+  `actualizar-programa`) que mira la última versión publicada, dice qué tienes y qué hay, y
+  solo instala si se lo confirmas: `--comprobar` solo mira y no escribe nada, `--si` no
+  pregunta. Reutiliza el mismo `uv tool install` del instalador, con argumentos y sin shell
+  nunca un `curl | sh`, y conserva las partes instaladas (`horarios`, `navegador`); la sesión,
+  la caché y la configuración viven fuera del paquete, así que no se tocan. Solo actualiza
+  instalaciones hechas con `uv tool`: desde un checkout de desarrollo o con `pip` no hace nada
+  por su cuenta y dice qué escribir. La referencia que se instala se construye aquí desde el
+  repositorio, nunca desde una URL que venga en la respuesta de GitHub, y **siempre es un
+  commit**: una rama se mueve y una etiqueta se puede mover, así que sin versión estable
+  publicada, o con una etiqueta cuyo commit no se puede resolver, no se instala nada y se
+  enseña el comando para hacerlo a mano. Mientras no haya versiones lo dice tal cual: lo
+  último está en `main`, el canal del instalador. La actualización todavía no es reproducible
+  byte a byte porque las piezas internas (`campus-usc-core`, los módulos) se declaran contra
+  `main.zip`; el comando lo avisa, y se resolverá cuando se fijen esas referencias.
+  `campus actualizar` sigue siendo lo del Campus.
+- **Distribución por artefactos y hashes.** Las cuatro piezas comparten una versión y se declaran
+  entre sí con un pin exacto (`campus-usc-core==0.11.0`): ni una rama (se mueve) ni el zip de un
+  commit (lleva el `pyproject.toml` de ese commit, así que un upgrade desde un SHA heredaba
+  `main.zip`). Una release son cuatro wheels, cuatro sdists, `constraints.txt`, `artefactos.json`
+  (versión, etiqueta, commit y el sha256 de cada fichero) y `SHA256SUMS`. Nuevos
+  `ci/distribucion.py` (versión/etiqueta/commit, build en `dist/`, manifiesto, hashes y
+  verificación), `ci/probar_instalacion.py` (instala las cuatro piezas en un entorno limpio desde
+  esos ficheros, sin índice, y comprueba extras, versión y que ninguna pide una URL) y
+  `src/campus_usc/artefactos.py` (el contrato que leen `campus modulos` y, cuando llegue,
+  `campus upgrade`). El instalador instala una versión publicada verificando él mismo los sha256
+  (uv no lo hace con ficheros locales), conserva los extras pedidos, deja los ficheros en
+  `artefactos/<versión>/` (rollback sin red) y acepta `--version`; mientras no haya ninguna
+  release, el canal es `main` y lo dice. `publicar.yml` hace checkout del commit etiquetado
+  (también con `workflow_dispatch`, donde el `ref` entra como dato por el entorno), construye en
+  `dist/` de la raíz sin mover ningún `dist/` sobre sí mismo y se instala a sí misma antes de
+  publicar. Nada publicado: no hay etiquetas nuevas y `main` no se ha tocado. El detalle y los
+  límites (qué no arregla un rollback) están en `DISTRIBUCION.md`.
 - **Salida compacta para agentes de IA.** Nuevo `--plano` (o `CAMPUS_PLANO=1`; `--no-plano` lo
   quita): una línea por dato con tabuladores, sin colores, rayas ni cabeceras, con los números
   que usan `entregar`, `notificaciones` y `avisos`. Está en `entregas`, `pendientes`, `inicio`,
@@ -29,6 +256,24 @@ Primera versión, separada de mcp-usc en su propio repositorio.
   algo o falta el WebKit de Playwright, lo dice en una línea y sigue con la ventana.
   `CAMPUS_SIN_SAFARI=1` lo desactiva. Motor: `safari_cookies` (cliente del exportador) y
   `safari_session`; el bucle que recoge la `MoodleSession` pasa a ser común a todos los logins.
+
+- **`campus cambios`.** Dice qué cambió desde la última vez que miraste, sin preguntar nada
+  nuevo al Campus: lee lo mismo que `entregas`, `notas`, `avisos` y las páginas de tus
+  asignaturas, y lo compara con la instantánea que guardó la vez anterior. La primera
+  ejecución solo establece la línea base (y lo dice): no inventa cambios. Cada elemento se
+  reconoce por su `id` de Moodle, así que un listado que cambia de orden no son cambios; sí lo
+  son las altas, las bajas y las diferencias reales (fecha de entrega, nota, archivos de un
+  tema). Una fuente que falla o contesta una lista a medias no se compara: su silencio nunca
+  se marca como «eliminado». `--desde` elige una instantánea anterior (fecha, `7d`, `12h`,
+  «onte», «mes», «todas»), `--no-guardar` compara sin mover la base y `--olvidar` borra el
+  historial. Es privado (0600) y de una sola cuenta: no se guarda nada hasta que el Campus
+  confirma con qué cuenta estás entrado, y solo se compara lo que se puede atribuir a esa
+  cuenta —lo leído en esa misma ejecución—, porque mientras la caché no vaya por cuenta
+  (trabajo de seguridad de #3) un fichero de ahí puede ser de otra persona: si no se puede
+  demostrar, no compara ni guarda y sale con error. `campus salir`/`campus limpiar` lo borran
+  con el resto de la caché. Se guardan 5 instantáneas con títulos, fechas, notas y un resumen de
+  archivos, nunca cuerpos de mensajes ni comentarios. Sin demonio ni sondeos. `--plano` y
+  `--json` incluidos, como en el resto de pantallas.
 
 - **Un solo repositorio para todo el proyecto, con los nombres ordenados.** El motor (la
   biblioteca que habla con el Campus) deja de llamarse `mcp-usc` y pasa a ser `campus-usc-core`,

@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "campus-usc"
-version = "0.1.0"
+version = "0.11.0"
 description = "El Campus Virtual de la USC en la terminal: rápido y con su aspecto"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -24,19 +24,19 @@ classifiers = [
   "Topic :: Education",
 ]
 # The engine (campus-usc-core): the library that talks to Moodle. Lives in core/ of this
-# same repo; comes as a zip so installing does not need git.
+# same repo and is published in the same release, so the requirement is an exact version, not
+# the zip of a branch: a branch moves, and the same wheel would install a different engine in
+# January and in June. The four pieces share one version (see DISTRIBUCION.md).
 # The login window opens in your own Chrome/Edge/Brave: no browser to download.
-dependencies = ["campus-usc-core @ https://github.com/PabloPC05/campus-usc/archive/refs/heads/main.zip#subdirectory=core"]
+dependencies = ["campus-usc-core==0.11.0"]
 
 [project.optional-dependencies]
 # A bundled login browser (Playwright, ~160 MB) for computers with no Chrome, Edge or
 # Brave, such as a Mac with only Safari. `browser-auth` is its old name.
-navegador = ["campus-usc-core[browser-auth] @ https://github.com/PabloPC05/campus-usc/archive/refs/heads/main.zip#subdirectory=core"]
-browser-auth = ["campus-usc-core[browser-auth] @ https://github.com/PabloPC05/campus-usc/archive/refs/heads/main.zip#subdirectory=core"]
+navegador = ["campus-usc-core[browser-auth]==0.11.0"]
+browser-auth = ["campus-usc-core[browser-auth]==0.11.0"]
 # Installable modules (campus modulos). This one lives in modulos/horarios of this repo.
-horarios = [
-  "campus-usc-horarios @ https://github.com/PabloPC05/campus-usc/archive/refs/heads/main.zip#subdirectory=modulos/horarios",
-]
+horarios = ["campus-usc-horarios==0.11.0"]
 dev = [
   "pytest>=8.4,<9",
   "ruff>=0.12,<1",

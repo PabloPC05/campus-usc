@@ -1,0 +1,127 @@
+name: Publicar una versión
+
+# Una versión se publica sólo cuando alguien empuja una etiqueta `v*` (o lo pide a mano con
+# `workflow_dispatch`, nombrando una etiqueta que ya existe). Nada de esto se ejecuta al fusionar
+# en `main`: la etiqueta es la autorización, y el commit etiquetado es exactamente lo que se
+# construye.
+#
+# Qué se publica, y por qué así (el detalle está en DISTRIBUCION.md):
+#
+#   * los cuatro wheels y los cuatro sdists de ese commit, con `SOURCE_DATE_EPOCH` (bytes
+#     reproducibles): `campus-usc`, `campus-usc-core`, `mcp-usc` y `campus-usc-horarios`;
+#   * `constraints.txt`, con las versiones exactas de lo de fuera y de las cuatro piezas;
+#   * `artefactos.json`, el manifiesto: versión, etiqueta, commit y el sha256 de cada fichero;
+#   * `SHA256SUMS` y las notas de la release.
+#
+# El árbol **no se reescribe** en ningún momento: las cuatro piezas ya se declaran entre sí por
+# versión exacta (`campus-usc-core==0.11.0`), así que el zip de fuentes de la etiqueta dice lo
+# mismo que la release. Antes se reescribían las referencias en el checkout temporal, y el archivo
+# de fuentes de GitHub seguía apuntando a `main`: un upgrade desde un SHA no garantizaba nada.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Etiqueta ya creada (v0.11.0). Debe existir: este flujo no la crea."
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  # The tag, as a value: the same release never builds twice at once.
+  group: publicar-${{ inputs.ref || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    name: Construir y publicar la versión
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    defaults:
+      run:
+        shell: bash
+
+    env:
+      # The ref is data, never a fragment of a script: it comes from the event or from the input
+      # and reaches every step as an environment variable, quoted where it is used.
+      REF: ${{ inputs.ref || github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+
+    steps:
+      - name: Check out the tagged commit
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          # `workflow_dispatch` would otherwise check out the branch the run was launched from,
+          # and the release would build another tree than the tag it names.
+          ref: ${{ inputs.ref || github.ref }}
+          fetch-depth: 0 # las etiquetas y el commit completo: la versión se construye de aquí
+          persist-credentials: false
+
+      - name: Install uv and Python
+        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          python-version: "3.14"
+
+      # The four pieces are one version. The tag has to be that version, it has to exist, and it
+      # has to point at the commit that was checked out; otherwise nothing is built.
+      - name: The tag, the version and the commit agree
+        run: |
+          python3 ci/distribucion.py version --ref "$REF" --commit "$(git rev-parse HEAD)"
+
+      # Exact pins between the four, no branch and no zip of a commit; the installer only names
+      # the repository zip as the development channel.
+      - name: The four pieces point at each other by version
+        run: python3 ci/comprobar_dependencias_internas.py
+
+      - name: Install the four packages (editable, local)
+        run: |
+          uv venv
+          uv pip install -c constraints.txt -e "./core[dev]"
+          uv pip install -c constraints.txt "mcp>=1.29,<2"
+          uv pip install -c constraints.txt --no-deps -e ./mcp -e . -e ./modulos/horarios
+          # La comprobación de reproducibilidad llama al backend directamente (sin aislamiento),
+          # así que el backend fijado tiene que estar instalado, no solo declarado.
+          uv pip install -c constraints.txt hatchling
+          echo "PY=$(pwd)/.venv/bin/python" >> "$GITHUB_ENV"
+
+      - name: Lint
+        run: |
+          "$PY" -m ruff check core/src mcp/src mcp/tests src tests modulos instalar.py ci benchmarks
+          "$PY" -m ruff format --check core/src mcp/src mcp/tests src tests modulos instalar.py ci benchmarks
+
+      - name: Test the three suites
+        run: |
+          ( cd mcp && "$PY" -m pytest )
+          "$PY" -m pytest tests
+          "$PY" -m pytest modulos/horarios/tests
+
+      - name: Two builds, the same bytes
+        run: |
+          export SOURCE_DATE_EPOCH="$(git log -1 --format=%ct)"
+          "$PY" ci/comprobar_reproducibilidad.py
+
+      # Everything lands in dist/ at the repository root: no package folder is moved onto itself,
+      # and no package folder is left half-built behind.
+      - name: Build the release folder
+        run: |
+          "$PY" ci/distribucion.py build --out dist --ref "$REF" --commit "$(git rev-parse HEAD)"
+
+      - name: Every byte matches the manifest
+        run: '"$PY" ci/distribucion.py verificar --dist dist'
+
+      # The four pieces installed from the files that are about to be published, in a clean
+      # environment, with no index for them: if this fails, the release is not installable.
+      - name: Install from these artifacts, in a clean environment
+        run: '"$PY" ci/probar_instalacion.py --dist dist'
+
+      - name: Create the release
+        run: |
+          gh release create "$REF" dist/* \
+            --title "$REF" \
+            --verify-tag \
+            --notes-file dist/NOTAS.md
