@@ -136,6 +136,7 @@ dependen de código nuevo, solo de lo que ya hay en §1.
 | #19 | `e06e825` | borrador | revisión; no es prototipo remoto, pero no se integra sin ella |
 | #20 | `fe00841` | borrador, **rebasado sobre esta base** y sin conflictos; CI lanzado | revisión y CI verde |
 | #21 | `28b3cda` | borrador | revisión; es documentación de la vía móvil |
+| #22 | `c033a60` | borrador | revisión; documentación de la línea 1 y contrato del proveedor simulado (`ACCESO-DELEGADO.md`) |
 
 Motivo del «no» a #18 y #20 en esta integración: son borradores **sin revisión**, en conflicto con
 la base, y #18 tiene CI en rojo. Integrarlos hoy sería fusionar ~4.900 líneas sin puerta y sin
