@@ -271,19 +271,26 @@ campus cambios --no-guardar        # compara sin mover la línea base
 campus cambios --olvidar           # borra el historial guardado en este ordenador
 ```
 
-No pregunta nada nuevo al Campus: lee lo mismo que `entregas`, `notas`, `avisos` y las páginas
-de tus asignaturas, y lo compara con la instantánea que guardó la última vez. La primera vez
+No inventa consultas nuevas —las mismas que `entregas`, `notas`, `avisos` y las páginas de tus
+asignaturas—, pero las pide en el momento (ver el segundo punto) y compara el resultado con la
+instantánea que guardó la última vez. La primera vez
 solo establece la línea base —y lo dice—, sin inventar cambios. Después, cada cosa se reconoce
 por su `id` de Moodle: un listado que cambia de orden no son cambios, y sí lo son un alta, una
 baja y lo que de verdad cambió (la fecha de una entrega, una nota, los archivos de un tema).
 
 - **Una fuente que falla no es una baja.** Si Moodle no contesta, o contesta una lista a medias,
   esa fuente no se compara y se avisa del error: nunca se marca como eliminado lo que no llegó.
-- **Es de tu cuenta.** No se guarda nada hasta que el Campus confirma con qué cuenta estás
-  entrado (una lectura, sin dejar rastro), y el historial queda atado a ella: si no se puede
-  confirmar, el comando no compara y sale con error. `campus salir` y `campus limpiar` lo borran
-  con el resto de la caché. Se guardan 5 instantáneas con títulos, fechas, notas y un resumen de
-  los ficheros; nunca cuerpos de mensajes, descripciones ni comentarios del profesorado.
+- **Es de tu cuenta, y solo compara lo que puede demostrarlo.** No se guarda nada hasta que el
+  Campus confirma con qué cuenta estás entrado (una lectura, sin dejar rastro), y el historial
+  queda atado a ella: si la cuenta cambia o la sesión se cierra a mitad, no se compara ni se
+  guarda nada y sale con error. `campus salir` y `campus limpiar` lo borran con el resto de la
+  caché. Se guardan 5 instantáneas con títulos, fechas, notas y un resumen de los ficheros; nunca
+  cuerpos de mensajes, descripciones ni comentarios del profesorado.
+- **Por eso pregunta al Campus en vez de leer lo guardado.** Mientras la caché no esté separada
+  por cuenta (eso llega con el trabajo de seguridad de #3), un fichero de la caché puede ser de
+  quien usara antes este ordenador, así que no prueba de quién son los datos: `campus cambios`
+  solo se fía de lo que acaba de recibir. Cuando la caché vaya por cuenta, podrá leer de disco.
+  `--json` lo dice en `origen` (`fresco` o `cuenta`) y en `sin_atribuir`.
 - **Sin nada en segundo plano.** Compara cuando lo ejecutas, y `--json`/`--plano` salen como en
   el resto de pantallas (hay un ejemplo de las tres formas en `tests/test_cambios.py`).
 

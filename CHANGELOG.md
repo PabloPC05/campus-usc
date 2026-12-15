@@ -40,8 +40,11 @@ Primera versión, separada de mcp-usc en su propio repositorio.
   se marca como «eliminado». `--desde` elige una instantánea anterior (fecha, `7d`, `12h`,
   «onte», «mes», «todas»), `--no-guardar` compara sin mover la base y `--olvidar` borra el
   historial. Es privado (0600) y de una sola cuenta: no se guarda nada hasta que el Campus
-  confirma con qué cuenta estás entrado, y `campus salir`/`campus limpiar` lo borran con el
-  resto de la caché. Se guardan 5 instantáneas con títulos, fechas, notas y un resumen de
+  confirma con qué cuenta estás entrado, y solo se compara lo que se puede atribuir a esa
+  cuenta —lo leído en esa misma ejecución—, porque mientras la caché no vaya por cuenta
+  (trabajo de seguridad de #3) un fichero de ahí puede ser de otra persona: si no se puede
+  demostrar, no compara ni guarda y sale con error. `campus salir`/`campus limpiar` lo borran
+  con el resto de la caché. Se guardan 5 instantáneas con títulos, fechas, notas y un resumen de
   archivos, nunca cuerpos de mensajes ni comentarios. Sin demonio ni sondeos. `--plano` y
   `--json` incluidos, como en el resto de pantallas.
 

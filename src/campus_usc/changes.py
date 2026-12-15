@@ -11,9 +11,14 @@ the course module, the course, the discussion), so a list that moves around is n
 of changes.
 
 The file lives inside :mod:`campus_usc.store`, so ``campus salir`` and ``campus limpiar``
-delete it with the rest of the cache, it is readable only by its owner, and — once the
-account has been confirmed by the Campus — it is kept apart from any other account's
-history. Nothing is written before that confirmation.
+delete it with the rest of the cache, it is readable only by its owner, and it is kept apart
+from any other account's history.
+
+Two rules keep it honest, and both fail closed. Nothing is written before the Campus confirms
+which account is in use, and only answers that can be *attributed* to that account take part:
+what this very operation read from the Campus. Until the cache itself keeps each account's
+answers apart — the security work of #3 — a file read from it may be another student's, so
+its age is what separates the two (see :func:`attributable`).
 """
 
 from __future__ import annotations
@@ -193,29 +198,54 @@ _BUILDERS = {
 }
 
 
+def attributable(result: Any, *, per_account: bool) -> bool:
+    """Whether these bytes may be attributed to the account in use.
+
+    With the per-account cache of #3 they may, whatever their age: the store never mixes
+    accounts. Without it, only what **this** operation read from the Campus counts —
+    ``sources`` marks an answer fetched now with an age of exactly ``0.0`` and a file read
+    from disk with its real age — because a file in the shared folder may well be another
+    student's. A source that failed or answered half a list is never attributable.
+    """
+
+    if not getattr(result, "ok", False) or getattr(result, "truncated", False):
+        return False
+    if per_account:
+        return True
+    return getattr(result, "age", None) == 0.0
+
+
 def build(
     results: dict[str, Any],
     *,
     cursos: dict[str, str] | None = None,
     now: float | None = None,
+    per_account: bool = False,
 ) -> dict[str, Any]:
     """A snapshot from the answers a screen already has.
 
-    Only the sources that answered completely are recorded: a source that failed or came
-    back short is listed as failed, so the next comparison knows it has no baseline for it
-    instead of reading silence as a deletion.
+    Three lists come out of it, and only the first one is ever compared or stored:
+    ``fuentes`` (answers that are complete *and* attributable to the account in use),
+    ``fallidas`` (they failed or came back short) and ``non_atribuibles`` (they arrived,
+    but nothing proves they are this account's). Nothing is read as a deletion because a
+    source is silent, and nothing is stored under an account it cannot be shown to belong
+    to.
     """
 
     cursos = cursos or {}
     fuentes: list[str] = []
     fallidas: list[str] = []
+    non_atribuibles: list[str] = []
     registros: dict[str, dict[str, list[Any]]] = {}
     for key, result in results.items():
         make = builder(key)
         if make is None:
             continue
-        if not result.ok or getattr(result, "truncated", False):
+        if not getattr(result, "ok", False) or getattr(result, "truncated", False):
             fallidas.append(key)
+            continue
+        if not attributable(result, per_account=per_account):
+            non_atribuibles.append(key)
             continue
         fuentes.append(key)
         registros[key] = make(result.data, cursos.get(key, ""))
@@ -223,6 +253,8 @@ def build(
         "tomado_en": time.time() if now is None else float(now),
         "fuentes": sorted(fuentes),
         "fallidas": sorted(fallidas),
+        "non_atribuibles": sorted(non_atribuibles),
+        "orixe": "conta" if per_account else "fresco",
         "registros": registros,
     }
 
@@ -365,14 +397,32 @@ def history(scope: str, *, keep: int = RETENCION) -> list[dict[str, Any]]:
     return snapped[-keep:]
 
 
+def store_scope() -> str:
+    """The account the store would write to right now (``""`` on a flat cache)."""
+
+    current = getattr(store, "current_scope", None)
+    if not callable(current):
+        return ""
+    try:
+        return str(current() or "")
+    except Exception:  # noqa: BLE001 - an unreadable identity is no identity
+        return ""
+
+
 def remember(snapshot: dict[str, Any], scope: str, *, keep: int = RETENCION) -> int:
     """Keep ``snapshot`` as the newest of that account's history; returns how many remain.
 
-    Nothing is stored without an account: an unverified history could be someone else's.
-    A run that changed nothing replaces the previous snapshot instead of piling up.
+    Nothing is stored without an account, and nothing is stored for an account the store
+    does not agree with *now*: the scope was verified a moment ago, but a log-in, a
+    log-out or a swapped credential may have happened since, and another student's folder
+    must not receive this snapshot. A run that changed nothing replaces the previous
+    snapshot instead of piling up.
     """
 
     if not scope:
+        return 0
+    current = store_scope()
+    if current and current != scope:  # the account moved under us: write nothing
         return 0
     kept = history(scope, keep=keep)
     if kept and kept[-1].get("registros") == snapshot.get("registros"):
@@ -462,6 +512,17 @@ def parse_since(
 # --- whose answers are these? --------------------------------------------------------
 
 
+def per_account_cache() -> bool:
+    """Whether the local cache already belongs to one account (the security work of #3).
+
+    Until #3 lands there is one cache folder for whoever used this computer, so a file
+    read from it says nothing about *whose* answers it holds: only what this run fetched
+    from the Campus can be attributed. This is the one place the dependency is decided.
+    """
+
+    return callable(getattr(store, "current_scope", None))
+
+
 def scope() -> str:
     """``u123``: the account these answers belong to; ``""`` while it cannot be proven.
 
@@ -508,6 +569,7 @@ __all__ = [
     "RETENCION",
     "SECCIONES",
     "ask_the_campus",
+    "attributable",
     "build",
     "builder",
     "check_since",
@@ -516,9 +578,11 @@ __all__ = [
     "history",
     "moment_text",
     "parse_since",
+    "per_account_cache",
     "remember",
     "scope",
     "section",
     "sort_changes",
+    "store_scope",
     "summary",
 ]

@@ -10,7 +10,9 @@ the announcements forums — and compares them with the snapshot kept from the p
   files) are told apart;
 * a source that failed or answered half a list is *not* compared, so its silence never
   looks like a deletion; the failure is reported instead;
-* nothing is written before the Campus confirms which account these answers belong to,
+* nothing is written before the Campus confirms which account these answers belong to, and
+  only what this same operation read from the Campus is attributed to it while the cache is
+  still shared (see ``changes.attributable``): no file on disk is taken as proof of identity,
   and the kept history is private, bounded, and belongs to that account only.
 
 ``--desde`` chooses an older snapshot as the reference (a date, ``7d``, ``12h``, «onte»…).
@@ -66,14 +68,25 @@ def _unit(section: str, count: int) -> str:
 # --- what to read --------------------------------------------------------------------
 
 
-def _plan(args: argparse.Namespace) -> tuple[list[str], dict[str, str], dict[str, int]]:
-    """(keys to load, the course each key belongs to, and each course's id).
+def _read(keys: list[str], *, force: bool) -> dict[str, sources.Result]:
+    """Load keys, from the Campus when ``force`` (the shared cache proves nothing)."""
+
+    return sources.load(keys, force=force) if keys else {}
+
+
+def _plan(
+    *, force: bool
+) -> tuple[list[str], dict[str, str], dict[str, int], dict[str, sources.Result]]:
+    """(keys, the course of each key, each course's id, and what planning already read).
 
     Courses and their contents are read first because the announcements live in the
-    «Novas» forum of each course, exactly as ``campus avisos`` finds them.
+    «Novas» forum of each course, exactly as ``campus avisos`` finds them. What is read
+    here is part of the same operation as the comparison, so it is reused instead of read
+    twice.
     """
 
-    loaded = sources.load(["cursos"]).get("cursos")
+    plan = _read(["cursos"], force=force)
+    loaded = plan.get("cursos")
     courses = current(loaded.data or []) if loaded is not None and loaded.ok else []
     contents = [f"contenidos/{course['id']}" for course in courses]
     names: dict[str, str] = {}
@@ -82,7 +95,8 @@ def _plan(args: argparse.Namespace) -> tuple[list[str], dict[str, str], dict[str
         key = f"contenidos/{course['id']}"
         names[key] = course_title(course.get("full_name"))
         ids[key] = int(course["id"])
-    read = sources.load(contents) if contents else {}
+    read = _read(contents, force=force)
+    plan.update(read)
     keys = ["cursos", "pendientes", "notas", *contents]
     for key in contents:
         found = read.get(key)
@@ -92,7 +106,7 @@ def _plan(args: argparse.Namespace) -> tuple[list[str], dict[str, str], dict[str
             keys.append(forum_key)
             names[forum_key] = names.get(key, "")
             ids[forum_key] = ids.get(key, 0)
-    return keys, names, ids
+    return keys, names, ids, plan
 
 
 # --- the comparison ------------------------------------------------------------------
@@ -107,22 +121,83 @@ def _counts(snapshot: dict[str, Any]) -> dict[str, int]:
     return totals
 
 
+def _merge(
+    read: dict[str, sources.Result], shown: dict[str, sources.Result]
+) -> dict[str, sources.Result]:
+    """What this run read, plus whatever ``show`` had to fetch on its own (it retries)."""
+
+    merged = dict(shown)
+    for key, result in read.items():
+        if result.ok or not (merged.get(key) and merged[key].ok):
+            merged[key] = result
+    return merged
+
+
+def _stopped(
+    state: dict[str, Any], account: str, snapshot: dict[str, Any] | None = None
+) -> dict[str, Any]:
+    """Nothing was compared: say why, in a way the three screens can print."""
+
+    changed = bool(state.get("before")) and account != state.get("before")
+    if not account:
+        error = ""  # the screen already explains an unconfirmed account
+    elif changed:
+        error = (
+            "A conta do Campus cambiou mentres lía, así que o que hai non é dunha soa conta: "
+            "non comparo nin gardo nada. Volve executar «campus cambios»."
+        )
+    else:
+        error = (
+            "Non puiden ler ningunha fonte que poida atribuír á túa conta: non comparo nin "
+            "gardo nada. Proba con «campus cambios --fresco»."
+        )
+    state["done"] = {
+        "error": error,
+        "account": account,
+        "changes": [],
+        "summary": changes.summary([]),
+        "baseline": False,
+        "reference": None,
+        "note": "",
+        "saved": 0,
+        "snapshot": snapshot or {},
+        "sin_linea": [],
+        "non_atribuibles": (snapshot or {}).get("non_atribuibles") or [],
+        "counts": {},
+    }
+    return state["done"]
+
+
 def _analyse(
     args: argparse.Namespace, results: dict[str, sources.Result], state: dict[str, Any]
 ) -> dict[str, Any]:
-    """Compare what arrived with the kept snapshot, and keep this run as the new one."""
+    """Compare what arrived with the kept snapshot, and keep this run as the new one.
+
+    Two things are required before anything is compared or written, and both fail closed:
+    the account must be confirmed **and** unchanged since this run started, and every
+    source that takes part must be attributable to it (fetched by this very operation, or
+    read from a cache the store already keeps per account).
+    """
 
     account = changes.scope()
-    snapped = changes.history(account) if account else []
+    if not account or (state.get("before") and account != state["before"]):
+        return _stopped(state, account)
+    snapshot = changes.build(
+        _merge(state.get("read") or {}, results),
+        cursos=state["names"],
+        per_account=bool(state.get("per_account")),
+    )
+    if not snapshot["fuentes"]:  # nothing can be shown to be this account's
+        return _stopped(state, account, snapshot)
+    snapped = changes.history(account)
     try:
         reference, note = changes.parse_since(args.desde, snapped)
     except ValueError as exc:  # a --desde we could not understand
         state["done"] = {"error": str(exc), "changes": [], "account": account}
         return state["done"]
-    snapshot = changes.build(results, cursos=state["names"])
     found = changes.difference(reference, snapshot)
     saved = 0
-    if account and not args.no_guardar and snapshot["fuentes"]:
+    if not args.no_guardar:
         saved = changes.remember(snapshot, account)
     shared = set((reference or {}).get("fuentes") or [])
     state["done"] = {
@@ -136,6 +211,7 @@ def _analyse(
         "saved": saved,
         "snapshot": snapshot,
         "sin_linea": [key for key in snapshot["fuentes"] if key not in shared],
+        "non_atribuibles": snapshot["non_atribuibles"],
         "counts": _counts(snapshot),
     }
     return state["done"]
@@ -295,6 +371,14 @@ def _notes(data: dict[str, Any]) -> list[str]:
         plural = "s" if count != 1 else ""
         lines.append("")
         lines.append(muted(f"  {count} fonte{plural} sen liña base: non se compara."))
+    unattributed = data.get("non_atribuibles") or []
+    if unattributed:
+        count = len(unattributed)
+        plural = "s" if count != 1 else ""
+        lines.append("")
+        lines.append(
+            muted(f"  {count} fonte{plural} que non podo atribuír á túa conta: non se compara.")
+        )
     if any(item["tipo"] == "baixa" and item["seccion"] == "entregas" for item in data["changes"]):
         lines.append("")
         lines.append(
@@ -339,6 +423,8 @@ def _plain(
         lines.append(plano.note(f"sen cambios desde o {changes.moment_text(data['reference'])}"))
     if data.get("sin_linea"):
         lines.append(plano.note(f"{len(data['sin_linea'])} fuentes sin línea base"))
+    if data.get("non_atribuibles"):
+        lines.append(plano.note(f"{len(data['non_atribuibles'])} fuentes sin atribuir a la cuenta"))
     return lines
 
 
@@ -361,6 +447,11 @@ def _payload(
         body["aviso"] = str(data["note"])
     if data.get("sin_linea"):
         body["sin_linea_base"] = list(data["sin_linea"])
+    if data.get("non_atribuibles"):
+        body["sin_atribuir"] = list(data["non_atribuibles"])
+    origin = (data.get("snapshot") or {}).get("orixe")
+    if origin:
+        body["origen"] = str(origin)
     wants_meta = getattr(plano, "wants_meta", None)
     if wants_meta is None or not wants_meta(args):
         # No `meta` header yet (it comes with the per-account cache): say it here.
@@ -406,8 +497,21 @@ def run(args: argparse.Namespace) -> int:
         changes.check_since(args.desde)
     except ValueError as exc:
         return fail(str(exc))
-    keys, names, ids = _plan(args)
-    state: dict[str, Any] = {"names": names, "ids": ids}
+    # Where the cache keeps one folder for everybody (no #3 yet), a file read from it says
+    # nothing about whose answers it holds: what is compared has to be read now, in this
+    # same operation, so the account confirmed below is the one that produced it.
+    per_account = changes.per_account_cache()
+    force = not per_account or bool(args.fresco)
+    before = changes.scope()
+    keys, names, ids, read = _plan(force=force)
+    read.update(_read([key for key in keys if key not in read], force=force))
+    state: dict[str, Any] = {
+        "names": names,
+        "ids": ids,
+        "read": read,
+        "before": before,
+        "per_account": per_account,
+    }
     code = show(
         args,
         keys,
@@ -417,9 +521,9 @@ def run(args: argparse.Namespace) -> int:
         plain=lambda results, options: _plain(results, options, state),
         lean=True,
     )
-    # Without a confirmed account nothing was compared, so this run did not do its job.
+    # Nothing compared (or nothing attributable) means this run did not do its job.
     done = state.get("done") or {}
-    if "account" in done and not done["account"]:
+    if done.get("error") or ("account" in done and not done["account"]):
         return 1
     return code
 

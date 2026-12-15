@@ -330,11 +330,20 @@ def test_the_history_is_bounded():
     assert kept[-1]["registros"]["contenidos/301"]["7001"][0] == f"Tema {changes.RETENCION + 2}"
 
 
-def test_the_history_belongs_to_one_account():
+def test_the_history_belongs_to_one_account(monkeypatch):
     changes.remember(_snapshot(1_700_000_000), "u1")
     assert changes.history("u2") == []
+    monkeypatch.setattr(store, "current_scope", lambda: "u2", raising=False)  # otra cuenta entra
     changes.remember(_snapshot(1_700_000_100), "u2")
     assert changes.history("u1") == [] and len(changes.history("u2")) == 1
+
+
+def test_the_history_is_not_written_into_another_accounts_folder(monkeypatch):
+    """La cuenta se verificó hace un momento; el «store» dice otra cosa ahora."""
+
+    monkeypatch.setattr(store, "current_scope", lambda: "u2", raising=False)
+    assert changes.remember(_snapshot(1_700_000_000), "u1") == 0
+    assert changes.history("u2") == []
 
 
 def test_without_an_account_nothing_is_written():
@@ -586,10 +595,12 @@ def test_summary_counts_each_kind():
 def test_a_refreshing_result_is_no_error():
     """Una fuente que se está refrescando cuenta como respuesta, no como fallo."""
 
-    result = sources.Result("pendientes", [], 120.0)
-    result.refreshing = True
-    snapshot = changes.build({"pendientes": result})
-    assert snapshot["fuentes"] == ["pendientes"]
+    from_disk = sources.Result("pendientes", [], 120.0)
+    from_disk.refreshing = True
+    per_account = changes.build({"pendientes": from_disk}, per_account=True)
+    assert per_account["fuentes"] == ["pendientes"] and per_account["fallidas"] == []
+    flat = changes.build({"pendientes": from_disk})
+    assert flat["non_atribuibles"] == ["pendientes"] and flat["fallidas"] == []
 
 
 def test_the_cache_entry_is_private_and_json():
@@ -616,3 +627,153 @@ def test_the_screen_module_imports_nothing_heavy():
     )
     done = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True)
     assert done.stdout.strip() == "no-core"
+
+
+# --- de quién son estos datos --------------------------------------------------------
+#
+# En `main` la caché es un solo cajón para quien haya usado el ordenador, así que un
+# fichero leído de ahí no dice de quién es: solo lo que esta misma ejecución acaba de leer
+# del Campus se le puede atribuir. Con la caché por cuenta de #3 sí vale lo guardado. Si no
+# se puede demostrar, no se compara ni se guarda nada (falla cerrado).
+
+
+@pytest.fixture
+def flat_cache(monkeypatch):
+    """Sin #3: la caché es de todos y lo que hay en disco no prueba nada."""
+
+    monkeypatch.delattr(store, "current_scope", raising=False)
+    monkeypatch.setattr(changes, "scope", lambda: "u1")
+    return monkeypatch
+
+
+def _answers(**overrides) -> dict:
+    """Respuestas recién leídas del Campus (edad exactamente 0)."""
+
+    data = {
+        "cursos": COURSES,
+        "contenidos/301": _contents([NEWS_FORUM, _module(7001, "Tema 1")]),
+        "contenidos/302": _contents([_module(7003, "Tema 1")]),
+        "foro/9001": {
+            "forum_name": "Foro de novas",
+            "discussions": [
+                {
+                    "discussion_id": 501,
+                    "subject": "Benvenida ao curso",
+                    "last_post_at": "2026-11-01T10:00:00+01:00",
+                    "replies": 0,
+                }
+            ],
+        },
+        "notas": {"courses": [{"course_id": 301, "course_name": REDES, "grade": "7,5"}]},
+        "pendientes": [_event(1001, "Práctica 3", TUESDAY)],
+    }
+    data.update(overrides)
+    return {key: sources.Result(key, value, 0.0) for key, value in data.items()}
+
+
+def _campus(monkeypatch, answers: dict) -> None:
+    """El Campus contestando ahora: lo que no esté en ``answers`` falla."""
+
+    monkeypatch.setattr(
+        sources,
+        "fetch_now",
+        lambda keys, quiet=False: {
+            key: answers.get(key) or sources.Result(key, error="sen rede") for key in keys
+        },
+    )
+
+
+def test_a_file_read_from_the_shared_cache_is_not_attributable():
+    fresh = sources.Result("pendientes", [], 0.0)
+    from_disk = sources.Result("pendientes", [], 90.0)
+    assert changes.attributable(fresh, per_account=False) is True
+    assert changes.attributable(from_disk, per_account=False) is False
+    assert changes.attributable(from_disk, per_account=True) is True
+    assert changes.per_account_cache() is True  # el fixture simula #3
+
+
+def test_only_what_can_be_attributed_is_compared():
+    snapshot = changes.build(
+        {
+            "pendientes": sources.Result("pendientes", [_event(1001, "Nova", TUESDAY)], 0.0),
+            "notas": sources.Result("notas", {"courses": []}, 3600.0),
+        }
+    )
+    assert snapshot["fuentes"] == ["pendientes"]
+    assert snapshot["non_atribuibles"] == ["notas"]
+    assert snapshot["orixe"] == "fresco"
+    assert "notas" not in snapshot["registros"]
+    # una fuente no atribuible no produce ni altas ni bajas
+    assert changes.difference(snapshot, snapshot) == []
+
+
+def test_on_a_flat_cache_the_comparison_comes_from_the_campus(capsys, flat_cache):
+    assert changes.per_account_cache() is False
+    _campus(flat_cache, _answers())
+    code, output, _ = _run(capsys, "cambios")
+    assert code == 0 and "Primeira instantánea" in output
+    entry = json.loads(_history_path().read_text(encoding="utf-8"))["data"]
+    assert entry["cuenta"] == "u1"
+    assert entry["instantaneas"][0]["orixe"] == "fresco"
+
+
+def test_a_flat_cache_never_feeds_the_comparison(capsys, flat_cache):
+    """Otra cuenta dejó sus respuestas en el disco: no son de quien está ahora."""
+
+    store.write("cursos", COURSES)
+    store.write("contenidos/301", _contents([NEWS_FORUM, _module(7001, "Tema 1")]))
+    store.write("contenidos/302", _contents([_module(7003, "Tema 1")]))
+    store.write("foro/9001", {"discussions": []})
+    store.write("notas", {"courses": [{"course_id": 999, "course_name": "Alleas", "grade": "9"}]})
+    store.write("pendientes", [_event(9999, "Entrega allea", TUESDAY)])
+    _campus(flat_cache, _answers())
+    code, output, _ = _run(capsys, "cambios", "--json")
+    payload = json.loads(output)
+    assert code == 0 and payload["origen"] == "fresco"
+    entry = json.loads(_history_path().read_text(encoding="utf-8"))["data"]
+    written = json.dumps(entry, ensure_ascii=False)
+    assert "Entrega allea" not in written and "Alleas" not in written
+    assert "Práctica 3" in written and "Benvenida" in written
+
+
+def test_a_changed_account_stops_the_comparison(capsys, monkeypatch):
+    seen = iter(["u1", "u2"])
+    monkeypatch.setattr(changes, "scope", lambda: next(seen, "u2"))
+    _seed()
+    code, output, _ = _run(capsys, "cambios")
+    assert code == 1
+    assert "A conta do Campus cambiou mentres lía" in output
+    assert not _history_path().exists()
+
+
+def test_a_logout_mid_run_stores_nothing(capsys, monkeypatch):
+    seen = iter(["u1", ""])
+    monkeypatch.setattr(changes, "scope", lambda: next(seen, ""))
+    _seed()
+    code, output, _ = _run(capsys, "cambios")
+    assert code == 1
+    assert "Non puiden comprobar con que conta" in output
+    assert not _history_path().exists()
+
+
+def test_nothing_attributable_is_reported_and_stored_nowhere(capsys, flat_cache):
+    _seed()  # lo que hay en disco puede ser de otra cuenta, y el Campus no contesta
+    code, output, _ = _run(capsys, "cambios", "--json")
+    payload = json.loads(output)
+    assert code == 1
+    assert "Non puiden ler ningunha fonte que poida atribuír" in (payload.get("error") or "")
+    assert not _history_path().exists()
+
+
+def test_a_partial_failure_compares_the_rest_and_never_invents_deletions(capsys):
+    _seed()
+    _run(capsys, "cambios")
+    _seed(events=[_event(1002, "Práctica 4", "2026-12-10T01:59:00+01:00")])
+    (store.cache_dir() / "notas.json").unlink()  # «Cualificacións» deja de contestar
+    payload = json.loads(_run(capsys, "cambios", "--json")[1])
+    failed = {item["clave"]: item["ok"] for item in payload["fuentes"]}
+    assert failed["notas"] is False
+    # la nota anterior no se borra ni se toca: esa fuente no se compara
+    assert all(item["seccion"] != "notas" for item in payload.get("cambios", []))
+    # y lo que sí contestó se compara con normalidad
+    assert payload["resumen"] == {"altas": 1, "cambios": 0, "baixas": 1}
