@@ -54,8 +54,8 @@ impl TransporteCampus for UnEvento {
             "modulename": "assign",
             "courseid": 9,
             "course": {"id": 9, "fullname": "Cálculo I", "fullnamedisplay": "Cálculo I"},
-            "timestart": 1769000000,
-            "timesort": 1769000000,
+            "timestart": 1_769_000_000,
+            "timesort": 1_769_000_000,
             "timeduration": 0,
             "url": "https://campus.example/mod/assign/view.php?id=44",
             "action": {"name": "Entregar", "url": "https://campus.example/mod/assign/view.php?id=44", "actionable": true, "itemcount": 0}
