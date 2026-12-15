@@ -10,11 +10,13 @@ from __future__ import annotations
 
 import json
 import shutil
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
 import ayuda
+import conformidad
 import validar
 
 RAIZ = ayuda.RAIZ
@@ -95,6 +97,55 @@ class TablaDeDestinos(unittest.TestCase):
         self.assertFalse([n for n in nombres if n.startswith(("python/", "runtime/python/"))])
 
 
+class MotorAlternativo(unittest.TestCase):
+    """El piloto de Rust: el contrato se hereda, la promesa del cliente no se toca."""
+
+    def test_esta_declarado_y_no_viaja_en_el_paquete(self) -> None:
+        alternativo = _tabla()["motor"]["alternativo"]
+        self.assertEqual(alternativo["tipo"], "binario_nativo")
+        self.assertIn("piloto", alternativo["estado"])
+        self.assertTrue(alternativo["contrato"])
+        self.assertTrue((RAIZ / alternativo["contrato"]).is_file())
+        relativo = alternativo["comando"].replace("${PLUGIN_ROOT}/", "")
+        self.assertFalse((RAIZ / relativo).exists(), "un plan no es un artefacto")
+
+    def test_dice_que_restricciones_del_cliente_siguen_igual(self) -> None:
+        limitaciones = " ".join(_tabla()["motor"]["alternativo"]["que_no_cambia"]).lower()
+        for sigue in ("desktop", "marketplace", "partner", "linux"):
+            self.assertIn(sigue, limitaciones)
+
+    def test_el_runtime_de_hoy_cumple_el_contrato(self) -> None:
+        resultados = conformidad.comprobar(
+            [sys.executable, str(RAIZ / "runtime" / "arranque.py")], None
+        )
+        fallos = [r.detalle for r in resultados if not r.ok]
+        self.assertEqual(fallos, [], "el contrato tiene que cumplirlo el runtime actual")
+
+    def test_el_contrato_falla_con_algo_que_no_es_mcp(self) -> None:
+        resultados = conformidad.comprobar([sys.executable, "-c", "print('hola')"], None)
+        self.assertTrue([r for r in resultados if not r.ok])
+
+    def test_el_contrato_caza_a_quien_ensucia_stdout(self) -> None:
+        """La cláusula más fácil de incumplir: un `print` de más y el cliente se rompe."""
+
+        ruidoso = (
+            "import json,sys\n"
+            "print('aviso: esto no es protocolo', flush=True)\n"
+            "for linea in sys.stdin:\n"
+            "    m = json.loads(linea)\n"
+            "    if 'id' not in m:\n"
+            "        continue\n"
+            "    print(json.dumps({'jsonrpc': '2.0', 'id': m['id'], 'result': {\n"
+            "        'protocolVersion': '2025-06-18',\n"
+            "        'serverInfo': {'name': 'ruidoso'},\n"
+            "        'tools': [{'name': 'x', 'inputSchema': {'type': 'object'}}]}}), flush=True)\n"
+        )
+        resultados = conformidad.comprobar([sys.executable, "-c", ruidoso], None)
+        por_id = {r.id: r for r in resultados}
+        self.assertFalse(por_id["stdout_limpio"].ok, "el ruido debería verse")
+        self.assertIn("aviso", por_id["stdout_limpio"].detalle)
+
+
 class LaTablaSeComprueba(unittest.TestCase):
     """Romper la tabla tiene que doler: si no, el validador no vigila nada."""
 
@@ -120,6 +171,13 @@ class LaTablaSeComprueba(unittest.TestCase):
         next(iter(mcp["mcpServers"].values()))["command"] = "python3"
         ruta.write_text(json.dumps(mcp, ensure_ascii=False), encoding="utf-8")
         self.assertIn("plataformas.coherente", self._fallos())
+
+    def test_quitar_el_contrato_del_alternativo_se_ve(self) -> None:
+        ruta = self.paquete / "plataformas.json"
+        tabla = json.loads(ruta.read_text(encoding="utf-8"))
+        tabla["motor"]["alternativo"].pop("contrato")
+        ruta.write_text(json.dumps(tabla, ensure_ascii=False), encoding="utf-8")
+        self.assertIn("plataformas.alternativo", self._fallos())
 
     def test_un_runtime_vendorizado_inesperado_se_ve(self) -> None:
         (self.paquete / "python").mkdir()

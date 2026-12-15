@@ -18,8 +18,9 @@ verificado**. Vive sobre `stabilize/core-integration` (#34, `d2c5867`), no sobre
 | `packaging/chatgpt/assets/marketplace-personal.json` | catálogo listo para copiar como `~/.agents/plugins/marketplace.json` |
 | `packaging/chatgpt/validar.py` | 29 comprobaciones sobre el paquete |
 | `packaging/chatgpt/empaquetar.py` | ZIP determinista (dos builds, los mismos bytes) |
-| `packaging/chatgpt/plataformas.json` | la tabla de destinos: 3 sistemas × 2 arquitecturas, con el intérprete de cada uno. Es lo que se comparte con el paquete de Claude |
-| `packaging/chatgpt/pruebas/` | 65 pruebas `unittest`: 60 sintéticas + 5 contra el motor real |
+| `packaging/chatgpt/plataformas.json` | la tabla de destinos: 3 sistemas × 2 arquitecturas, con el intérprete de cada uno, y la entrada del motor alternativo. Es lo que se comparte con el paquete de Claude |
+| `packaging/chatgpt/conformidad.py` | el contrato del motor, **ejecutable** contra cualquier implementación (nuestra o un binario nativo) |
+| `packaging/chatgpt/pruebas/` | 74 pruebas `unittest`: 69 sin motor + 5 contra el motor real |
 
 ## Lo que el runtime es y lo que no
 
@@ -146,6 +147,47 @@ Conclusión honesta: **este paquete se instala en local y no está publicado en 
 se ha abierto el portal, no se ha enviado nada y no hay release. Si algún día se publica, el
 manifiesto ya cumple la forma portable, pero eso no es compatibilidad probada.
 
+## Piloto de Rust: el contrato se hereda, la promesa no se toca
+
+Pablo autorizó un piloto de Rust (`rust/pilot-core`). Lo que este paquete aporta al piloto no es
+código: es el **contrato ejecutable** y la frontera de lo que puede cambiar.
+
+`conformidad.py` prueba cualquier comando contra el protocolo, sin saber en qué lenguaje está
+escrito:
+
+```sh
+python3 packaging/chatgpt/conformidad.py                        # nuestro runtime: 7/7
+python3 packaging/chatgpt/conformidad.py --comando /ruta/al/binario
+```
+
+Exige `initialize` con su `id` y JSON-RPC 2.0, un `serverInfo.name`, `tools/list` con `name` e
+`inputSchema` y sin nombres repetidos, una llamada que devuelva `content` o `isError`, **stdout
+sin una sola línea que no sea protocolo**, cierre limpio con código 0 y ningún socket en reposo.
+Y el comprobador tiene que demostrar que muerde: las pruebas incluyen un motor que ensucia stdout
+y otro que no habla MCP, y los dos salen en rojo. Falla rápido: si el proceso muere sin contestar,
+no espera el minuto de rigor.
+
+**Lo que un binario nativo podría cambiar**: el requisito de Python 3.11+ en el ordenador. Es la
+razón por la que el piloto tiene sentido, y no está probado.
+
+**Lo que no cambia**, escrito también en `plataformas.json` para que no se olvide:
+
+- el plugin sigue siendo **Desktop only**: se instala desde la app de escritorio;
+- sigue haciendo falta el **catálogo** (marketplace): no hay instalación de carpeta ni de ZIP;
+- publicar sigue exigiendo **partner aprobado** de OpenAI y pasar revisión;
+- en Linux manda el **preview del cliente**, no el binario: que esa app liste plugins no está
+  documentado;
+- la sesión sigue siendo el **flujo oficial interactivo** del motor.
+
+Rust no resuelve ninguna restricción de ChatGPT Desktop: solo cambiaría con qué está escrito el
+servidor local. Si el piloto llega a algo, el paquete no cambia de forma —cambia el `command` de
+`mcp.json`— y `conformidad.py` tiene que seguir en verde.
+
+El binario **no viaja** en este paquete y el validador lo exige: `motor.alternativo` declara
+comando, contrato y qué no cambia, y falla si el binario aparece dentro del ZIP. Un plan no es un
+artefacto. `conformidad.py` sí viaja, a propósito: quien implemente el binario tiene que poder
+comprobarse contra el paquete exacto que se instala.
+
 ## Coste en el ordenador: medido, no prometido
 
 La prioridad de esta rama es que el paquete cueste lo mínimo. `packaging/chatgpt/medir.py` lo mide
@@ -153,7 +195,7 @@ y `--verificar` falla si algo se pasa de los umbrales:
 
 | qué | valor medido | cómo |
 |---|---|---|
-| tamaño | **12 ficheros, 40 177 B** en el árbol, **41 541 B** en el ZIP | `medir.py` |
+| tamaño | **13 ficheros, 52 767 B** en el árbol, **54 235 B** en el ZIP | `medir.py` |
 | latencia de `initialize` | **0,069 s** sin motor · **0,044 s** con motor de juguete · **0,246 s** con el motor real arrancándolo | `medir.py` |
 | procesos | **1** hijo en reposo (el motor), ninguno al arrancar | `medir.py` + `test_eficiencia.py` |
 | memoria | proxy **18,3 MiB**, motor falso 15,2 MiB, **motor real 75,6 MiB** | `ps` |
@@ -184,7 +226,7 @@ inventar un cero.
   línea más rara en `mcp.json`; descartado con el número delante.
 - Quitar `pathlib` y `dataclasses` del proxy: **0,75 MiB menos** de 18,3 MiB (4 %). Descartado por
   legibilidad; `subprocess`, `threading` y `queue` (2,1 MiB) sí se quedan, porque son el diseño.
-- Comprimir el ZIP: **~25 KB menos** y perder el sha256 estable entre sistemas. El ZIP es de 41 KB.
+- Comprimir el ZIP: **~25 KB menos** y perder el sha256 estable entre sistemas. El ZIP es de 54 KB.
 
 ### El coste que no es de este paquete
 
@@ -200,13 +242,14 @@ el camino por defecto, y por eso el paquete que se valida sigue siendo el del pr
 
 | afirmación | estado |
 |---|---|
-| el paquete valida (35 comprobaciones, incluidas las de `plataformas.json`) | **verificado** aquí |
+| el paquete valida (36 comprobaciones, incluidas plataformas y motor alternativo) | **verificado** aquí |
 | el ZIP es reproducible byte a byte | **verificado** aquí (`--verificar`) |
-| 50 pruebas de protocolo con motor falso, sin red | **verificado** aquí |
+| 69 pruebas de protocolo con motor falso, sin red | **verificado** aquí |
 | 5 pruebas de paridad contra el motor real del árbol (102 herramientas) | **verificado** aquí, en macOS |
 | los seis destinos (macOS arm64/x64, Windows x64/ARM64, Linux x86_64/ARM64) en CI | workflow propio; **se ve en la PR** |
 | que ChatGPT Desktop cargue el paquete y muestre las 102 herramientas | **no verificado**: no se ha instalado en ninguna cuenta ni app real |
 | que la app de ChatGPT **en Linux** (preview) liste e instale plugins | **no verificado, y no lo dice su documentación**: el motor sí funciona en Linux por stdio, pero el cliente es otra cosa |
+| que el piloto de Rust cumpla el contrato | **no verificado**: `rust/pilot-core` no tiene todavía código; el contrato y su prueba están listos para cuando lo tenga |
 | que el catálogo personal (`~/.agents/plugins/marketplace.json`) funcione en la app | **documentado, no verificado**: la app no se ha tocado |
 | que `mcp.windows.json` sea lo que la app lance en Windows | **documentado, no verificado**: el manifiesto canónico es uno; la variante es un recambio manual |
 | que el acceso funcione contra la USC | **no probado**: sin cuenta real, por indicación expresa |
@@ -220,6 +263,7 @@ python3 packaging/chatgpt/validar.py --json
 python3 -m unittest discover -s packaging/chatgpt/pruebas -t packaging/chatgpt/pruebas
 
 python3 packaging/chatgpt/empaquetar.py --verificar
+python3 packaging/chatgpt/conformidad.py                           # el contrato del motor
 python3 packaging/chatgpt/medir.py --verificar                      # coste en el ordenador
 CAMPUS_USC_MOTOR=<venv del motor> python3 packaging/chatgpt/medir.py --verificar --motor-real
 ```

@@ -631,6 +631,30 @@ def revisar_plataformas(paquete: Path) -> list[Resultado]:
         )
     )
 
+    alternativo = motor.get("alternativo")
+    if isinstance(alternativo, dict):
+        problemas_alt: list[str] = []
+        contrato = alternativo.get("contrato")
+        if not contrato or not (paquete / str(contrato)).is_file():
+            problemas_alt.append(f"contrato={contrato!r} no existe")
+        comando = str(alternativo.get("comando", ""))
+        if not comando.startswith(PLACEHOLDER + "/"):
+            problemas_alt.append("el comando no empieza por ${PLUGIN_ROOT}/")
+        if not alternativo.get("que_no_cambia"):
+            problemas_alt.append("no dice qué restricciones del cliente siguen igual")
+        ruta_binario = paquete / comando[len(PLACEHOLDER) + 1 :] if comando else paquete
+        if comando and ruta_binario.exists():
+            problemas_alt.append("el binario viaja en el paquete: es un plan, no un artefacto")
+        resultados.append(
+            Resultado(
+                "plataformas.alternativo",
+                not problemas_alt,
+                "; ".join(problemas_alt)
+                if problemas_alt
+                else f"declarado y no enviado ({alternativo.get('estado')})",
+            )
+        )
+
     clientes = {cliente.get("id") for cliente in tabla.get("clientes") or []}
     linux_documentado = any(
         any("Linux" in str(s) for s in cliente.get("sistemas") or [])

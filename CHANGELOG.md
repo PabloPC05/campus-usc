@@ -58,6 +58,13 @@ se publican juntas y se piden entre sí con `==0.11.0`.
   secretos, sin ramas ni zips mutables) y `empaquetar.py --verificar` exige el mismo sha256 en dos
   builds. 44 pruebas `unittest`: 39 sintéticas con un motor de juguete y 5 de paridad contra el
   motor real.
+- **Contrato del motor, ejecutable y agnóstico.** `conformidad.py` prueba cualquier comando contra
+  el protocolo stdio —JSON-RPC 2.0, `tools/list` con esquema, stdout sin una línea de más, cierre
+  limpio, cero sockets en reposo— y sirve igual para el runtime de hoy y para el binario nativo del
+  piloto de Rust autorizado. El binario **no viaja**: `motor.alternativo` en `plataformas.json`
+  declara comando, contrato y qué restricciones del cliente siguen igual (Desktop only, catálogo,
+  partner aprobado, preview de Linux, flujo oficial de acceso), y el validador falla si aparece
+  dentro del ZIP.
 - **Tres sistemas, dos arquitecturas, un artefacto.** `packaging/chatgpt/plataformas.json` es la
   tabla de destinos: macOS arm64 y x64, Windows x64 y ARM64, Linux x86_64 y ARM64, con su
   intérprete y su runner. El validador la cruza con los dos `mcp.json`, así que no puede mentir; la
@@ -70,7 +77,7 @@ se publican juntas y se piden entre sí con `==0.11.0`.
   `python -c "import mcp_usc"` que costaba un intérprete por sesión, y el motor se arranca con el
   primer mensaje que lo necesita, una sola vez, sin reintentos si está roto. Medido: **0,000 s de
   CPU en 3 s de reposo, 0 sockets, 1 proceso hijo** (el motor) y ninguno al empezar.
-- **Coste medido, no prometido.** `medir.py --verificar` comprueba tamaño (41 541 B de ZIP),
+- **Coste medido, no prometido.** `medir.py --verificar` comprueba tamaño (54 235 B de ZIP),
   latencia de `initialize` (0,07 s sin motor, 0,25 s con el real), procesos, RSS, CPU en reposo y
   sockets. El proxy ocupa 18,3 MiB; el motor real 75,6 MiB, y ese es el presupuesto de
   `desktop/low-resource`, no de este paquete.

@@ -86,6 +86,11 @@ jobs:
 
       # El coste, medido en el runner: tamaño, latencia, procesos hijos, CPU en reposo y sockets.
       # Falla si se pasa de los umbrales de `medir.py`; donde `ps`/`lsof` no existen, dice null.
+      # El contrato del motor, contra el runtime que se envía. Es el mismo que tendrá que cumplir
+      # un binario nativo: por eso se ejecuta aquí y no se da por supuesto.
+      - name: Engine contract (stdio, stdout limpio, cierre limpio)
+        run: python packaging/chatgpt/conformidad.py
+
       - name: Cost on the machine (no engine yet)
         run: python packaging/chatgpt/medir.py --verificar
 

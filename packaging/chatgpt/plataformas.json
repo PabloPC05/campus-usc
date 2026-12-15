@@ -4,11 +4,31 @@
   "motor": {
     "transporte": "stdio",
     "entrada": "runtime/arranque.py",
-    "intérprete": ["python3"],
-    "intérprete_windows": ["py", "-3"],
+    "intérprete": [
+      "python3"
+    ],
+    "intérprete_windows": [
+      "py",
+      "-3"
+    ],
     "requisito": "Python 3.11 o superior, en el PATH del usuario",
     "runtime_vendorizado": false,
-    "por_que_sin_runtime": "El arranque es solo biblioteca estándar, así que un único artefacto de 36 KB sirve en las seis combinaciones y se prueba en las seis. Empaquetar un intérprete son ~23 MB por destino: lo hace el paquete de Claude, que lo necesita porque su cliente no puede suponer que haya Python."
+    "por_que_sin_runtime": "El arranque es solo biblioteca estándar, así que un único artefacto de 36 KB sirve en las seis combinaciones y se prueba en las seis. Empaquetar un intérprete son ~23 MB por destino: lo hace el paquete de Claude, que lo necesita porque su cliente no puede suponer que haya Python.",
+    "alternativo": {
+      "tipo": "binario_nativo",
+      "estado": "piloto de Rust autorizado; no está incluido en este paquete",
+      "comando": "${PLUGIN_ROOT}/bin/campus-usc-mcp",
+      "args": [],
+      "contrato": "conformidad.py",
+      "requisito": "el mismo stdio; ninguna suposición sobre Python",
+      "que_no_cambia": [
+        "el plugin sigue siendo Desktop only: se instala desde la app de escritorio",
+        "sigue haciendo falta el catálogo (marketplace): no hay instalación de carpeta ni de ZIP",
+        "publicar sigue exigiendo partner aprobado de OpenAI y pasar revisión",
+        "en Linux manda el preview del cliente, no el binario: que esa app liste plugins no está documentado",
+        "la sesión del Campus sigue siendo el flujo oficial interactivo del motor"
+      ]
+    }
   },
   "destinos": [
     {
@@ -63,7 +83,11 @@
   "clientes": [
     {
       "id": "chatgpt-desktop",
-      "sistemas": ["macOS", "Windows", "Linux (preview)"],
+      "sistemas": [
+        "macOS",
+        "Windows",
+        "Linux (preview)"
+      ],
       "fuente": "https://learn.chatgpt.com/docs/app",
       "fuente_linux": "https://learn.chatgpt.com/docs/linux/linux-app",
       "fuente_plugins": "https://developers.openai.com/codex/plugins",
@@ -78,7 +102,9 @@
     },
     {
       "id": "claude-desktop",
-      "sistemas": ["los que declare packaging/claude"],
+      "sistemas": [
+        "los que declare packaging/claude"
+      ],
       "fuente": "packaging/claude/targets.py de este repositorio",
       "limites_documentados": [
         "Se empaqueta aparte, con un intérprete vendorizado por destino; esta tabla no duplica su matriz, solo comparte sistemas, arquitecturas e intérprete del motor."
