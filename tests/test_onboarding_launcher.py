@@ -23,6 +23,17 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 
 
 @pytest.fixture(autouse=True)
+def _no_qt_by_default(monkeypatch):
+    """These tests are about the launcher's decisions, not about opening a real window.
+
+    Qt may well be installed in the venv that runs the tests; the launcher must be driven with
+    explicit answers, so «no Qt» is the default here and the Qt path is tested on its own.
+    """
+
+    monkeypatch.setattr(launcher, "_qt_available", lambda: False)
+
+
+@pytest.fixture(autouse=True)
 def _no_keyring_env_leaks(monkeypatch):
     """The launcher writes the policy into os.environ: never let it reach another test."""
 
@@ -45,7 +56,8 @@ def test_check_prints_the_report_and_never_opens_a_window(capsys, monkeypatch):
     def forbidden(*args: object, **kwargs: object) -> int:
         raise AssertionError("--check no puede abrir la ventana")
 
-    monkeypatch.setattr(launcher, "run", forbidden)
+    monkeypatch.setattr(launcher, "run_tk", forbidden)
+    monkeypatch.setattr(launcher, "tk_display_available", lambda: True)
     assert launcher.main(["--check"]) == launcher.EXIT_OK
     printed = json.loads(capsys.readouterr().out)
     assert printed["launcher"] == launcher.LAUNCHER
@@ -59,8 +71,8 @@ def test_check_does_not_impose_the_keyring_policy(capsys, monkeypatch):
 
 
 def test_without_a_display_it_says_so_and_does_not_fall_back_to_a_terminal(monkeypatch, capsys):
-    monkeypatch.setattr(launcher, "display_available", lambda: False)
-    monkeypatch.setattr(launcher, "run", lambda *a, **k: pytest.fail("no hay ventana que abrir"))
+    monkeypatch.setattr(launcher, "tk_display_available", lambda: False)
+    monkeypatch.setattr(launcher, "run_tk", lambda *a, **k: pytest.fail("no hay ventana que abrir"))
     code = launcher.main([])
     assert code == launcher.EXIT_NO_WINDOW
     stderr = capsys.readouterr().err
@@ -70,28 +82,28 @@ def test_without_a_display_it_says_so_and_does_not_fall_back_to_a_terminal(monke
 
 def test_a_normal_close_is_zero_and_the_window_is_the_one_it_asked_for(monkeypatch):
     seen: list[int] = []
-    monkeypatch.setattr(launcher, "display_available", lambda: True)
+    monkeypatch.setattr(launcher, "tk_display_available", lambda: True)
 
     def fake_run(onboarding: object, **kwargs: object) -> int:
         seen.append(onboarding._minutes)  # type: ignore[attr-defined]
         return launcher.EXIT_OK
 
-    monkeypatch.setattr(launcher, "run", fake_run)
+    monkeypatch.setattr(launcher, "run_tk", fake_run)
     assert launcher.main(["--minutes", "25"]) == launcher.EXIT_OK
     assert seen == [25]
 
 
 def test_closing_the_window_mid_attempt_reports_two(monkeypatch):
-    monkeypatch.setattr(launcher, "display_available", lambda: True)
-    monkeypatch.setattr(launcher, "run", lambda *a, **k: launcher.EXIT_CLOSED_DURING_ATTEMPT)
+    monkeypatch.setattr(launcher, "tk_display_available", lambda: True)
+    monkeypatch.setattr(launcher, "run_tk", lambda *a, **k: launcher.EXIT_CLOSED_DURING_ATTEMPT)
     assert launcher.main([]) == launcher.EXIT_CLOSED_DURING_ATTEMPT
 
 
 def test_the_launcher_requires_the_keyring_unless_somebody_wrote_another_value(
     monkeypatch,
 ):
-    monkeypatch.setattr(launcher, "display_available", lambda: True)
-    monkeypatch.setattr(launcher, "run", lambda *a, **k: 0)
+    monkeypatch.setattr(launcher, "tk_display_available", lambda: True)
+    monkeypatch.setattr(launcher, "run_tk", lambda *a, **k: 0)
     monkeypatch.delenv(KEYRING_ENV, raising=False)
     launcher.main([])
     assert os.environ[KEYRING_ENV] == launcher.STRICT_KEYRING
@@ -101,12 +113,12 @@ def test_the_launcher_requires_the_keyring_unless_somebody_wrote_another_value(
 
 
 def test_a_window_that_cannot_be_built_is_a_sentence_not_a_traceback(monkeypatch, capsys):
-    monkeypatch.setattr(launcher, "display_available", lambda: True)
+    monkeypatch.setattr(launcher, "tk_display_available", lambda: True)
 
     def explode(*args: object, **kwargs: object) -> int:
         raise RuntimeError("sin Tk")
 
-    monkeypatch.setattr(launcher, "run", explode)
+    monkeypatch.setattr(launcher, "run_tk", explode)
     assert launcher.main([]) == launcher.EXIT_NO_WINDOW
     stderr = capsys.readouterr().err
     assert "RuntimeError" in stderr
@@ -161,3 +173,23 @@ print("sin-tk")
 )
 def test_the_session_line_says_where_the_session_lives(session, expected: str):
     assert expected in window._session_line(session)
+
+
+def test_qt_is_preferred_when_it_is_installed(monkeypatch):
+    monkeypatch.setattr(launcher, "_qt_available", lambda: True)
+    from campus_usc_core.onboarding import qt_window
+
+    calls: list[list[str]] = []
+    monkeypatch.setattr(qt_window, "display_available", lambda: True)
+    monkeypatch.setattr(qt_window, "main", lambda argv: calls.append(argv) or 0)
+    monkeypatch.setattr(launcher, "run_tk", lambda *a, **k: pytest.fail("Qt está disponible"))
+    assert launcher.main(["--minutes", "30"]) == launcher.EXIT_OK
+    assert calls == [["--minutes", "30"]]
+    assert launcher.check_report()["window"] == "qt"
+
+
+def test_without_qt_the_fallback_is_tk_and_the_report_says_so(monkeypatch):
+    monkeypatch.setattr(launcher, "tk_display_available", lambda: True)
+    monkeypatch.setattr(launcher, "run_tk", lambda *a, **k: 0)
+    assert launcher.check_report()["window"] == "tk"
+    assert launcher.main([]) == launcher.EXIT_OK

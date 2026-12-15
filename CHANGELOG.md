@@ -6,6 +6,28 @@ Primera versión, separada de mcp-usc en su propio repositorio. Las cuatro pieza
 (`campus-usc-core`), el servidor MCP (`mcp-usc`) y el módulo de horarios— comparten esta versión:
 se publican juntas y se piden entre sí con `==0.11.0`.
 
+### Onboarding gráfico local y acceso desde el escritorio
+
+- **Una ventana para los dos asistentes y los tres sistemas.** `campus-usc-acceso` abre la misma
+  pantalla en macOS, Windows y Linux (Qt, controles nativos, claro/oscuro del sistema) y el
+  servidor MCP no la lanza nunca: la abre la persona. Estados de conexión, caducidad,
+  reconexión y desconexión, con una sola acción principal por estado y cancelación cooperativa.
+- **Dos conexiones independientes.** Campus Virtual y correo de la USC son filas separadas: esta
+  ventana no pide ni guarda la contraseña del correo, que pertenece al asistente de correo.
+- **Llavero o nada.** La distribución de escritorio arranca con `USC_CREDENTIALS_KEYRING=required`:
+  sin llavero utilizable no se lee ni se escribe el archivo privado, y la pantalla lo cuenta. La
+  contraseña y el MFA se escriben solo en la web oficial de la USC.
+- **Escrituras académicas apagadas por defecto**, también en el servidor:
+  `mcp-usc serve --solo-lectura` retira las herramientas que escriben; activarlas es un cambio
+  aparte, con su revisión.
+- **Dos instancias a la vez ya no pierden escrituras.** Un cerrojo de fichero entre procesos
+  serializa la publicación de la caché, la identidad y el historial de cambios, y otro el
+  archivo de credenciales; la revalidación ocurre dentro del cerrojo.
+- **Contrato portable y evaluación medida de Rust.** `campus_usc_core.onboarding.engine` habla
+  JSON por líneas y `rust/gui-contract` lo consume desde otro lenguaje; Slint, Iced, Tauri, Qt,
+  Tk y AppKit quedan comparados con números en `docs/RUST-GUI.md`. No hay reescritura: la lógica
+  sigue en Python y la UI se puede cambiar sin tocarla.
+
 ### Autenticación única: una escalera y un contrato (fase 2 de la hoja de ruta)
 
 - **El orden de los intentos está una vez.** Vivía en `src/campus_usc/auth.py`, así que el

@@ -20,6 +20,7 @@ and no secret, so an installer can fail with a sentence instead of a traceback.
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import json
 import os
 import sys
@@ -27,7 +28,8 @@ from typing import Any
 
 from .. import __version__
 from .controller import KEYRING_ENV, Onboarding, keyring_required
-from .window import display_available, run
+from .window import display_available as tk_display_available
+from .window import run as run_tk
 
 LAUNCHER = "campus-usc-acceso/1"
 STRICT_KEYRING = "required"
@@ -39,6 +41,22 @@ _NO_WINDOW = (
     "disponible. Abre la aplicación desde el escritorio de tu ordenador (no por SSH), o pide "
     "a quien la instaló que compruebe el soporte gráfico de Python (Tk)."
 )
+
+
+def _qt_available() -> bool:
+    """Whether the preferred window can be used here (Qt installed, not the fallback)."""
+
+    return importlib.util.find_spec("PySide6") is not None
+
+
+def display_available() -> bool:
+    """Whether this machine can show the onboarding window at all, with either shell."""
+
+    if _qt_available():
+        from . import qt_window
+
+        return qt_window.display_available()
+    return tk_display_available()
 
 
 def check_report() -> dict[str, Any]:
@@ -53,6 +71,7 @@ def check_report() -> dict[str, Any]:
         capabilities = {"error": "no se pudo leer la configuración de este equipo"}
     return {
         "launcher": LAUNCHER,
+        "window": "qt" if _qt_available() else "tk",
         "version": __version__,
         "display": display_available(),
         "keyring": STRICT_KEYRING if keyring_required() else "auto",
@@ -91,13 +110,26 @@ def main(argv: list[str] | None = None) -> int:
     # because that is a decision somebody wrote down, not a silent fallback.
     os.environ.setdefault(KEYRING_ENV, STRICT_KEYRING)
 
-    if not display_available():
+    if _qt_available():
+        from . import qt_window
+
+        if not qt_window.display_available():
+            print(_NO_WINDOW, file=sys.stderr)
+            return EXIT_NO_WINDOW
+        try:
+            return qt_window.main(["--minutes", str(args.minutes)])
+        except KeyboardInterrupt:
+            return EXIT_CLOSED_DURING_ATTEMPT
+
+    # The fallback: no Qt installed. It says the same with Tk and worse accessibility, which is
+    # why the packaging installs Qt; a machine without it still gets a window.
+    if not tk_display_available():
         print(_NO_WINDOW, file=sys.stderr)
         return EXIT_NO_WINDOW
 
     try:
         onboarding = Onboarding(minutes=args.minutes)
-        return run(onboarding)
+        return run_tk(onboarding)
     except KeyboardInterrupt:
         return EXIT_CLOSED_DURING_ATTEMPT
     except Exception as error:  # noqa: BLE001 - a launcher reports, it does not crash
