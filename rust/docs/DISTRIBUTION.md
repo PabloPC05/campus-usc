@@ -63,8 +63,8 @@ campus-usc-mcp-0.1.0-macos-arm64/
   bin/campus-usc-mcp        el servidor MCP y su CLI (rol mcp-cli), 0755
   bin/campus-usc-ui         la ventana de acceso y configuración (rol ui), 0755
   cliente/mcp.json          la entrada del servidor, apuntando al ejecutable de este paquete
-  cliente/plugin.json       el manifiesto portable del paquete de cliente
-  cliente/manifest.json     el manifiesto del bundle, con su `entry_point`
+  cliente/plugin.json       la ficha del plugin, en el esquema agent-plugins 1.0.0
+  cliente/manifest.json     el manifiesto del bundle (.mcpb), revisión 0.4 del esquema
   cliente/LEEME-cliente.md  qué es cada documento de cliente y qué no se ha probado
   LEEME.md                  qué es el artefacto, cómo se instala, firma y límites
   artefacto.json            el manifiesto del artefacto, esquema 2
@@ -83,9 +83,9 @@ el sufijo y el contenedor.
 `cliente/` es el paquete de cliente de esta fase: los cuatro documentos que un cliente necesita para
 arrancar el servidor de dentro, escritos en el mismo acto de empaquetar para que no puedan apuntar a
 otro ejecutable que el que va al lado, con su propio LEEME diciendo qué son y qué no. No instala nada
-y no declara nada en la configuración de nadie —lo que hace y lo que no, en «Clientes»—.
-`verificar` todavía **no** comprueba estos cuatro documentos: el punto de extensión existe y devuelve
-vacío (ver «Verificación»).
+y no declara nada en la configuración de nadie —lo que hace y lo que no, en «Clientes» y en
+[`docs/CLIENTES.md`](CLIENTES.md)—. `verificar` los revisa los cuatro, y también el paquete: son
+cuatro de sus comprobaciones (ver «Verificación»).
 
 Al lado del archivo, en la salida, quedan además: `<archivo>.sha256`; `<base>.mcpb` con su propio
 `<base>.mcpb.sha256`, porque es otro fichero publicado y lleva su línea de suma; el mismo manifiesto
@@ -159,10 +159,13 @@ El paquete **no se instala solo**: lo instala la persona desde la interfaz del c
 instala. Este repositorio no escribe configuración de ningún cliente, ni la del que lo abra.
 
 Dos cosas del `.mcpb` siguen pendientes y son de #41, que es el trabajo que conoce el esquema: el
-**icono** y el **validador** oficial del formato. Aquí se produce el bundle con los binarios y su
-manifiesto; que pase el validador y lleve icono se comprueba allí, no aquí.
+**icono** y el **validador** oficial del formato. Este repositorio no tiene ningún icono del producto,
+así que el manifiesto **no declara `icon`**: un icono que apunta a un fichero que no está es peor que
+no declararlo. Y el validador no se ha ejecutado —el manifiesto lo dice con `validador_oficial:
+no_ejecutado`—, porque aquí no se trae el CLI de `mcpb`. Aquí se produce el bundle con el binario y su
+manifiesto; que lleve icono y que pase el validador se comprueba allí, no aquí.
 
-## Verificación: las 21 comprobaciones
+## Verificación: las 25 comprobaciones
 
 `campus-dist verificar` no mira el archivo: mira **la carpeta que ha salido del archivo**, porque
 `tar -xf` y `Expand-Archive` son las herramientas que va a usar quien descargue esto y el camino que
@@ -170,7 +173,7 @@ se prueba tiene que ser el mismo. No lee el código: habla con los binarios. Y n
 escritas dentro de sí mismo: el universo de herramientas es el inventario del oráculo, y lo que el
 artefacto declara se lee de su propio campo `herramientas`.
 
-Estas son las 21, en el orden en que las emite, con el nombre exacto que sale en el informe:
+Estas son las 25, en el orden en que las emite, con el nombre exacto que sale en el informe:
 
 | Comprobación | Qué mira |
 | --- | --- |
@@ -183,6 +186,10 @@ Estas son las 21, en el orden en que las emite, con el nombre exacto que sale en
 | `fichero de bin/campus-usc-ui` | lo mismo, para la ventana. |
 | `arquitectura de bin/campus-usc-ui` | lo mismo, para la ventana. |
 | `modo de bin/campus-usc-ui` | lo mismo, para la ventana. |
+| `cliente mcp.json` | el documento existe y es JSON; declara el esquema `agent-plugins` 1.0.0, **un solo** servidor `campus-usc` con `type` `stdio`, `command` `${PLUGIN_ROOT}/bin/campus-usc-mcp`, `args` vacío y `cwd` `${PLUGIN_ROOT}`; el fichero al que apunta está de verdad en el artefacto; y ninguna palabra del documento dice «python», porque no hay intérprete. |
+| `cliente plugin.json` | el documento existe y es JSON; `name` `campus-usc` y `version` la del artefacto; la interfaz declara al menos una capacidad y **todas** las del documento son `Read` —una capacidad de escritura en cualquier nivel es una promesa que este piloto no cumple—; y si declarara un `onboardingSkill`, ese fichero tendría que existir dentro del artefacto. |
+| `cliente manifest.json` | el documento existe y es JSON, y cumple las reglas del manifiesto `.mcpb`: `manifest_version` 0.4, `$schema` el de 0.4, `name` `campus-usc-mcp-<destino>` (un paquete es un destino), `version` la del artefacto, `server.type` `binary`, `entry_point` relativo y sin salirse del paquete, `mcp_config.command` `${__dirname}/<entry_point>`, ni `${HOME}` ni rutas absolutas en ningún texto, `compatibility.platforms` con la plataforma del destino y, si declarara `icon`, que el icono esté dentro del paquete. |
+| `paquete .mcpb` | el paquete está al lado del archivo —se busca junto a la carpeta desplegada y en las carpetas hermanas de su padre, un solo nivel y por nombre exacto— y se abre con el lector de ZIP propio (`stored`, sin dependencias): trae `manifest.json` en la raíz y no en una carpeta, ese manifiesto cumple las mismas reglas que el de dentro, trae `server/bin/<ejecutable>` con bit de ejecución y con el **mismo sha256 que el componente `mcp-cli`**, no trae entradas de basura (`__pycache__`, `.pyc`, `.DS_Store`, `.git`, `node_modules`) y su sha256 es el que declara `sha256_mcpb` en el manifiesto de fuera. |
 | `SHA256SUMS` | una línea por componente con la forma `<sha256>  <ruta>`, ninguna declarada ausente y todas comprobadas contra los ficheros. |
 | `--version (mcp-cli)` | la última palabra de `--version` es la `version` del manifiesto. |
 | `manifest (mcp-cli)` | los nombres que imprime `manifest` son los del campo `herramientas`, en el mismo orden; si es el mismo conjunto en otro orden, lo dice y falla. |
@@ -198,15 +205,17 @@ Estas son las 21, en el orden en que las emite, con el nombre exacto que sale en
 
 Las seis últimas salen de **una sola conversación** de stdio: saludar, listar, llamar y cerrar. Si no
 hay saludo, se anotan igual las que dependían de él, con el motivo, en vez de desaparecer del
-informe.
+informe. Las cuatro de cliente se emiten **una vez por artefacto**, no una por componente: hablan del
+artefacto entero, y si falta algo antes de empezar —un destino desconocido, ningún componente
+`mcp-cli`— los cuatro nombres dicen por qué, en vez de dejar dos comprobaciones y dos silencios.
 
-Dos cosas que no están en la lista y conviene decir: si falta `artefacto.json` no hay informe (es un
-error, no un «0 de 21», porque sin manifiesto no hay nada que verificar), y los ficheros de
-`cliente/` no se comprueban todavía. Hay un punto de extensión —`comprobar_cliente`, dentro del
-recorrido de componentes— que hoy no emite nada: el día que el paquete de cliente tenga que cuadrar
-con el componente, se rellena ahí y el recorrido ya lo llama.
+Una cosa que no está en la lista y conviene decir: si falta `artefacto.json` no hay informe (es un
+error, no un «0 de 25», porque sin manifiesto no hay nada que verificar). Y del manifiesto de fuera
+solo se lee `sha256_mcpb`, que es contra lo que se compara el paquete `.mcpb`; el sha256 del archivo lo
+comprueba el CI con la herramienta del sistema —`shasum -a 256 -c` sobre `<archivo>.sha256`, o
+`Get-FileHash` en Windows—, no este verificador.
 
-El informe sale con una línea por comprobación y un «21 comprobaciones, 0 fallos» al final; con
+El informe sale con una línea por comprobación y un «25 comprobaciones, 0 fallos» al final; con
 `--json`, el mismo contenido como objeto, con `herramientas_anunciadas`, el inventario y el array de
 comprobaciones. Sale con 0 si no ha fallado ninguna y con 1 si alguna falla —el informe se imprime
 igual—, así que sirve para un artefacto recién empaquetado y para uno descomprimido, y sirve en un
@@ -308,7 +317,7 @@ máquina y escribirlas de memoria sería justo lo que este documento evita. Cuan
 dirá:
 
 - los bytes y el sha256 de cada componente, y el tamaño del archivo, en `macos-arm64`;
-- las 21 comprobaciones con su detalle, no solo un «21 y 0 fallos»;
+- las 25 comprobaciones con su detalle, no solo un «25 y 0 fallos»;
 - el recuento que emite el verificador, «4 de 100 del inventario del oráculo»;
 - la instalación, el arranque de los dos binarios desde donde los deja el instalador, y la
   desinstalación sin rastro;
@@ -373,9 +382,9 @@ Lo que este paquete **no** hace, y es la parte que se suele dar por hecha:
 - **En Linux manda el preview del cliente**, no el binario.
 
 **Nada de esto se ha probado en un cliente real.** No se ha abierto Claude Desktop ni ChatGPT Desktop
-con este paquete, ni se ha tocado su configuración. Lo que hay es contrato de stdio y de formato. El
-detalle por cliente, con la cita del fabricante, vive en [`docs/CLIENTES.md`](CLIENTES.md), que
-escribe otro trabajo de esta misma fase.
+con este paquete, ni se ha tocado su configuración. Lo que hay es contrato de stdio y de formato. Los
+documentos, el paquete y lo que el verificador les exige están en [`docs/CLIENTES.md`](CLIENTES.md);
+este documento se queda con el artefacto y su verificación.
 
 Cómo se enchufa el binario en cada paquete de escritorio, sin tocar sus empaquetadores:
 
@@ -387,8 +396,10 @@ Cómo se enchufa el binario en cada paquete de escritorio, sin tocar sus empaque
   lado (`${PLUGIN_ROOT}/bin/campus-usc-mcp`), que es el comando que `plataformas.json` ya declara
   como alternativo.
 
-`campus-dist enchufe --destino <id>` imprime esas dos costuras en JSON para copiarlas, y con ellas lo
-que no está comprobado.
+`campus-dist enchufe --destino <id>` imprime, en JSON, los documentos de cliente que genera este
+artefacto, dónde va cada uno, las dos costuras de arriba, qué sigue siendo de #38 y de #41, y lo que no
+está comprobado. Con `--version` cambia los nombres; sin él deja el hueco `<versión>` escrito, que es
+más honesto que inventarse un número.
 
 ## Cómo se construye y se empaqueta
 
@@ -420,9 +431,9 @@ dorado. `--limite` son los segundos que se espera a cada respuesta de los binari
 Y para ver el resto de órdenes:
 
 ```bash
-campus-dist destinos                        # la tabla de arriba, desde el código
-campus-dist destinos --json                 # lo mismo, para un script (lo usa CI)
-campus-dist enchufe --destino macos-arm64   # cómo se enchufa en #38 y en #41
+campus-dist destinos                          # la tabla de arriba, desde el código
+campus-dist destinos --json                   # lo mismo, para un script (lo usa CI)
+campus-dist enchufe --destino macos-arm64     # documentos de cliente, costuras y lo que es de #38/#41
 ```
 
 ## Instalación local
@@ -485,7 +496,7 @@ sustituye a la terminal ni al cliente.
   al listar herramientas, ni al llamar a una— y el instalador tampoco. Son dos binarios separados a
   propósito: un servidor que vive en una terminal no arrastra un toolkit gráfico.
 - **Contesta sin pantalla.** `--version` y `--resumen` imprimen y salen sin abrir ventana ni dejar
-  procesos hijo; es lo que se puede comprobar en un runner sin servidor gráfico, y es una de las 21
+  procesos hijo; es lo que se puede comprobar en un runner sin servidor gráfico, y es una de las 25
   comprobaciones.
 - **Los instaladores son automatización, no la experiencia final.** Sirven para que un script —o el
   CI— deje los binarios en su sitio y los pueda arrancar; la experiencia de una persona es el
@@ -522,13 +533,15 @@ toolkit— están en [`docs/UI-NATIVA.md`](UI-NATIVA.md), que es otro documento.
    piloto no se mueve por eso. El workspace declara **siete** crates.
 2. **`rust/empaquetado`**: la herramienta pasa a pedir **dos** binarios (`--mcp` y `--ui`, con
    `--binario` como alias del primero), escribe manifiesto de esquema 2 con `componentes` y un
-   `SHA256SUMS` de dos líneas, y `verificar` pasa de 10 a 21 comprobaciones. `--inventario` y
+   `SHA256SUMS` de dos líneas, `cliente/` con sus cuatro documentos y un `.mcpb` al lado, y `verificar`
+   pasa de 10 a 25 comprobaciones. `--inventario` y
    `--limite` son nuevos; `--json` sigue igual.
 3. **`.github/workflows/rust-dist.yml`**: compila `-p campus-cli -p campus-ui-desktop`, empaqueta con
    los dos, ejecuta la ventana sin pantalla y comprueba los dos hashes del manifiesto al recompilar.
    Pasa los dos binarios a las pruebas del crate por **`CAMPUS_DIST_BINARIO`** y **`CAMPUS_DIST_UI`**,
    y define `CAMPUS_DIST_EXIGIR_BINARIO=1` para que su ausencia sea un fallo y no una prueba omitida.
-   Sube `*.mcpb` junto al archivo (el patrón está puesto; que exista o no es del paquete de cliente).
+   Sube el archivo, su `.sha256`, el `.mcpb` con el suyo y los manifiestos: los patrones ya cubren lo
+   que `empaquetar` deja en la carpeta.
    No publica nada, no usa secretos y no toca la configuración de ningún cliente.
 4. **`rust/README.md`**: la tabla de documentos lleva la fila de este documento.
 
@@ -570,8 +583,10 @@ ejecuta (`--resumen`). El flujo de trabajo no usa credenciales ni secretos.
   lea en UTF-8 y no como CP437.
 - **Fechas**: el zip usa el formato de MS-DOS (dos segundos de resolución, desde 1980); una fecha
   anterior se satura al mínimo y el tar no tiene ese límite.
-- **Orden dentro del archivo**: primero los dos componentes, en el orden del manifiesto, y después los
-  textos. El mismo orden en los seis destinos, para que dos empaquetados se puedan comparar.
+- **Orden dentro del archivo**: primero los dos componentes, en el orden del manifiesto; después los
+  textos —`LEEME.md`, `artefacto.json`, `SHA256SUMS` e instalador—; y al final los cuatro documentos de
+  cliente, en su orden. El mismo orden en los seis destinos, para que dos empaquetados se puedan
+  comparar.
 
 ## Lo que esto no demuestra y pendientes, en orden
 
