@@ -48,6 +48,8 @@ pub(crate) struct Datos {
     pub notarizacion: String,
     /// Las herramientas que anuncia el servidor, en su orden.
     pub herramientas: Vec<String>,
+    /// Contenedor y arquitectura leídos del propio fichero: `Mach-O arm64`, `ELF x86_64`…
+    pub arquitectura: String,
 }
 
 /// La frase que repetirá todo lo que se publique: qué alcance tiene este binario.
@@ -80,6 +82,7 @@ impl Datos {
         documento.insert("bytes".to_owned(), json!(self.bytes));
         documento.insert("epoch".to_owned(), json!(self.epoch));
         documento.insert("rustc".to_owned(), json!(self.rustc));
+        documento.insert("arquitectura".to_owned(), json!(self.arquitectura));
         documento.insert("firma".to_owned(), json!(self.firma));
         documento.insert("notarizacion".to_owned(), json!(self.notarizacion));
         documento.insert("protocolo".to_owned(), json!(PROTOCOLO));
@@ -145,6 +148,7 @@ mod tests {
             firma: "sin_firmar".to_owned(),
             notarizacion: "no".to_owned(),
             herramientas: vec!["list_courses".to_owned()],
+            arquitectura: "Mach-O arm64".to_owned(),
         }
     }
 
@@ -165,6 +169,7 @@ mod tests {
         assert_eq!(documento["contenido"], "campus-usc-mcp");
         assert_eq!(documento["destino"], "macos-arm64");
         assert_eq!(documento["firma"], "sin_firmar");
+        assert_eq!(documento["arquitectura"], "Mach-O arm64");
         let alcance = documento["alcance"].as_str().expect("alcance");
         assert!(alcance.contains("sin red"), "{alcance}");
         assert!(alcance.contains("sintético"), "{alcance}");

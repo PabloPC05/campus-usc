@@ -11,7 +11,7 @@ members = [
 # keeps this file from claiming its members: see docs/PARITY-CONTRACT.md.
 # `empaquetado` is the same case: the distribution tool has its own workspace and its own
 # lock, so this file and its Cargo.lock stay exactly as the pilot left them.
-# See docs/DISTRIBUTION.md § «Qué cambia fuera de esta carpeta».
+# See docs/DISTRIBUTION.md § «Contrato de integración».
 exclude = ["parity-harness", "empaquetado"]
 
 [workspace.package]

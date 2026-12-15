@@ -49,11 +49,14 @@ pub(crate) fn escribir(entradas: &[Entrada<'_>], epoch: u64) -> Result<Vec<u8>, 
         let tamano = u32::try_from(entrada.contenido.len()).unwrap_or(u32::MAX);
         let crc = crc32(entrada.contenido);
         let desplazamiento = u32::try_from(local.len()).unwrap_or(u32::MAX);
+        // Bit 11: el nombre va en UTF-8. Sin él, un nombre con acentos se lee como CP437 y sale
+        // con mojibake en herramientas que sí respetan el estándar (Python `zipfile`, por ejemplo).
+        let banderas: u16 = if entrada.nombre.is_ascii() { 0 } else { 0x0800 };
 
         // Cabecera local.
         local.extend_from_slice(&FIRMA_LOCAL.to_le_bytes());
         local.extend_from_slice(&VERSION_NEEDED.to_le_bytes());
-        local.extend_from_slice(&0_u16.to_le_bytes()); // flags
+        local.extend_from_slice(&banderas.to_le_bytes());
         local.extend_from_slice(&METODO_STORED.to_le_bytes());
         local.extend_from_slice(&hora.to_le_bytes());
         local.extend_from_slice(&fecha.to_le_bytes());
@@ -69,7 +72,7 @@ pub(crate) fn escribir(entradas: &[Entrada<'_>], epoch: u64) -> Result<Vec<u8>, 
         central.extend_from_slice(&FIRMA_CENTRAL.to_le_bytes());
         central.extend_from_slice(&HECHO_EN.to_le_bytes());
         central.extend_from_slice(&VERSION_NEEDED.to_le_bytes());
-        central.extend_from_slice(&0_u16.to_le_bytes()); // flags
+        central.extend_from_slice(&banderas.to_le_bytes());
         central.extend_from_slice(&METODO_STORED.to_le_bytes());
         central.extend_from_slice(&hora.to_le_bytes());
         central.extend_from_slice(&fecha.to_le_bytes());
@@ -211,6 +214,69 @@ mod tests {
             datos[inicio + 41],
         ]);
         assert_eq!(atributos, (0o100_755) << 16);
+    }
+
+    #[test]
+    fn un_nombre_con_acentos_va_marcado_como_utf8() {
+        let entradas = [Entrada {
+            nombre: "ñandú/LEEME.md",
+            modo: 0o644,
+            contenido: b"lee esto",
+        }];
+        let datos = escribir(&entradas, 1_765_000_000).expect("zip");
+        let banderas_local = u16::from_le_bytes([datos[6], datos[7]]);
+        assert_eq!(
+            banderas_local & 0x0800,
+            0x0800,
+            "bit 11 en la cabecera local"
+        );
+        let inicio = datos
+            .windows(4)
+            .position(|ventana| ventana == FIRMA_CENTRAL.to_le_bytes())
+            .expect("directorio central");
+        let banderas_central = u16::from_le_bytes([datos[inicio + 8], datos[inicio + 9]]);
+        assert_eq!(
+            banderas_central & 0x0800,
+            0x0800,
+            "bit 11 en el directorio central"
+        );
+
+        let ascii = [Entrada {
+            nombre: "LEEME.md",
+            modo: 0o644,
+            contenido: b"lee esto",
+        }];
+        let datos = escribir(&ascii, 1_765_000_000).expect("zip");
+        assert_eq!(u16::from_le_bytes([datos[6], datos[7]]) & 0x0800, 0);
+    }
+
+    // `unzip -t` verifica el CRC de cada entrada: si el CRC-32 propio estuviera mal, aquí falla.
+    #[test]
+    fn unzip_verifica_el_archivo() {
+        use std::process::Command;
+
+        if Command::new("unzip").arg("-v").output().is_err() {
+            eprintln!("omitida: no hay `unzip` en este sistema");
+            return;
+        }
+        let datos = escribir(&entradas(), 1_765_000_000).expect("zip");
+        let ruta = std::env::temp_dir().join(format!("campus-zip-{}.zip", std::process::id()));
+        std::fs::write(&ruta, &datos).expect("escribir el zip");
+        let salida = Command::new("unzip")
+            .arg("-t")
+            .arg(&ruta)
+            .output()
+            .expect("ejecutar unzip");
+        std::fs::remove_file(&ruta).ok();
+        assert!(
+            salida.status.success(),
+            "unzip encontró un error: {}",
+            String::from_utf8_lossy(&salida.stdout)
+        );
+        assert!(
+            String::from_utf8_lossy(&salida.stdout).contains("No errors detected"),
+            "unzip tiene que decir que no hay errores"
+        );
     }
 
     #[test]

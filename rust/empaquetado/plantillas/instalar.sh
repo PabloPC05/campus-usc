@@ -63,6 +63,15 @@ while [ $# -gt 0 ]; do
     esac
 done
 
+# La raíz, siempre absoluta: con una ruta relativa el recibo guardaría rutas relativas y la
+# desinstalación desde otra carpeta no encontraría nada.
+if [ "$DESINSTALAR" -eq 0 ]; then
+    mkdir -p "$RAIZ"
+fi
+if [ -d "$RAIZ" ]; then
+    RAIZ=$(CDPATH= cd -- "$RAIZ" && pwd)
+fi
+
 CARPETA="$RAIZ/$VERSION/$DESTINO"
 RECIBO="$CARPETA/recibo.txt"
 
@@ -71,10 +80,16 @@ if [ "$DESINSTALAR" -eq 1 ]; then
         echo "no hay nada instalado de $VERSION-$DESTINO en $RAIZ" >&2
         exit 1
     fi
+    # Solo se borra lo que está dentro de la carpeta de esta versión y este destino. Un recibo
+    # manipulado no puede llevarse por delante nada de fuera.
     while IFS= read -r ruta; do
-        if [ -n "$ruta" ]; then
-            rm -f -- "$ruta"
-        fi
+        case "$ruta" in
+            "") ;;
+            "$CARPETA"/*) rm -f -- "$ruta" ;;
+            *)
+                echo "el recibo menciona algo fuera de $CARPETA y no se toca: $ruta" >&2
+                ;;
+        esac
     done <"$RECIBO"
     rm -f -- "$RECIBO"
     # Solo se quitan las carpetas si quedan vacías: otra versión al lado se queda.

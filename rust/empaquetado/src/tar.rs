@@ -52,7 +52,8 @@ fn cabecera(entrada: &Entrada<'_>, epoch: u64) -> [u8; BLOQUE] {
     bloque[257..263].copy_from_slice(b"ustar\0");
     bloque[263..265].copy_from_slice(b"00");
     let suma: u64 = bloque.iter().map(|byte| u64::from(*byte)).sum();
-    escribir_octal(&mut bloque[148..156], suma);
+    // POSIX: seis dígitos octales, un NUL y un espacio. El campo mide ocho bytes.
+    escribir_octal(&mut bloque[148..155], suma);
     bloque[155] = b' ';
     bloque
 }
@@ -108,9 +109,12 @@ mod tests {
     fn la_cabecera_lleva_ustar_y_el_checksum_correcto() {
         let datos = escribir(&entradas(), 1_765_000_000).expect("tar");
         assert_eq!(&datos[257..263], b"ustar\0");
+        assert_eq!(datos[154], 0, "el checksum acaba en NUL");
+        assert_eq!(datos[155], b' ', "y su último byte es un espacio");
         assert_eq!(&datos[263..265], b"00");
         let mut copia: [u8; BLOQUE] = datos[..BLOQUE].try_into().expect("cabecera");
-        let declarado = std::str::from_utf8(&copia[148..155]).expect("octal");
+        // Seis dígitos octales, NUL y espacio: el NUL no se puede pasar por `from_utf8`.
+        let declarado = std::str::from_utf8(&copia[148..154]).expect("octal");
         let declarado = u64::from_str_radix(declarado.trim(), 8).expect("número");
         for byte in &mut copia[148..156] {
             *byte = b' ';
@@ -134,6 +138,30 @@ mod tests {
             .position(|ventana| ventana == b"lee esto")
             .expect("el segundo está");
         assert_eq!(segundo, 3 * BLOQUE);
+    }
+
+    // El archivo lo abre la herramienta del sistema, que es la que va a usar quien descargue esto.
+    #[test]
+    fn tar_lee_el_archivo() {
+        use std::process::Command;
+
+        if Command::new("tar").arg("--version").output().is_err() {
+            eprintln!("omitida: no hay `tar` en este sistema");
+            return;
+        }
+        let datos = escribir(&entradas(), 1_765_000_000).expect("tar");
+        let ruta = std::env::temp_dir().join(format!("campus-tar-{}.tar", std::process::id()));
+        std::fs::write(&ruta, &datos).expect("escribir el tar");
+        let salida = Command::new("tar")
+            .arg("-tf")
+            .arg(&ruta)
+            .output()
+            .expect("ejecutar tar");
+        let listado = String::from_utf8_lossy(&salida.stdout);
+        std::fs::remove_file(&ruta).ok();
+        assert!(salida.status.success(), "tar no abrió el archivo");
+        assert!(listado.contains("campus-usc-mcp"), "{listado}");
+        assert!(listado.contains("LEEME.md"), "{listado}");
     }
 
     #[test]

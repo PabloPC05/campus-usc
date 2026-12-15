@@ -17,6 +17,7 @@
 #![forbid(unsafe_code)]
 
 mod archivo;
+mod binario;
 mod crc32;
 mod destinos;
 mod empaquetar;

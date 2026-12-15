@@ -43,7 +43,9 @@ En macOS arm64 (Apple Silicon, `rustc 1.100.1`) con el binario del piloto `0.1.0
 | Extracción con `tar` | **Sí**: `tar -xf` deja el binario con `0755` | `tar -tf`, `tar -xf`, `ls -l` |
 | Extracción con `unzip` | **Sí**: `unzip -t` no encuentra errores y lista los cinco ficheros con su fecha fija | `unzip -t`, `unzip -l` del `.zip` de Windows |
 | sha256 propio frente al del sistema | **Coinciden** | `shasum -a 256 -c` sobre el `.sha256` y sobre `SHA256SUMS` |
-| Contrato stdio del artefacto | **Pasa**: saludo `2025-06-18`, 4 herramientas en orden, llamada igual al dorado, cierre con 0 en 11 ms | `campus-dist verificar` |
+| Contrato stdio del artefacto | **Pasa**: saludo `2025-06-18`, 4 herramientas en orden, llamada igual al dorado, cierre con 0 en 11 ms | `campus-dist verificar` (10 comprobaciones) |
+| Arquitectura del fichero | **Se lee del ejecutable**: `Mach-O (macOS) arm64`; un Mach-O no se empaqueta como `windows-x64` | `binario::describir` + `comprobar` |
+| Herramientas reales | `tar -tf` listan y `unzip -t` no encuentra errores (lo comprueban las pruebas de `cargo test`) | `tar_lee_el_archivo`, `unzip_verifica_el_archivo` |
 | Instalar y desinstalar | **Limpio**: el recibo se lleva sus tres ficheros y no queda carpeta | `instalar.sh` y `instalar.sh --desinstalar` |
 | Tamaño del binario | 2.177.792 bytes (2,08 MiB) | `ls -l` |
 
@@ -104,6 +106,10 @@ campus-usc-mcp-0.1.0-macos-arm64/
   instalar.sh         el instalador local (instalar.ps1 en Windows)
 ```
 
+El manifiesto lleva `arquitectura` (`Mach-O (macOS) arm64`, `ELF (Linux) x86_64`, `PE (Windows)
+arm64`…), leída del propio fichero al empaquetar. No es un adorno: es la única columna que no se puede
+falsear escribiendo el manifiesto.
+
 Al lado del archivo, en la salida, quedan tres cosas más: `<archivo>.sha256`, el mismo manifiesto con
 `sha256_archivo`, y la carpeta desplegada que se verifica. El manifiesto de dentro no puede llevar el
 hash del archivo que lo contiene; el de fuera sí, y es el que se compara con una descarga.
@@ -113,6 +119,19 @@ para una herramienta de desarrollo que además haría el resultado dependiente d
 librería. Un `.tar` de 2 MiB y un `.zip` «stored» se escriben con aritmética de bloques, salen
 idénticos byte a byte y los abren las herramientas de serie de los tres sistemas. El precio es el
 tamaño, y está dicho.
+
+## El fichero manda sobre el nombre
+
+Al empaquetar se leen los primeros bytes del ejecutable y se comprueba que el contenedor y la
+arquitectura sean los del destino: Mach-O para `darwin`, ELF para `linux`, PE para `win32`, y `arm64`
+o `x86_64` dentro. Si no coinciden, no se empaqueta nada y el error dice qué es el fichero.
+
+`verificar` repite la comprobación leyendo el artefacto. Sin ella, la comprobación del manifiesto era
+circular —el manifiesto lo escribe esta misma herramienta desde su tabla de destinos, así que
+compararlo con la tabla solo confirma que el fichero se escribió— y un Mach-O podía viajar dentro de
+un artefacto llamado `windows-x64` con el informe en verde. Lo encontró la revisión del piloto, no
+una prueba, y de ahí salen las pruebas `un_macho_no_pasa_por_un_artefacto_de_windows` y
+`un_binario_de_otro_sistema_no_se_empaqueta_con_ese_nombre`.
 
 ## Instalación local
 
@@ -139,8 +158,14 @@ Lo que el instalador **no** hace, y es una decisión: no toca la configuración 
 añade nada al `PATH`, no pide permisos de administrador y no descarga nada. Al terminar imprime la
 ruta del binario y recuerda que hay que declararlo en el cliente; no lo declara por su cuenta.
 
-La desinstalación lee el recibo, borra esos ficheros y solo quita las carpetas que quedan vacías: si
-hay otra versión al lado, se queda.
+La desinstalación lee el recibo, borra **solo los ficheros que están dentro de su carpeta** —una ruta
+de fuera se avisa y no se toca, con recibo manipulado o sin él— y solo quita las carpetas que quedan
+vacías: si hay otra versión al lado, se queda. La raíz se resuelve a absoluta al instalar, para que
+una `--raiz` relativa no deje un recibo que la desinstalación no sepa encontrar desde otra carpeta.
+
+El LEEME de cada artefacto explica **solo su sistema**: un `.zip` de Windows no manda `tar -xf` y un
+`.tar` de macOS no manda `Expand-Archive`. Lo sujeta la prueba
+`el_leeme_solo_explica_el_sistema_de_su_artefacto`.
 
 ## Firma y notarización: el estado real
 
@@ -242,6 +267,16 @@ paquete sigue sin firmar; en Linux manda el preview del cliente, no el binario.
 
 Nada nuevo: `rustup`, `jq`, `tar`/`Expand-Archive` y `shasum`/`sha256sum`, todo de serie en los
 runners. El flujo de trabajo no usa credenciales ni secretos.
+
+## Detalles del formato que se respetan a propósito
+
+- **tar**: ustar sin comprimir, `mtime` igual a la fecha pedida, uid/gid 0, sin `uname`/`gname`, y el
+  campo de checksum con sus seis dígitos octales, un `NUL` y un espacio, como pide POSIX.
+- **zip**: método «stored», sin extra fields ni comentario, atributos externos con el modo POSIX
+  (`0755`/`0644`) y, si el nombre lleva algo que no es ASCII, el bit 11 marcado para que el nombre se
+  lea en UTF-8 y no como CP437.
+- **Fechas**: el zip usa el formato de MS-DOS (dos segundos de resolución, desde 1980); una fecha
+  anterior se satura al mínimo y el tar no tiene ese límite.
 
 ## Pendientes, en orden
 

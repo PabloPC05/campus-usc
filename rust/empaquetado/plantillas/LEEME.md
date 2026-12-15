@@ -7,6 +7,7 @@ Versión {{VERSION}}, protocolo {{PROTOCOLO}}, fecha de empaquetado {{FECHA}}.
 sha256 del binario: {{SHA256}}
 binario:            {{BINARIO}}
 archivo:            {{ARCHIVO}}
+arquitectura:       {{ARQUITECTURA}}
 ```
 
 ## Qué hay dentro, sin adornos
@@ -23,35 +24,21 @@ Este binario **no es** el servidor Python del proyecto, que sigue siendo el prod
 
 ## Instalar
 
-macOS y Linux:
+{{INSTALAR}}
 
-```sh
-tar -xf {{ARCHIVO}}
-cd {{CARPETA}}
-./instalar.sh                 # copia el binario y comprueba su sha256
+El instalador comprueba el sha256 antes de copiar nada y deja el binario en una carpeta privada de
+tu cuenta:
+
 ```
-
-Windows (PowerShell):
-
-```powershell
-Expand-Archive {{ARCHIVO}} .
-cd {{CARPETA}}
-powershell -ExecutionPolicy Bypass -File .\instalar.ps1
+{{RUTA}}
 ```
-
-El instalador comprueba el sha256 antes de copiar nada, deja el binario en una carpeta privada de
-tu cuenta —`$XDG_DATA_HOME/campus-usc-mcp/{{VERSION}}/{{DESTINO}}`, o
-`%LOCALAPPDATA%\campus-usc-mcp\{{VERSION}}\{{DESTINO}}` en Windows— y escribe un recibo.
 
 Lo que el instalador **no** hace, a propósito: no toca la configuración de ningún cliente, no añade
 nada al `PATH`, no pide permisos de administrador y no descarga nada.
 
 ## Desinstalar
 
-```sh
-./instalar.sh --desinstalar            # macOS y Linux
-powershell -File .\instalar.ps1 -Desinstalar   # Windows
-```
+{{DESINSTALAR}}
 
 Quita exactamente los ficheros que escribió el recibo y las carpetas que queden vacías. Si hay otra
 versión instalada al lado, se queda donde está.
@@ -92,13 +79,7 @@ fichero, no al sistema.
 
 ## Comprobar que lo que tienes es lo que dice
 
-```sh
-shasum -a 256 -c SHA256SUMS        # macOS
-sha256sum -c SHA256SUMS            # Linux
-./{{BINARIO}} --version            # la versión que anuncia el servidor
-./{{BINARIO}} manifest             # las herramientas y sus esquemas, en JSON
-./{{BINARIO}} doctor               # transporte, reloj y alcance
-```
+{{COMPROBAR}}
 
 ## Lo que este paquete no demuestra
 

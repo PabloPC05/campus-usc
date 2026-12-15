@@ -3,7 +3,7 @@
 //! Están en `plantillas/` y se compilan dentro del binario con `include_str!`: un artefacto no
 //! depende de que exista el repositorio donde se construyó.
 
-use crate::destinos::Destino;
+use crate::destinos::{Destino, Formato};
 use crate::manifiesto::Datos;
 
 /// El LEEME que se lee al descomprimir.
@@ -55,7 +55,64 @@ fn pares(datos: &Datos) -> Vec<(&'static str, String)> {
         ),
         ("CUANTAS", datos.herramientas.len().to_string()),
         ("NOTA_CLIENTE", nota_de_cliente(datos.destino)),
+        ("ARQUITECTURA", datos.arquitectura.clone()),
+        // Los bloques de órdenes se construyen ya rellenos: si se dejaran con huecos dentro, el
+        // orden de sustitución decidiría si salen bien, y eso es una trampa para el siguiente.
+        ("INSTALAR", bloque_instalar(datos)),
+        ("DESINSTALAR", bloque_desinstalar(datos)),
+        ("RUTA", ruta_de_instalacion(datos.destino)),
+        ("COMPROBAR", bloque_comprobar(datos)),
     ]
+}
+
+/// Las órdenes de instalación del sistema al que va el artefacto, y solo las de ese sistema.
+fn bloque_instalar(datos: &Datos) -> String {
+    let archivo = datos.destino.archivo(&datos.version);
+    let carpeta = datos.destino.base(&datos.version);
+    match datos.destino.formato {
+        Formato::Zip => format!(
+            "```powershell\nExpand-Archive {archivo} .\ncd {carpeta}\n             powershell -ExecutionPolicy Bypass -File .\\instalar.ps1\n```\n\n             También se puede hacer a mano: `campus-usc-mcp.exe` **es** el servidor; basta con \
+             copiarlo a donde quieras."
+        ),
+        Formato::Tar => format!(
+            "```sh\ntar -xf {archivo}\ncd {carpeta}\n./instalar.sh\n```\n\n             También se puede hacer a mano: el binario de la carpeta **es** el servidor; basta con \
+             copiarlo a donde quieras y darle permiso de ejecución (`chmod 755`)."
+        ),
+    }
+}
+
+/// Las órdenes de desinstalación del sistema al que va el artefacto.
+fn bloque_desinstalar(datos: &Datos) -> String {
+    let carpeta = datos.destino.base(&datos.version);
+    match datos.destino.formato {
+        Formato::Zip => format!(
+            "```powershell\ncd {carpeta}\n             powershell -ExecutionPolicy Bypass -File .\\instalar.ps1 -Desinstalar\n```"
+        ),
+        Formato::Tar => format!("```sh\ncd {carpeta}\n./instalar.sh --desinstalar\n```"),
+    }
+}
+
+/// Dónde deja el instalador el binario, con el nombre exacto de la variable de cada sistema.
+fn ruta_de_instalacion(destino: Destino) -> String {
+    match destino.formato {
+        Formato::Zip => "%LOCALAPPDATA%\\campus-usc-mcp\\<versión>\\<destino>\\  (`-Raiz` lo cambia)"
+            .to_owned(),
+        Formato::Tar => "${XDG_DATA_HOME:-$HOME/.local/share}/campus-usc-mcp/<versión>/<destino>/                           (`--raiz` lo cambia)"
+            .to_owned(),
+    }
+}
+
+/// Cómo comprobar el hash y el binario, con las herramientas del sistema.
+fn bloque_comprobar(datos: &Datos) -> String {
+    let ejecutable = datos.destino.ejecutable();
+    match datos.destino.formato {
+        Formato::Zip => format!(
+            "```powershell\nGet-FileHash -Algorithm SHA256 .\\{ejecutable}\n             .\\{ejecutable} --version\n.\\{ejecutable} manifest\n             .\\{ejecutable} doctor\n```"
+        ),
+        Formato::Tar => format!(
+            "```sh\nshasum -a 256 -c SHA256SUMS     # sha256sum -c SHA256SUMS en Linux\n             ./{ejecutable} --version\n./{ejecutable} manifest\n./{ejecutable} doctor\n```"
+        ),
+    }
 }
 
 /// La nota honesta sobre el cliente para este destino: documentado o no, y con su motivo.
@@ -116,6 +173,7 @@ mod tests {
             firma: "sin_firmar".to_owned(),
             notarizacion: "no".to_owned(),
             herramientas: vec!["list_courses".to_owned(), "get_my_grades".to_owned()],
+            arquitectura: "Mach-O arm64".to_owned(),
         }
     }
 
@@ -123,6 +181,44 @@ mod tests {
         let mut datos = datos();
         datos.destino = buscar("windows-x64").expect("destino");
         datos
+    }
+
+    // La revisión del piloto encontró esto: el LEEME de un `.zip` mandaba `tar -xf` y
+    // `./instalar.sh`, y el de un `.tar` mandaba `Expand-Archive`. Cada artefacto explica solo su
+    // sistema, y esto lo sujeta.
+    #[test]
+    fn el_leeme_solo_explica_el_sistema_de_su_artefacto() {
+        let unix = leeme(&datos());
+        assert!(
+            unix.contains("tar -xf campus-usc-mcp-0.1.0-macos-arm64.tar"),
+            "{unix}"
+        );
+        assert!(unix.contains("./instalar.sh --desinstalar"));
+        for ajeno in ["Expand-Archive", "instalar.ps1", "PowerShell"] {
+            assert!(
+                !unix.contains(ajeno),
+                "el LEEME de un .tar no puede hablar de {ajeno}"
+            );
+        }
+        assert!(unix.contains("sha256 del binario: "));
+        assert!(
+            unix.contains("XDG_DATA_HOME"),
+            "la ruta tiene que ser la de verdad"
+        );
+
+        let windows = leeme(&para_windows());
+        assert!(
+            windows.contains("Expand-Archive campus-usc-mcp-0.1.0-windows-x64.zip"),
+            "{windows}"
+        );
+        assert!(windows.contains("instalar.ps1 -Desinstalar"));
+        assert!(windows.contains("%LOCALAPPDATA%"));
+        for ajeno in ["tar -xf", "./instalar.sh", "shasum"] {
+            assert!(
+                !windows.contains(ajeno),
+                "el LEEME de un .zip no puede hablar de {ajeno}"
+            );
+        }
     }
 
     #[test]

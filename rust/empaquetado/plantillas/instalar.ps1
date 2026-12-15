@@ -1,4 +1,4 @@
-<#
+﻿<#
     Instalador local del servidor MCP nativo del Campus USC — destino {{DESTINO}}.
 
     Qué hace: comprueba el sha256 del binario que viaja en este artefacto, lo copia a una carpeta
@@ -25,6 +25,9 @@ $Destino = '{{DESTINO}}'
 $Binario = '{{BINARIO}}'
 $Sha256Esperado = '{{SHA256}}'
 
+# La raíz, siempre absoluta: con una ruta relativa el recibo guardaría rutas relativas y la
+# desinstalación desde otra carpeta no encontraría nada.
+$Raiz = [System.IO.Path]::GetFullPath($Raiz)
 $Aqui = Split-Path -Parent $MyInvocation.MyCommand.Path
 $Carpeta = Join-Path (Join-Path $Raiz $Version) $Destino
 $Recibo = Join-Path $Carpeta 'recibo.txt'
@@ -34,9 +37,18 @@ if ($Desinstalar) {
         Write-Error "no hay nada instalado de $Version-$Destino en $Raiz"
         exit 1
     }
+    # Solo se borra lo que está dentro de la carpeta de esta versión y este destino.
+    $prefijo = [System.IO.Path]::GetFullPath($Carpeta) + [System.IO.Path]::DirectorySeparatorChar
     foreach ($ruta in (Get-Content -LiteralPath $Recibo)) {
-        if ($ruta -and (Test-Path -LiteralPath $ruta)) {
-            Remove-Item -LiteralPath $ruta -Force
+        if (-not $ruta) { continue }
+        $completa = [System.IO.Path]::GetFullPath($ruta)
+        if ($completa.StartsWith($prefijo, [System.StringComparison]::OrdinalIgnoreCase)) {
+            if (Test-Path -LiteralPath $completa) {
+                Remove-Item -LiteralPath $completa -Force
+            }
+        }
+        else {
+            Write-Warning "el recibo menciona algo fuera de la carpeta y no se toca: $completa"
         }
     }
     Remove-Item -LiteralPath $Recibo -Force

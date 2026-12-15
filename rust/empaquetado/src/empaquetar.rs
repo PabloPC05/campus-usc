@@ -17,7 +17,7 @@ use crate::archivo::Entrada;
 use crate::destinos::{Destino, Formato};
 use crate::hash::{hex, sha256};
 use crate::manifiesto::{self, Datos};
-use crate::{plantillas, tar, zip};
+use crate::{binario, plantillas, tar, zip};
 
 /// Lo que hay que empaquetar y con qué fecha.
 #[derive(Debug)]
@@ -81,6 +81,11 @@ pub(crate) fn ejecutar(peticion: &Peticion) -> Result<Empaquetado, String> {
         return Err(format!("{} está vacío", peticion.binario.display()));
     }
 
+    // Antes de nada, que el fichero sea el ejecutable del destino: sin esto, un Mach-O puede salir
+    // dentro de un artefacto que dice `windows-x64` y el manifiesto afirmaría un triple falso.
+    let descripcion = binario::describir(&bytes)?;
+    let arquitectura = binario::comprobar(&descripcion, peticion.destino)?;
+
     let version = match &peticion.version {
         Some(version) => version.clone(),
         None => version_del_binario(&peticion.binario)?,
@@ -96,7 +101,8 @@ pub(crate) fn ejecutar(peticion: &Peticion) -> Result<Empaquetado, String> {
         rustc: peticion.rustc.clone(),
         firma: peticion.firma.clone(),
         notarizacion: peticion.notarizacion.clone(),
-        herramientas: herramientas.clone(),
+        herramientas,
+        arquitectura,
     };
 
     let base = peticion.destino.base(&version);

@@ -186,6 +186,10 @@ pub(crate) fn ejecutar(opciones: &Opciones) -> Result<Informe, String> {
         "SHA256SUMS",
         comprobar_sumas(&opciones.directorio, &binario, &documento),
     );
+    recolector.anotar(
+        "arquitectura del fichero",
+        comprobar_arquitectura(&binario, destino),
+    );
     recolector.anotar("permiso de ejecución", comprobar_permiso(&binario));
     recolector.anotar("--version", comprobar_version(&binario, &version));
     recolector.anotar("manifest", comprobar_herramientas(&binario));
@@ -313,6 +317,17 @@ fn comprobar_sumas(directorio: &Path, binario: &Path, documento: &Value) -> Resu
             lineas.join(" / ")
         ))
     }
+}
+
+/// Que el fichero sea de verdad del destino que el manifiesto declara.
+///
+/// Es la comprobación que no se puede falsear escribiendo el manifiesto: se lee el ejecutable, no
+/// el documento. Sin ella, el `triple` del manifiesto solo se compara consigo mismo.
+fn comprobar_arquitectura(binario: &Path, destino: Destino) -> Result<String, String> {
+    let bytes = std::fs::read(binario)
+        .map_err(|error| format!("no se pudo leer {}: {error}", binario.display()))?;
+    let descripcion = crate::binario::describir(&bytes)?;
+    crate::binario::comprobar(&descripcion, destino)
 }
 
 #[cfg(unix)]

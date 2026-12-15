@@ -247,10 +247,10 @@ jobs:
         run: |
           $carpeta = Get-ChildItem -Path rust/target/extraido -Directory | Select-Object -First 1
           $raiz = "rust/target/instalado"
-          & "$($carpeta.FullName)/instalar.ps1" -Raiz $raiz
+          powershell -ExecutionPolicy Bypass -File "$($carpeta.FullName)/instalar.ps1" -Raiz $raiz
           $version = (Get-Content "$($carpeta.FullName)/artefacto.json" | ConvertFrom-Json).version
           & "$raiz/$version/${{ matrix.destino }}/campus-usc-mcp.exe" --version
-          & "$($carpeta.FullName)/instalar.ps1" -Raiz $raiz -Desinstalar
+          powershell -ExecutionPolicy Bypass -File "$($carpeta.FullName)/instalar.ps1" -Raiz $raiz -Desinstalar
           if (Test-Path $raiz) { throw "la desinstalación dejó rastro en $raiz" }
           Write-Host "instalado, ejecutado y desinstalado sin dejar rastro"
 
