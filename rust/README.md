@@ -20,9 +20,10 @@ cargo test                              # 18 pruebas: paridad, stdio y dominio
 | [`docs/MIGRATION-PRIORITIES.md`](docs/MIGRATION-PRIORITIES.md) | por dónde seguir, y cuándo parar |
 | [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) | arranque, latencia, memoria y tamaño, medidos |
 | [`docs/SECURITY.md`](docs/SECURITY.md) | lo que este piloto no toca y cómo se garantiza |
+| [`docs/SAFE-WRITES.md`](docs/SAFE-WRITES.md) | escrituras con confirmación: modelo, garantías y contrato de integración |
 | [`docs/REFERENCES.md`](docs/REFERENCES.md) | referencias externas, licencias y revisiones fijadas |
 
-## Los cinco crates
+## Los seis crates
 
 ```
 campus-core      dominio puro: texto, fechas, cursos, eventos, notas, saneado
@@ -30,9 +31,11 @@ campus-auth      transporte inyectable, transporte sintético y la capa que sabe
 campus-protocol  contrato MCP: esquemas copiados del oráculo y despacho
 campus-ui        modelos de vista (sin toolkit) para la futura ventana
 campus-cli       el binario: adaptador rmcp, órdenes y reloj inyectable
+campus-writes    modelo de confirmación, aprobación humana, idempotencia y el lote 1 de P2; no
+                 está conectado al servidor y solo corre contra el proveedor simulado
 ```
 
-`#![forbid(unsafe_code)]` en los cinco. Siete dependencias directas, todas fijadas, con
+`#![forbid(unsafe_code)]` en los seis. Nueve dependencias directas, todas fijadas, con
 `Cargo.lock` commiteado.
 
 ## Los dorados

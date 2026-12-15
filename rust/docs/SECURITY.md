@@ -40,15 +40,24 @@ Ningún dato procede de una cuenta real y ninguno se ha copiado de una respuesta
 
 ## `#![forbid(unsafe_code)]`
 
-Los cinco crates lo llevan. Las dependencias no: `tokio`, `rmcp` y `serde` tienen su propio código
+Los seis crates lo llevan. Las dependencias no: `tokio`, `rmcp` y `serde` tienen su propio código
 `unsafe` auditado por sus autores. Este piloto no añade ninguno.
+
+## Escrituras
+
+`campus-writes` tiene el modelo de confirmación y el primer lote de escrituras de la fase 3, y **no
+está conectado al servidor**: ningún cliente ve una herramienta que escriba. Corre solo contra el
+proveedor simulado, su modo por defecto es solo lectura y sin aprobador humano no ejecuta nada. Ver
+`SAFE-WRITES.md`.
 
 ## Dependencias
 
 - Fijadas por versión exacta en el workspace y con `Cargo.lock` commiteado; la CI compila con
   `--locked`.
-- Siete dependencias directas en total (`rmcp`, `tokio`, `serde_json`, `rust_decimal`,
-  `unicode-normalization`, `caseless`, `thiserror`). `serde` llega como dependencia de `serde_json`.
+- Nueve dependencias directas en total (`rmcp`, `tokio`, `serde_json`, `rust_decimal`,
+  `unicode-normalization`, `caseless`, `thiserror`, `sha2`, `getrandom`). `serde` llega como
+  dependencia de `serde_json`. Las dos últimas son de `campus-writes` y ya estaban en el grafo:
+  `sha2` para el digesto del token y `getrandom` para la entropía. Ninguna usa red.
 - `serde_json` con `preserve_order` es deliberado: el orden de las claves es parte del contrato con
   el oráculo, no un detalle de presentación.
 - Sin `chrono` (la base de datos de husos horarios se sustituye por la regla europea con ventana

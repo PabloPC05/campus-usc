@@ -110,6 +110,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "campus-writes"
+version = "0.1.0"
+dependencies = [
+ "campus-auth",
+ "campus-core",
+ "getrandom 0.3.4",
+ "serde_json",
+ "sha2",
+ "thiserror",
+]
+
+[[package]]
 name = "caseless"
 version = "0.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
