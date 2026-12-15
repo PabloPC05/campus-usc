@@ -56,11 +56,13 @@ jobs:
           "$PY" -m ruff check core/src mcp/src mcp/tests src tests modulos instalar.py ci benchmarks
           "$PY" -m ruff format --check core/src mcp/src mcp/tests src tests modulos instalar.py ci benchmarks
 
-      # The four pieces declare each other by URL: they have to name the same immutable
-      # ref, and a branch is only allowed while nothing is released yet.
-      - name: Internal references point at one ref
+      # The four pieces are published together: one version in all four, and exact pins between
+      # them (`campus-usc-core==0.11.0`). A branch or the zip of a commit is an error.
+      - name: The four pieces share one version and exact pins
         if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.14'
-        run: "$PY ci/comprobar_dependencias_internas.py"
+        run: |
+          "$PY" ci/distribucion.py version
+          "$PY" ci/comprobar_dependencias_internas.py"
 
       - name: Test the motor and the MCP server
         run: |
@@ -83,10 +85,10 @@ jobs:
 
   # The promises this project makes are «starts in milliseconds» and «renders from the
   # cache instantly». Both are measurable, so they are measured: the hot paths have a
-  # budget, a regression fails the run, and the distribution is built twice to prove the
-  # same sources give the same bytes.
+  # budget, a regression fails the run, the distribution is built twice to prove the same
+  # sources give the same bytes, and then installed from those bytes in a clean environment.
   rendimiento:
-    name: Rutas calientes y build reproducible
+    name: Rutas calientes, build reproducible e instalación
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
@@ -121,3 +123,8 @@ jobs:
 
       - name: Two builds, the same bytes
         run: "$PY ci/comprobar_reproducibilidad.py"
+
+      # The four pieces installed from the files this checkout builds, in a clean environment and
+      # with no index for them: the release is installable, or the PR does not pass.
+      - name: Install from the artifacts built here
+        run: "$PY ci/probar_instalacion.py"
