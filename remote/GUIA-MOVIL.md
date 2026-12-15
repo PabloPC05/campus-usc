@@ -23,7 +23,7 @@ no se ha conectado ninguna cuenta y no se ha enviado nada a ningún directorio.
 
 | Canal | ¿Alta desde el móvil? | Requisitos documentados | Estado aquí |
 |---|---|---|---|
-| **Claude, conector personalizado remoto** | Uso del conector ya añadido en la app; el alta se hace en la web de conectores | Plan Free (1 conector), Pro, Max, Ultra, Team o Enterprise; URL MCP remota | Documentado, **no probado** en dispositivo |
+| **Claude, conector personalizado remoto** | Uso del conector ya añadido en la app; el alta se hace en la página de conectores, cuyo flujo dentro de la app iOS no detalla la documentación | Plan Free (1 conector), Pro, Max, Ultra, Team o Enterprise; URL MCP remota | Documentado, **no probado** en dispositivo |
 | **ChatGPT, MCP personalizado** | **No documentado**: el alta se describe en la web (`Plugins` → `+` → `Add custom MCP server`) | ChatGPT Business, Enterprise/Edu; permisos de admin/owner o «Create plugins with MCPs»; web | Documentado, **no probado** con cuenta real |
 | **Exportación voluntaria** | Sí: compartes tus PDF con el asistente | Ninguno propio; límites de tamaño por app | Ya existe, sin código |
 | **Web/PWA de consulta** | Sí, como app en la pantalla de inicio | Hosting estático | Fase 5; no lee la sesión del Campus |
