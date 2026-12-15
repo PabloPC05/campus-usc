@@ -54,6 +54,9 @@ class SimulatedWrites:
         clock: Callable[[], float] = time.time,
     ) -> None:
         self._state = state
+        # What makes the atomic mode legitimate: `apply` mutates through this same store, so it
+        # nests in the caller's transaction instead of committing behind its back.
+        self.state_store = state
         self.provider_id = provider_id
         self._clock = clock
         self.seed()
@@ -82,7 +85,6 @@ class SimulatedWrites:
 
     def snapshot(self, principal: Principal, resource: str) -> int | None:
         """The version a human would be shown, or ``None`` if the resource is not theirs."""
-
         with self._state.transaction() as transaction:
             row = transaction.get(RESOURCES, resource)
         if row is None or row.get("owner") != principal.key:
@@ -153,6 +155,7 @@ class NoWrites:
 
     def __init__(self, provider_id: str = fixtures.PROVIDER) -> None:
         self.provider_id = provider_id
+        self.state_store = None
 
     def snapshot(self, principal: Principal, resource: str) -> int | None:
         raise Forbidden("esta superficie no escribe: no hay proveedor de escrituras")

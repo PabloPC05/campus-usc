@@ -5,12 +5,18 @@ everything back: either the write happened and consent is spent, or neither. A p
 lives in another process cannot offer that, and pretending otherwise would be the "unknown result
 without reconciliation" hole the independent review found. So there are two explicit modes:
 
-* ``transactional_provider=True`` (the simulator): one unit of work, rollback on any failure;
-* ``transactional_provider=False`` (a remote provider): the reservation is written as ``unknown``
-  *before* the call, so an interrupted attempt is never retried blindly.
+* the atomic mode is not a flag a caller may assume: it is on when the provider declares the
+  state store its ``apply`` mutates through (``state_store``), because that is what makes the
+  mutation nest in the caller's transaction. A provider that does not declare one — or declares
+  another — is served through the ``unknown``-before-call path instead, and the first tests here
+  are the ones that fail if that promise is ever taken on faith again;
+* in the remote mode the reservation is written as ``unknown`` *before* the call, so an
+  interrupted attempt is never retried blindly, and a provider that fails without answering is
+  reported as "unknown, do not retry" rather than as an internal error.
 
-The last tests close the quota findings: a per-principal audit cap, and a write history that is
-filtered by principal as well as by resource.
+The last tests close the quota findings: per-principal caps on the audit trail **and** on the
+idempotency store (a shared ceiling let one tenant refuse everybody else's writes), plus a write
+history filtered by principal as well as by resource.
 """
 
 from __future__ import annotations
@@ -23,6 +29,7 @@ import pytest
 from campus_usc_remote.approvals import ApprovalRegistry, PreviewRegistry
 from campus_usc_remote.audit import AuditTrail
 from campus_usc_remote.contract import Principal
+from campus_usc_remote.inventory import Unavailable
 from campus_usc_remote.isolation import PrincipalRegistry
 from campus_usc_remote.provider import SimulatedWrites
 from campus_usc_remote.simulated import SimulatedReadProvider
@@ -131,14 +138,18 @@ def test_a_non_transactional_failure_is_left_as_unknown_and_not_retried(state, c
     )
     assert approval.ticket_id == preview["preview_id"]
 
-    with pytest.raises(RuntimeError):
-        service.execute(
-            principal,
-            "foro.responder",
-            POST,
-            confirmation_token=preview["confirmation_token"],
-            idempotency_key="clave-remota-0001",
-        )
+    interrupted = service.execute(
+        principal,
+        "foro.responder",
+        POST,
+        confirmation_token=preview["confirmation_token"],
+        idempotency_key="clave-remota-0001",
+    )
+    # The provider's own words never reach the caller: the outcome is unknown, and that is all
+    # this surface is entitled to say about it.
+    assert interrupted["outcome"] == "unknown"
+    assert interrupted["do_not_retry"] is True
+    assert "conexión" not in str(interrupted)
 
     with state.transaction() as transaction:
         row = transaction.get(IDEMPOTENCY, f"{principal.key}|foro.responder|clave-remota-0001")
@@ -171,7 +182,7 @@ def test_a_transactional_failure_rolls_back_the_write_and_the_consent(state, clo
         shown_digest=preview["summary_digest"],
         previews=service.previews,
     )
-    with pytest.raises(RuntimeError):
+    with pytest.raises(Unavailable) as refused:
         service.execute(
             principal,
             "foro.responder",
@@ -179,6 +190,9 @@ def test_a_transactional_failure_rolls_back_the_write_and_the_consent(state, clo
             confirmation_token=preview["confirmation_token"],
             idempotency_key="clave-atomica-0001",
         )
+    # A failure inside the unit of work is a refusal with a stable code, not a provider message.
+    assert refused.value.code == "writes_not_available"
+    assert "escribir" not in str(refused.value)
 
     # Nothing survived: no version bump, no nonce spent, no idempotency row, consent intact.
     assert _version(state) == 3
@@ -251,3 +265,149 @@ def _version(state) -> int:
         row = transaction.get("sim.resources", THREAD)
     assert row is not None
     return int(row["version"])
+
+
+class ElsewhereProvider(SimulatedWrites):
+    """Mutates through another store: correct code, wrong wiring, and it must not be trusted."""
+
+    def __init__(self, state, other, *, clock) -> None:  # noqa: ANN001 - test double
+        super().__init__(state, clock=clock)
+        self._here = other
+        # It writes somewhere else, and says so. The base class points at `state`; this one must
+        # not, or the service would believe a promise this provider cannot keep.
+        self.state_store = None
+
+    def apply(self, principal: Principal, **kwargs: Any) -> Any:
+        with self._here.transaction() as transaction:
+            row = transaction.get("sim.resources", kwargs["resource"]) or {"version": 3}
+            transaction.put(
+                "sim.resources",
+                kwargs["resource"],
+                {**dict(row), "version": int(row.get("version", 0)) + 1},
+            )
+        raise RuntimeError("el proveedor se cayó después de escribir")
+
+
+def test_a_provider_that_does_not_share_the_store_cannot_claim_atomicity(state, clock) -> None:
+    from campus_usc_remote.state import InMemoryStateStore
+
+    elsewhere = InMemoryStateStore(clock=clock)
+    provider = ElsewhereProvider(state, elsewhere, clock=clock)
+    SimulatedWrites(state, clock=clock).seed()
+    with pytest.raises(ValueError, match="no demuestra escribir en este almacén"):
+        WriteService(
+            state=state,
+            directory=PrincipalRegistry(SimulatedReadProvider(), default_principal_map()),
+            provider=provider,
+            tickets=TicketAuthority(
+                state, secret=TICKET_SECRET.encode("utf-8"), clock=clock, ttl_seconds=120
+            ),
+            previews=PreviewRegistry(state, clock=clock),
+            approvals=ApprovalRegistry(state, clock=clock, ttl_seconds=120),
+            audit=AuditTrail(state, clock=clock),
+            grants=grants_from_config(default_principal_map().values()),
+            transactional_provider=True,
+            clock=clock,
+        )
+
+
+def test_a_provider_that_does_not_declare_the_store_is_served_the_unknown_path(
+    state, clock
+) -> None:
+    """No declaration means no promise: the safe mode, chosen without being asked for."""
+
+    from campus_usc_remote.state import InMemoryStateStore
+
+    elsewhere = InMemoryStateStore(clock=clock)
+    provider = ElsewhereProvider(state, elsewhere, clock=clock)
+    service = WriteService(
+        state=state,
+        directory=PrincipalRegistry(SimulatedReadProvider(), default_principal_map()),
+        provider=provider,
+        tickets=TicketAuthority(
+            state, secret=TICKET_SECRET.encode("utf-8"), clock=clock, ttl_seconds=120
+        ),
+        previews=PreviewRegistry(state, clock=clock),
+        approvals=ApprovalRegistry(state, clock=clock, ttl_seconds=120),
+        audit=AuditTrail(state, clock=clock),
+        grants=grants_from_config(default_principal_map().values()),
+        clock=clock,
+    )
+    principal = _principal()
+    preview = service.preview(principal, "foro.responder", POST)
+    service.approvals.approve(
+        principal_key=principal.key,
+        ticket_id=preview["preview_id"],
+        shown_digest=preview["summary_digest"],
+        previews=service.previews,
+    )
+    answer = service.execute(
+        principal,
+        "foro.responder",
+        POST,
+        confirmation_token=preview["confirmation_token"],
+        idempotency_key="clave-ajena-0001",
+    )
+    # Unknown before the call, unknown on failure: never "applied" for a write nobody confirmed.
+    assert answer["outcome"] == "unknown"
+    assert answer["do_not_retry"] is True
+    with state.transaction() as transaction:
+        row = transaction.get(IDEMPOTENCY, f"{principal.key}|foro.responder|clave-ajena-0001")
+    assert row is not None and row["state"] == "unknown"
+
+
+def test_the_simulator_declares_the_store_it_mutates_through(state, clock) -> None:
+    """The one provider that may be atomic says so, and it is the same object."""
+
+    provider = SimulatedWrites(state, clock=clock)
+    assert provider.state_store is state
+    assert OtherStore().state_store is None
+
+
+class OtherStore:
+    """A stand-in for a provider that lives elsewhere."""
+
+    name = "ajeno"
+    provider_id = "ajeno"
+    state_store = None
+
+
+def test_an_idempotency_ceiling_is_per_principal(state, clock, monkeypatch) -> None:
+    """A shared ceiling let one tenant fill the store and refuse everybody else's writes."""
+
+    from campus_usc_remote import writes as writes_module
+
+    monkeypatch.setattr(writes_module, "MAX_IDEMPOTENCY_ROWS_PER_PRINCIPAL", 1)
+    service = _service(state, clock, SimulatedWrites(state, clock=clock), transactional=True)
+    alfa = Principal("prc_alfa", "Alfa")
+    beta = Principal("prc_beta", "Beta")
+    beta_resource = "course:9201/forum:5002"
+
+    def write(principal: Principal, resource: str, key: str) -> dict[str, Any]:
+        payload = (
+            POST
+            if resource == THREAD
+            else {"course_id": 9201, "forum_id": 5002, "text": "Otra respuesta de prueba."}
+        )
+        preview = service.preview(principal, "foro.responder", payload)
+        service.approvals.approve(
+            principal_key=principal.key,
+            ticket_id=preview["preview_id"],
+            shown_digest=preview["summary_digest"],
+            previews=service.previews,
+        )
+        return service.execute(
+            principal,
+            "foro.responder",
+            payload,
+            confirmation_token=preview["confirmation_token"],
+            idempotency_key=key,
+        )
+
+    write(alfa, THREAD, "clave-alfa-0001")
+    # Alfa is at its own ceiling now, and Beta is untouched by it.
+    from campus_usc_remote.inventory import IdempotencyConflict
+
+    with pytest.raises(IdempotencyConflict):
+        write(alfa, THREAD, "clave-alfa-0002")
+    assert write(beta, beta_resource, "clave-beta-0001")["applied"] is True

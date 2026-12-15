@@ -151,3 +151,32 @@ def test_the_check_command_fails_without_configuration(monkeypatch, capsys) -> N
     monkeypatch.delenv("REMOTE_RESOURCE_URL", raising=False)
     assert main([]) == 1
     assert "Configuración no válida" in capsys.readouterr().err
+
+
+def test_writes_without_an_authenticated_human_surface_are_refused() -> None:
+    """The form of the original finding, in configuration: writes on, nothing to approve them.
+
+    Without this check, a deployment could enable writes with a ticket secret and no identity
+    able to consent, which is "approved by whoever asked" with extra steps. It has no test of its
+    own in the first version of this file, so the rule could be deleted without anything failing.
+    """
+
+    secret = "clave-de-prueba-con-mas-de-treinta-y-dos-caracteres"
+    with pytest.raises(ConfigError, match="human_passwords"):
+        _config(writes_enabled=True, ticket_secret=secret, human_passwords={}).validated()
+    with pytest.raises(ConfigError, match="ticket_secret"):
+        _config(
+            writes_enabled=True,
+            ticket_secret="corta",
+            human_passwords={"simulado/prc_alfa": "frase-de-paso-suficientemente-larga"},
+        ).validated()
+    # And the two together are accepted, so the check is a gate and not a wall.
+    assert (
+        _config(
+            writes_enabled=True,
+            ticket_secret=secret,
+            human_passwords={"simulado/prc_alfa": "frase-de-paso-suficientemente-larga"},
+        )
+        .validated()
+        .writes_enabled
+    )

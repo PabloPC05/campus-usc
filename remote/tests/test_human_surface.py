@@ -27,6 +27,7 @@ from .conftest import (
     PASSPHRASE,
     approve,
     human_login,
+    passphrase_for,
     preview,
     subject_of,
     try_login,
@@ -166,14 +167,111 @@ async def test_logout_ends_the_session(writes_client, state) -> None:
 
 
 async def test_one_person_cannot_open_anothers_session(writes_client, state) -> None:
-    # Beta's phrase is Beta's own; using it with Alfa's principal is a failure, not a session.
-    response = await writes_client.post(
-        "/humano/entrar",
-        data={"principal": subject_of(ALFA), "passphrase": PASSPHRASE + "-de-beta"},
-    )
+    # Beta's phrase with Alfa's principal: a real phrase, just not Alfa's. The earlier version of
+    # this test used a phrase that belonged to nobody, so it passed even with the check removed.
+    response = await try_login(writes_client, ALFA, passphrase=passphrase_for(BETA))
     assert response.status_code == 403
-    beta = await try_login(writes_client, BETA)
-    assert beta.status_code == 303
+    with state.transaction() as transaction:
+        assert transaction.count("human.sessions") == 0
+    # And the opposite order, which is the same property from the other side.
+    swapped = await try_login(writes_client, BETA, passphrase=passphrase_for(ALFA))
+    assert swapped.status_code == 403
+    assert (await try_login(writes_client, BETA)).status_code == 303
+
+
+async def test_the_login_page_does_not_list_who_can_approve(writes_client) -> None:
+    """An unauthenticated page that names the approvers is a target list, not a login."""
+
+    page = await writes_client.get("/humano/entrar")
+    assert page.status_code == 200
+    for principal in (ALFA, BETA):
+        assert principal not in page.text
+    assert subject_of(ALFA) not in page.text
+    assert "Frase de" not in page.text
+
+
+def test_the_throttle_locks_the_owner_out_for_a_minute_at_most(state, clock) -> None:
+    """The other side of the throttle: it must not hand an attacker a free denial of approvals.
+
+    With a 15-minute lock, five unauthenticated POSTs every window kept the person who can
+    approve from approving. The pause is now bounded: it grows, and stops at a minute.
+    """
+
+    from campus_usc_remote.human import MAX_BACKOFF
+
+    sessions = HumanSessions(
+        state,
+        passwords={subject_of(ALFA): PASSPHRASE},
+        clock=clock,
+        max_failures=2,
+        failure_window=600,
+    )
+
+    def wrong() -> None:
+        with pytest.raises(AuthenticationRefused):
+            sessions.authenticate(
+                principal_key=subject_of(ALFA), passphrase="mal", same_origin=True
+            )
+
+    wrong()
+    wrong()
+    with pytest.raises(AuthenticationRefused):
+        sessions.authenticate(
+            principal_key=subject_of(ALFA), passphrase=PASSPHRASE, same_origin=True
+        )
+    # After the first pause, the owner is back: one wait, not a quarter of an hour.
+    clock.advance(2)
+    cookie = sessions.authenticate(
+        principal_key=subject_of(ALFA), passphrase=PASSPHRASE, same_origin=True
+    )
+    assert sessions.resolve(cookie) is not None
+
+    # Keep failing and the pause never grows past the ceiling, whatever the attacker spends.
+    for _ in range(12):
+        wrong()
+        clock.advance(MAX_BACKOFF)
+    clock.advance(MAX_BACKOFF)
+    sessions.authenticate(principal_key=subject_of(ALFA), passphrase=PASSPHRASE, same_origin=True)
+
+
+def test_rotating_the_passphrase_ends_the_sessions_the_old_one_opened(state, clock) -> None:
+    """Otherwise "change the phrase" only stops new logins and leaves every cookie approving."""
+
+    from campus_usc_remote.state import InMemoryStateStore
+
+    old = HumanSessions(state, passwords={subject_of(ALFA): PASSPHRASE}, clock=clock)
+    cookie = old.authenticate(
+        principal_key=subject_of(ALFA), passphrase=PASSPHRASE, same_origin=True
+    )
+    assert old.resolve(cookie) is not None
+
+    rotated = HumanSessions(
+        state, passwords={subject_of(ALFA): "una-frase-nueva-de-verdad"}, clock=clock
+    )
+    assert rotated.resolve(cookie) is None, "una sesión abierta con la frase vieja no sobrevive"
+    with state.transaction() as transaction:
+        assert transaction.count("human.sessions") == 0
+    # The state is still the same object: nothing was reset, the row was refused and dropped.
+    assert isinstance(state, InMemoryStateStore)
+
+
+def test_the_failure_counter_is_bounded(state, clock) -> None:
+    """Anybody can name any principal in the form, so the counter cannot grow without a ceiling."""
+
+    from campus_usc_remote.human import MAX_FAILURE_KEYS
+
+    sessions = HumanSessions(
+        state, passwords={subject_of(ALFA): PASSPHRASE}, clock=clock, max_failures=1
+    )
+    for index in range(MAX_FAILURE_KEYS + 50):
+        with pytest.raises(AuthenticationRefused):
+            sessions.authenticate(
+                principal_key=f"simulado/inventado-{index}",
+                passphrase="mal",
+                same_origin=True,
+            )
+    with state.transaction() as transaction:
+        assert transaction.count("human.failures") <= MAX_FAILURE_KEYS
 
 
 def test_without_passphrases_there_is_no_human_surface(state, clock) -> None:

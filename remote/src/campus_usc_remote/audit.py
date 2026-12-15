@@ -27,6 +27,15 @@ MAX_ENTRIES = 20_000
 MAX_ENTRIES_PER_PRINCIPAL = 5_000
 
 
+class AuditFull(RuntimeError):
+    """The trail refuses another row.
+
+    It is a refusal, not a fallback: an operation that cannot be traced is not performed. The
+    write layer turns this into a stable ``writes_not_available`` answer so the cap reaches a
+    caller as a code instead of as an internal message (and therefore never reaches a model).
+    """
+
+
 @dataclass(frozen=True, slots=True)
 class AuditEntry:
     request_id: str
@@ -113,14 +122,14 @@ class AuditTrail:
             # Both caps refuse instead of dropping history. The per-principal one exists because a
             # global ceiling lets one tenant fill the trail and stop everybody else from writing.
             if transaction.count(AUDIT) >= self._max:
-                raise RuntimeError("el registro de auditoría está lleno")
+                raise AuditFull("el registro de auditoría está lleno")
             mine = sum(
                 1
                 for _, row in transaction.items(AUDIT)
                 if f"{row.get('provider')}/{row.get('principal')}" == entry.principal_key
             )
             if mine >= self._max_per_principal:
-                raise RuntimeError("el registro de auditoría de este principal está lleno")
+                raise AuditFull("el registro de auditoría de este principal está lleno")
             transaction.put(
                 AUDIT,
                 key,
@@ -178,4 +187,4 @@ def _scalar(value: Any) -> Any:
     return "…"
 
 
-__all__ = ["AUDIT", "AuditEntry", "AuditTrail"]
+__all__ = ["AUDIT", "AuditEntry", "AuditFull", "AuditTrail"]

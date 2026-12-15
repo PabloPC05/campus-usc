@@ -125,12 +125,23 @@ class WriteProvider(Protocol):
     hole this prototype was audited for, which is why the expected version is a parameter of the
     mutation and not a separate call.
 
+    ``state_store`` is the third obligation, and it is an attribute rather than a method because
+    it is not an operation: atomicity with consent cannot be assumed, it holds only when ``apply``
+    mutates inside the *caller's* transaction, which is true exactly when the provider mutates
+    through the same :class:`~campus_usc_remote.state.StateStore` object (nesting is a property of
+    that store, not of the provider). Declare it, or declare ``None`` and be served through the
+    ``unknown``-before-call path: slower to recover and honest about it, never a write that
+    happened while the answer said otherwise.
+
     Neither method takes a credential, and ``apply`` refuses a resource the principal does not
     own with the same answer as one that does not exist.
     """
 
     name: str
     provider_id: str
+    # The store whose transactions ``apply`` mutates inside, or ``None`` when the provider lives
+    # elsewhere. Left unset, it is read as ``None``: the safe side of the mistake.
+    state_store: Any
 
     def snapshot(self, principal: Principal, resource: str) -> int | None:
         """The version of ``resource`` for this principal, or ``None`` if it is not theirs."""

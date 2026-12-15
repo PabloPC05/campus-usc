@@ -41,6 +41,15 @@ SESSION_TTL = 30 * 60
 MAX_SESSIONS = 200
 MAX_FAILURES = 5
 FAILURE_WINDOW = 15 * 60
+# A lock that outlasts an attacker's effort is a lock on the person who can approve. After
+# ``max_failures`` the surface pauses, and the pause grows but stops at MAX_BACKOFF: the owner
+# waits at most a minute, while guessing has to keep spending requests forever.
+MAX_BACKOFF = 60
+BACKOFF_BASE = 2
+# Failures are keyed by whatever principal the form names, so an unauthenticated caller can
+# create rows. The ceiling keeps that from being a memory leak; once it is full, new keys are
+# not tracked (the login is still refused, it just is not counted).
+MAX_FAILURE_KEYS = 256
 
 
 class AuthenticationRefused(Exception):
@@ -80,6 +89,7 @@ class HumanSessions:
         self.ttl_seconds = ttl_seconds
         self._max_failures = max_failures
         self._failure_window = failure_window
+        self._max_backoff = MAX_BACKOFF
         # Only digests are kept: this object can be repr'd in a traceback without leaking a
         # passphrase, and the plaintext never leaves the configuration object.
         self._passwords = {key: digest(value) for key, value in (passwords or {}).items() if value}
@@ -114,7 +124,7 @@ class HumanSessions:
             raise AuthenticationRefused("no hay ninguna identidad configurada para aprobar")
         refused = ""
         with self._state.transaction() as transaction:
-            if self._throttled(transaction, principal_key):
+            if self._lock_remaining(transaction, principal_key) > 0:
                 # Raising inside the block would roll it back; the failure count has to survive
                 # the failure, or the throttle would never fill.
                 raise AuthenticationRefused("demasiados intentos")
@@ -156,18 +166,36 @@ class HumanSessions:
                     "principal_key": session.principal_key,
                     "csrf": session.csrf,
                     "expires_at": session.expires_at,
+                    # The credential this session was opened with, not the credential itself:
+                    # rotating the passphrase has to end the sessions the old one opened, and
+                    # otherwise there is no way for an operator to close them.
+                    "credential": self._passwords[principal_key],
                 },
                 expires_at=session.expires_at,
             )
         return cookie, session
 
     def resolve(self, cookie: str | None) -> HumanSession | None:
+        """The session behind a cookie, if it is still the session the current phrase opened.
+
+        A rotated passphrase leaves no live session behind: the stored digest stops matching and
+        the row is dropped on sight. Without this, "change the phrase" would only stop *new*
+        logins while every cookie issued before kept approving.
+        """
+
         if not cookie:
             return None
+        identifier = digest(cookie)
         with self._state.transaction() as transaction:
-            row = transaction.get(SESSIONS, digest(cookie))
-        if row is None:
-            return None
+            row = transaction.get(SESSIONS, identifier)
+            if row is None:
+                return None
+            current = self._passwords.get(str(row.get("principal_key", "")))
+            if current is None or not secrets.compare_digest(
+                current, str(row.get("credential", ""))
+            ):
+                transaction.delete(SESSIONS, identifier)
+                return None
         return HumanSession(
             principal_key=str(row["principal_key"]),
             csrf=str(row["csrf"]),
@@ -198,19 +226,38 @@ class HumanSessions:
             return False
         return secrets.compare_digest(session.csrf, token)
 
-    def _throttled(self, transaction: Transaction, principal_key: str) -> bool:
+    def _lock_remaining(self, transaction: Transaction, principal_key: str) -> float:
+        """Seconds the surface is still paused for this principal. Zero means "try now".
+
+        The pause starts at ``max_failures`` and doubles with every further failure, capped at
+        :data:`MAX_BACKOFF`. A lock tied to a 15-minute window would let anybody deny approvals
+        to the one person who can give them with five requests; a bounded one cannot, and the
+        owner only ever waits a minute.
+        """
+
         row = transaction.get(FAILURES, principal_key)
         if row is None:
-            return False
-        return int(row.get("count", 0)) >= self._max_failures
+            return 0.0
+        count = int(row.get("count", 0))
+        if count < self._max_failures:
+            return 0.0
+        last = float(row.get("at", 0.0))
+        delay = min(self._max_backoff, BACKOFF_BASE ** (count - self._max_failures + 1))
+        return max(0.0, last + delay - self._clock())
 
     def _record_failure(self, transaction: Transaction, principal_key: str) -> None:
-        row = transaction.get(FAILURES, principal_key) or {}
-        count = int(row.get("count", 0)) + 1
+        row = transaction.get(FAILURES, principal_key)
+        if row is None and transaction.count(FAILURES) >= MAX_FAILURE_KEYS:
+            # Bounded, because the key comes from an unauthenticated form: no new row, and the
+            # refusal above still happens either way.
+            transaction.sweep_expired()
+            if transaction.count(FAILURES) >= MAX_FAILURE_KEYS:
+                return
+        count = int((row or {}).get("count", 0)) + 1
         transaction.put(
             FAILURES,
             principal_key,
-            {"count": count},
+            {"count": count, "at": self._clock()},
             expires_at=self._clock() + self._failure_window,
         )
 

@@ -434,11 +434,12 @@ WRITE_SCOPES = f"{READ_SCOPE} campus.escritura"
 TICKET_SECRET = "clave-de-prueba-con-mas-de-treinta-y-dos-caracteres"
 # The passphrase the human surface demands. It models what a deployment supplies out of band and
 # what the connector token never carries; without it, writes cannot be approved at all.
+# Each principal has its **own**, and that is the point: with one shared phrase, a test named "one
+# person cannot open another's session" passes even if the code lets any phrase open anybody.
 PASSPHRASE = "frase-de-paso-sintetica-de-prueba"
-HUMAN_PASSWORDS = {
-    "simulado/prc_alfa": PASSPHRASE,
-    "simulado/prc_beta": PASSPHRASE,
-}
+PASSPHRASE_BETA = "otra-frase-de-paso-sintetica-de-beta"
+PASSPHRASES = {ALFA: PASSPHRASE, BETA: PASSPHRASE_BETA}
+HUMAN_PASSWORDS = {subject_of(principal): phrase for principal, phrase in PASSPHRASES.items()}
 
 
 @pytest.fixture
@@ -490,8 +491,14 @@ def csrf_of(page: str) -> str:
     return match.group(1)
 
 
+def passphrase_for(subject: str) -> str:
+    """The phrase of one principal: never another's, so a broken check cannot hide behind it."""
+
+    return PASSPHRASES.get(subject, PASSPHRASE)
+
+
 async def human_login(
-    client: httpx.AsyncClient, subject: str = ALFA, *, passphrase: str = PASSPHRASE
+    client: httpx.AsyncClient, subject: str = ALFA, *, passphrase: str | None = None
 ) -> str:
     """Open a browser session for one fictional student and return its CSRF mark.
 
@@ -499,7 +506,11 @@ async def human_login(
     cannot open it, so a test that skipped the phrase would be testing a different product.
     """
 
-    response = await try_login(client, subject=subject, passphrase=passphrase)
+    response = await try_login(
+        client,
+        subject=subject,
+        passphrase=passphrase_for(subject) if passphrase is None else passphrase,
+    )
     assert response.status_code == 303, response.text
     assert SESSION_COOKIE_NAME in response.cookies or client.cookies.get(SESSION_COOKIE_NAME)
     page = await client.get("/humano/aprobar")
@@ -508,11 +519,14 @@ async def human_login(
 
 
 async def try_login(
-    client: httpx.AsyncClient, subject: str = ALFA, *, passphrase: str = PASSPHRASE
+    client: httpx.AsyncClient, subject: str = ALFA, *, passphrase: str | None = None
 ) -> httpx.Response:
     return await client.post(
         "/humano/entrar",
-        data={"principal": subject_of(subject), "passphrase": passphrase},
+        data={
+            "principal": subject_of(subject),
+            "passphrase": passphrase_for(subject) if passphrase is None else passphrase,
+        },
     )
 
 

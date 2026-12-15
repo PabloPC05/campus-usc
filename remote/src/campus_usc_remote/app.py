@@ -432,21 +432,11 @@ def create_app(
             return _Human(principal=None, csrf="")
         return _Human(principal=principal, csrf=session.csrf)
 
-    def _may_approve(principal: Principal) -> bool:
-        return human.known(principal.key)
-
     async def human_login_page(_: Request) -> Response:
-        choices = "".join(
-            f'<li><form method="post" action="/humano/entrar">'
-            f'<input type="hidden" name="principal" value="{html.escape(principal.key)}">'
-            f"<label>Frase de {html.escape(principal.display_name)} "
-            f'<input type="password" name="passphrase" autocomplete="current-password" '
-            "required></label> "
-            f'<button type="submit">Entrar</button></form></li>'
-            for principal in directory.known()
-            if _may_approve(principal)
-        )
-        if not choices:
+        # No directory here. The page used to list every identity that could approve, which was
+        # a target list served to anybody: the principal is typed, and a wrong one is answered
+        # exactly like a wrong phrase.
+        if not human.configured:
             return _page(
                 "Sin superficie de aprobación",
                 "<p>Este servidor no tiene ninguna identidad configurada para aprobar. "
@@ -456,10 +446,15 @@ def create_app(
             "Aprobar escrituras (prototipo)",
             "<h1>Aprobar escrituras</h1>"
             "<p>Esto es un <strong>prototipo con datos ficticios</strong>. Para aprobar hay que "
-            "acreditar la frase de esa identidad, que se configura fuera del servidor y "
+            "acreditar la identidad y su frase, que se configura fuera del servidor y "
             "<em>no</em> viaja en el token del conector: sin ella el asistente no aprueba "
             "nada.</p>"
-            f"<ul>{choices}</ul>",
+            '<form method="post" action="/humano/entrar">'
+            "<label>Identidad (<code>proveedor/principal</code>) "
+            '<input type="text" name="principal" autocomplete="username" required></label> '
+            '<label>Frase <input type="password" name="passphrase" '
+            'autocomplete="current-password" required></label> '
+            '<button type="submit">Entrar</button></form>',
         )
 
     async def human_login(request: Request) -> Response:

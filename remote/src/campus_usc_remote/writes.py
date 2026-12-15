@@ -9,8 +9,10 @@ The order is the contract, and it is not negotiable:
    and agrees. This produces an :class:`~campus_usc_remote.approvals.Approval` that no tool can
    create (:mod:`campus_usc_remote.human`);
 3. **execute** — the ticket, the approval, the nonce and the idempotency reservation are
-   checked and spent in one transaction, and only then is the version compared and the write
-   applied inside a second transaction that reads and writes the same row.
+   checked and spent in one transaction, and the version is compared and the write applied
+   inside that *same* transaction when the provider shares this state store. A provider that
+   mutates elsewhere is never given that promise: the reservation is written as ``unknown``
+   before the call, and the mode is chosen by what the provider proves, not by a default.
 
 Two audit findings are closed by that shape rather than by care:
 
@@ -37,8 +39,8 @@ from typing import Any, Literal
 
 from .approvals import ApprovalRegistry, Preview, PreviewRegistry
 from .attachments import SyntheticAttachment, attachment_digest, validate_attachments
-from .audit import AuditTrail
-from .contract import Principal, PrincipalNotFound
+from .audit import AuditFull, AuditTrail
+from .contract import Principal, PrincipalNotFound, ProviderError
 from .inventory import (
     Action,
     ApprovalRequired,
@@ -50,6 +52,7 @@ from .inventory import (
     TicketInvalid,
     Unavailable,
     UnknownAction,
+    WriteError,
     build_resource,
     get_action,
     payload_digest,
@@ -61,6 +64,9 @@ from .tickets import TicketAuthority, TicketClaims
 IDEMPOTENCY = "writes.idempotency"
 IDEMPOTENCY_TTL = 24 * 3_600
 MAX_IDEMPOTENCY_ROWS = 5_000
+# The global ceiling alone lets one tenant fill the store and stop everybody else from writing,
+# which is the same finding the audit trail had. Both are enforced.
+MAX_IDEMPOTENCY_ROWS_PER_PRINCIPAL = 1_000
 _KEY_CHARS = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._:-")
 IdempotencyState = Literal["in_flight", "applied", "rejected", "unknown"]
 
@@ -115,7 +121,7 @@ class WriteService:
         audit: AuditTrail,
         grants: Mapping[str, Sequence[Grant]],
         enabled: bool = True,
-        transactional_provider: bool = True,
+        transactional_provider: bool | None = None,
         clock: Callable[[], float] = time.time,
     ) -> None:
         self._state = state
@@ -129,10 +135,19 @@ class WriteService:
         # widen its own permissions (the rejected prototype exposed `authorizer.grant`).
         self._grants = MappingProxyType({key: tuple(value) for key, value in grants.items()})
         self._enabled = enabled
-        # A provider that mutates inside our own state transaction (the simulated one) can be
-        # made atomic with consent; one that mutates elsewhere cannot, and then an interrupted
-        # call has to be left as "unknown" instead of guessed.
-        self._transactional_provider = transactional_provider
+        # Atomicity with consent is a property of the *provider*, not a setting: it holds exactly
+        # when the provider mutates through this same state store (its `apply` then nests in our
+        # transaction). Asking the provider closes the defect an independent review found in the
+        # first version of this file, where `transactional_provider=True` was the default and a
+        # provider wired to another store produced an applied write that answered "nothing was
+        # sent". A caller may still force the other mode; it may not force a promise nobody keeps.
+        proved = _shares_state(provider, state)
+        if transactional_provider is True and not proved:
+            raise ValueError(
+                f"{type(provider).__name__} no demuestra escribir en este almacén: "
+                "transactional_provider=True prometería una atomicidad que no existe"
+            )
+        self._transactional_provider = proved and transactional_provider is not False
         self._clock = clock
         for principal_key, per_principal in self._grants.items():
             for grant in per_principal:
@@ -161,7 +176,7 @@ class WriteService:
         fingerprint = self._fingerprint(principal, action, resource)
         version = self._provider.snapshot(principal, resource)
         if version is None:
-            self.audit.record(
+            self._record(
                 request_id=request_id,
                 decision="refused",
                 provider=principal.provider,
@@ -203,8 +218,9 @@ class WriteService:
             summary=summary,
             expires_at=self._clock() + ticket.expires_in_seconds,
         )
-        self.previews.record(record)
-        self.audit.record(
+        # The trail comes first: if it refuses, no preview is left behind for a person to find
+        # and approve, and the refusal is a code rather than an internal message.
+        self._record(
             request_id=request_id,
             decision="previewed",
             provider=principal.provider,
@@ -214,6 +230,7 @@ class WriteService:
             ticket_id=ticket.ticket_id,
             detail={"resource_version": version, "attachments": len(files)},
         )
+        self.previews.record(record)
         return {
             "request_id": request_id,
             "confirmation_token": ticket.token,
@@ -340,8 +357,8 @@ class WriteService:
                     idempotency_key=idempotency_key,
                 )
             self._require_consent(transaction, principal, action, resource, claims)
-            result = self._provider.apply(
-                principal,
+            result = self._apply(
+                principal=principal,
                 action_id=action.id,
                 resource=resource,
                 payload=payload,
@@ -352,16 +369,18 @@ class WriteService:
             self.previews.drop(transaction, claims.ticket_id)
             detail = self._detail(principal, action, resource, result, request_id, idempotency_key)
             self._settle(transaction, principal, action, idempotency_key, "applied", detail)
-        self._audit(
-            request_id,
-            principal,
-            action,
-            resource,
-            "applied",
-            ticket_id=claims.ticket_id,
-            idempotency_key=idempotency_key,
-            detail={"resource_version": result.version},
-        )
+            # Inside the transaction on purpose: if the trail is full, the write goes back with
+            # it. An applied mutation nobody can trace is the one thing this surface must not do.
+            self._audit(
+                request_id,
+                principal,
+                action,
+                resource,
+                "applied",
+                ticket_id=claims.ticket_id,
+                idempotency_key=idempotency_key,
+                detail={"resource_version": result.version},
+            )
         return detail | {"replayed": False}
 
     def _execute_with_reconciliation(
@@ -405,19 +424,54 @@ class WriteService:
             self._require_consent(transaction, principal, action, resource, claims)
             self._mark_unknown(transaction, principal, action, idempotency_key)
 
-        result = self._provider.apply(
-            principal,
-            action_id=action.id,
-            resource=resource,
-            payload=payload,
-            attachments=files,
-            expected_version=claims.resource_version,
-        )
+        try:
+            result = self._apply(
+                principal=principal,
+                action_id=action.id,
+                resource=resource,
+                payload=payload,
+                attachments=files,
+                expected_version=claims.resource_version,
+            )
+        except Unavailable:
+            # The provider did not answer for itself, and here that is not a 503: the reservation
+            # is already `unknown`, so the honest answer is "do not retry" rather than an error
+            # that invites one. Its message never travels: `_unknown` is built from our own codes.
+            return self._unknown(
+                request_id=request_id,
+                principal=principal,
+                action=action,
+                resource=resource,
+                claims=claims,
+                idempotency_key=idempotency_key,
+            )
         detail = self._detail(principal, action, resource, result, request_id, idempotency_key)
-        with self._state.transaction() as transaction:
-            self.approvals.consume(transaction, claims)
-            self.previews.drop(transaction, claims.ticket_id)
-            self._settle(transaction, principal, action, idempotency_key, "applied", detail)
+        try:
+            with self._state.transaction() as transaction:
+                self.approvals.consume(transaction, claims)
+                self.previews.drop(transaction, claims.ticket_id)
+                self._settle(transaction, principal, action, idempotency_key, "applied", detail)
+                self._audit(
+                    request_id,
+                    principal,
+                    action,
+                    resource,
+                    "applied",
+                    ticket_id=claims.ticket_id,
+                    idempotency_key=idempotency_key,
+                    detail={"resource_version": result.version},
+                )
+        except Unavailable:
+            # The provider's write is already out of our hands and the trail cannot record it:
+            # the only true answer left is "unknown, do not retry", not a 503 that invites one.
+            return self._unknown(
+                request_id=request_id,
+                principal=principal,
+                action=action,
+                resource=resource,
+                claims=claims,
+                idempotency_key=idempotency_key,
+            )
         return detail | {"replayed": False}
 
     def _require_consent(
@@ -510,6 +564,38 @@ class WriteService:
                 "humana configurada"
             )
 
+    def _record(self, **fields: Any) -> None:
+        """Audit one decision, or refuse. A write nobody can trace is a write we do not make.
+
+        The trail raises :class:`~campus_usc_remote.audit.AuditFull` when a cap is reached; that
+        becomes a stable ``writes_not_available`` refusal instead of an internal message reaching
+        the caller (and therefore the model).
+        """
+
+        try:
+            self.audit.record(**fields)
+        except AuditFull as exc:
+            raise Unavailable(
+                "esta superficie no puede dejar constancia de la operación: se rechaza"
+            ) from exc
+
+    def _apply(self, **fields: Any) -> Any:
+        """Call the provider, keeping its refusals and containing everything else.
+
+        A provider's own exception message is internal: it can quote a row, a host or a file. So
+        a failure that is not a declared refusal is reported as "no confirmation of the result"
+        with a stable code, and the original travels as the cause for whoever reads the log.
+        """
+
+        try:
+            return self._provider.apply(**fields)
+        except (WriteError, ProviderError):
+            raise
+        except Exception as exc:
+            raise Unavailable(
+                "el proveedor no confirmó la escritura: el resultado no se puede afirmar"
+            ) from exc
+
     def _fingerprint(self, principal: Principal, action: Action, resource: str) -> str:
         grants = self._grants.get(principal.key, ())
         if not any(
@@ -583,6 +669,18 @@ class WriteService:
                 # Never evict: an `unknown` row that disappears is a write that can happen twice.
                 raise IdempotencyConflict(
                     "el almacén de idempotencia está lleno: no se acepta una escritura nueva"
+                )
+            prefix = f"{principal.key}|"
+            mine = sum(
+                1
+                for identifier, _ in transaction.items(IDEMPOTENCY)
+                if identifier.startswith(prefix)
+            )
+            if mine >= MAX_IDEMPOTENCY_ROWS_PER_PRINCIPAL:
+                # The same reasoning as the audit trail's per-principal cap: a shared ceiling
+                # would let one tenant spend the quota and refuse everybody else's writes.
+                raise IdempotencyConflict(
+                    "este principal ha agotado su cuota de escrituras sin caducar"
                 )
             transaction.put(
                 IDEMPOTENCY,
@@ -693,7 +791,7 @@ class WriteService:
         idempotency_key: str = "",
         detail: Mapping[str, Any] | None = None,
     ) -> None:
-        self.audit.record(
+        self._record(
             request_id=request_id,
             decision=decision,
             provider=principal.provider,
@@ -705,6 +803,16 @@ class WriteService:
             idempotency_key=idempotency_key,
             detail=detail,
         )
+
+
+def _shares_state(provider: Any, state: StateStore) -> bool:
+    """Whether the provider proves it mutates inside this store's transactions.
+
+    The question is asked of the provider, never assumed: an object that does not declare a store
+    is treated as remote, which is the safe side of the mistake.
+    """
+
+    return getattr(provider, "state_store", None) is state
 
 
 def _check_key(key: str) -> None:

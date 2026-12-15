@@ -432,3 +432,39 @@ async def test_a_resource_that_is_not_yours_is_not_found(writes_client) -> None:
     )
     assert reply.status_code == 403
     assert subject_of(ALFA) == "simulado/prc_alfa"
+
+
+async def test_only_the_owner_can_cancel_an_approval(writes_client, state) -> None:
+    """A registry-level check with no test in the first version: `revoke` compares the owner."""
+
+    token = await write_token(writes_client, ALFA)
+    body = await preview(writes_client, token, "foro.responder", POST)
+    csrf = await human_login(writes_client, ALFA)
+    await approve(
+        writes_client,
+        ticket_id=body["preview_id"],
+        summary_digest=body["summary_digest"],
+        csrf=csrf,
+    )
+    beta_csrf = await human_login(writes_client, BETA)
+    # Beta is signed in on its own surface and tries to cancel Alfa's approval.
+    refused = await approve(
+        writes_client,
+        ticket_id=body["preview_id"],
+        summary_digest=body["summary_digest"],
+        csrf=beta_csrf,
+        decision="revocar",
+    )
+    assert refused.status_code in {200, 303}
+    with state.transaction() as transaction:
+        assert transaction.count("writes.approvals") == 1, "la aprobación de Alfa sigue en pie"
+    # Alfa's approval still works, which is the point of refusing the other person's revoke.
+    applied = await execute(
+        writes_client,
+        token,
+        action="foro.responder",
+        payload=POST,
+        confirmation_token=body["confirmation_token"],
+        idempotency_key="clave-propietario-0001",
+    )
+    assert applied.status_code == 200
