@@ -21,7 +21,7 @@ from typing import Any
 from .. import plano, sources, store
 from ..style import BLUE, GREEN, bold, link, muted, paint, term_width, truncate, width
 from ..ui import ACTIVITY, MONTHS, activity_icon, block, empty, fold, long_day, navbar, out
-from . import Command, fail, show
+from . import Command, emit_json, fail, show
 
 _TAGS = re.compile(r"<[^>]+>")
 _SPACES = re.compile(r"\s+")
@@ -269,7 +269,8 @@ def run_one(args: argparse.Namespace) -> int:
         payload = {"numero": number, **item, "content_is_untrusted": True}
         if marked is not None:
             payload["marcada_leida"] = marked.get("outcome") == "reported_by_moodle"
-        plano.printable(payload, args)  # one notification: its text is what was asked for
+        # One notification: its text is what was asked for.
+        emit_json(args, payload, {"notificaciones": loaded})
         return 0
     if plano.wanted(args):
         out([plano.UNTRUSTED, *plain_one(item, number)])

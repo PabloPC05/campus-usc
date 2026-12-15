@@ -464,6 +464,14 @@ class UscService:
         # The one place that must prove the credential still works: never cached.
         return await self._campus().verify_status()
 
+    async def account_identity(self) -> int:
+        """Moodle's user id behind the configured credential (0 when it cannot be told).
+
+        The CLI namespaces its local cache with it, so answers never cross accounts.
+        """
+
+        return await self._campus().account_identity()
+
     async def list_student_capabilities(
         self,
         category: str | None = None,

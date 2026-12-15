@@ -67,6 +67,21 @@ campus entregas --plano
   `cursos`, `avisos`, `notificaciones` (y `notificaciones N`), `calendario`, `cuestionarios`
   (lista y detalle) y `notas` (todas y una asignatura). En el resto de pantallas, `--plano` quita
   al menos los colores y la barra de arriba.
+- **`--meta`** (o `CAMPUS_JSON_META=1`; `--metadatos` también vale): con `--json`, envuelve la
+  respuesta en un contrato igual para *todos* los comandos,
+  `{"meta": {…}, "datos": …}`, donde `meta` dice `ok`, `strict`, `generated_at`, `error` (el
+  motivo cuando el comando no pudo ni empezar), `identity_error` (si no se pudo saber de quién
+  es la cuenta) y, por cada fuente, su antigüedad (`age_seconds`), si está pasada (`stale`), si
+  se está refrescando, si la lista se corta (`truncated`), si hace falta entrar (`login_needed`)
+  y el error, si lo hubo. El sobre es el mismo en *todos* los comandos que hablan JSON, incluidos
+  los que fallan (salen con `ok: false`, `datos: null` y el motivo en `meta.error`, además del
+  aviso de siempre por stderr); `tests/test_meta_contract.py` recorre la lista entera y falla si
+  un comando nuevo se queda fuera.
+  Con `--fresco` el sobre **siempre** viene: exigir frescura sin saber de cuándo son los datos no
+  sirve de nada. Sin `--meta` ni `--fresco`, la salida es exactamente la de antes.
+- **`--fresco` es estricto.** No enseña lo guardado: si el Campus no responde, la pantalla sale
+  con el error y el código de salida 1, en vez de un «parece que hay red» con datos de ayer.
+  (Sin `--fresco` se mantiene lo de siempre: se enseña lo último guardado y se avisa.)
 - **`--json`** sale ligero y en una línea: sin las descripciones largas, el cuerpo de las
   notificaciones, los campos que ya dice otro (`action_url`, `time_left`, `starts_at`…) ni los
   vacíos. Se mantiene `content_is_untrusted: true` en cada elemento con texto de otras personas
@@ -223,8 +238,23 @@ precarga la siguiente y nunca deja que bloquee el Taboleiro.
 
 Por qué `campus` es tan rápido:
 
-- **Caché local.** Cada pantalla se pinta desde una caché privada (ficheros 0600, sin cookies ni
-  claves) y no carga nada pesado hasta que de verdad hace falta la red.
+- **Caché local, y de una sola cuenta.** Cada pantalla se pinta desde una caché privada (ficheros
+  0600, sin cookies ni claves) y no carga nada pesado hasta que de verdad hace falta la red. La
+  caché vive en una carpeta con el identificador de la cuenta que contestó, así que dos personas
+  en el mismo ordenador —o tú cambiando de cuenta— nunca leéis lo del otro: al entrar con otra
+  cuenta, la anterior se borra en ese momento. Una variable de entorno que traiga otra sesión
+  (`USC_MOODLE_SESSION`) cuenta como otra cuenta.
+- **Sin cuenta no se lee ni se escribe nada privado.** Hasta que el Campus dice de quién es la
+  sesión (`user_id`), `campus` no toca la caché: la pantalla sale con lo que se pueda preguntar
+  en ese momento y un aviso, nunca con los datos que quedaron de otra sesión. Lo que se guardó
+  antes de que existiera la caché por cuenta no se adopta: nadie puede demostrar de quién es, así
+  que se aparta a `_legacy-quarantine/<fecha>/` (0600, sin leerse nunca) y `campus limpiar` lo
+  borra. Es preferible perder una caché a enseñar las notas de otra persona.
+- **La sesión es una generación.** Entrar, importar y salir mueven un contador con `nonce`
+  (`campus_usc_core.session_state`, en un fichero, para que lo vean el CLI, el servidor MCP y el
+  refresco en segundo plano). Una consulta apunta con qué generación empezó y, si al volver ya no
+  es la misma, se descarta: ni se usa ni reescribe su cookie. Si el contador no se puede escribir,
+  el estado se borra y todas las respuestas en vuelo se descartan (falla cerrado).
 - **Refresco en segundo plano.** Si un dato está algo viejo se muestra igualmente y un proceso
   aparte lo renueva para la próxima vez.
 - **Una sola sesión.** Si falta algo, todas las consultas de la pantalla salen a la vez sobre una
@@ -236,6 +266,36 @@ iniciadas) y `campus limpiar` la vacía junto con las del motor. El motor (`camp
 instala solo con `campus`, y la sesión se comparte con el servidor MCP (`mcp-usc`): si ya entraste
 con `mcp-usc login`, `campus` no te pide nada, y al revés. El comando también se llama `campus-usc`,
 por si `campus` choca con otro.
+
+## Credenciales: de dónde salen y en qué orden
+
+`campus` y `mcp-usc` pueden usar un token REST o la cookie de sesión del navegador. Cuando hay
+varias fuentes a la vez, manda la primera de esta lista (y solo esa):
+
+| Orden | Fuente | Cuándo se usa |
+|---:|---|---|
+| 0 | Credencial de la petición (solo servidor MCP, cabecera `x-usc-moodle-session`) | Servidores que atienden a varias personas: nunca se guarda en disco |
+| 1 | Variable de entorno (`USC_MOODLE_SESSION`, `USC_MOODLE_TOKEN`) | Pruebas, contenedores, un servidor sin llavero |
+| 2 | `USC_MOODLE_TOKEN_FILE` | Un fichero con el token, para no ponerlo en el entorno |
+| 3 | Llavero del sistema | Lo normal: lo que guarda `campus entrar` |
+| 4 | Fichero privado `credenciales.json` (0600, carpeta 0700) | Solo si no hay llavero (servidor, VM por SSH) |
+
+Un token (`USC_MOODLE_TOKEN`/`USC_MOODLE_TOKEN_FILE`) tiene prioridad sobre la cookie de sesión:
+con token, el motor usa el servicio web REST; sin él, la sesión HTTP del navegador.
+
+**Cuando el llavero y el fichero privado no coinciden.** El fichero guarda *cuándo* se escribió
+cada valor (`saved_at`, y los instantes del llavero en `credenciales-estado.json`). Si el del
+fichero es más nuevo, gana y se migra al llavero: es lo que pasa en un ordenador que estuvo sin
+llavero (un servidor, una VM por SSH) y luego lo tiene, y evita que la sesión recién iniciada
+conviva con una cookie caducada del llavero. Un fichero del formato anterior, sin fecha, nunca
+gana el llavero: una antigüedad desconocida no es prueba de ser más nuevo. Un fichero viejo que
+pierde se borra, y `campus salir` borra las dos copias.
+
+Nada de esto se escribe en registros ni en mensajes de error: los avisos del motor llevan un
+código y una acción (`session_expired`/`renew_session`), nunca la cookie, el `sesskey` ni el
+token. Los temporales de escritura atómica (`.tmp-…`, `.credenciales-…`) se borran en cuanto se
+usan y, si un corte de luz los deja atrás, `campus limpiar` y la siguiente escritura se llevan
+los que tengan más de una hora.
 
 ## Entregar
 
@@ -250,7 +310,19 @@ campus retirar aed 2                  # la retira, como «Eliminar entrega» en 
 ```
 
 La tarea se indica por su número en la lista o por palabras de su nombre, sin comillas: lo que
-viene después y es un archivo es lo que se entrega. Antes de subir nada, `campus` abre la página
+viene después y es un archivo es lo que se entrega.
+
+Cuando no hay nadie delante (`--si`, `--enviar`, `--json`, o una tubería sin terminal) el número
+**no** es la posición en la lista: es el `module_id` de Moodle, que no cambia de sitio cuando un
+profesor añade una tarea. Una posición se mueve sola (una tarea nueva, una oculta, un nombre
+cambiado) y entregar en la tarea equivocada no se puede deshacer, así que ahí no se acepta:
+
+```sh
+campus entregar aed --json               # los module_id de sus tareas
+campus entregar aed 64462 practica.pdf --si
+```
+
+Con alguien delante se sigue pudiendo escribir el número de la lista, porque lo está viendo. Antes de subir nada, `campus` abre la página
 de entrega una vez, como «Engadir entrega» en la web. Así sabe si sigue abierta, cuántos archivos
 admite y qué tienes ya entregado. Lo nuevo sustituye a lo anterior, y te lo dice antes de
 preguntar. Al terminar vuelve a abrir la página para comprobar qué archivos tiene Moodle.
@@ -301,15 +373,53 @@ en un paquete llamado `mcp-usc`, lo que hacía pensar que el motor era un MCP; y
 
 ```sh
 uv venv
-uv pip install -e "./core[dev]"             # el motor + herramientas de prueba
-uv pip install "mcp>=1.29,<2"               # el SDK del servidor MCP
-uv pip install --no-deps -e ./mcp -e . -e ./modulos/horarios
+uv pip install -c constraints.txt -e "./core[dev]"   # el motor + herramientas de prueba
+uv pip install -c constraints.txt "mcp>=1.29,<2"     # el SDK del servidor MCP
+uv pip install -c constraints.txt --no-deps -e ./mcp -e . -e ./modulos/horarios
 .venv/bin/python -m pytest tests            # el CLI
 (cd mcp && ../.venv/bin/python -m pytest)   # el motor y el servidor MCP
 .venv/bin/python -m pytest modulos/horarios/tests
-.venv/bin/python -m ruff check core/src mcp/src mcp/tests src tests modulos
+.venv/bin/python -m ruff check core/src mcp/src mcp/tests src tests modulos ci benchmarks
+.venv/bin/python benchmarks/rutas_calientes.py   # ¿siguen rápidas las rutas calientes?
+.venv/bin/python ci/comprobar_reproducibilidad.py # ¿dan dos builds los mismos bytes?
+.venv/bin/python ci/comprobar_dependencias_internas.py # ¿las cuatro piezas vienen del mismo ref?
 ```
 
 Las cuatro piezas se instalan en editable desde este mismo checkout, así que un cambio en el
 motor (`core/`) lo ven al momento el CLI y el servidor. Las pruebas usan solo datos inventados y
 nunca tocan la red.
+
+**Versiones fijadas y build reproducible.** Los `pyproject.toml` piden rangos (`httpx>=0.28,<1`)
+para no pelearse con lo que ya tengas instalado; `constraints.txt` fija la combinación exacta que
+se prueba y se publica, y CI instala con `-c constraints.txt`. `tests/test_dependencias_fijadas.py`
+falla si alguien añade una dependencia sin fijarla. El build es determinista: con
+`SOURCE_DATE_EPOCH` fijo, `ci/comprobar_reproducibilidad.py` construye los cuatro paquetes dos
+veces y comprueba que el wheel y el sdist son idénticos byte a byte (hoy lo son).
+
+**Publicar una versión.** Las cuatro piezas se declaran entre sí por URL, y una rama (`main`)
+es un blanco móvil: el mismo wheel instalaría un motor distinto en enero y en junio. Por eso un
+ref publicado es una **etiqueta**: una `v<versión>` por release, la misma en las cuatro
+referencias. El árbol de desarrollo sigue apuntando a `main` mientras no haya ninguna versión
+publicada (si no, `pip install -e .` pediría una etiqueta que aún no existe); en cuanto existe
+una `v*`, CI falla si alguna referencia sigue siendo una rama. Para publicar:
+
+```sh
+git tag -a v0.11.0 -m "campus 0.11.0"           # la etiqueta es la autorización
+git push origin v0.11.0                          # dispara .github/workflows/publicar.yml
+```
+
+Ese flujo comprueba que el ref es una etiqueta, fija las cuatro referencias en ese árbol
+(`ci/fijar_dependencias_internas.py --ref v0.11.0 --apply`, que también reescribe `REPO_ZIP` de
+`instalar.py`), verifica que todas coinciden con la etiqueta, pasa las tres suites, construye los
+cuatro paquetes con `SOURCE_DATE_EPOCH` (bytes reproducibles), los firma con `SHA256SUMS` y crea
+la release. A mano, sin publicar nada, se puede ver el plan con
+`python3 ci/fijar_dependencias_internas.py --ref v0.11.0` (sin `--apply` no escribe) y comprobar
+el árbol con `python3 ci/comprobar_dependencias_internas.py --ref v0.11.0`.
+`tests/test_dependencias_internas.py` cubre las reglas con listas de etiquetas inventadas, sin
+necesitar git ni red.
+
+**Rendimiento medido, no supuesto.** `benchmarks/rutas_calientes.py` mide las rutas que espera
+una persona (lectura y escritura de caché, bloqueo de refresco, `--json` ligero, `sources.load`
+con la caché al día, generación de sesión) y las compara con cómo se hacían antes; CI ejecuta el
+banco de pruebas en cada PR y falla si una ruta se sale de su presupuesto o si una reescritura
+cuesta más del doble que la versión anterior.

@@ -102,6 +102,10 @@ def env(monkeypatch, tmp_path):
     monkeypatch.setenv("NO_COLOR", "1")
     monkeypatch.delenv("FORCE_COLOR", raising=False)
     monkeypatch.setenv("COLUMNS", "100")
+    from campus_usc import store as _store
+
+    _store.learn_identity(4242)  # whose answers these are (invented id)
+
     monkeypatch.setattr(examenes, "_now", lambda: NOW)
     monkeypatch.setattr(examenes, "_today", lambda: TODAY)
     monkeypatch.setattr(calendario, "_now", lambda: NOW)

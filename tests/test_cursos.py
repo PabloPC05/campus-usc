@@ -61,6 +61,10 @@ def _plain_terminal(tmp_path, monkeypatch):
     monkeypatch.setenv("MCP_USC_NO_BACKGROUND", "1")
     monkeypatch.setenv("NO_COLOR", "1")
     monkeypatch.setenv("COLUMNS", "110")
+    from campus_usc import store as _store
+
+    _store.learn_identity(4242)  # whose answers these are (invented id)
+
     monkeypatch.setattr(
         sources,
         "fetch_now",

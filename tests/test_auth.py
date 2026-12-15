@@ -70,7 +70,7 @@ def test_with_someone_there_the_window_follows(engine, capsys):
     assert engine.calls == ["silent", "window"]
     assert "Mantener la sesión iniciada" in capsys.readouterr().err
     # A good login clears the wait: the next expiry tries the silent way first again.
-    assert store.read("login")[0] == {}
+    assert store.read_state("login") == {}  # computer state, outside the account folder
 
 
 def test_expired_session_is_renewed_and_the_screen_asked_again(monkeypatch):
@@ -154,7 +154,7 @@ def test_safari_comes_after_the_silent_way_and_before_the_window(safari, engine,
     err = capsys.readouterr().err
     assert "Pidiendo tu sesión de Microsoft a Safari: pulsa Permitir" in err
     assert "Sesión renovada con la de Safari" in err
-    assert store.read("login")[0] == {}  # a good login clears the wait
+    assert store.read_state("login") == {}  # a good login clears the wait
 
 
 def test_the_silent_way_that_works_never_bothers_safari(safari, engine):
