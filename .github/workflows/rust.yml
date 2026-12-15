@@ -5,7 +5,8 @@
 #   clippy     — con -D warnings, incluidos los lints pedantic del workspace.
 #   test       — 18 pruebas: paridad contra los dorados del oráculo, protocolo por stdio y dominio.
 #   build      — release con --locked, para que lo que se mide sea lo que se compila.
-#   dependencias — el árbol normal no puede ganar red (reqwest, hyper, openssl, native-tls).
+#   dependencias — el árbol normal puede tener cliente HTTP (reqwest/hyper/rustls) pero no la
+#                  pila TLS del sistema (openssl, native-tls): el binario sigue siendo portátil.
 #   artefactos — un binario por sistema y arquitectura, con su sha256, sin publicar nada.
 #
 # No hay acciones de terceros para la cadena de Rust: `rustup` ya está en los runners y así no
@@ -72,14 +73,22 @@ jobs:
       - name: Build release
         run: cargo build --release --locked
 
-      - name: El árbol de dependencias no tiene red
+      - name: El árbol de dependencias no lleva la pila TLS del sistema
         run: |
           arboles=$(cargo tree --workspace -e normal --prefix none | sort -u)
-          if echo "$arboles" | grep -Eq '^(reqwest|hyper|openssl|native-tls|rustls) '; then
-            echo "el piloto no puede tener clientes de red:" >&2
-            echo "$arboles" | grep -E '^(reqwest|hyper|openssl|native-tls|rustls) ' >&2
+          # Fase 2: el transporte HTTP es `reqwest` con `rustls` y las raíces dentro del binario.
+          # Lo que sigue prohibido es OpenSSL del sistema: rompería «cero infraestructura» en
+          # Windows y Linux y ataría el binario a lo que tenga instalado cada máquina.
+          if echo "$arboles" | grep -Eq '^(openssl|openssl-sys|native-tls|hyper-tls|schannel|security-framework) '; then
+            echo "el piloto no puede depender de la pila TLS del sistema:" >&2
+            echo "$arboles" | grep -E '^(openssl|openssl-sys|native-tls|hyper-tls|schannel|security-framework) ' >&2
             exit 1
           fi
+          for esperada in reqwest rustls webpki-roots; do
+            echo "$arboles" | grep -Eq "^$esperada " \
+              || { echo "falta $esperada en el árbol normal" >&2; exit 1; }
+          done
+          echo "$arboles" | grep -E '^(reqwest|rustls|webpki-roots|hyper) '
           echo "$arboles" | head -40
 
       - name: Empaquetar el binario

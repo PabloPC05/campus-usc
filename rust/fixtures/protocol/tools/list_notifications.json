@@ -1,0 +1,31 @@
+{
+  "name": "list_notifications",
+  "description": "Lista notificaciones sin marcarlas como leídas ni vaciar la cola de sesión.",
+  "inputSchema": {
+    "properties": {
+      "status": {
+        "default": "unread",
+        "title": "Status",
+        "type": "string"
+      },
+      "offset": {
+        "default": 0,
+        "title": "Offset",
+        "type": "integer"
+      },
+      "limit": {
+        "default": 20,
+        "title": "Limit",
+        "type": "integer"
+      }
+    },
+    "title": "list_notificationsArguments",
+    "type": "object"
+  },
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": true
+  }
+}

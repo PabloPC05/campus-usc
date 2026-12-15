@@ -1,0 +1,18 @@
+{
+  "quizzes": [
+    {
+      "id": 4,
+      "course": 9,
+      "coursemodule": 33,
+      "name": "Cuestionario <b>1</b>",
+      "intro": "<p>Dos intentos</p>",
+      "timeopen": 0,
+      "timeclose": 1765000000,
+      "timelimit": 1800,
+      "attempts": 2,
+      "preferredbehaviour": "deferredfeedback",
+      "browsersecurity": "-"
+    }
+  ],
+  "warnings": []
+}

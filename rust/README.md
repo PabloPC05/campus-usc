@@ -47,5 +47,11 @@ los dorados, y eso está documentado en cada script.
 
 ## Lo que este directorio no es
 
+La fase 2 está empezando en este mismo workspace: `campus-auth::http` es el transporte HTTP real
+(REST y AJAX, con techo de bytes y política de destinos) y el registro despacha 17 lecturas P1 más
+las cuatro del piloto. El **binario sigue anunciando cuatro**, porque su transporte es sintético.
+El contrato, el delta de dependencias y lo que falta están en
+[`docs/HTTP-TRANSPORT.md`](docs/HTTP-TRANSPORT.md).
+
 No es un reemplazo del paquete Python, no anuncia las 100 herramientas y no autentica a nadie. Ver
 `docs/PILOT.md` para el alcance exacto y `docs/SECURITY.md` para lo que queda fuera por diseño.

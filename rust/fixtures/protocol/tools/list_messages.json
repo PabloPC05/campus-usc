@@ -1,0 +1,46 @@
+{
+  "name": "list_messages",
+  "description": "Lee mensajes recibidos o enviados sin crear conversaciones ni marcarlos como leídos.",
+  "inputSchema": {
+    "properties": {
+      "direction": {
+        "default": "received",
+        "title": "Direction",
+        "type": "string"
+      },
+      "message_type": {
+        "default": "conversations",
+        "title": "Message Type",
+        "type": "string"
+      },
+      "read_status": {
+        "default": "all",
+        "title": "Read Status",
+        "type": "string"
+      },
+      "offset": {
+        "default": 0,
+        "title": "Offset",
+        "type": "integer"
+      },
+      "limit": {
+        "default": 50,
+        "title": "Limit",
+        "type": "integer"
+      },
+      "newest": {
+        "default": true,
+        "title": "Newest",
+        "type": "boolean"
+      }
+    },
+    "title": "list_messagesArguments",
+    "type": "object"
+  },
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": true
+  }
+}

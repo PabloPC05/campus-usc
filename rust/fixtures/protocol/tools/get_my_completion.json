@@ -1,0 +1,23 @@
+{
+  "name": "get_my_completion",
+  "description": "Consulta progreso y finalización propios sin marcar actividades como completadas.",
+  "inputSchema": {
+    "properties": {
+      "course_id": {
+        "title": "Course Id",
+        "type": "integer"
+      }
+    },
+    "required": [
+      "course_id"
+    ],
+    "title": "get_my_completionArguments",
+    "type": "object"
+  },
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": true
+  }
+}

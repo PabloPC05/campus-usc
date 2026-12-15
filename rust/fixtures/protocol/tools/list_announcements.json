@@ -1,0 +1,58 @@
+{
+  "name": "list_announcements",
+  "description": "Lee avisos recientes de los foros de novedades/anuncios de las materias.",
+  "inputSchema": {
+    "properties": {
+      "course_ids": {
+        "anyOf": [
+          {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Course Ids"
+      },
+      "since_days": {
+        "default": 30,
+        "title": "Since Days",
+        "type": "integer"
+      },
+      "limit": {
+        "default": 30,
+        "title": "Limit",
+        "type": "integer"
+      }
+    },
+    "title": "list_announcementsArguments",
+    "type": "object"
+  },
+  "outputSchema": {
+    "properties": {
+      "result": {
+        "items": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "title": "Result",
+        "type": "array"
+      }
+    },
+    "required": [
+      "result"
+    ],
+    "title": "list_announcementsOutput",
+    "type": "object"
+  },
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": true
+  }
+}

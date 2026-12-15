@@ -1,0 +1,43 @@
+{
+  "name": "list_conversation_messages",
+  "description": "Lee mensajes y miembros visibles de una conversación; no envía ni borra nada.",
+  "inputSchema": {
+    "properties": {
+      "conversation_id": {
+        "title": "Conversation Id",
+        "type": "integer"
+      },
+      "offset": {
+        "default": 0,
+        "title": "Offset",
+        "type": "integer"
+      },
+      "limit": {
+        "default": 50,
+        "title": "Limit",
+        "type": "integer"
+      },
+      "newest": {
+        "default": true,
+        "title": "Newest",
+        "type": "boolean"
+      },
+      "time_from": {
+        "default": 0,
+        "title": "Time From",
+        "type": "integer"
+      }
+    },
+    "required": [
+      "conversation_id"
+    ],
+    "title": "list_conversation_messagesArguments",
+    "type": "object"
+  },
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": true
+  }
+}

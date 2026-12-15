@@ -1,0 +1,13 @@
+[
+  {
+    "id": 7,
+    "fullname": "Otra Persona",
+    "roles": [
+      {
+        "roleid": 5,
+        "name": "Estudiante",
+        "shortname": "student"
+      }
+    ]
+  }
+]

@@ -1,0 +1,16 @@
+{
+  "notifications": [
+    {
+      "id": 1,
+      "read": false,
+      "subject": "Aviso <i>1</i>",
+      "shortenedsubject": "Aviso 1"
+    },
+    {
+      "id": 2,
+      "read": true,
+      "subject": "Leído",
+      "shortenedsubject": "Leído"
+    }
+  ]
+}
