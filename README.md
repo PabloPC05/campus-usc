@@ -21,6 +21,7 @@ campus calendario --ics   # el calendario en un .ics, para tu agenda o tu móvil
 campus cursos             # «Os meus cursos» en tarjetas, con su alias para los demás comandos
 campus curso ia           # la página de la asignatura; «campus curso ia 2» solo la sección 2
 campus materiales ia      # sus archivos y carpetas, numerados
+campus buscar sockets     # busca en nombres, materiales y descripciones (--curso ia --tipo material)
 campus descargar ia       # los baja (pregunta antes); «campus descargar ia 3 5» solo esos dos
 campus entregar redes 3 practica.pdf   # entrega un archivo en una tarea (pregunta antes)
 campus entregar asr t1    # cómo está una entrega y, si ya está corregida, su nota y comentario
@@ -183,6 +184,24 @@ fuentes (solo tus datos: **no lee tus notas ni abre ninguna página del Campus**
 imposibles («ni con 10 en lo pendiente llegarías a 9,5»). No cambia nada en el Campus. Si la
 entrada no tiene sentido, el error va por stderr y el comando sale con 1. Las notas de siempre
 siguen igual en `campus notas` y `campus notas redes`.
+
+### Buscar dentro de tus asignaturas
+
+```sh
+campus buscar sockets                    # nombres, descripciones, materiales y secciones
+campus buscar informe pdf --curso redes --tipo material --max 10
+campus buscar sockets --texto            # además, el texto de los PDF y documentos soportados
+```
+
+No descarga nada por defecto ni abre páginas: usa lo que el Campus ya contó para «Os meus
+cursos». Los acentos y las mayúsculas dan igual, todas las palabras tienen que aparecer en el
+mismo elemento y los resultados salen ordenados por coincidencia. Cada uno trae su asignatura,
+tipo, sección, id y enlace; `--plano` y `--json` añaden `truncado`, `parcial` y `sin_leer` para
+decir qué parte falta. `--texto` es explícito y está limitado (5 MB, 20 páginas y 40 documentos
+por búsqueda): solo lee materiales autorizados de tus asignaturas, nunca foros ni mensajes. Con
+la sesión de alumno Moodle puede no dar la descarga directa sin abrir cada actividad; entonces
+`campus` lo avisa y busca solo en nombres y descripciones, sin registrar visitas. No hay índice
+persistente: cada búsqueda se hace en memoria con lo que ya está en caché.
 
 ### Módulo opcional: horario y exámenes
 

@@ -75,6 +75,7 @@ CASES = [
     ["curso", "301"],
     ["calendario"],
     ["materiales", "301"],
+    ["buscar", "sockets"],
     ["abrir", "1"],
     ["debate", "301"],
     ["entregar"],
