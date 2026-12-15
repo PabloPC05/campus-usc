@@ -41,6 +41,13 @@ _ENVIRONMENT_CREDENTIALS = {
     "moodle-session": "USC_MOODLE_SESSION",
 }
 
+# Where a credential came from, for a front end that says so without reading the value.
+KEYRING = "keyring"
+PRIVATE_FILE = "private_file"
+ENVIRONMENT = "environment"
+REQUEST = "request"
+NONE = "none"
+
 
 class CredentialStoreError(RuntimeError):
     pass
@@ -199,6 +206,31 @@ class CredentialStore:
         # An older or undated copy in the file: the keyring is the primary store.
         self._drop_fallback(name)
         return value
+
+    def where(self, name: str) -> str:
+        """Which store :meth:`get` would answer from, without returning the value.
+
+        Read-only and secret-free: it is what a front end shows as «guardada en el
+        llavero» (or «en un archivo privado», or «en el entorno») so a person knows what
+        `campus salir` will remove and what it will not.
+        """
+
+        if name == "moodle-session" and current_moodle_session():
+            return REQUEST
+        environment_name = _ENVIRONMENT_CREDENTIALS.get(name)
+        if environment_name and os.getenv(environment_name, "").strip():
+            return ENVIRONMENT
+        try:
+            stored = keyring.get_password(self.service_name, name)
+        except _UNUSABLE:
+            return PRIVATE_FILE if name in _read_fallback() else NONE
+        except KeyringError:
+            raise CredentialStoreError(
+                "No se pudo leer el almacén seguro de credenciales del sistema."
+            ) from None
+        if stored is not None:
+            return KEYRING
+        return PRIVATE_FILE if name in _read_fallback() else NONE
 
     def set(self, name: str, value: str) -> None:
         if not value:

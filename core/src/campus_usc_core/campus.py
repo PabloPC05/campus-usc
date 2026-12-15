@@ -13,7 +13,7 @@ import time
 import uuid
 import weakref
 from abc import ABC, abstractmethod
-from collections.abc import AsyncIterator, Mapping, Sequence
+from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from contextlib import asynccontextmanager, suppress
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -2284,11 +2284,15 @@ async def _harvest_moodle_session(
     deadline: float,
     timeout: float,
     give_up_when_asked: bool,
+    cancel: Callable[[], bool] | None = None,
 ) -> str:
     """Opens the Campus's Microsoft sign-in in ``context`` and returns the MoodleSession that
     Moodle accepts as logged in ("" at the deadline, or once Microsoft needs a person when
     ``give_up_when_asked``). Shared by every login path: whoever built ``context`` decides
-    where its cookies live (the persistent profile, or memory only)."""
+    where its cookies live (the persistent profile, or memory only).
+
+    ``cancel`` is asked once per turn of the loop: a front end with a «Cancelar» button stops
+    the wait without waiting for the deadline (the caller still closes the window)."""
 
     base_url = validate_usc_url(settings.moodle_url, campus=True).rstrip("/")
     session_cookie = ""
@@ -2305,6 +2309,8 @@ async def _harvest_moodle_session(
     )
     campus_host = urlparse(base_url).hostname
     while time.monotonic() < deadline:
+        if cancel is not None and cancel():
+            return ""
         if not any(urlparse(open_page.url).hostname == campus_host for open_page in context.pages):
             # Still on Microsoft's sign-in pages: nothing to check yet (this
             # avoided ~100 Campus requests during one live MFA login).
@@ -2337,6 +2343,7 @@ async def _capture_session(
     headless: bool,
     timeout: int,
     give_up_when_asked: bool,
+    cancel: Callable[[], bool] | None = None,
 ) -> str:
     """Opens the Campus's Microsoft sign-in and returns the authenticated MoodleSession.
 
@@ -2364,6 +2371,7 @@ async def _capture_session(
                     deadline=deadline,
                     timeout=timeout,
                     give_up_when_asked=give_up_when_asked,
+                    cancel=cancel,
                 )
             finally:
                 await context.close()
@@ -2375,7 +2383,12 @@ async def _capture_session(
 
 
 async def _capture_with_any_browser(
-    settings: Settings, *, headless: bool, timeout: int, give_up_when_asked: bool
+    settings: Settings,
+    *,
+    headless: bool,
+    timeout: int,
+    give_up_when_asked: bool,
+    cancel: Callable[[], bool] | None = None,
 ) -> str:
     """Your own Chrome/Edge/Brave/Chromium when there is one (nothing to download);
     otherwise Playwright's browsers, if that extra is installed."""
@@ -2392,21 +2405,43 @@ async def _capture_with_any_browser(
                 timeout=timeout,
                 give_up_after=20 if give_up_when_asked else None,
                 browser=browser,
+                cancel=cancel,
             )
         except SystemBrowserError as exc:
             raise CampusError(str(exc)) from exc
     return await _capture_session(
-        settings, headless=headless, timeout=timeout, give_up_when_asked=give_up_when_asked
+        settings,
+        headless=headless,
+        timeout=timeout,
+        give_up_when_asked=give_up_when_asked,
+        cancel=cancel,
     )
 
 
-async def interactive_login(settings: Settings, timeout: int = 900) -> dict[str, Any]:
-    """A visible browser window for Microsoft + MFA that remembers the account next time."""
+async def interactive_login(
+    settings: Settings,
+    timeout: int = 900,
+    *,
+    cancel: Callable[[], bool] | None = None,
+    headless: bool = False,
+) -> dict[str, Any]:
+    """A visible browser window for Microsoft + MFA that remembers the account next time.
+
+    ``cancel`` lets a front end with a «Cancelar» button stop the wait; the window itself
+    stays open until the caller closes it (or the timeout ends it). ``headless`` is the
+    advanced fallback a caller asks for explicitly: with no window there is nobody to type
+    a password or accept the MFA prompt, so it only works while the login browser remembers
+    everything Microsoft wants.
+    """
 
     if isinstance(timeout, bool) or not isinstance(timeout, int) or timeout < 30:
         raise ValueError("timeout debe ser un entero de al menos 30 segundos")
     session_cookie = await _capture_with_any_browser(
-        settings, headless=False, timeout=timeout, give_up_when_asked=False
+        settings,
+        headless=headless,
+        timeout=timeout,
+        give_up_when_asked=False,
+        cancel=cancel,
     )
     if not session_cookie:
         raise TimeoutError(
@@ -2416,7 +2451,9 @@ async def interactive_login(settings: Settings, timeout: int = 900) -> dict[str,
     return {"authenticated": True, "method": "moodle_http_session"}
 
 
-async def renew_session_silently(settings: Settings, timeout: int = 45) -> bool:
+async def renew_session_silently(
+    settings: Settings, timeout: int = 45, *, cancel: Callable[[], bool] | None = None
+) -> bool:
     """Renews MoodleSession with no window when the login browser still remembers you.
 
     False (and nothing stored) when Microsoft asks for anything: then a person has to use
@@ -2424,7 +2461,11 @@ async def renew_session_silently(settings: Settings, timeout: int = 45) -> bool:
     """
 
     session_cookie = await _capture_with_any_browser(
-        settings, headless=True, timeout=timeout, give_up_when_asked=True
+        settings,
+        headless=True,
+        timeout=timeout,
+        give_up_when_asked=True,
+        cancel=cancel,
     )
     if not session_cookie:
         return False

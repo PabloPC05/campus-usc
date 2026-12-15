@@ -14,6 +14,9 @@ def _isolate_caches(tmp_path_factory: pytest.TempPathFactory, monkeypatch) -> No
     monkeypatch.setenv("MCP_USC_CLI_CONFIG", str(tmp_path_factory.mktemp("config") / "campus.json"))
     monkeypatch.setenv("MCP_USC_NO_BACKGROUND", "1")
     monkeypatch.setenv("CAMPUS_NO_LOGIN", "1")  # tests never open a login browser
+    # The session generation (and when the silent way last failed) is machine state: keep it
+    # out of the developer's real config directory.
+    monkeypatch.setenv("USC_SESSION_STATE_FILE", str(root / "session-state.json"))
     # ...nor ask a developer's Safari for cookies (the exporter would show its alert).
     monkeypatch.setenv("CAMPUS_SIN_SAFARI", "1")
     monkeypatch.delenv("CAMPUS_PLANO", raising=False)

@@ -242,23 +242,6 @@ def _write_state(values: dict[str, Any]) -> bool:
     return True
 
 
-def read_state(name: str, default: Any = None) -> Any:
-    """Machine state (not private Campus data): the last failed login, counters…"""
-
-    return _read_state().get(name, default)
-
-
-def write_state(name: str, value: Any) -> bool:
-    """Store machine state; False when it could not be written."""
-
-    values = _read_state()
-    if value is None:
-        values.pop(name, None)
-    else:
-        values[name] = value
-    return _write_state(values)
-
-
 def _bump_identity_epoch() -> int:
     """A monotone counter, kept outside the account folder so logging out keeps counting."""
 
