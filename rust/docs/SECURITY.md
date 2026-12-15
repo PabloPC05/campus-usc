@@ -48,7 +48,7 @@ Ningún dato procede de una cuenta real y ninguno se ha copiado de una respuesta
 
 ## `#![forbid(unsafe_code)]`
 
-Los cinco crates lo llevan. Las dependencias no: `tokio`, `rmcp` y `serde` tienen su propio código
+Los siete crates lo llevan. Las dependencias no: `tokio`, `rmcp` y `serde` tienen su propio código
 `unsafe` auditado por sus autores. Este piloto no añade ninguno.
 
 ## Dependencias

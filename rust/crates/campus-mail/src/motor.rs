@@ -11,7 +11,20 @@
 //!    el estado del módulo lo publica tal cual. Un adaptador sin permiso no devuelve datos: falla.
 //! 2. **Escritura solo con aprobación humana.** [`AprobacionHumana`] es un permiso de un solo uso
 //!    que la interfaz emite después de enseñar qué se va a hacer. Sin él no hay borrador ni envío,
-//!    ni siquiera contra un buzón sintético. Y con él, el resultado se marca como **simulado**.
+//!    ni siquiera contra un buzón sintético.
+//!
+//! Sobre esa aprobación, dos cosas dichas enteras, porque es fácil leer de más:
+//!
+//! * **La aprobación no es una barrera criptográfica.** [`AprobacionHumana::emitir`] es público y
+//!   acepta cualquier acción: acredita que alguien pasó por el camino de la interfaz, no que una
+//!   persona distinta del proceso lo aprobara. Quien pueda ejecutar código en este proceso puede
+//!   fabricarse una. La barrera de verdad, hoy, es que no hay transporte real; cuando lo haya, la
+//!   aprobación tendrá que venir de fuera del proceso (una ventana, una terminal con confirmación).
+//! * **El resultado no lleva un campo «simulado».** Las claves de raíz del contrato están cerradas
+//!   (`mensaje` y `enviado` para [`Operacion::Enviar`], `borrador` y `guardado_sin_enviar` para
+//!   [`Operacion::Borrador`]), y añadir una clave rompería la paridad con el oráculo. Lo que
+//!   distingue una escritura simulada de una real es **qué motor la atendió**, no un campo de la
+//!   respuesta.
 
 use serde_json::Value;
 

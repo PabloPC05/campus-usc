@@ -229,6 +229,15 @@ sobrescritura ni enlaces, HTML sin atributos, cero `unwrap` en la biblioteca, ce
 reposo, `Cargo.lock` con una sola entrada nueva, y los dos sha256 de la procedencia cuadrando con el
 commit del oráculo.
 
+## El transporte, en su documento
+
+El contrato del transporte —canal TLS, aplicación propia, costura de token de `#45`, envío de prueba y
+los dos adaptadores sobre ese canal— vive en `crates/campus-transporte` y está contado en
+[`CORREO-TRANSPORTE.md`](CORREO-TRANSPORTE.md). Aquí solo importa una cosa: **el motor no ha ganado
+ninguna ruta a un buzón**. El estado del módulo lo publica con el registro de capacidades completo
+(`lectura`, `busqueda`, `adjuntos`, `envio`, `transporte_tls`, `proveedor_propio`, `llavero`…), todas
+con `disponible: false` y su motivo.
+
 ## Qué no se ha hecho
 
 - No se ha accedido a ningún buzón, ni al de Pablo, ni al de una cuenta de prueba.
