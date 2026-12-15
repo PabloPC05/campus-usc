@@ -171,7 +171,7 @@ no declararlo. Y el validador no se ha ejecutado —el manifiesto lo dice con `v
 no_ejecutado`—, porque aquí no se trae el CLI de `mcpb`. Aquí se produce el bundle con el binario y su
 manifiesto; que lleve icono y que pase el validador se comprueba allí, no aquí.
 
-## Verificación: las 25 comprobaciones
+## Verificación: las 26 comprobaciones
 
 `campus-dist verificar` no mira el archivo: mira **la carpeta que ha salido del archivo**, porque
 `tar -xf` y `Expand-Archive` son las herramientas que va a usar quien descargue esto y el camino que
@@ -179,7 +179,7 @@ se prueba tiene que ser el mismo. No lee el código: habla con los binarios. Y n
 escritas dentro de sí mismo: el universo de herramientas es el inventario del oráculo, y lo que el
 artefacto declara se lee de su propio campo `herramientas`.
 
-Estas son las 25, en el orden en que las emite, con el nombre exacto que sale en el informe:
+Estas son las 26, en el orden en que las emite, con el nombre exacto que sale en el informe:
 
 | Comprobación | Qué mira |
 | --- | --- |
@@ -196,6 +196,7 @@ Estas son las 25, en el orden en que las emite, con el nombre exacto que sale en
 | `cliente plugin.json` | el documento existe y es JSON; `name` `campus-usc` y `version` la del artefacto; la interfaz declara al menos una capacidad y **todas** las del documento son `Read` —una capacidad de escritura en cualquier nivel es una promesa que este piloto no cumple—; y si declarara un `onboardingSkill`, ese fichero tendría que existir dentro del artefacto. |
 | `cliente manifest.json` | el documento existe y es JSON, y cumple las reglas del manifiesto `.mcpb`: `manifest_version` 0.4, `$schema` el de 0.4, `name` `campus-usc-mcp-<destino>` (un paquete es un destino), `version` la del artefacto, `server.type` `binary`, `entry_point` relativo y sin salirse del paquete, `mcp_config.command` `${__dirname}/<entry_point>`, ni `${HOME}` ni rutas absolutas en ningún texto, `compatibility.platforms` con la plataforma del destino y, si declarara `icon`, que el icono esté dentro del paquete. |
 | `paquete .mcpb` | el paquete está al lado del archivo —se busca junto a la carpeta desplegada y en las carpetas hermanas de su padre, un solo nivel y por nombre exacto— y se abre con el lector de ZIP propio (`stored`, sin dependencias): trae `manifest.json` en la raíz y no en una carpeta, ese manifiesto cumple las mismas reglas que el de dentro, trae `server/bin/<ejecutable>` con bit de ejecución y con el **mismo sha256 que el componente `mcp-cli`**, no trae entradas de basura (`__pycache__`, `.pyc`, `.DS_Store`, `.git`, `node_modules`) y su sha256 es el que declara `sha256_mcpb` en el manifiesto de fuera. |
+| `manifiesto de fuera` | el `<base>.json` que va al lado del archivo declara un `sha256_archivo`, y es el del `.tar`/`.zip` de verdad, cuando los dos están al lado —se buscan junto a la carpeta desplegada y en las hermanas de su padre, un solo nivel y por nombre exacto—. Si falta el manifiesto o falta el archivo, lo dice y **no** falla: una carpeta extraída sin sus ficheros de al lado es una forma válida de verificarla. Si el manifiesto está pero no es JSON, o no trae `sha256_archivo`, falla. |
 | `SHA256SUMS` | una línea por componente con la forma `<sha256>  <ruta>`, ninguna declarada ausente y todas comprobadas contra los ficheros. |
 | `--version (mcp-cli)` | la última palabra de `--version` es la `version` del manifiesto. |
 | `manifest (mcp-cli)` | los nombres que imprime `manifest` son los del campo `herramientas`, en el mismo orden; si es el mismo conjunto en otro orden, lo dice y falla. |
@@ -213,19 +214,28 @@ Las seis últimas salen de **una sola conversación** de stdio: saludar, listar,
 hay saludo, se anotan igual las que dependían de él, con el motivo, en vez de desaparecer del
 informe. Las cuatro de cliente se emiten **una vez por artefacto**, no una por componente: hablan del
 artefacto entero, y si falta algo antes de empezar —un destino desconocido, ningún componente
-`mcp-cli`— los cuatro nombres dicen por qué, en vez de dejar dos comprobaciones y dos silencios.
+`mcp-cli`— los cuatro nombres dicen por qué, en vez de dejar dos comprobaciones y dos silencios. La de
+`manifiesto de fuera` también se emite una vez por artefacto, y puede salir «ok» sin haber comparado
+nada —a propósito—: cuando no hay con qué comparar, lo dice en el detalle.
 
-Una cosa que no está en la lista y conviene decir: si falta `artefacto.json` no hay informe (es un
-error, no un «0 de 25», porque sin manifiesto no hay nada que verificar). Y del manifiesto de fuera
-solo se lee `sha256_mcpb`, que es contra lo que se compara el paquete `.mcpb`; el sha256 del archivo lo
-comprueba el CI con la herramienta del sistema —`shasum -a 256 -c` sobre `<archivo>.sha256`, o
-`Get-FileHash` en Windows—, no este verificador.
+El reparto de los dos hashes de fuera, que es donde se lía: **`manifiesto de fuera`** compara
+`sha256_archivo` con el archivo cuando los dos están al lado, y **`paquete .mcpb`** compara
+`sha256_mcpb` con el paquete. El CI comprueba además `<archivo>.sha256` y `<base>.mcpb.sha256` con la
+herramienta del sistema —`shasum -a 256 -c`, o `Get-FileHash` en Windows—, que es lo que puede
+comprobar quien descarga sin tener este crate. Y si falta `artefacto.json` no hay informe: es un error,
+no un «0 de 26», porque sin manifiesto no hay nada que verificar.
 
-El informe sale con una línea por comprobación y un «25 comprobaciones, 0 fallos» al final; con
+Una consecuencia que hay que decir entera: una carpeta extraída **sola** no sale con 0 fallos. La
+comprobación `manifiesto de fuera` sí sabe decir que no hay nada que comparar y no falla, pero la del
+`.mcpb` no: si el paquete no viaja al lado, no está, y si viaja y falta el manifiesto de fuera, no hay
+contra qué comparar su sha256. El informe sale con 0 cuando viajan los dos, que es como los deja
+`empaquetar`.
+
+El informe sale con una línea por comprobación y un «26 comprobaciones, 0 fallos» al final; con
 `--json`, el mismo contenido como objeto, con `herramientas_anunciadas`, el inventario y el array de
 comprobaciones. Sale con 0 si no ha fallado ninguna y con 1 si alguna falla —el informe se imprime
-igual—, así que sirve para un artefacto recién empaquetado y para uno descomprimido, y sirve en un
-script.
+igual—, así que sirve para un artefacto recién empaquetado y para uno descomprimido **con sus ficheros
+de al lado**, y sirve en un script.
 
 ### Las tres fuentes de herramientas, y por qué son tres
 
@@ -295,12 +305,13 @@ mezclarlas:
 | **Recompilar los dos paquetes a la vez y en la misma orden**: `cargo build --release --locked -p campus-cli -p campus-ui-desktop` | **Sí**: los dos sha256 vuelven a ser los que declara el manifiesto | borrar los dos binarios y repetir la misma invocación, con las mismas banderas |
 | **Recompilar un solo paquete** con `-p` | **No** | ver la tabla de abajo |
 
-Y el «no», con sus números:
+Y el «no», con sus números, medidos **con las banderas del CI** (las de remapeo de la sección
+siguiente y, en Windows, `/Brepro`):
 
 | Qué se recompiló | Bytes que salen | sha256 que sale | Lo que declara el manifiesto |
 | --- | --- | --- | --- |
-| sólo el MCP (`-p campus-cli`) | 2.177.792 | `1994e336…` | 2.177.808 y `d97a5712…` |
-| sólo la ventana (`-p campus-ui-desktop`) | 4.959.392 | `01c0bd8a…` | 4.926.416 y `7caca511…` |
+| sólo el MCP (`-p campus-cli`) | 2.161.280 | `3b0a9329b054726e0039b3069a93d0824dd0e8e8b678eedd966c70b132362f41` | 2.161.296 y `e711957e…` |
+| sólo la ventana (`-p campus-ui-desktop`) | 4.959.392 | `49cdca0553706e7b3f68eeca29e7f6cfac36ef5706d2bd235c962a70156e40c6` | 4.926.416 y `5ca00a82…` |
 
 No es el código ni la versión de `rustc`: es la **lista de `-p`**. Cargo unifica las features de una
 dependencia compartida entre los paquetes del workspace que se compilan en la misma invocación;
@@ -345,39 +356,65 @@ no cambia el binario: solo la fecha de los ficheros del archivo.
 
 ### Los números de este artefacto
 
-[PENDIENTE-INFORME]
+Medido por la revisión independiente (`rust/validation-audit`) sobre este artefacto de dos componentes,
+en **macOS 26.7.3, arm64**, con `rustc 1.100.1 (20ddd0171 2026-11-25)` y `cargo 1.100.1`, y con las
+banderas del CI. Es lo único medido de esta versión: los otros cinco destinos sólo se miden allí, y
+hasta que corran no hay números suyos que copiar.
 
-Esta sección se rellena con el informe de la revisión independiente (`rust/validation-audit`), que mide
-**este** artefacto —dos componentes, manifiesto esquema 2— en macOS arm64. Las filas ya están puestas
-para que el informe se transcriba, no para que se interprete: cada `[PENDIENTE-INFORME]` es un dato que
-falta, y mientras falte no se escribe una cifra de memoria.
+| Componente | Bytes | sha256 | Arquitectura |
+| --- | --- | --- | --- |
+| `bin/campus-usc-mcp` | 2.161.296 | `e711957e39d3fbb99057ba2cedf92c7193dca8f145abb3f249fba0d0d85f9428` | `Mach-O (macOS) arm64` |
+| `bin/campus-usc-ui` | 4.926.416 | `5ca00a821a2fbc1e3f11919251f7cb64cb3dde5d59c83640a2df8e22b207817d` | `Mach-O (macOS) arm64` |
 
-| Dato | En qué forma |
+Lo que sale al lado del archivo, en la misma carpeta de salida:
+
+| Fichero | Bytes | sha256 |
+| --- | --- | --- |
+| `campus-usc-mcp-0.1.0-macos-arm64.tar` | 7.122.432 | `31862a7cd046ed743e832a332232b75a1016c7253a9da0a3e74b3ce9e6042fd2` |
+| `campus-usc-mcp-0.1.0-macos-arm64.mcpb` | 2.163.544 | `d7737ec9bb97152065141d5e5e7ff77d97e49a38e0bb26cb223961fc579201fb` |
+| `campus-usc-mcp-0.1.0-macos-arm64.json` | 2.088 | `f09d845b75b99f8a2afdad70b4d001078adf677d505bb039ad0b638ccf12e47a` |
+
+El manifiesto de fuera declara los dos sha256 de componente de la primera tabla y unos `sha256_archivo`
+y `sha256_mcpb` iguales a los medidos. La carpeta desplegada son **10 ficheros** y 7.114.316 bytes
+sumados (6.972 KiB según `du -sk`), y `shasum -a 256 -c` pasa con las dos líneas de `SHA256SUMS`, con
+el `.sha256` del archivo y con el del `.mcpb`.
+
+La verificación, sobre la carpeta extraída con `tar -xf` y sin pasar `--fixtures` ni `--inventario`:
+**26 comprobaciones, 0 fallos**, y el recuento real del inventario, `4 de 100 del inventario del
+oráculo`. La comprobación `manifiesto de fuera`, que es la 14, dice: «campus-usc-mcp-0.1.0-macos-arm64.tar:
+sha256_archivo 31862a7c…, el mismo que el del fichero».
+
+Casos negativos, ejecutados sobre copias:
+
+| Se rompe | Qué sale |
 | --- | --- |
-| La medición: sistema, `rustc --version`, commit y fecha | [PENDIENTE-INFORME] |
-| `bin/campus-usc-mcp`: bytes, sha256 y arquitectura | [PENDIENTE-INFORME] |
-| `bin/campus-usc-ui`: bytes, sha256 y arquitectura | [PENDIENTE-INFORME] |
-| El archivo de `macos-arm64`: bytes y sha256 (`sha256_archivo`) | [PENDIENTE-INFORME] |
-| El `.mcpb`: bytes y sha256 (`sha256_mcpb`) | [PENDIENTE-INFORME] |
-| La verificación: las 25 comprobaciones, una a una, con su detalle | [PENDIENTE-INFORME] |
-| El recuento del inventario: «N de M» tal como lo emite el verificador | [PENDIENTE-INFORME] |
-| Instalación y desinstalación: qué deja, y que no queda rastro | [PENDIENTE-INFORME] |
-| La ventana: `--version`, `--resumen` (caracteres) y procesos hijo | [PENDIENTE-INFORME] |
-| Tiempos: arranque del servidor, `campus-dist verificar` y `--resumen` | [PENDIENTE-INFORME] |
-| Los otros cinco destinos | sólo CI: nombre del flujo de trabajo y de la ejecución |
+| `sha256_archivo` manipulado en el manifiesto de fuera | 1 FALLO |
+| el `.mcpb` no está al lado | 1 FALLO, en `paquete .mcpb` |
+| sin el manifiesto de fuera | `manifiesto de fuera` lo dice y no falla; el informe sale con 1 fallo si el `.mcpb` está al lado, porque no hay contra qué comparar su sha256, y también si no hay nada |
+| el manifiesto de fuera no es JSON | 2 FALLOS |
+| manifiesto de fuera sin `sha256_archivo` | 1 FALLO |
 
-Los otros cinco destinos **solo se miden en CI**, cada uno en su runner: aquí no hay máquina Windows ni
-Linux, y no se extrapola. Lo que salga allí se añadirá con el nombre del flujo de trabajo y la
-ejecución, no como si se hubiera medido en local.
+Las compuertas del árbol, en el mismo commit: `rust/` con `fmt` 0, `clippy --all-targets --locked -D
+warnings` 0 y **95 pruebas** (campus-cli 7, campus-core 6, campus-protocol 5, campus-ui-desktop 29,
+campus-ui-state 48); `rust/empaquetado/` con `fmt` 0, clippy 0 y **122 pruebas** (93 unitarias y 29 de
+integración).
+
+Los tiempos, en esta máquina: empaquetar 0,04-0,05 s en caliente; `verificar` 0,76 s en frío y 0,14 s
+en caliente; recompilar los dos binarios 16,1 s; instalar 58 ms; desinstalar 17 ms; la conversación de
+stdio que se cierra con EOF, 6 ms; `--resumen` de la ventana 11 ms, con 992 caracteres (991 de ellos
+los que cuenta el verificador) y una RSS máxima de 9.011.200 bytes; `--version` de la ventana, en el
+acto.
+
+La instalación deja `<raíz>/0.1.0/macos-arm64/bin/campus-usc-mcp` y `campus-usc-ui`, y un recibo con
+las dos rutas; una versión vecina `0.0.9`, escrita a mano al lado, sigue intacta; después de
+desinstalar no queda ni un fichero ni una carpeta vacía.
 
 ## Higiene del binario: las rutas que se quedan dentro
 
-Los dos ejecutables llevan dentro cadenas con rutas del directorio donde se compilaron: **127 en el MCP
-y 308 en la ventana**, con la forma `/Users/<usuario>/.cargo/registry/src/...`. No son un descuido del
-código de este repositorio: son las `Location` que el compilador incrusta para las consultas de pánico
-de las dependencias, y `strip = "symbols"` —que el perfil de release sí lleva— no las quita, porque no
-son símbolos. Se ven sin desensamblar nada, con `strings <binario> | grep '/Users/'`; las cifras de
-arriba son del informe de la revisión independiente y cuentan apariciones.
+Los dos ejecutables llevan dentro cadenas con rutas de donde se compilaron, del tipo
+`/Users/<usuario>/.cargo/registry/src/...`. No son un descuido del código de este repositorio: son las
+`Location` que el compilador incrusta para las consultas de pánico de las dependencias, y
+`strip = "symbols"` —que el perfil de release sí lleva— no las quita, porque no son símbolos.
 
 Consecuencia doble, y las dos se notan:
 
@@ -391,14 +428,22 @@ saberlo.
 
 Qué se hace, por sistema:
 
-| Destino | Qué se hace | Por qué |
+| Destino | Qué se hace | Con qué |
 | --- | --- | --- |
-| `macos-*`, `linux-*` | se compila con `--remap-path-prefix` en `RUSTFLAGS`: `[PENDIENTE-BANDERAS]` | con el prefijo fijo, la ruta deja de nombrar a nadie y el sha256 deja de depender de dónde esté el registro |
+| `macos-*`, `linux-*` | se remapean las dos raíces que nombran a alguien o a un sitio: el registro de Cargo y la raíz del árbol | `--remap-path-prefix=${CARGO_HOME:-$HOME/.cargo}=/cargo` y `--remap-path-prefix=$(pwd)=/build`, en `RUSTFLAGS` (`.github/workflows/rust-dist.yml`) |
 | `windows-*` | **no** se remapea | el `bash` del runner traduce las rutas al estilo MSYS y el remapeo saldría mal; allí las rutas que quedan son las de la cuenta del runner, no las de una persona |
 
-`[PENDIENTE-BANDERAS]` no es un olvido: las banderas exactas se copian del flujo de trabajo cuando
-estén puestas, porque escribir aquí una bandera que el CI no lleva sería justo el tipo de afirmación que
-este documento evita. Lo que no cambia es la decisión: en macOS y Linux se remapea, en Windows no.
+Medido con esas banderas, en los dos binarios de esta versión: **`0` apariciones de `/Users/` y `0`
+rutas distintas**, y `0` de `/build/`. Lo que queda es el prefijo ya remapeado: `/cargo/` aparece 102
+veces (136 rutas distintas) en el MCP y 332 veces (317 rutas distintas) en la ventana.
+
+La métrica importa, y por eso se dice cuál es: se cuentan dos cosas distintas, **apariciones** del
+prefijo y **rutas distintas**. Las «apariciones» son líneas de `strings -a <binario> | grep -c`, no
+coincidencias dentro de una misma línea, así que otra herramienta —`grep -a -o`, por ejemplo— da un
+número mayor del mismo binario: es la misma realidad contada de otra forma. Las cifras de la primera
+pasada —127 y 308— eran rutas distintas contadas **sin** remapeo, y sus apariciones, 93 y 323,
+tampoco describen este artefacto. Con las banderas del CI lo que hay es lo de arriba, y el nombre de
+quien compila no aparece ni una vez.
 
 Y la consecuencia práctica, la misma que ya está dicha para `/Brepro`: quien recompile a mano y quiera
 el mismo sha256 tiene que usar **las mismas banderas**. Sin el remapeo el binario funciona igual y no
@@ -500,10 +545,15 @@ SOURCE_DATE_EPOCH=1765000000 ./empaquetado/target/release/campus-dist empaquetar
 `--binario` de la primera versión sigue valiendo como alias de `--mcp`, para no romper los scripts que
 ya lo usaban.
 
-`verificar` toma por defecto el dorado `fixtures/golden/pilot_cases.json` y el inventario
-`fixtures/golden/tools_manifest.json`, y el caso `pendiente_una_parte` de ese dorado; el reloj se
-congela con `CAMPUS_USC_RS_AHORA`, igual que en el piloto, con el valor que trae el campo `ahora` del
-dorado. `--limite` son los segundos que se espera a cada respuesta de los binarios (20 por defecto).
+Si no se le pasan `--fixtures` ni `--inventario`, `verificar` **busca** el dorado
+(`pilot_cases.json`) y el inventario (`tools_manifest.json`), en este orden y desde el directorio
+actual: `fixtures/golden/<fichero>`, `rust/fixtures/golden/<fichero>`, junto al ejecutable en
+`fixtures/golden/` y en `../fixtures/golden/`, y por último el árbol donde se compiló el crate. El
+primero que exista es el que se usa. Si no hay ninguno, el error enumera todas las rutas probadas y
+dice cómo fijarlas con `--fixtures` o `--inventario`: no falla leyendo un fichero que no está, falla
+diciendo cuáles miró. Del dorado se usa el caso `pendiente_una_parte`, y el reloj se congela con
+`CAMPUS_USC_RS_AHORA`, igual que en el piloto, con el valor que trae el campo `ahora` del dorado.
+`--limite` son los segundos que se espera a cada respuesta de los binarios (20 por defecto).
 
 Y para ver el resto de órdenes:
 
@@ -573,7 +623,7 @@ sustituye a la terminal ni al cliente.
   al listar herramientas, ni al llamar a una— y el instalador tampoco. Son dos binarios separados a
   propósito: un servidor que vive en una terminal no arrastra un toolkit gráfico.
 - **Contesta sin pantalla.** `--version` y `--resumen` imprimen y salen sin abrir ventana ni dejar
-  procesos hijo; es lo que se puede comprobar en un runner sin servidor gráfico, y es una de las 25
+  procesos hijo; es lo que se puede comprobar en un runner sin servidor gráfico, y son dos de las 26
   comprobaciones.
 - **Los instaladores son automatización, no la experiencia final.** Sirven para que un script —o el
   CI— deje los binarios en su sitio y los pueda arrancar; la experiencia de una persona es el
@@ -611,8 +661,7 @@ toolkit— están en [`docs/UI-NATIVA.md`](UI-NATIVA.md), que es otro documento.
 2. **`rust/empaquetado`**: la herramienta pasa a pedir **dos** binarios (`--mcp` y `--ui`, con
    `--binario` como alias del primero), escribe manifiesto de esquema 2 con `componentes` y un
    `SHA256SUMS` de dos líneas, `cliente/` con sus cuatro documentos y un `.mcpb` al lado, y `verificar`
-   pasa de 10 a 25 comprobaciones. `--inventario` y
-   `--limite` son nuevos; `--json` sigue igual.
+   pasa de 10 a 26 comprobaciones. `--inventario` y `--limite` son nuevos; `--json` sigue igual.
 3. **`.github/workflows/rust-dist.yml`**: compila `-p campus-cli -p campus-ui-desktop`, empaqueta con
    los dos, ejecuta la ventana sin pantalla y comprueba los dos hashes del manifiesto al recompilar.
    Pasa los dos binarios a las pruebas del crate por **`CAMPUS_DIST_BINARIO`** y **`CAMPUS_DIST_UI`**,

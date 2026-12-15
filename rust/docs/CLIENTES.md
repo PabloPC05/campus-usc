@@ -129,11 +129,11 @@ cualquier ruta absoluta, incluida una que empiece por `/`, por `file://` o por u
 Windows. También rechaza un `entry_point` que se salga del paquete (`..`, `//`, `\` o `:`), porque un
 manifiesto que apunta fuera del bundle no es un bundle.
 
-## Qué comprueba el verificador: cuatro de las 25
+## Qué comprueba el verificador: cuatro de las 26
 
 Se emiten **una vez por artefacto**, no una por componente, y siempre los cuatro nombres: si falta
 algo antes de empezar —un destino que no se conoce, ningún componente `mcp-cli`— los cuatro dicen por
-qué, que es más útil que un informe con dos comprobaciones y dos silencios. Las otras 21 están en
+qué, que es más útil que un informe con dos comprobaciones y dos silencios. Las otras 22 están en
 [`DISTRIBUTION.md`](DISTRIBUTION.md).
 
 | Comprobación | Qué exige |
