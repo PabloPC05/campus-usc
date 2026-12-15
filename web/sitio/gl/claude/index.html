@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="gl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Claude e o Campus: local hoxe, remoto en deseño · campus-usc</title>
+<meta name="description" content="O servidor MCP local funciona nun ordenador. A vía remota para iPhone ou iPad está en deseño, con permisos e confirmación: que existe hoxe e que non.">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../iconos/apple-touch-icon.png">
+<meta name="theme-color" content="#0f6b62">
+<link rel="manifest" href="../../manifest.json">
+<link rel="stylesheet" href="../../estilos/estilo.css">
+</head>
+<body>
+<a class="salto" href="#contenido">Ir ao contido</a>
+
+<header class="cabecera">
+  <div class="envoltorio cabecera__interior">
+    <a class="marca" href="../../gl/index.html">
+      <img src="../../favicon.svg" alt="" width="24" height="24">
+      campus-usc <span>non oficial</span>
+    </a>
+    <nav class="navegacion" aria-label="Principal">
+      <ul>
+        <li><a href="../../gl/index.html">Inicio</a></li>
+        <li><a href="../../gl/conectar/">Conectar</a></li>
+        <li><a href="../../gl/permisos/">Permisos</a></li>
+        <li><a href="../../gl/demo/">Demo</a></li>
+        <li><a href="../../gl/movil/">No móbil</a></li>
+        <li><a href="../../gl/claude/" aria-current="page">Claude</a></li>
+        <li><a href="../../gl/chatgpt/">ChatGPT</a></li>
+        <li><a href="../../gl/ordenador/">Ordenador</a></li>
+        <li><a href="../../gl/cli/">CLI</a></li>
+      </ul>
+    </nav>
+    <nav class="idioma" aria-label="Idioma">
+      <a href="../../claude/" lang="es" hreflang="es">ES<span class="oculto-visual"> Castelán</span></a>
+      <a href="../../gl/claude/" aria-current="true" lang="gl" hreflang="gl">GL<span class="oculto-visual"> Galego</span></a>
+    </nav>
+  </div>
+</header>
+
+<main id="contenido" class="envoltorio">
+<h1>Claude e o Campus</h1>
+  <p class="entradilla">Dúas vías distintas, e só unha funciona: o servidor local nun ordenador. A
+    remota, a que serviría desde un iPhone ou un iPad, ten deseño e demostración, e ningunha
+    conexión.</p>
+
+  <div class="tabla-desplazable" role="region" aria-label="Estado de cada vía" tabindex="0">
+    <table>
+      <caption>As dúas vías, sen mesturalas</caption>
+      <thead>
+        <tr>
+          <th scope="col">Vía</th>
+          <th scope="col">Estado</th>
+          <th scope="col">Onde funciona</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row">MCP local</th>
+          <td><span class="estado estado--hoy">No repositorio</span></td>
+          <td>macOS, Linux ou Windows, con Python instalado. Nunca nun iPhone ou iPad.</td>
+        </tr>
+        <tr>
+          <th scope="row">Conector remoto</th>
+          <td><span class="estado estado--futuro">Deseño</span></td>
+          <td>En ningún sitio: hai fluxo, permisos e contrato, e non hai servidor despregado.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>O que funciona hoxe, nun ordenador</h2>
+  <p>O proxecto trae un servidor MCP, <code>mcp-usc</code>, que expón o Campus como ferramentas para
+    un asistente. Instálase co mesmo instalador que o programa de terminal. Despois:</p>
+  <pre><code>mcp-usc setup          # guiado: sesión, perfil de estudos e rexistro no teu cliente
+mcp-usc client-config  # as ordes e o JSON, para pegalos a man</code></pre>
+  <p><code>setup</code> non escribe nada en ningún cliente sen que digas que si, e todo queda no teu
+    ordenador: a sesión do Campus no chaveiro do sistema e o perfil de estudos nun ficheiro local. O
+    rexistro chámase <code>usc-campus</code> e cobre Claude Code, Codex e Claude Desktop —o JSON vai
+    en <code>claude_desktop_config.json</code>—.</p>
+
+  <h3>Que lle podes pedir</h3>
+  <ul>
+    <li>Lecturas: cursos, entregas, cualificacións, avisos, foros, mensaxes, notificacións,
+      materiais e calendario.</li>
+    <li>Accións sobre o Campus, sempre con previsualización e un testemuño de confirmación dun só
+      uso: non hai forma de entregar, escribir ou marcar algo sen pasar por ese paso.</li>
+    <li>Recursos e guías que se len sen rede, como o contrato de seguridade ou a matriz de
+      compatibilidade.</li>
+  </ul>
+
+  <h2>A vía remota, para o móbil</h2>
+  <p>Un iPhone ou un iPad non pode executar o servidor local: non executa Python nin ten terminal
+    onde deixalo a correr. Para que o asistente do móbil vexa o Campus fai falta un conector remoto,
+    e iso está deseñado, non construído. O fluxo, os permisos por separado, a confirmación de cada
+    escritura e a revogación están en <a href="../conectar/">conectar</a> e en
+    <a href="../permisos/">permisos</a>, coas pantallas na <a href="../demo/">demostración</a>.</p>
+  <p>O que falta non é interface: falta un mecanismo autorizado para que un terceiro acceda ao
+    Campus no teu nome. Mentres non exista, nada disto se anuncia como dispoñible, e o
+    <code>login</code> do conector non se presenta como autorización da USC.</p>
+
+  <h2>O que non vai pasar</h2>
+  <ul>
+    <li>Estas páxinas non che van pedir o contrasinal da USC nin van ler a túa sesión.</li>
+    <li>Non haberá un botón de «conectar co Campus» mentres non haxa algo publicado detrás.</li>
+    <li>O asistente non recibe máis datos que os que pedes en cada pregunta, e iso explícase en
+      <a href="../privacidade/">privacidade</a>.</li>
+  </ul>
+</main>
+
+<footer class="pie">
+  <div class="envoltorio">
+    <ul>
+      <li><a href="../../gl/descargas/">Descargas</a></li>
+      <li><a href="../../gl/faq/">FAQ</a></li>
+      <li><a href="../../gl/privacidade/">Privacidade</a></li>
+      <li><a href="../../gl/accesibilidade/">Accesibilidade</a></li>
+      <li><a href="../../gl/beta/">Beta voluntaria</a></li>
+      <li><a href="../../gl/app/">App sen conexión</a></li>
+      <li><a href="https://github.com/PabloPC05/campus-usc">Repositorio</a></li>
+      <li><a href="https://github.com/PabloPC05/campus-usc/issues">Incidencias</a></li>
+    </ul>
+    <p>Proxecto non oficial, feito por un estudante. Non está vencellado á Universidade de Santiago de Compostela nin conta co seu aval. «Campus Virtual» e «USC» nómbranse só para dicir de que web fala. Licenza MIT.</p>
+    <p>Estas páxinas non usan cookies, analítica nin recursos externos.</p>
+  </div>
+</footer>
+<script src="../../pwa.js" data-sw="../../sw.js" defer></script>
+</body>
+</html>

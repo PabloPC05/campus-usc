@@ -1,0 +1,33 @@
+{
+  "name": "campus-usc · Campus da USC",
+  "short_name": "campus-usc",
+  "lang": "es",
+  "dir": "ltr",
+  "description": "Guía y lista sin conexión del proyecto no oficial campus-usc. No lee el Campus.",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#faf9f6",
+  "theme_color": "#0f6b62",
+  "icons": [
+    {
+      "src": "iconos/icono-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "iconos/icono-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "iconos/icono-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

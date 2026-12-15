@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tu Campus privado desde el iPhone: diseño y demostración · campus-usc</title>
+<meta name="description" content="Objetivo del proyecto: usar el Campus privado de la USC desde un iPhone o iPad, con permisos por separado y confirmación en cada escritura. Hoy, diseño con proveedor ficticio.">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="iconos/apple-touch-icon.png">
+<meta name="theme-color" content="#0f6b62">
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="estilos/estilo.css">
+</head>
+<body>
+<a class="salto" href="#contenido">Saltar al contenido</a>
+
+<header class="cabecera">
+  <div class="envoltorio cabecera__interior">
+    <a class="marca" href="index.html">
+      <img src="favicon.svg" alt="" width="24" height="24">
+      campus-usc <span>no oficial</span>
+    </a>
+    <nav class="navegacion" aria-label="Principal">
+      <ul>
+        <li><a href="index.html" aria-current="page">Inicio</a></li>
+        <li><a href="conectar/">Conectar</a></li>
+        <li><a href="permisos/">Permisos</a></li>
+        <li><a href="demo/">Demo</a></li>
+        <li><a href="movil/">En el móvil</a></li>
+        <li><a href="claude/">Claude</a></li>
+        <li><a href="chatgpt/">ChatGPT</a></li>
+        <li><a href="ordenador/">Ordenador</a></li>
+        <li><a href="cli/">CLI</a></li>
+      </ul>
+    </nav>
+    <nav class="idioma" aria-label="Idioma">
+      <a href="index.html" aria-current="true" lang="es" hreflang="es">ES<span class="oculto-visual"> Castellano</span></a>
+      <a href="gl/index.html" lang="gl" hreflang="gl">GL<span class="oculto-visual"> Galego</span></a>
+    </nav>
+  </div>
+</header>
+
+<main id="contenido" class="envoltorio">
+<div class="portada">
+    <h1>Tu Campus privado, desde el iPhone</h1>
+    <p class="entradilla">Ese es el objetivo: entregas, notas, avisos y materiales en tu asistente,
+      desde un iPhone o un iPad, sin ordenador y sin terminal. Hoy hay un <strong>diseño con
+      demostración</strong> —permisos, confirmaciones y revocación, con un proveedor ficticio— y una
+      guía que ya funciona sin conexión. Lo que no hay es conexión con el Campus, y esta web no la va
+      a simular.</p>
+  </div>
+
+  <div class="aviso">
+    <p><strong>No es oficial, y el acceso remoto no está disponible.</strong> Lo hace y lo mantiene
+      un estudiante. La Universidad de Santiago de Compostela no respalda este proyecto ni tiene
+      relación con estas páginas. Ninguna pantalla de este sitio conecta con tu Campus.</p>
+  </div>
+
+  <p><a class="boton" href="demo/">Ver las pantallas de demostración</a></p>
+
+  <h2>Qué hay hoy, sin adornos</h2>
+  <p>Este es el resumen honesto de todo el proyecto. Lo pendiente no está publicado, y no hay
+    botones que lo simulen.</p>
+
+  <div class="tabla-desplazable" role="region" aria-label="Estado del proyecto" tabindex="0">
+    <table>
+      <caption>Estado real de cada forma de usarlo, a día de hoy</caption>
+      <thead>
+        <tr>
+          <th scope="col">Forma de usarlo</th>
+          <th scope="col">Estado</th>
+          <th scope="col">Qué significa</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row"><a href="conectar/">Acceso privado desde el móvil</a></th>
+          <td><span class="estado estado--futuro">Diseño</span></td>
+          <td>Hay flujo, permisos, contrato y pantallas con un proveedor ficticio. No hay conexión:
+            falta un mecanismo autorizado de acceso al Campus.</td>
+        </tr>
+        <tr>
+          <th scope="row"><a href="movil/">Guía y app en iPhone o iPad</a></th>
+          <td><span class="estado estado--hoy">Disponible</span></td>
+          <td>Se abre desde Safari, se añade a la pantalla de inicio y funciona sin conexión. No lee
+            el Campus.</td>
+        </tr>
+        <tr>
+          <th scope="row"><a href="claude/">Claude con el Campus</a></th>
+          <td><span class="estado estado--hoy">En un ordenador</span></td>
+          <td>El servidor local funciona. La vía remota, la que serviría al móvil, está en diseño y
+            no está desplegada.</td>
+        </tr>
+        <tr>
+          <th scope="row"><a href="chatgpt/">ChatGPT</a></th>
+          <td><span class="estado estado--pendiente">Requisitos pendientes</span></td>
+          <td>Sin integración, ni local ni remota, y sin fecha.</td>
+        </tr>
+        <tr>
+          <th scope="row"><a href="cli/">CLI <code>campus</code></a></th>
+          <td><span class="estado estado--hoy">En un ordenador</span></td>
+          <td>Funciona en macOS, Linux y Windows. En un iPhone o iPad no se puede ejecutar.</td>
+        </tr>
+        <tr>
+          <th scope="row"><a href="descargas/">Descargar una versión</a></th>
+          <td><span class="estado estado--pendiente">Sin publicar</span></td>
+          <td>No se ha publicado ninguna versión. No hay archivos que descargar.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>El bloqueo, dicho claro</h2>
+  <p>Para que un asistente lea tu Campus en tu nombre hace falta un mecanismo <em>autorizado</em> de
+    acceso delegado, y hoy no existe: Moodle tiene desactivado el servicio web para aplicaciones y
+    la USC no ofrece OAuth a estudiantes. Sin eso, lo que se puede hacer es diseñar el flujo y
+    probarlo con datos inventados. Que el conector te pida iniciar sesión no te da ningún permiso en
+    tu Campus: son dos cosas distintas y conviene no confundirlas.</p>
+
+  <h2>Lo que se puede ver ya</h2>
+  <ul class="rejilla">
+    <li>
+      <a class="tarjeta" href="conectar/">
+        <span class="tarjeta__titulo">Conectar <span class="estado estado--futuro">Diseño</span></span>
+        <p>Los cinco pasos, Claude o ChatGPT, y por qué todavía no se puede.</p>
+      </a>
+    </li>
+    <li>
+      <a class="tarjeta" href="permisos/">
+        <span class="tarjeta__titulo">Permisos y confirmación</span>
+        <p>Cinco permisos, nueve operaciones y un testigo de un solo uso por escritura.</p>
+      </a>
+    </li>
+    <li>
+      <a class="tarjeta" href="demo/">
+        <span class="tarjeta__titulo">Pantallas de demostración</span>
+        <p>Seis pantallas con proveedor ficticio: autorizar, elegir permisos, confirmar, revocar.</p>
+      </a>
+    </li>
+    <li>
+      <a class="tarjeta" href="movil/">
+        <span class="tarjeta__titulo">Empezar desde Safari</span>
+        <p>Lo que sí funciona hoy en el móvil: la guía sin conexión y tu lista.</p>
+      </a>
+    </li>
+  </ul>
+
+  <h2>Y en un ordenador</h2>
+  <p>Leer el Campus de verdad, hoy, requiere un ordenador con macOS, Linux o Windows: el comando
+    <code>campus</code> o el servidor local para un asistente. Está en
+    <a href="ordenador/">Ordenador</a> y en <a href="cli/">CLI</a>. Nada de esto te pide la
+    contraseña de la USC.</p>
+
+  <h2>Beta voluntaria con alumnado de solo iPad o iPhone</h2>
+  <p>Buscamos estudiantes que usen el móvil o la tableta como único equipo —Medicina, Enfermería,
+    Derecho y otras titulaciones— para medir el hueco real y el onboarding que ya existe. Sin
+    recoger notas, materiales ni credenciales. Las condiciones están en
+    <a href="beta/">el plan de la beta</a>.</p>
+</main>
+
+<footer class="pie">
+  <div class="envoltorio">
+    <ul>
+      <li><a href="descargas/">Descargas</a></li>
+      <li><a href="faq/">FAQ</a></li>
+      <li><a href="privacidad/">Privacidad</a></li>
+      <li><a href="accesibilidad/">Accesibilidad</a></li>
+      <li><a href="beta/">Beta voluntaria</a></li>
+      <li><a href="app/">App sin conexión</a></li>
+      <li><a href="https://github.com/PabloPC05/campus-usc">Repositorio</a></li>
+      <li><a href="https://github.com/PabloPC05/campus-usc/issues">Incidencias</a></li>
+    </ul>
+    <p>Proyecto no oficial, hecho por un estudiante. No está afiliado a la Universidade de Santiago de Compostela ni cuenta con su respaldo. «Campus Virtual» y «USC» se nombran solo para decir de qué web habla. Licencia MIT.</p>
+    <p>Estas páginas no usan cookies, analítica ni recursos externos.</p>
+  </div>
+</footer>
+<script src="pwa.js" data-sw="sw.js" defer></script>
+</body>
+</html>
