@@ -13,6 +13,7 @@ import sys
 import time
 from typing import Any
 
+from . import output, plano, views
 from .views import Command
 
 VIEW_MODULES = (  # the order of `campus ayuda`: what a student uses most comes first
@@ -383,11 +384,20 @@ def _estado(args: argparse.Namespace) -> int:
     except Exception as exc:  # noqa: BLE001 - shown to the person, never raised
         session = paint(" ✗ ", WHITE, RED, bold=True) + f" {exc}  →  {bold('campus entrar')}"
         code = 1
-    lines = [navbar(["Estado"]), "", " " + session, block("Caché local", str(store.account_dir()))]
+    folder = store.account_dir()
+    lines = [
+        navbar(["Estado"]),
+        "",
+        " " + session,
+        block("Caché local", str(folder or store.cache_dir())),
+    ]
     entries = store.entries()  # only the account in use: never another student's
-    if not store.current_scope():
+    if folder is None:
         lines.append(
-            muted("  Sin cuenta asociada todavía: la primera consulta la asociará a tu sesión.")
+            muted(
+                "  Sin cuenta asociada todavía: hasta saber quién eres no se guarda ni se lee "
+                "nada privado."
+            )
         )
     for key, _path in entries:
         name = key.split("_", 1)[0]
@@ -538,6 +548,8 @@ def _utf8_output() -> None:
 def main(argv: list[str] | None = None) -> None:
     argv = list(sys.argv[1:] if argv is None else argv)
     _utf8_output()
+    output.reset()
+    views.reset_error()
     if argv[:1] == ["--refrescar"]:
         from .sources import refresh_main  # it loads the installed modules itself
 
@@ -577,4 +589,8 @@ def main(argv: list[str] | None = None) -> None:
         code = handlers[args.command](args)
     except KeyboardInterrupt:
         raise SystemExit(130) from None
+    if code and args.json and plano.wants_meta(args) and not output.written():
+        # A program that asked for JSON gets an answer even when the command only managed
+        # to explain itself on stderr: same envelope, `ok` false, and the reason inside.
+        views.emit_error(args, views.LAST_ERROR or "El comando no pudo completarse.")
     raise SystemExit(code)

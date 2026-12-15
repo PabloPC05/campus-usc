@@ -39,7 +39,8 @@ def _build(package: str, folder: Path) -> list[Path]:
     if result.returncode != 0:
         if "hatchling" in result.stderr and "No module named" in result.stderr:
             raise SystemExit(
-                "Falta hatchling: instala las dependencias de desarrollo o usa `uv build`."
+                "Falta el backend de build. Instálalo fijado: "
+                "`uv pip install -c constraints.txt hatchling`"
             )
         raise SystemExit(f"No se pudo construir {package}:\n{result.stderr}")
     built = sorted((ROOT / package / "dist").glob("*"))

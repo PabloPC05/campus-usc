@@ -86,6 +86,10 @@ def env(tmp_path, monkeypatch):
     monkeypatch.setenv("NO_COLOR", "1")
     monkeypatch.setenv("MCP_USC_CLI_CONFIG", str(tmp_path / "c.json"))
     monkeypatch.setenv("COLUMNS", "110")
+    from campus_usc import store as _store
+
+    _store.learn_identity(4242)  # whose answers these are (invented id)
+
     monkeypatch.setattr(horario, "_now", lambda: TODAY)
     caps.reset()
     store.write("perfil", {"fullname": "Ana Prueba"})

@@ -25,7 +25,6 @@ afterwards), it asks whether to send it too; ``--enviar`` does it without asking
 from __future__ import annotations
 
 import argparse
-import json
 import os
 import re
 import sys
@@ -34,7 +33,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from .. import plano, sources, store
+from .. import sources, store
 from ..auth import SessionExpired, run_with_session
 from ..style import (
     AMBER,
@@ -64,7 +63,7 @@ from ..ui import (
     out,
     parse_moment,
 )
-from . import Command, fail
+from . import Command, emit_json, fail
 from .curso import _ask, _interactive, clean_text, resolve_course
 
 _YES = {"s", "si", "sí", "y", "yes"}
@@ -363,17 +362,13 @@ async def _hand_in(
 
     def finish(code: int) -> int:
         if json_mode:
-            payload: Any = report
-            if plano.wants_meta(args):
-                payload = plano.envelope(
-                    report,
-                    sources.write_metadata(
-                        ok=code == 0,
-                        strict=bool(args.fresco),
-                        extra={"tarea": {"module_id": cmid, "course_id": course["id"]}},
-                    ),
-                )
-            print(json.dumps(payload, ensure_ascii=False, indent=2, default=str))
+            # The write itself: same envelope as any other command, with the task's ids.
+            emit_json(
+                args,
+                report,
+                ok=code == 0,
+                extra={"tarea": {"module_id": cmid, "course_id": course["id"]}},
+            )
         return code
 
     say(navbar(["Os meus cursos", title, "Engadir entrega"], user, cells))
@@ -673,7 +668,7 @@ def run(args: argparse.Namespace) -> int:
         if args.retirar:
             return fail(f"Di qué tarea retirar: campus retirar {alias} <número o nombre>.")
         if args.json:
-            print(json.dumps(tasks, ensure_ascii=False, indent=2, default=str))
+            emit_json(args, tasks, {"contenidos": contents})
             return 0
         user = ((store.read("perfil") or ({}, 0))[0] or {}).get("fullname")
         title = course_title(course.get("full_name"))

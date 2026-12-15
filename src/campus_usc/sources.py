@@ -62,6 +62,8 @@ class Result:
     error: str | None = None  # why fresh data could not be fetched
     login_needed: bool = False
     truncated: bool = False  # the list stopped at the source's own ceiling
+    persisted: bool = False  # the answer is (now) on disk, for this account only
+    identity: str | None = None  # why the account could not be told (None: it was)
 
     @property
     def ok(self) -> bool:
@@ -282,10 +284,10 @@ def load(
         if cached is not None:
             data, age = cached
             if age < spec.ttl:
-                results[key] = Result(key, data, age)
+                results[key] = Result(key, data, age, persisted=True)
                 continue
             if age < spec.max_stale:
-                results[key] = Result(key, data, age)
+                results[key] = Result(key, data, age, persisted=True)
                 to_refresh.append(key)
                 continue
         if defer_slow and spec.slow and not force:
@@ -303,6 +305,7 @@ def load(
                 stale = store.read(key)
                 if stale is not None:
                     result.data, result.age = stale
+                    result.persisted = True
             results[key] = result
     if to_refresh and background and refresh_in_background(to_refresh):
         for result in (results[key] for key in to_refresh):
@@ -317,6 +320,18 @@ def _flag_truncation(result: Result) -> None:
 
     if result.key.split("/", 1)[0] == "pendientes" and isinstance(result.data, list):
         result.truncated = len(result.data) >= EVENT_LIMIT
+
+
+def identity_note(results: dict[str, Result]) -> str | None:
+    """Why nothing was stored this time, when the account could not be told."""
+
+    reason = next((result.identity for result in results.values() if result.identity), None)
+    if reason is None:
+        return None
+    return (
+        "no se pudo saber con qué cuenta has entrado "
+        f"({reason}): se muestra, pero no se guarda nada"
+    )
 
 
 def truncation_note(result: Result) -> str | None:
@@ -360,7 +375,7 @@ def fetch_now(keys: list[str], *, quiet: bool = False) -> dict[str, Result]:
     return results
 
 
-async def _fetch_all(keys: list[str]) -> dict[str, Result]:
+async def _fetch_all(keys: list[str], service: Any = None) -> dict[str, Result]:
     import asyncio
 
     from campus_usc_core.academic_profile import AcademicProfileError
@@ -369,9 +384,11 @@ async def _fetch_all(keys: list[str]) -> dict[str, Result]:
 
     from .text import scrub
 
-    service = UscService()
+    # `service` is injectable so the tests can interleave a logout or an account switch
+    # between the request and the answer, which is exactly the case that must not leak.
+    service = service if service is not None else UscService()
 
-    async def one(key: str) -> Result:
+    async def one(key: str, *, operation: Any, identity: str | None) -> Result:
         name, param = split(key)
         try:
             data = await SOURCES[name].fetch(service, param)
@@ -382,9 +399,11 @@ async def _fetch_all(keys: list[str]) -> dict[str, Result]:
         except Exception as exc:  # noqa: BLE001 - one broken block must not sink the screen
             return Result(key, error=f"{type(exc).__name__}: {exc}")
         data = scrub(data)  # text from the Campus can never drive the terminal
-        with contextlib.suppress(OSError):
-            store.write(key, data)
-        return Result(key, data, 0.0)
+        # Only stored if the account, the credential and the session are still the ones this
+        # fetch started with (see `store.publish`): a logout or a switch in between makes the
+        # answer worthless for the cache, and it is shown without being kept.
+        persisted = store.publish(operation, key, data)
+        return Result(key, data, 0.0, persisted=persisted, identity=identity)
 
     # Warm the session (sesskey, user id) once: it is cached per process, so the
     # concurrent calls below share it instead of each loading the preferences page.
@@ -393,11 +412,26 @@ async def _fetch_all(keys: list[str]) -> dict[str, Result]:
         # Errors here are reported by each fetch below.
         with contextlib.suppress(Exception):
             await warmup()
-    # Whose answers these are, learned *before* storing them: they go inside that
-    # account's folder, so a different account can never read them as its own.
-    with contextlib.suppress(Exception):
-        store.learn_identity(await service.account_identity())
-    done = await asyncio.gather(*(one(key) for key in keys))
+    # Whose answers these are: learned *before* storing anything. If it cannot be told, the
+    # screen still shows what the Campus said but **nothing is stored** — guessing would put
+    # somebody's grades in the next account's folder. The reason travels with the result so
+    # the footer and the `--json` metadata can say it instead of hiding it.
+    identity_error: str | None = None
+    try:
+        user_id = int(await service.account_identity())
+    except AuthenticationRequired:
+        user_id = 0  # each fetch below reports the login problem
+    except Exception as exc:  # noqa: BLE001 - reported, never swallowed
+        user_id = 0
+        identity_error = f"{type(exc).__name__}: {exc}"
+    if user_id > 0:
+        store.learn_identity(user_id)
+        operation = store.operation()
+    else:
+        operation = None
+        identity_error = identity_error or "el Campus no dijo con qué cuenta se ha entrado"
+    calls = [one(key, operation=operation, identity=identity_error) for key in keys]
+    done = await asyncio.gather(*calls)
     return {result.key: result for result in done}
 
 
@@ -465,12 +499,16 @@ def metadata(results: dict[str, Result], *, strict: bool = False) -> dict[str, A
             "refreshing": result.refreshing,
             "truncated": result.truncated,
             "login_needed": result.login_needed,
+            "persisted": result.persisted,
             "error": result.error,
         }
+    identity_error = next((result.identity for result in results.values() if result.identity), None)
     return {
         "ok": all(entry["ok"] for entry in sources.values()),
         "strict": strict,
         "generated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+        "error": None,  # a command-level failure; per-source ones live in `sources`
+        "identity_error": identity_error,
         "sources": sources,
     }
 
@@ -484,6 +522,8 @@ def write_metadata(
         "ok": ok,
         "strict": strict,
         "generated_at": datetime.now().astimezone().isoformat(timespec="seconds"),
+        "error": None,
+        "identity_error": None,  # the same keys as `metadata`: one contract, two shapes
         "sources": {},
         **(extra or {}),
     }

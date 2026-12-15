@@ -167,9 +167,12 @@ def dumps(payload: Any, args: Any, lean: bool | frozenset[str] = False) -> str:
 def printable(payload: Any, args: Any, lean: bool | frozenset[str] = False) -> None:
     import sys
 
+    from . import output
+
     try:
         sys.stdout.write(dumps(payload, args, lean) + "\n")
         sys.stdout.flush()
+        output.mark()
     except BrokenPipeError:  # `campus … | head`
         pass
 

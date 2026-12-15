@@ -44,7 +44,9 @@ EVENTS = [_event("Práctica 1", 3, 1001), _event("Práctica 2", 7, 1002)]
 def _age(key: str, seconds: float) -> None:
     """Make the cached answer look as if it had been fetched ``seconds`` ago."""
 
-    path = store._path(key)  # noqa: SLF001 - the test writes the envelope itself
+    folder = store.account_dir()
+    assert folder is not None  # the fixture logged in as an invented account
+    path = folder / f"{key}.json"
     entry = json.loads(path.read_text(encoding="utf-8"))
     entry["saved_at"] = time.time() - seconds
     path.write_text(json.dumps(entry), encoding="utf-8")
@@ -162,7 +164,11 @@ def test_the_meta_header_is_the_same_object_for_every_command(capsys):
         _code, output, _e = _run(capsys, *argv)
         meta = json.loads(output)["meta"]
         shapes.append(sorted(meta))
-    assert shapes[0] == shapes[1] == sorted(["ok", "strict", "generated_at", "sources"])
+    assert (
+        shapes[0]
+        == shapes[1]
+        == sorted(["ok", "strict", "generated_at", "error", "identity_error", "sources"])
+    )
 
 
 def test_a_truncated_list_says_so(capsys):

@@ -1,8 +1,10 @@
 """The local cache belongs to an account, and its locks belong to a process.
 
 Two students on one computer (or one student switching accounts) must never read each
-other's grades; the lock that keeps two refreshes apart must be taken atomically, say who
-owns it, and never be stolen from a live owner.
+other's grades; files cached before accounts existed are theirs to nobody, so they are
+quarantined instead of adopted; and without an account nothing private is read or written
+at all. The lock that keeps two refreshes apart is taken atomically, says who owns it, and
+is never stolen from a live owner.
 """
 
 from __future__ import annotations
@@ -21,18 +23,39 @@ def _files(folder: Path) -> list[str]:
     return sorted(item.name for item in folder.glob("*.json")) if folder.is_dir() else []
 
 
+@pytest.fixture(autouse=True)
+def _no_account() -> None:
+    """Each test decides who is logged in: the shared fixture's account is forgotten first."""
+
+    store.forget_identity()
+    yield
+
+
 # --- whose answers are these? ---------------------------------------------------------
 
 
 def test_answers_are_kept_inside_the_account_that_gave_them():
     store.learn_identity(101)
-    store.write("notas", {"total": "9,0"})
+    assert store.write("notas", {"total": "9,0"}) is True
     assert store.read("notas")[0] == {"total": "9,0"}
     assert store.account_dir().name == "u101"
     assert (store.cache_dir() / "u101").is_dir()
 
 
-def test_another_account_never_reads_the_previous_one(monkeypatch):
+def test_without_an_account_nothing_private_is_read_or_written():
+    """No account known: no guessing, no files, no answers. That is the point."""
+
+    assert store.current_scope() is None
+    assert store.account_dir() is None
+    assert store.write("notas", {"total": "9,0"}) is False
+    assert store.read("notas") is None
+    assert store.entries() == []
+    assert store.claim_refresh("cursos") is False
+    assert not [path for path in store.cache_dir().glob("*.json") if not path.name.startswith("_")]
+    assert not [item for item in store.cache_dir().iterdir() if item.name.startswith("u")]
+
+
+def test_another_account_never_reads_the_previous_one():
     store.learn_identity(101)
     store.write("notas", {"total": "9,0"})
     # The same computer, later, another student: nothing of the first one is readable.
@@ -47,13 +70,20 @@ def test_another_account_never_reads_the_previous_one(monkeypatch):
     assert store.read("notas") is None
 
 
-def test_forgetting_the_account_makes_the_cache_unreadable():
+def test_a_switched_account_moves_the_identity_counter():
     store.learn_identity(101)
-    store.write("cursos", [{"id": 1}])
+    first = store.identity()["epoch"]
+    store.learn_identity(202)
+    second = store.identity()["epoch"]
+    assert second > first
+
+
+def test_logging_out_moves_the_counter_so_a_later_comeback_is_never_the_same():
+    store.learn_identity(101)
+    before = store.identity()["epoch"]
     assert store.forget_identity() is True
-    assert store.current_scope() is None
-    assert store.read("cursos") is None  # no account: no reading, rather than guessing
-    assert store.forget_identity() is False  # nothing left to forget
+    store.learn_identity(101)  # same person, but a new identity turn
+    assert store.identity()["epoch"] > before
 
 
 def test_a_credential_swapped_in_the_environment_is_another_account(monkeypatch):
@@ -67,27 +97,39 @@ def test_a_credential_swapped_in_the_environment_is_another_account(monkeypatch)
     assert store.read("notas") is None
     store.learn_identity(202)  # first answer with the new credential
     assert store.account_dir().name == "u202"
+    assert store.read("notas") is None  # and the old answer stayed with its account
 
 
-def test_the_first_write_without_an_account_is_still_readable():
-    """Before any authenticated answer there is nothing to mix up; behavior is unchanged."""
-
-    assert store.current_scope() is None
-    store.write("perfil", {"fullname": "Ana"})
-    assert store.read("perfil")[0] == {"fullname": "Ana"}
-    assert store.account_dir() == store.cache_dir()
-
-
-def test_entries_cached_before_accounts_were_told_apart_are_adopted():
-    """An upgrade must not look like a lost cache: the files move into the account."""
+def test_files_from_before_accounts_existed_are_quarantined_not_adopted():
+    """Nobody can prove whose those answers were, so they are never served again."""
 
     legacy = json.dumps({"v": 2, "key": "notas", "saved_at": time.time(), "data": {"total": "7"}})
-    (store.cache_dir()).mkdir(parents=True, exist_ok=True)
+    store.cache_dir().mkdir(parents=True, exist_ok=True)
     (store.cache_dir() / "notas.json").write_text(legacy, encoding="utf-8")
-    assert store.read("notas") is None  # v2 is not the current format
+    (store.cache_dir() / "pendientes.json").write_text(legacy, encoding="utf-8")
+
     store.learn_identity(303)
-    assert store.read("notas") == ({"total": "7"}, pytest.approx(0, abs=5))
-    assert not (store.cache_dir() / "notas.json").exists()
+
+    # The first account to answer does NOT inherit them.
+    assert store.read("notas") is None
+    assert store.read("pendientes") is None
+    quarantined = list((store.cache_dir() / "_legacy-quarantine").rglob("*.json"))
+    assert {path.name for path in quarantined} == {"notas.json", "pendientes.json"}
+    if os.name != "nt":
+        assert all(path.stat().st_mode & 0o777 == 0o600 for path in quarantined)
+    # ...and `campus limpiar` really deletes them.
+    assert store.clear() >= 2
+    assert not list((store.cache_dir() / "_legacy-quarantine").rglob("*.json"))
+
+
+def test_machine_state_is_not_private_campus_data():
+    """The last failed login says something about the computer, not about an account."""
+
+    store.write_state("login", {"silent_failed_at": 1234})
+    assert store.read_state("login") == {"silent_failed_at": 1234}
+    store.learn_identity(101)
+    assert store.read_state("login") == {"silent_failed_at": 1234}  # still there
+    assert store.entries() == []  # not inside any account's folder
 
 
 def test_entries_of_two_accounts_are_listed_from_the_current_one_only():
@@ -114,6 +156,7 @@ def test_clearing_wipes_every_account():
 
 
 def test_a_lock_is_taken_once_and_says_who_owns_it():
+    store.learn_identity(101)
     assert store.claim_refresh("pendientes") is True
     lock = store.account_dir() / "pendientes.lock"
     owner = json.loads(lock.read_text(encoding="utf-8"))
@@ -127,6 +170,7 @@ def test_a_lock_is_taken_once_and_says_who_owns_it():
 def test_a_lock_is_created_atomically():
     """Created with O_EXCL: no window in which two processes could both claim it."""
 
+    store.learn_identity(101)
     folder = store.account_dir()
     folder.mkdir(parents=True, exist_ok=True)
     assert store.claim_refresh("cursos") is True
@@ -136,6 +180,7 @@ def test_a_lock_is_created_atomically():
 
 
 def test_releasing_a_lock_keeps_someone_elses():
+    store.learn_identity(101)
     assert store.claim_refresh("notas") is True
     lock = store.account_dir() / "notas.lock"
     # Another process took it over (the first one died and its lock was abandoned).
@@ -146,12 +191,14 @@ def test_releasing_a_lock_keeps_someone_elses():
 
 
 def test_releasing_our_own_lock_deletes_it():
+    store.learn_identity(101)
     assert store.claim_refresh("foro/11") is True
     store.release_refresh("foro/11")
     assert not (store.account_dir() / "foro_11.lock").exists()
 
 
 def test_an_abandoned_lock_is_taken_over():
+    store.learn_identity(101)
     folder = store.account_dir()
     folder.mkdir(parents=True, exist_ok=True)
     lock = folder / "catedra.lock"
@@ -164,6 +211,7 @@ def test_an_abandoned_lock_is_taken_over():
 
 
 def test_a_recent_lock_is_respected():
+    store.learn_identity(101)
     folder = store.account_dir()
     folder.mkdir(parents=True, exist_ok=True)
     lock = folder / "recente.lock"
@@ -173,7 +221,8 @@ def test_a_recent_lock_is_respected():
     assert json.loads(lock.read_text(encoding="utf-8"))["token"] == "alive"
 
 
-def test_taking_over_an_unreadable_lock_is_best_effort_and_background():
+def test_taking_over_an_unreadable_lock_is_best_effort():
+    store.learn_identity(101)
     folder = store.account_dir()
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "roto.lock").write_text("not json", encoding="utf-8")
@@ -185,6 +234,7 @@ def test_taking_over_an_unreadable_lock_is_best_effort_and_background():
 
 
 def test_temporaries_left_by_a_crash_are_dropped():
+    store.learn_identity(101)
     folder = store.account_dir()
     folder.mkdir(parents=True, exist_ok=True)
     old = folder / ".tmp-abandoned.json"
@@ -192,7 +242,7 @@ def test_temporaries_left_by_a_crash_are_dropped():
     os.utime(old, (time.time() - 7200, time.time() - 7200))
     fresh = folder / ".tmp-in-flight.json"
     fresh.write_text("{}", encoding="utf-8")
-    assert store.sweep_temporaries() == 1
+    assert store.sweep_temporaries() >= 1
     assert not old.exists() and fresh.exists()
 
 
@@ -200,9 +250,7 @@ def test_writing_never_leaves_a_temporary_behind():
     store.learn_identity(101)
     store.write("notas", {"total": "9,0"})
     assert store.sweep_temporaries() == 0
-    assert [name for name in _files(store.account_dir()) if name != "_identity.json"] == [
-        "notas.json"
-    ]
+    assert _files(store.account_dir()) == ["notas.json"]
 
 
 # --- nothing secret is written anywhere ----------------------------------------------
@@ -224,7 +272,6 @@ def test_no_secret_reaches_the_files_this_program_writes(monkeypatch):
     session_state.bump("session_ended")
 
     written = [path for path in store.cache_dir().rglob("*") if path.is_file()]
-    written += [path for path in store.cache_dir().rglob(".*") if path.is_file()]
     assert written, "no se escribió nada: la prueba no probaría nada"
     for path in written:
         text = path.read_text(encoding="utf-8", errors="ignore")

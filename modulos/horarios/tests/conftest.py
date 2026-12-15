@@ -23,3 +23,17 @@ def _no_personal_profile(tmp_path_factory: pytest.TempPathFactory, monkeypatch) 
 
     missing = tmp_path_factory.mktemp("profile") / "perfil.json"
     monkeypatch.setattr(academic_profile, "default_profile_path", lambda: missing)
+
+
+@pytest.fixture(autouse=True)
+def _account(_isolate_caches) -> None:
+    """The tests run as one invented account, like a real run after `campus entrar`.
+
+    Without an account the cache refuses to read or write private data on purpose, so the
+    fixture has to say whose answers these are (the id is invented, never a real one).
+    """
+
+    from campus_usc import store
+
+    store.learn_identity(4242)
+    yield

@@ -10,9 +10,17 @@ Primera versión, separada de mcp-usc en su propio repositorio.
   identificador de la cuenta que la dio (`user_id` de Moodle, aprendido en la primera respuesta
   autenticada) y al cambiar de cuenta se borra la anterior, así que dos personas en el mismo
   equipo no pueden leer las notas del otro. `USC_MOODLE_SESSION`/`USC_MOODLE_TOKEN` con otro
-  valor cuentan como otra cuenta. `campus salir` olvida también de quién era la caché, y las
-  entradas del formato anterior se adoptan (no se pierde nada al actualizar). `campus estado`
-  enseña la carpeta de la cuenta en uso, no la raíz.
+  valor cuentan como otra cuenta. `campus salir` olvida también de quién era la caché. `campus
+  estado` enseña la carpeta de la cuenta en uso, no la raíz.
+- **Sin identidad no se toca nada privado, y lo viejo no se hereda.** `account_dir()` devuelve
+  `None` mientras no se sepa de quién es la sesión: `read`, `write`, `publish`, `entries` y
+  `claim_refresh` se niegan en vez de escribir en la carpeta raíz. Los ficheros del formato
+  anterior (los que se guardaron cuando la caché era del ordenador, no de una cuenta) **no** se
+  adoptan: se apartan a `_legacy-quarantine/<fecha>/` con permisos 0600 y no se leen nunca, y
+  `campus limpiar` los borra. Atribuirlos a la primera cuenta que entre sería enseñar los datos
+  de otra persona, que es justo lo que la caché por cuenta tiene que impedir. El contador de
+  identidad (`_state.json`, fuera de la carpeta de la cuenta) hace que una respuesta pedida para
+  una cuenta no se publique en otra.
 - **Entregar sin nadie delante ya no va por posición.** Con `--si`, `--enviar`, `--json` o sin
   terminal, el número es el `module_id` de Moodle y una posición se rechaza con un mensaje que
   dice cómo obtener el id (`campus entregar <asignatura> --json`). Una tarea nueva, oculta o
@@ -22,13 +30,29 @@ Primera versión, separada de mcp-usc en su propio repositorio.
   (`campus_usc_core.session_state`, en un fichero, para que lo vean el CLI, el servidor MCP y el
   refresco en segundo plano) se mueve en cada entrar/importar/salir. Una respuesta que llega
   cuando ya no corresponde a la sesión actual se descarta y **no** reescribe su cookie rotada:
-  antes podía resucitar en el equipo una sesión recién cerrada.
+  antes podía resucitar en el equipo una sesión recién cerrada. La generación es un contador
+  **y** un `nonce` nuevo en cada cambio: dos procesos que se pisen pueden perder un incremento,
+  pero nunca producir dos veces la misma generación, así que una respuesta vieja no puede pasar
+  por actual. Si el contador no se puede escribir (disco lleno, solo lectura), el fichero de
+  estado se borra y todo lo que esté en vuelo se descarta: falla cerrado, no abierto. La lectura
+  y la escritura del contador ocurren dentro del bloqueo real (`O_EXCL`), no antes de pedirlo.
+- **Publicar en caché va atado a la operación que empezó.** `sources._fetch_all` fija la
+  identidad, la credencial y la generación al empezar, pregunta primero de quién es la sesión
+  (sin tragarse el error: viaja en `Result.identity` y en `meta.identity_error`) y publica con
+  `store.publish(operación, clave, datos)`, que rechaza el resultado si la cuenta, la credencial
+  o la generación cambiaron mientras la respuesta venía de camino. Antes la escritura resolvía
+  la carpeta *después* del `await`, así que un cambio de cuenta a mitad podía guardar la
+  respuesta de una cuenta en la carpeta de la otra.
 - **`--fresco` es estricto de verdad.** No cae a lo guardado cuando el Campus no responde: sale
   el error y el código 1. Sin `--fresco` se mantiene lo de siempre (lo último guardado, avisando).
 - **Contrato JSON uniforme, con antigüedad y error.** `--meta` (`CAMPUS_JSON_META=1`) envuelve la
   respuesta en `{"meta": {…}, "datos": …}` para *todos* los comandos, con `ok`, `strict`,
-  `generated_at` y, por fuente, `age_seconds`, `stale`, `refreshing`, `truncated`, `login_needed` y
-  `error`. `--fresco --json` siempre lo lleva. Sin la bandera, la salida `--json` no cambia.
+  `generated_at`, `error`, `identity_error` y, por fuente, `age_seconds`, `stale`, `refreshing`,
+  `truncated`, `login_needed` y `error`. `--fresco --json` siempre lo lleva. Sin la bandera, la
+  salida `--json` no cambia: `datos` es exactamente lo que daba `--json` a secas. Los comandos
+  que fallan antes de escribir nada también responden con el sobre (`ok: false`, `datos: null`,
+  el motivo en `meta.error`), así que un programa nunca recibe stdout vacío. `--meta` no cambia
+  nada en las pantallas de texto.
 - **Paginación explícita.** `contenidos`, `notificaciones` y `mensajes` recorren todas las páginas
   de Moodle; si una lista no se puede terminar, es un error visible, no una lista a medias. El
   Cronograma avisa cuando llega al techo de 200 tareas de Moodle, en la pantalla y en `--plano`.
@@ -37,8 +61,14 @@ Primera versión, separada de mcp-usc en su propio repositorio.
   bloqueo abandonado se toma de forma segura (renombrado atómico) tras 120 s.
 - **Credenciales y limpieza.** El orden entre las fuentes de credenciales (petición, entorno,
   fichero de token, llavero, fichero privado) está documentado en el README; los errores siguen
-  llevando código y acción, nunca la cookie ni el token; los temporales de un corte de luz se
-  barren a la hora.
+  llevando código y acción, nunca la cookie ni el token (`from None`: el mensaje del llavero no
+  se encadena, porque puede citar el valor); los temporales de un corte de luz se barren a la
+  hora.
+- **La credencial obsoleta ya no gana por antigüedad.** El fichero privado guarda `saved_at` y
+  los instantes del llavero viven en `credenciales-estado.json`: si el fichero es más nuevo (un
+  equipo que estuvo sin llavero y luego lo tuvo) gana y se migra al llavero; si es más viejo, o
+  viene del formato anterior sin fecha, pierde y se borra. Dos copias iguales se quedan en una.
+  `campus salir` borra las dos.
 
 ### Distribución y pruebas
 
@@ -52,7 +82,19 @@ Primera versión, separada de mcp-usc en su propio repositorio.
   `benchmarks`), las tres suites, build de los paquetes, banco de pruebas y reproducibilidad.
 - **Pruebas de regresión** nuevas para cada corrección: `tests/test_cache_identity.py`,
   `tests/test_fresco_estricto.py`, `tests/test_paginacion.py`,
-  `tests/test_dependencias_fijadas.py` y `mcp/tests/test_session_generation.py`.
+  `tests/test_dependencias_fijadas.py`, `tests/test_meta_contract.py`,
+  `tests/test_cache_publish.py`, `tests/test_dependencias_internas.py`,
+  `mcp/tests/test_session_generation.py` y `mcp/tests/test_credentials_stale.py`. Las de caché y
+  sesión intercalan procesos a propósito (dos escrituras, un cierre de sesión a mitad de una
+  respuesta) con datos inventados, sin red y sin datos académicos reales.
+- **Distribución versionada.** Las cuatro piezas se declaran entre sí por URL y apuntaban a
+  `main.zip`, un blanco móvil. Ahora hay un procedimiento de release y las herramientas que lo
+  hacen comprobable: `ci/dependencias_internas.py` (reglas), `ci/fijar_dependencias_internas.py
+  --ref vX.Y.Z` (fija las cuatro referencias, también `REPO_ZIP` de `instalar.py`) y
+  `ci/comprobar_dependencias_internas.py` (falla si las piezas vienen de refs distintas, si la
+  etiqueta no existe o si, habiendo ya una `v*` publicada, alguna sigue apuntando a una rama).
+  `.github/workflows/publicar.yml` construye y publica solo al empujar una etiqueta; no se ha
+  publicado ninguna todavía, y `main` no se ha tocado.
 
 
 - **Salida compacta para agentes de IA.** Nuevo `--plano` (o `CAMPUS_PLANO=1`; `--no-plano` lo
