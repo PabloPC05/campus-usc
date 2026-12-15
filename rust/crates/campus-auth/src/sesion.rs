@@ -23,9 +23,24 @@
 //! * **Ni una contraseña, ni una cookie del navegador de nadie.** Lo que el flujo devuelve es la
 //!   sesión que la web oficial emitió; este módulo no pide credenciales, no lee perfiles ajenos y
 //!   no guarda nada fuera del llavero o del archivo privado del almacén.
+//! * **La cookie va con su `sesskey`.** Moodle firma las escrituras con un `sesskey` de la misma
+//!   sesión, así que forma parte de ella: se guarda junto a la cookie ([`CLAVE_SESKEY`]), se lee con
+//!   ella y se borra con ella. Se guarda en el mismo almacén y no se imprime nunca: por fuera solo
+//!   se ve a través de un cierre, igual que la cookie.
 //! * **Sin temporizadores.** No hay renovación de fondo, ni «keepalive», ni hilo que despierte:
 //!   renovar es una llamada que alguien hace ([`Gestor::renovar`]) y, si no la hace, la sesión
 //!   caduca y se dice.
+//! * **Quien cambia el estado, lo reserva.** Las cuatro cosas que cambian la sesión —metadatos,
+//!   cookie, `sesskey` y generación— se escriben con **un solo** cerrojo entre procesos tomado sobre
+//!   el archivo de metadatos, y el mismo para entrar que para cerrar. El orden es lo que hace
+//!   verdadera la invariante: primero el cerrojo, después la comprobación de la generación, después
+//!   las escrituras. Quien llega tarde ve la generación cambiada y no escribe nada, así que una
+//!   sesión cerrada no resucita porque un login lento llegue al final: o entra antes del cierre, o
+//!   se encuentra el cierre hecho.
+//! * **Si el estado no se puede reservar, se falla.** Cuando el cerrojo no se consigue en
+//!   [`crate::cerrojo::ESPERA`] segundos, entrar y cerrar fallan sin escribir nada. Aquí **no** vale
+//!   la decisión de #40 de «escribir igual»: allí lo que se perdía era una actualización, y aquí lo
+//!   que se resucita es una sesión que alguien acaba de cerrar.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -34,7 +49,7 @@ use serde_json::{Value, json};
 
 use crate::almacen::{Almacen, CLAVE_SESION, ErrorAlmacen, Origen, ruta_cerrojo};
 use crate::archivo::escribir_privado;
-use crate::cerrojo::Cerrojo;
+use crate::cerrojo::{Cerrojo, ESPERA, ESTANCAMIENTO, Tomado};
 use crate::generacion::{Generacion, Generaciones};
 use crate::reloj::{Reloj, RelojSistema};
 use crate::secreto::Secreto;
@@ -57,11 +72,16 @@ pub const MOTIVO_REVOCACION: &str = "session_revoked";
 /// El motivo de olvidar la copia local sin tocar la del Campus.
 pub const MOTIVO_OLVIDO: &str = "session_forgotten";
 
-/// Segundos que se espera el cerrojo del archivo de metadatos.
-const CERROJO_ESPERA: f64 = 5.0;
+/// El nombre con el que vive el `sesskey` de la sesión: el contexto que el transporte HTTP necesita
+/// para las escrituras de Moodle, además de la cookie.
+///
+/// Se declara aquí, y no en [`crate::almacen`], para que el almacén siga siendo solo el almacén; el
+/// valor es el mismo que usa el transporte y no se cambia sin cambiar los dos.
+pub const CLAVE_SESKEY: &str = "moodle-sesskey";
 
-/// Segundos tras los que ese cerrojo se considera abandonado.
-const CERROJO_ESTANCAMIENTO: f64 = 30.0;
+/// El motivo con el que entrar o cerrar se niegan cuando el estado de la sesión está reservado por
+/// otro proceso.
+pub const MOTIVO_ESTADO_OCUPADO: &str = "no se pudo reservar el estado de la sesión porque otro proceso la está cambiando; vuelve a intentarlo";
 
 /// De quién es la sesión, según Moodle.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -262,6 +282,7 @@ pub struct SesionObtenida {
     cuenta: Cuenta,
     metodo: Metodo,
     expira_en: Option<f64>,
+    contexto: Option<Secreto>,
 }
 
 impl std::fmt::Debug for SesionObtenida {
@@ -272,6 +293,7 @@ impl std::fmt::Debug for SesionObtenida {
             .field("cuenta", &self.cuenta)
             .field("metodo", &self.metodo)
             .field("expira_en", &self.expira_en)
+            .field("contexto", &self.contexto)
             .finish()
     }
 }
@@ -294,7 +316,24 @@ impl SesionObtenida {
             cuenta,
             metodo,
             expira_en,
+            contexto: None,
         })
+    }
+
+    /// La misma sesión con el `sesskey` que Moodle le dio, que es lo que le falta al transporte HTTP
+    /// para firmar una escritura.
+    ///
+    /// Un `sesskey` en blanco no se guarda: se interpreta como que la sesión no lo trajo, y
+    /// el [`Gestor`], al guardar la sesión, borra el que hubiera de antes.
+    #[must_use]
+    pub fn con_contexto(mut self, sesskey: impl Into<String>) -> Self {
+        let sesskey = sesskey.into();
+        self.contexto = if sesskey.trim().is_empty() {
+            None
+        } else {
+            Some(Secreto::nuevo(sesskey))
+        };
+        self
     }
 
     /// De quién es.
@@ -313,6 +352,26 @@ impl SesionObtenida {
     #[must_use]
     pub fn expira_en(&self) -> Option<f64> {
         self.expira_en
+    }
+
+    /// El `sesskey` de la sesión, si lo trajo. No se imprime: solo se lee con [`Secreto::exponer`].
+    #[must_use]
+    pub fn contexto(&self) -> Option<&Secreto> {
+        self.contexto.as_ref()
+    }
+
+    /// El único camino a la cookie o al token mientras se valida: un cierre que lo recibe y no
+    /// puede quedárselo.
+    ///
+    /// Existe por un motivo concreto: quien valida la sesión contra el sitio (un [`ValidarSesion`]
+    /// de verdad, que pide la página con la cookie para ver si vale y de quién es) necesita el valor,
+    /// y no puede recibirlo por fuera sin que ese valor acabe en una variable, en un mensaje o en un
+    /// `Debug`. Con este cierre lo usa y lo suelta; la sesión sigue sin `Clone`, sin serialización y
+    /// sin `Debug` con valor, así que no hay ninguna otra manera de sacarlo de aquí.
+    ///
+    /// [`ValidarSesion`]: crate::flujo::ValidarSesion
+    pub fn con_secreto<T>(&self, uso: impl FnOnce(&Secreto) -> T) -> T {
+        uso(&self.secreto)
     }
 }
 
@@ -441,10 +500,14 @@ pub enum ErrorSesion {
         /// La misma razón escrita para una persona.
         detalle: String,
     },
-    /// Se intentó y no terminó.
+    /// Se intentó y no terminó, o no se pudo reservar el estado de la sesión.
+    ///
+    /// Son dos casos con el mismo efecto —no hay sesión nueva y no se escribió nada— y por eso
+    /// comparten variante: el flujo se canceló, o otro proceso tenía el estado de la sesión tomado
+    /// ([`MOTIVO_ESTADO_OCUPADO`]).
     #[error("El acceso oficial no terminó: {detalle}.")]
     AccesoFallido {
-        /// Qué dijo el flujo, sin secretos.
+        /// Qué dijo el flujo o por qué no se pudo reservar el estado, sin secretos.
         detalle: String,
     },
     /// La sesión cambió mientras se trabajaba con ella.
@@ -593,6 +656,7 @@ pub struct SesionAutorizada {
     expira_en: Option<f64>,
     obtenida_en: Option<f64>,
     generacion: Generacion,
+    contexto: Option<Secreto>,
 }
 
 impl std::fmt::Debug for SesionAutorizada {
@@ -605,6 +669,7 @@ impl std::fmt::Debug for SesionAutorizada {
             .field("expira_en", &self.expira_en)
             .field("obtenida_en", &self.obtenida_en)
             .field("generacion", &self.generacion)
+            .field("contexto", &self.contexto)
             .finish()
     }
 }
@@ -643,6 +708,12 @@ impl SesionAutorizada {
     /// El único camino al valor: un cierre que lo recibe y no puede quedárselo.
     pub fn con_secreto<T>(&self, uso: impl FnOnce(&Secreto) -> T) -> T {
         uso(&self.secreto)
+    }
+
+    /// El único camino al `sesskey` de la sesión, con la misma regla que la cookie: un cierre que lo
+    /// recibe y no puede quedárselo, ni imprimirlo, ni copiarlo.
+    pub fn con_contexto_secreto<T>(&self, uso: impl FnOnce(Option<&Secreto>) -> T) -> T {
+        uso(self.contexto.as_ref())
     }
 }
 
@@ -822,6 +893,7 @@ impl Gestor {
             expira_en: metadatos.expira_en,
             obtenida_en: metadatos.obtenida_en,
             generacion: self.generaciones.actual(),
+            contexto: self.almacen.leer(CLAVE_SESKEY)?,
         })
     }
 
@@ -850,8 +922,10 @@ impl Gestor {
     ///
     /// # Errors
     ///
-    /// [`ErrorSesion::Almacen`] si el llavero existe y no dejó borrar. La generación sube antes de
-    /// borrar, así que la sesión deja de valer aunque el borrado falle.
+    /// [`ErrorSesion::Almacen`] si el llavero existe y no dejó borrar,
+    /// [`ErrorSesion::AccesoFallido`] si otro proceso tiene reservado el estado de la sesión (y
+    /// entonces no se borra nada). La generación sube antes de borrar, así que la sesión deja de
+    /// valer aunque el borrado falle.
     pub fn revocar(&self) -> Result<(), ErrorSesion> {
         self.cerrar(MOTIVO_REVOCACION)
     }
@@ -866,14 +940,26 @@ impl Gestor {
     }
 
     fn cerrar(&self, motivo: &str) -> Result<(), ErrorSesion> {
+        // El cierre también reserva el estado: sin esto, un `abrir` que ya tiene la sesión en la mano
+        // podría escribir encima justo después de que esto borre, y la sesión cerrada volvería.
+        let _estado = self.reservar_estado()?;
         // Primero la generación: lo que esté en vuelo deja de valer antes de tocar la credencial.
         self.generaciones.nueva_generacion(motivo);
         let borrado = self.almacen.borrar(CLAVE_SESION);
+        // El `sesskey` es de esa misma sesión: dejarlo sería media autenticación guardada.
+        let contexto = self.almacen.borrar(CLAVE_SESKEY);
         // Lo viejo no se hereda: ni la cuenta ni el vencimiento sobreviven al cierre.
         self.borrar_metadatos();
-        borrado.map_err(ErrorSesion::Almacen)
+        borrado.map_err(ErrorSesion::Almacen)?;
+        contexto.map_err(ErrorSesion::Almacen)
     }
 
+    /// Entra o renueva y guarda lo obtenido, sin poder resucitar una sesión cerrada.
+    ///
+    /// # Errors
+    ///
+    /// Las de siempre, más [`ErrorSesion::AccesoFallido`] si otro proceso tiene reservado el estado
+    /// de la sesión: en ese caso no se escribe nada.
     fn abrir(
         &self,
         flujo: &dyn FlujoOficial,
@@ -898,6 +984,9 @@ impl Gestor {
                 motivo: disponibilidad.motivo,
             });
         }
+        // El flujo trabaja **sin** el cerrojo: abrir un navegador puede tardar minutos y no se
+        // reserva el estado mientras una persona escribe su contraseña. Lo que protege de ese rato
+        // largo no es el cerrojo, es la generación que se comprueba abajo.
         let obtenida = flujo.obtener(peticion).map_err(|error| match error {
             ErrorAcceso::NoDisponible(detalle) => ErrorSesion::FlujoNoDisponible {
                 motivo: "flow_unavailable".to_owned(),
@@ -905,15 +994,18 @@ impl Gestor {
             },
             ErrorAcceso::Rechazado(detalle) => ErrorSesion::AccesoFallido { detalle },
         })?;
-        if self.generaciones.cambio_desde(&capturada) {
-            return Err(ErrorSesion::GeneracionCambiada);
-        }
         let metadatos = Metadatos {
             cuenta: Some(obtenida.cuenta().clone()),
             metodo: Some(obtenida.metodo()),
             expira_en: obtenida.expira_en(),
             obtenida_en: Some(self.reloj.ahora()),
         };
+        // A partir de aquí se cambia el estado, y todo va dentro del cerrojo: comprobar y escribir
+        // por separado es justo la ventana en la que un cierre se cuela entre las dos.
+        let _estado = self.reservar_estado()?;
+        if self.generaciones.cambio_desde(&capturada) {
+            return Err(ErrorSesion::GeneracionCambiada);
+        }
         // Los metadatos primero: si no se pueden anotar, no se guarda una sesión que no se sabría
         // de quién es.
         self.escribir_metadatos(&metadatos)?;
@@ -924,6 +1016,13 @@ impl Gestor {
             self.borrar_metadatos();
             return Err(ErrorSesion::Almacen(error));
         }
+        // El contexto va con la sesión o no va: si no se puede dejar en el mismo estado, no se deja
+        // media sesión guardada, que es la que luego falla al escribir.
+        if let Err(error) = self.guardar_contexto(obtenida.contexto.as_ref()) {
+            let _ = self.almacen.borrar(CLAVE_SESION);
+            self.borrar_metadatos();
+            return Err(error);
+        }
         let generacion = self.generaciones.nueva_generacion(motivo);
         Ok(SesionAutorizada {
             secreto: obtenida.secreto,
@@ -932,7 +1031,22 @@ impl Gestor {
             expira_en: metadatos.expira_en,
             obtenida_en: metadatos.obtenida_en,
             generacion,
+            contexto: obtenida.contexto,
         })
+    }
+
+    /// Deja el `sesskey` en el mismo estado que la sesión: el que trae, o ninguno.
+    fn guardar_contexto(&self, contexto: Option<&Secreto>) -> Result<(), ErrorSesion> {
+        match contexto {
+            Some(sesskey) => self
+                .almacen
+                .guardar(CLAVE_SESKEY, sesskey.exponer())
+                .map_err(ErrorSesion::Almacen),
+            None => self
+                .almacen
+                .borrar(CLAVE_SESKEY)
+                .map_err(ErrorSesion::Almacen),
+        }
     }
 
     fn ha_caducado(&self) -> bool {
@@ -941,24 +1055,55 @@ impl Gestor {
             .is_some_and(|expira| self.reloj.ahora() >= expira)
     }
 
+    /// El cerrojo del estado de la sesión: **uno solo**, el mismo para todo lo que lo cambia.
+    ///
+    /// Vive sobre el archivo de metadatos y protege las cuatro cosas que van juntas —metadatos,
+    /// cookie, `sesskey` y generación—. Con cerrojos distintos por dato, dos escritores entrarían a
+    /// la vez por puertas diferentes y volvería la ventana que esto cierra.
+    ///
+    /// `None` cuando no hay estado en disco que reservar (un almacén sin carpeta de configuración).
+    fn cerrojo_de_estado(&self) -> Option<Cerrojo> {
+        self.metadatos
+            .as_deref()
+            .map(|ruta| Cerrojo::nueva(ruta_cerrojo(ruta)).con_limites(ESTANCAMIENTO, ESPERA))
+    }
+
+    /// Reserva el estado de la sesión para cambiarlo; el valor lo suelta al salir del ámbito.
+    ///
+    /// Falla cerrado: si otro proceso lo tiene tomado más de [`ESPERA`] segundos, devuelve
+    /// [`ErrorSesion::AccesoFallido`] y quien llama no escribe nada. Es la diferencia con la regla
+    /// de #40 de «si no se puede anotar, seguir igual»: allí se perdía una actualización, y aquí se
+    /// resucitaría una sesión que otro acaba de cerrar.
+    fn reservar_estado(&self) -> Result<Option<Tomado>, ErrorSesion> {
+        let Some(cerrojo) = self.cerrojo_de_estado() else {
+            return Ok(None);
+        };
+        let tomado = cerrojo.tomar();
+        if !tomado.obtenido() {
+            return Err(ErrorSesion::AccesoFallido {
+                detalle: MOTIVO_ESTADO_OCUPADO.to_owned(),
+            });
+        }
+        Ok(Some(tomado))
+    }
+
+    /// Escribe los metadatos del estado. **Quien llama tiene el cerrojo** ([`Gestor::reservar_estado`]).
+    ///
+    /// No lo toma aquí a propósito: tomarlo dos veces, dentro del que ya se tiene, sería esperarse a
+    /// uno mismo hasta agotar la espera.
     fn escribir_metadatos(&self, metadatos: &Metadatos) -> Result<(), ErrorSesion> {
         let Some(ruta) = self.metadatos.as_deref() else {
             return Err(ErrorSesion::MetadatosNoEscribibles);
         };
-        let _cerrojo = Cerrojo::nueva(ruta_cerrojo(ruta))
-            .con_limites(CERROJO_ESTANCAMIENTO, CERROJO_ESPERA)
-            .tomar();
         escribir_privado(ruta, &metadatos.a_documento().to_string())
             .map_err(|_| ErrorSesion::MetadatosNoEscribibles)
     }
 
+    /// Borra los metadatos del estado. **Quien llama tiene el cerrojo.**
     fn borrar_metadatos(&self) {
         let Some(ruta) = self.metadatos.as_deref() else {
             return;
         };
-        let _cerrojo = Cerrojo::nueva(ruta_cerrojo(ruta))
-            .con_limites(CERROJO_ESTANCAMIENTO, CERROJO_ESPERA)
-            .tomar();
         let _ = std::fs::remove_file(ruta);
     }
 }
