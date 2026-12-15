@@ -56,7 +56,7 @@ se publican juntas y se piden entre sí con `==0.11.0`.
 - **Validador y ZIP reproducible.** `validar.py` hace 29 comprobaciones (manifiesto, rutas
   `${PLUGIN_ROOT}`, frontmatter de skills, runtime sin red ni dependencias de terceros, sin
   secretos, sin ramas ni zips mutables) y `empaquetar.py --verificar` exige el mismo sha256 en dos
-  builds. 43 pruebas `unittest`: 38 sintéticas con un motor de juguete y 5 de paridad contra el
+  builds. 44 pruebas `unittest`: 39 sintéticas con un motor de juguete y 5 de paridad contra el
   motor real.
 - **Instalación privada, no publicación.** La app no instala carpetas ni ZIP: el camino
   documentado es el catálogo (repo o personal) y el botón **+**. Publicar un plugin con MCP local

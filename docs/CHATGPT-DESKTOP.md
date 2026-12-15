@@ -18,7 +18,7 @@ verificado**. Vive sobre `stabilize/core-integration` (#34, `d2c5867`), no sobre
 | `packaging/chatgpt/assets/marketplace-personal.json` | catálogo listo para copiar como `~/.agents/plugins/marketplace.json` |
 | `packaging/chatgpt/validar.py` | 29 comprobaciones sobre el paquete |
 | `packaging/chatgpt/empaquetar.py` | ZIP determinista (dos builds, los mismos bytes) |
-| `packaging/chatgpt/pruebas/` | 43 pruebas `unittest`: 38 sintéticas + 5 contra el motor real |
+| `packaging/chatgpt/pruebas/` | 44 pruebas `unittest`: 39 sintéticas + 5 contra el motor real |
 
 ## Lo que el runtime es y lo que no
 
@@ -101,7 +101,7 @@ manifiesto ya cumple la forma portable, pero eso no es compatibilidad probada.
 |---|---|
 | el paquete valida (29 comprobaciones) en macOS | **verificado** aquí |
 | el ZIP es reproducible byte a byte | **verificado** aquí (`--verificar`) |
-| 38 pruebas de protocolo con motor falso, sin red | **verificado** aquí |
+| 39 pruebas de protocolo con motor falso, sin red | **verificado** aquí |
 | 5 pruebas de paridad contra el motor real del árbol (102 herramientas) | **verificado** aquí, en macOS |
 | lo mismo en Windows y en macOS en CI | workflow propio; **se ve en la PR** |
 | que ChatGPT Desktop cargue el paquete y muestre las 102 herramientas | **no verificado**: no se ha instalado en ninguna cuenta ni app real |

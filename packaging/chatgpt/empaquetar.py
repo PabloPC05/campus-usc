@@ -6,9 +6,12 @@ El ZIP no es el instalador: el instalador privado es una carpeta y un catálogo 
 completo en un solo fichero y, si algún día un partner aprobado lo envía al portal de
 OpenAI, tener exactamente el mismo contenido que se validó.
 
-Determinismo: entradas ordenadas, fechas fijas, permisos fijos y `create_system` a 3 (Unix),
-para que el hash no dependa del sistema donde se construye. Dos builds del mismo árbol tienen
-que dar el mismo sha256; si no, compararlos no prueba nada.
+Determinismo: entradas ordenadas, fechas fijas, permisos fijos, `create_system` a 3 (Unix) y
+**sin compresión**. Lo último no es pereza: el deflate de cada sistema sale de su propia zlib y
+da bytes distintos, así que con `ZIP_DEFLATED` el mismo árbol producía
+`ac71baa…` en macOS y `9054be6…` en Windows (medido en la CI de la PR #38). Guardado sin
+comprimir, el ZIP depende solo del contenido y de las cabeceras que escribe Python, y son 14 KB:
+comparar dos builds vuelve a probar algo.
 
     python3 packaging/chatgpt/empaquetar.py
     python3 packaging/chatgpt/empaquetar.py --json
@@ -47,12 +50,12 @@ def construir(paquete: Path, destino: Path) -> tuple[Path, str]:
     zip_ruta = destino / f"{manifiesto['name']}-chatgpt-{manifiesto['version']}.zip"
     destino.mkdir(parents=True, exist_ok=True)
 
-    with zipfile.ZipFile(zip_ruta, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zipf:
+    with zipfile.ZipFile(zip_ruta, "w", compression=zipfile.ZIP_STORED) as zipf:
         for arcname, ruta in _entradas(paquete):
             info = zipfile.ZipInfo(arcname, date_time=FECHA)
             info.create_system = 3  # Unix, para que Windows produzca los mismos bytes
             info.external_attr = (0o755 if arcname in EJECUTABLES else 0o644) << 16
-            info.compress_type = zipfile.ZIP_DEFLATED
+            info.compress_type = zipfile.ZIP_STORED
             zipf.writestr(info, ruta.read_bytes())
 
     resumen = hashlib.sha256(zip_ruta.read_bytes()).hexdigest()

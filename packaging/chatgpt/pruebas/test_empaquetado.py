@@ -71,6 +71,18 @@ class Empaquetado(unittest.TestCase):
             esperado = 0o755 if nombre == "runtime/arranque.py" else 0o644
             self.assertEqual(info.external_attr >> 16, esperado, nombre)
 
+    def test_ninguna_entrada_se_comprime(self) -> None:
+        """Sin deflate no hay zlib en el camino, y el hash no depende del sistema.
+
+        Medido en la CI de la PR #38: con `ZIP_DEFLATED` el mismo árbol daba `ac71baa…` en
+        macOS y `9054be6…` en Windows. Guardado sin comprimir, las cabeceras las escribe
+        Python y el contenido es el del árbol, así que son los mismos bytes en cualquier
+        sistema. Son 34 KB: no hay nada que ganar comprimiendo.
+        """
+
+        for nombre, info in self.infos.items():
+            self.assertEqual(info.compress_type, zipfile.ZIP_STORED, nombre)
+
     def test_el_zip_se_valida_solo(self) -> None:
         """Lo que viaja pasa el validador otra vez, ya fuera del árbol de trabajo."""
 
