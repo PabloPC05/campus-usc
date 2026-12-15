@@ -213,9 +213,10 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
-        with:
-          python-version: "3.14"
+      # Aquí NO se instala uv a propósito: este trabajo no construye nada, solo descomprime el
+      # artefacto y le habla MCP con el intérprete que trae dentro. Además, `setup-uv` intenta
+      # guardar su caché al terminar y, si nunca se usó, el post-paso falla con «Cache path …
+      # does not exist on disk», que es exactamente lo que pasó.
       - uses: actions/download-artifact@v4
         with:
           name: mcpb-${{ matrix.target }}
@@ -223,7 +224,8 @@ jobs:
       - name: Localizar el Python que orquesta la prueba
         shell: bash
         run: |
-          PY="$(command -v python3 || command -v python)"
+          # `python3` no siempre existe en Windows; `py` es el lanzador que sí está.
+          PY="$(command -v python3 || command -v python || command -v py)"
           echo "PY=$PY" >> "$GITHUB_ENV"
           "$PY" --version
       - name: Extraer en una carpeta vacía
