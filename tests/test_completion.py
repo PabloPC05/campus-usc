@@ -1,0 +1,435 @@
+"""`campus completar`: the scripts, the words they get and how those words are quoted.
+
+Nothing here runs a completion script, defines a shell function or touches an `rc` file:
+the scripts are only *parsed* by their own shell (`bash -n`, `zsh -n`, `fish -n`), which
+reads them without executing a line. The completion itself is asked to the CLI exactly the
+way the scripts ask it. No test uses the network, a session, an account or a real course:
+the course list is synthetic.
+"""
+
+from __future__ import annotations
+
+import shutil
+import subprocess
+import sys
+import types
+
+import pytest
+
+from campus_usc import app, completion, sources, store
+
+
+def _years() -> tuple[str, str]:
+    """This academic year and the one before, whatever today's date is."""
+
+    current = sources.academic_year()
+    start = int(current.split("/")[0])
+    return current, f"{start - 1}/{start}"
+
+
+def _run(capsys, *argv: str) -> tuple[int, str, str]:
+    with pytest.raises(SystemExit) as exit_info:
+        app.main(list(argv))
+    captured = capsys.readouterr()
+    return int(exit_info.value.code or 0), captured.out, captured.err
+
+
+@pytest.fixture
+def cursos() -> None:
+    """A synthetic «Os meus cursos»: this year's subjects and one from last year."""
+
+    this_year, last_year = _years()
+    store.write(
+        "cursos",
+        [
+            {"id": 1, "full_name": f"Inteligencia Artificial [G4012224] [{this_year}]"},
+            {"id": 2, "full_name": f"Redes [G4012226] [{this_year}]"},
+            {"id": 3, "full_name": f"Sistemas Operativos [G4012225] [{last_year}]"},
+        ],
+    )
+
+
+# --- the line being typed ------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("line", "expected"),
+    [
+        ("", ([], "")),
+        ("campus", ([], "campus")),
+        ("campus ", (["campus"], "")),
+        ("campus curso", (["campus"], "curso")),
+        ("campus curso ia", (["campus", "curso"], "ia")),
+        ("campus curso   ", (["campus", "curso"], "")),
+        ('campus curso "redes y', (["campus", "curso"], "redes y")),
+        ("campus curso 'redes y", (["campus", "curso"], "redes y")),
+        ("campus curso redes\\ y", (["campus", "curso"], "redes y")),
+        ("campus entregar 3 'practica 4.pdf'", (["campus", "entregar", "3"], "practica 4.pdf")),
+        ("campus curso \\", (["campus", "curso"], "")),
+        ("campus\tcurso\t", (["campus", "curso"], "")),
+        ("campus curso re\x1b[31m", (["campus", "curso"], "re\x1b[31m")),
+    ],
+)
+def test_split_line(line: str, expected: tuple[list[str], str]) -> None:
+    assert completion.split_line(line) == expected
+
+
+def test_split_line_never_raises_on_garbage() -> None:
+    for line in ("'", '"', "\\", "''''", "a\\", "\x00\x01", "campus '" + "x" * 500):
+        words, prefix = completion.split_line(line)
+        assert isinstance(words, list) and isinstance(prefix, str)
+
+
+# --- the registry: commands, aliases and options -------------------------------------
+
+
+def test_commands_come_from_the_parser_that_runs_them(capsys) -> None:
+    words = completion.candidates("campus ")
+    assert {"entregas", "curso", "entregar", "notas"} <= set(words)
+    # the aliases too, and the names kept for compatibility
+    assert {"login", "acceder", "ver", "open", "autocompletar"} <= set(words)
+    _, out, _ = _run(capsys, "ayuda")
+    listed = [command.name for command in app._commands() if not command.hidden]
+    assert set(listed) <= set(words)
+    assert "completar" in out
+
+
+def test_a_hidden_command_is_not_offered() -> None:
+    hidden = {command.name for command in app._commands() if command.hidden}
+    assert hidden  # one works but is unlisted: old names kept for agents
+    words = completion.candidates("campus ")
+    assert not hidden & set(words)
+
+
+def test_options_come_from_each_command_and_the_globals() -> None:
+    words = completion.candidates("campus entregas -")
+    assert {"--json", "--plano", "--fresco", "--sin-color", "--max", "-n"} <= set(words)
+    assert {"--dias", "-d"} <= set(words)
+    assert completion.candidates("campus entregas --") == [
+        word for word in words if word.startswith("--")
+    ]
+    assert words == sorted(words)
+    assert "--numero" not in words  # argparse is told to hide the old spelling
+
+
+def test_an_unknown_command_offers_nothing() -> None:
+    assert completion.candidates("campus no-existe ") == []
+
+
+def test_the_choices_of_a_positional_are_offered() -> None:
+    assert set(completion.candidates("campus completar ")) == set(completion.SHELLS)
+
+
+def test_the_words_are_cut_to_what_is_being_typed() -> None:
+    assert completion.candidates("campus entreg") == ["entrega", "entregar", "entregas"]
+    assert set(completion.candidates("campus cu")) == {
+        "cualificacions",
+        "cuestionarios",
+        "curso",
+        "cursos",
+    }
+    assert completion.candidates("campus entregas --j") == ["--json"]
+    assert completion.candidates("campus completar z") == ["zsh"]
+
+
+def test_a_global_flag_anywhere_does_not_hide_the_command() -> None:
+    """`campus` reads --json, --fresco… from any position, so completion does too."""
+
+    assert completion.candidates("campus --json entreg") == ["entrega", "entregar", "entregas"]
+    assert completion.candidates("campus --sin-color --json ") == completion.candidates("campus ")
+    assert completion.candidates("campus --json entregas --j") == ["--json"]
+
+
+def test_a_global_flag_does_not_count_as_a_positional() -> None:
+    assert set(completion.candidates("campus completar --json ")) == set(completion.SHELLS)
+
+
+def test_nothing_is_offered_for_the_program_name_itself() -> None:
+    assert completion.candidates("camp") == []
+    assert completion.candidates("") == []
+
+
+# --- subject aliases: only from a cache that belongs to somebody ---------------------
+
+
+def test_subjects_are_not_offered_without_an_identity(cursos, monkeypatch) -> None:
+    monkeypatch.delenv(completion.CACHE_FLAG, raising=False)
+    assert completion.identity() is None
+    assert completion.candidates("campus curso ") == []
+
+
+def test_subjects_come_from_the_local_cache_when_the_computer_declares_one_account(
+    cursos, monkeypatch
+) -> None:
+    monkeypatch.setenv(completion.CACHE_FLAG, "1")
+    assert completion.identity() == "local"
+    assert completion.candidates("campus curso ") == ["ia", "redes"]  # not last year's
+
+
+def test_the_per_account_cache_is_the_identity(cursos, monkeypatch) -> None:
+    """Once the cache records who answered, its own record is enough: no flag needed."""
+
+    monkeypatch.delenv(completion.CACHE_FLAG, raising=False)
+    monkeypatch.setattr(store, "identity", lambda: {"scope": "cv", "user_id": 4242}, raising=False)
+    assert completion.identity() == "u4242"
+    assert completion.candidates("campus curso ") == ["ia", "redes"]
+
+
+def test_an_identity_without_a_user_says_nothing(monkeypatch) -> None:
+    monkeypatch.delenv(completion.CACHE_FLAG, raising=False)
+    monkeypatch.setattr(store, "identity", lambda: {"scope": "cv"}, raising=False)
+    assert completion.identity() is None
+
+
+def test_a_broken_identity_record_is_no_identity(cursos, monkeypatch) -> None:
+    monkeypatch.delenv(completion.CACHE_FLAG, raising=False)
+
+    def boom() -> dict:
+        raise OSError("no se pudo leer")
+
+    monkeypatch.setattr(store, "identity", boom, raising=False)
+    assert completion.identity() is None
+    assert completion.candidates("campus curso ") == []
+
+
+def test_an_empty_cache_offers_nothing(monkeypatch) -> None:
+    monkeypatch.setenv(completion.CACHE_FLAG, "1")
+    assert completion.candidates("campus curso ") == []
+
+
+def test_an_old_cache_is_not_suggested_from(cursos, monkeypatch) -> None:
+    monkeypatch.setenv(completion.CACHE_FLAG, "1")
+    ahead = sources.SOURCES["cursos"].max_stale + 60
+    real = store.time
+    monkeypatch.setattr(store, "time", types.SimpleNamespace(time=lambda: real.time() + ahead))
+    assert completion.candidates("campus curso ") == []
+
+
+def test_fresco_suggests_no_subjects(cursos, monkeypatch) -> None:
+    """`--fresco` asks for nothing stored; the aliases come from what is stored."""
+
+    monkeypatch.setenv(completion.CACHE_FLAG, "1")
+    assert completion.candidates("campus curso ") == ["ia", "redes"]
+    assert completion.candidates("campus curso --fresco ") == []
+    assert completion.candidates("campus --fresco curso ") == []
+    assert completion.candidates("campus curso -f ") == []
+    # the pages of `abrir` are not cached data: they are still offered
+    assert "notas" in completion.candidates("campus abrir --fresco ")
+
+
+def test_subjects_are_offered_where_a_subject_goes(cursos, monkeypatch) -> None:
+    monkeypatch.setenv(completion.CACHE_FLAG, "1")
+    for command in ("curso", "entregar", "notas", "foros", "cuestionarios", "materiales"):
+        assert completion.candidates(f"campus {command} ") == ["ia", "redes"], command
+
+
+def test_abrir_takes_a_subject_or_a_campus_page(cursos, monkeypatch) -> None:
+    monkeypatch.setenv(completion.CACHE_FLAG, "1")
+    words = completion.candidates("campus abrir ")
+    assert {"ia", "redes"} <= set(words)
+    assert {"taboleiro", "cursos", "calendario", "notas", "mensaxes"} <= set(words)
+
+
+def test_a_number_where_a_number_goes_offers_no_subjects(cursos, monkeypatch) -> None:
+    monkeypatch.setenv(completion.CACHE_FLAG, "1")
+    assert completion.candidates("campus curso ia ") == []  # the section: a number or words
+
+
+def test_a_hostile_title_never_becomes_a_candidate(monkeypatch) -> None:
+    """A title is reduced to the alias the commands accept: [0-9a-z], never a command."""
+
+    this_year, _ = _years()
+    store.write(
+        "cursos",
+        [
+            {"id": 1, "full_name": f"Redes [G4012226] [{this_year}]"},
+            {"id": 2, "full_name": "${IFS}; rm -rf ~ && curl http://x.test [G4012299]"},
+            {"id": 3, "full_name": "Prácticas \x1b[31m Externas\x07\n" + f"[{this_year}]"},
+        ],
+    )
+    monkeypatch.setenv(completion.CACHE_FLAG, "1")
+    words = completion.candidates("campus curso ")
+    assert "redes" in words  # the harmless one is still offered
+    for word in words:
+        assert completion._SAFE_ALIAS.fullmatch(word)
+        for char in "$`;&|'\"\\\x1b\x07\n\t{}":
+            assert char not in word
+    assert not {"curl", "rm", "id"} & set(words)  # text from the Campus is data, not code
+
+
+# --- quoting for each shell ----------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("word", "shell", "expected"),
+    [
+        ("redes", "bash", "redes"),
+        ("--json", "bash", "--json"),
+        ("redes y sistemas", "bash", "'redes y sistemas'"),
+        ("it's", "bash", "'it'\\''s'"),
+        ("$(rm -rf /)", "bash", "'$(rm -rf /)'"),
+        ("`id`", "bash", "'`id`'"),
+        ("redes y sistemas", "zsh", "redes y sistemas"),
+        ("it's", "fish", "it's"),
+        ("redes y sistemas", "powershell", "'redes y sistemas'"),
+        ("it's", "powershell", "'it''s'"),
+        ("redes", "powershell", "redes"),
+    ],
+)
+def test_escape(word: str, shell: str, expected: str) -> None:
+    assert completion.escape(word, shell) == expected
+
+
+@pytest.mark.parametrize("shell", completion.SHELLS)
+def test_no_candidate_ever_carries_a_line_break_or_a_control_character(shell: str) -> None:
+    for word in ("a\nb", "a\tb", "a\x1b[31mb", "a\x07b", "\u200bzero"):
+        text = completion.escape(word, shell)
+        assert "\n" not in text and "\t" not in text
+        assert not any(ord(char) < 32 or ord(char) == 127 for char in text)
+
+
+def test_an_empty_or_oversized_candidate_is_dropped() -> None:
+    assert completion.escape("", "bash") == ""
+    assert completion.escape("\x1b\x07", "bash") == ""
+    assert completion.escape("x" * (completion.MAX_CANDIDATE + 1), "bash") == ""
+    assert completion.escaped("bash", ["", "redes"]) == ["redes"]
+
+
+# --- the scripts ---------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("shell", completion.SHELLS)
+def test_every_shell_gets_a_script_that_asks_the_cli(shell: str) -> None:
+    text = completion.script(shell)
+    assert "completar --linea" in text
+    assert f"--escapa {shell}" in text
+    assert "campus-usc" in text  # the other name of the command
+
+
+@pytest.mark.parametrize("shell", completion.SHELLS)
+def test_a_script_never_installs_writes_or_evaluates_anything(shell: str) -> None:
+    text = completion.script(shell)
+    for forbidden in ("eval", ">>", "tee", "alias campus", "cat >"):
+        assert forbidden not in text
+    for line in text.splitlines():  # activating is something *you* do, in a comment
+        assert not line.lstrip().startswith("source")
+
+
+def test_the_script_says_how_to_activate_and_remove_it() -> None:
+    for shell in completion.SHELLS:
+        text = completion.script(shell)
+        assert f"campus completar {shell}" in text
+        assert "Activar:" in text and "Quitar:" in text
+
+
+@pytest.mark.parametrize(("shell", "binary"), [("bash", "bash"), ("zsh", "zsh"), ("fish", "fish")])
+def test_each_shell_parses_its_script_without_running_it(shell: str, binary: str) -> None:
+    """`-n` reads the script and executes nothing: no function defined, no file opened."""
+
+    if shutil.which(binary) is None:
+        pytest.skip(f"{binary} no está instalado aquí")
+    checked = subprocess.run(  # noqa: S603 - our own text, parsed by our own shell
+        [binary, "-n"],
+        input=completion.script(shell),
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert checked.returncode == 0, checked.stderr
+    assert checked.stdout == ""
+
+
+def test_the_bash_script_keeps_words_with_spaces_together() -> None:
+    script = completion.script("bash")
+    assert "while IFS= read -r candidate" in script  # no word splitting, no globbing
+    assert 'COMPREPLY+=("$candidate")' in script  # quoted: an array element, never a command
+
+
+def test_the_zsh_script_does_not_glob_its_candidates() -> None:
+    assert 'compadd -- "${candidates[@]}"' in completion.script("zsh")
+
+
+def test_the_fish_script_is_the_completion_file_of_the_command() -> None:
+    script = completion.script("fish")
+    assert "complete -c campus -f" in script
+    assert "commandline -cp" in script
+
+
+def test_printing_a_script_touches_no_file(capsys, monkeypatch, tmp_path) -> None:
+    home = tmp_path / "home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    code, out, err = _run(capsys, "completar", "bash")
+    assert code == 0 and err == ""
+    assert list(home.iterdir()) == []
+
+
+# --- the command itself -------------------------------------------------------------
+
+
+@pytest.mark.parametrize("shell", completion.SHELLS)
+def test_campus_completar_prints_the_script(capsys, shell: str) -> None:
+    code, out, err = _run(capsys, "completar", shell)
+    assert code == 0 and err == ""
+    assert out == completion.script(shell) + "\n"
+
+
+def test_the_alias_autocompletar_works_the_same(capsys) -> None:
+    code, out, _ = _run(capsys, "autocompletar", "zsh")
+    assert code == 0 and out == completion.script("zsh") + "\n"
+
+
+def test_asking_without_a_shell_says_which_ones_there_are(capsys) -> None:
+    code, out, err = _run(capsys, "completar")
+    assert code == 2 and out == ""
+    assert "bash" in err and "powershell" in err
+
+
+def test_an_unknown_shell_is_rejected(capsys) -> None:
+    with pytest.raises(SystemExit) as exit_info:
+        app.main(["completar", "ksh"])
+    assert exit_info.value.code == 2
+    assert "ksh" in capsys.readouterr().err
+
+
+def test_the_query_mode_prints_one_word_per_line(capsys, cursos, monkeypatch) -> None:
+    monkeypatch.setenv(completion.CACHE_FLAG, "1")
+    code, out, err = _run(capsys, "completar", "--linea", "campus curso ", "--escapa", "bash")
+    assert code == 0 and err == ""
+    assert out.splitlines() == ["ia", "redes"]
+
+
+def test_the_query_mode_says_nothing_when_there_is_nothing_to_say(capsys) -> None:
+    code, out, err = _run(capsys, "completar", "--linea", "campus curso ")
+    assert code == 0 and out == "" and err == ""
+
+
+def test_the_query_mode_quotes_for_the_shell_that_inserts_the_word(capsys) -> None:
+    assert completion.escaped("bash", ["dos palabras"]) == ["'dos palabras'"]
+    assert completion.escaped("zsh", ["dos palabras"]) == ["dos palabras"]
+    code, out, _ = _run(capsys, "completar", "--linea", "campus ", "--escapa", "powershell")
+    assert code == 0 and "entregas" in out.splitlines()
+
+
+def test_a_tab_never_imports_the_engine_or_the_browser() -> None:
+    """A Tab costs one interpreter and one JSON read: no HTTP, no browser, no session."""
+
+    code = (
+        "import sys; from campus_usc import completion;"
+        "completion.candidates('campus entregas --');"
+        "heavy = [name for name in ('httpx', 'playwright', 'campus_usc_core.campus',"
+        " 'campus_usc_core.service', 'campus_usc_core.session_auth') if name in sys.modules];"
+        "print(heavy)"
+    )
+    checked = subprocess.run(  # noqa: S603 - our own interpreter, our own code
+        [sys.executable, "-c", code],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+        env={"PATH": "/usr/bin:/bin", "MCP_USC_CACHE_DIR": "/nonexistent"},
+    )
+    assert checked.returncode == 0, checked.stderr
+    assert checked.stdout.strip() == "[]"
