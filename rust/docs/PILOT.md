@@ -23,8 +23,11 @@ con su prioridad y su crate destino.
 Tampoco hay:
 
 - autenticación real: ni inicio de sesión en el navegador, ni token REST, ni llavero, ni cookies;
-- red: ni `reqwest`, ni `hyper`, ni cliente HTTP de ninguna clase, ni DNS. El transporte es un
-  fixture compilado dentro del binario;
+- red: el servidor del piloto no abre ninguna conexión. `reqwest` con `rustls` entra en el árbol por
+  `campus-auth` y por el transporte de correo, pero nada lo llama al arrancar; el transporte del
+  Campus y el del correo se construyen solo cuando alguien los pide, y el de correo además con una
+  lista cerrada de destinos y sin seguir redirecciones. El buzón real sigue cerrado
+  (`docs/CORREO-TRANSPORTE.md`);
 - escrituras: ni mensajes, ni entregas, ni cuestionarios, ni finalizaciones;
 - interfaz gráfica: hay modelos de vista en `campus-ui` y nada que pinte todavía.
 

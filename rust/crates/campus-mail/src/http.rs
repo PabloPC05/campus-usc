@@ -1,9 +1,9 @@
 //! La costura HTTP: un pedido, una respuesta, y ninguna cabecera en un registro.
 //!
-//! Este crate no trae cliente HTTP. `reqwest` y `hyper` están prohibidos en el árbol de
-//! dependencias del piloto (`SECURITY.md`, y la CI lo comprueba con `cargo tree`), y meterlos aquí
-//! para leer un buzón sintético sería justo lo contrario de lo que se está probando. Lo que hay es
-//! un trait: quien tenga el cliente —la fase que tenga permiso— lo implementa.
+//! Este módulo es la **costura**: los tipos de un pedido y una respuesta, y el trait que cumple
+//! quien sabe hablar con un servidor. La implementación con TLS de verdad vive en
+//! [`crate::transporte::TransporteTls`], con `rustls` y las raíces dentro del binario; aquí no hay
+//! ni una línea de red, para que un adaptador se pueda probar con bytes sintéticos.
 //!
 //! Dos reglas que están en el tipo, no en un comentario:
 //!
@@ -251,13 +251,31 @@ pub enum HttpError {
     /// El cuerpo no era lo que se esperaba.
     #[error("{0}")]
     Json(String),
+    /// La política de destinos dijo que no. El pedido no llegó a salir.
+    #[error("{0}")]
+    Politica(String),
+    /// El servidor redirigió. No se sigue: un `3xx` es un destino nuevo que nadie aprobó.
+    #[error("el servidor redirigió ({estado}) a {destino}: no se siguen redirecciones")]
+    Redireccion {
+        /// El estado del `3xx`.
+        estado: u16,
+        /// El host de destino, si se pudo leer. Nunca la URL entera.
+        destino: String,
+    },
+    /// La respuesta pasa del tope de bytes.
+    #[error("{0}")]
+    Limite(String),
+    /// El pedido no se pudo componer.
+    #[error("{0}")]
+    Peticion(String),
 }
 
 /// Quien sabe mandar un pedido HTTP.
 ///
-/// En el piloto lo implementa un buzón sintético y, en las pruebas, un socket de bucle local. La
-/// implementación real (con su TLS y sus tiempos de espera) es de la fase que tenga permiso: este
-/// crate solo fija qué se manda y qué se acepta.
+/// Lo implementan tres cosas: el buzón sintético, el socket de bucle local de las pruebas y
+/// [`crate::transporte::TransporteTls`], que es el único que abre una conexión de verdad —con TLS
+/// verificado y contra los destinos de su política—. El adaptador no distingue entre los tres: qué
+/// se manda y qué se acepta se fija aquí.
 pub trait ConexionHttp: Send + Sync {
     /// Manda el pedido y devuelve la respuesta.
     ///

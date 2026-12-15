@@ -70,8 +70,15 @@ impl<C: ConexionHttp> Grafo<C> {
     fn pedir(&self, operacion: Operacion, pedido: PedidoHttp) -> Result<Value, MotorError> {
         let pedido = pedido.con_cabecera("Authorization", self.token.cabecera_autorizacion());
         let respuesta = self.conexion.enviar(&pedido).map_err(|fallo| match fallo {
-            HttpError::Transporte(motivo) => MotorError::Limite { motivo },
+            HttpError::Transporte(motivo)
+            | HttpError::Limite(motivo)
+            | HttpError::Peticion(motivo) => MotorError::Limite { motivo },
             HttpError::Json(motivo) => MotorError::Contrato(motivo),
+            // Un destino que la política no permite y una redirección que no se sigue son las dos
+            // formas de decir lo mismo: el motor no va a ir ahí.
+            HttpError::Politica(_) | HttpError::Redireccion { .. } => {
+                MotorError::SinPermiso { operacion }
+            }
         })?;
         Self::interpretar(operacion, &respuesta)
     }
@@ -80,7 +87,12 @@ impl<C: ConexionHttp> Grafo<C> {
         if respuesta.es_exito() {
             return respuesta.json().map_err(|fallo| match fallo {
                 HttpError::Json(motivo) => MotorError::Contrato(motivo),
-                HttpError::Transporte(motivo) => MotorError::Limite { motivo },
+                HttpError::Transporte(motivo)
+                | HttpError::Limite(motivo)
+                | HttpError::Peticion(motivo) => MotorError::Limite { motivo },
+                HttpError::Politica(_) | HttpError::Redireccion { .. } => {
+                    MotorError::SinPermiso { operacion }
+                }
             });
         }
         match respuesta.estado {

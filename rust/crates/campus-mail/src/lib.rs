@@ -29,6 +29,7 @@ pub mod busqueda;
 pub mod capacidad;
 pub mod codificacion;
 pub mod contrato;
+pub mod envio;
 pub mod fechas;
 pub mod graph;
 pub mod hilo;
@@ -40,6 +41,11 @@ pub mod mime;
 pub mod motor;
 pub mod saneado;
 pub mod sintetico;
+pub mod transporte;
 
 pub use contrato::{ContratoIncumplido, Operacion};
+pub use envio::{
+    AprobacionEnvio, EnviadorGraph, EnvioError, Mensaje, PoliticaEnvio, RegistroEnvios,
+};
 pub use motor::{MotorCorreo, MotorError};
+pub use transporte::{Configuracion, PoliticaCorreo, TransporteTls};

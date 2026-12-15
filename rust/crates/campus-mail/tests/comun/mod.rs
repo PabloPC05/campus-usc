@@ -4,11 +4,14 @@
 //! a mano y ningún acceso a un proveedor. Sirve para probar que el adaptador compone bien los bytes
 //! (líneas HTTP, literales de IMAP) sin que ninguna prueba salga de la máquina.
 //!
-//! El cliente HTTP está escrito aquí a mano con `std::net` a propósito: el árbol de dependencias del
-//! piloto no puede ganar `reqwest`/`hyper` (`docs/SECURITY.md`, y la CI lo comprueba), y un cliente
-//! de 70 líneas basta para lo que hay que probar.
+//! El cliente HTTP está escrito aquí a mano con `std::net` a propósito: un cliente de 70 líneas basta
+//! para lo que hay que probar, y así el adaptador se prueba con bytes que se ven, sin que el cliente
+//! de verdad tape nada. El transporte real, con TLS, tiene su propia costura y su propio servidor de
+//! laboratorio en `tls.rs`.
 
 #![allow(dead_code, unreachable_pub)]
+
+pub mod tls;
 
 use std::fmt::Write as _;
 use std::io::{BufRead, BufReader, Read, Write};

@@ -1,6 +1,6 @@
 [package]
 name = "campus-mail"
-description = "Contrato del motor de correo y adaptadores IMAP/Graph sobre transporte inyectable, sin red"
+description = "Contrato del motor de correo, adaptadores IMAP/Graph y transporte TLS verificado sobre una costura inyectable"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -14,5 +14,18 @@ workspace = true
 
 [dependencies]
 campus-core = { path = "../campus-core" }
+# El modelo de aprobación y el digesto son los mismos que los de las escrituras del Campus: un
+# aprobador, una regla de huella. Duplicarlos aquí sería tener dos formas de decir «la persona dijo
+# que sí» y dos digestos para el mismo suceso.
+campus-writes = { path = "../campus-writes" }
 serde_json.workspace = true
 thiserror.workspace = true
+# El transporte del correo: `reqwest` con `rustls` y las raíces dentro del binario. Es el mismo
+# cliente que usa `campus-auth`, con la misma configuración de TLS: ni `openssl` ni `native-tls`
+# entran en el árbol, y la CI lo comprueba por nombre.
+reqwest.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+# El servidor TLS de las pruebas: solo la mitad servidor de `rustls`, que ya está en el grafo.
+rustls.workspace = true

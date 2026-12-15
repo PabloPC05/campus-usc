@@ -15,20 +15,27 @@ ni acceder a su cuenta.**
 | Saltarse MFA | no hay flujo de autenticación: el transporte ni siquiera tiene forma de pedir un token |
 | Abrir navegador o ventana | solo `campus-usc-ui` abre una ventana, y **solo cuando una persona ejecuta ese binario**: ningún otro crate depende de un toolkit, el servidor MCP no lo arrastra y no se abre al listar herramientas |
 | Arrancar un daemon o un servidor de red | `serve` vive mientras viva stdin; no hay `bind`, ni hilos de fondo, ni temporizadores |
-| Tocar correo real | `campus-mail` trae el contrato y los adaptadores, pero **no** un cliente de red: solo los traits `ConexionHttp` y `CanalImap`; sin token real, sin OAuth y sin ruta a un buzón |
+| Tocar correo real | `campus-mail` trae el contrato, los adaptadores y un transporte HTTPS con TLS verificado, pero **no** autenticación: no hay OAuth, ni llavero, ni identificador de cliente, y sin token no hay ruta a un buzón |
 
 Verificación estructural, no promesa: el perfil release del workspace fija `panic = "abort"` y
 `strip = "symbols"`, y las dependencias directas del binario MCP son `rmcp`, `tokio`, `serde_json`,
-`rust_decimal`, `unicode-normalization`, `caseless` y `thiserror`. La CI falla si ese árbol gana
-`reqwest`, `hyper`, `openssl`, `native-tls` o `rustls`, y no hay ninguna otra ruta de red.
+`rust_decimal`, `unicode-normalization`, `caseless` y `thiserror`. El cliente HTTP del piloto
+(`reqwest` con `rustls` y las raíces dentro del binario) sí entra en el árbol, por `campus-auth` y por
+el transporte de correo; lo que la CI prohíbe por nombre es la pila TLS **del sistema** (`openssl`,
+`openssl-sys`, `native-tls`, `hyper-tls`, `schannel`, `security-framework`), y lo que hace que nada
+salga sin querer es que ningún transporte se construye al arrancar.
 
 El crate de correo merece una línea aparte porque su nombre engaña: `campus-mail` **no lee correo**.
-Lo que hay es el contrato de datos de `#39` portado, dos adaptadores que hablan con un buzón sintético
-y un HTTP de bucle local, el saneado del contenido no confiable y un registro opt-in que, encendido,
-publica `correo_motor_estado` con `lectura_disponible: false`. No pide tokens, no abre navegadores, no
-toca el llavero y no guarda nada en disco salvo un adjunto que se pida explícitamente. Las pruebas de
-bucle local usan `std::net` contra `127.0.0.1`: es sintético y solo en pruebas, y hay una que
-comprueba que en reposo no se abre ninguna conexión. Ver `docs/CORREO-MOTOR.md`.
+Lo que hay es el contrato de datos de `#39` portado, dos adaptadores, un transporte HTTPS con TLS
+verificado (`rustls`, raíces en el binario, redirecciones sin seguir, el `Bearer` atado a su dominio y
+una lista cerrada de destinos), el envío con dos aprobaciones humanas y un registro de idempotencia,
+el saneado del contenido no confiable y un registro opt-in que, encendido, publica
+`correo_motor_estado` con `lectura_disponible: false`. No pide tokens, no abre navegadores, no toca el
+llavero y no guarda nada en disco salvo un adjunto que se pida explícitamente y el registro de envíos.
+El buzón real sigue cerrado porque el consentimiento del proveedor no está demostrado
+(`docs/CORREO-TRANSPORTE.md` §7). Las pruebas de bucle local usan `std::net` contra `127.0.0.1` y TLS
+de laboratorio contra una CA sintética: es sintético y solo en pruebas, y hay una que comprueba que en
+reposo no se abre ninguna conexión.
 
 Matiz de la ventana (`campus-ui-desktop`, sin efecto en el servidor MCP): sus dependencias directas
 son `campus-ui-state`, `serde_json` y `eframe` (egui + `winit` + `glow` + `accesskit`). Con eso

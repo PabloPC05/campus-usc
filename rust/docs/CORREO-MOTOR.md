@@ -20,7 +20,9 @@ contenido, las descargas a una ruta segura y un buzón sintético para probarlo 
 | `adjuntos` | Nombre saneado, destino comprobado, `create_new`, permisos de propietario, tope de 10 MB | No descarga nada que no se pida explícitamente |
 | `imap` | Órdenes y literales, paginación por `UID`, `BODY.PEEK`, perfilado del hilo en local | Sin TLS, sin XOAUTH2, sin IDLE |
 | `graph` | `$select`/`$expand`/`$filter`, `@odata.nextLink`, `Retry-After` | Sin token propio: lo recibe |
-| `http` | Pedido y respuesta, `Debug` que tapa el token, `Retry-After` | **No hay cliente HTTP**: solo el trait |
+| `http` | Pedido y respuesta, `Debug` que tapa el token, `Retry-After` | **Nada de red**: solo el trait |
+| `transporte` | La política de destinos y el cliente HTTPS con `rustls`, redirecciones sin seguir y el token atado a su dominio | No autentica ni guarda sesiones; sin consentimiento no hay buzón |
+| `envio` | Borrador y envío con dos aprobaciones humanas, modo de prueba y registro de idempotencia | No tiene contactos ni lee la bandeja |
 | `hilo`, `huella` | SHA-1 propio, con los vectores de la RFC 3174, para que los `id` no cambien entre motores | No se usa para seguridad |
 | `sintetico` | Buzón en memoria, canal y conexión de guion, reproducción de las fixtures de `#39` | No es compatibilidad con un buzón real |
 | `capacidad` | El registro opt-in y el estado honesto | No enciende nada solo |
@@ -131,16 +133,20 @@ emitida para esa acción concreta que **se gasta al usarla**: una segunda llamad
 aprobación falla, que es exactamente lo que impide duplicar un envío. Y el sintético no guarda nada:
 devuelve un `id` simulado y lo dice.
 
-## Cero red en reposo
+## Cero red en reposo, y la red detrás de una política
 
-- El árbol de dependencias no gana `reqwest`, `hyper`, `openssl`, `native-tls` ni `rustls`; la CI lo
-  comprueba con `cargo tree` y esta rama lo ha comprobado a mano.
-- `campus-mail` depende de `campus-core`, `serde_json` y `thiserror`. Nada más.
-- No hay cliente HTTP ni canal TCP en la biblioteca: solo los traits `ConexionHttp` y `CanalImap`.
-- Las pruebas usan `std::net` contra `127.0.0.1` con un puerto efímero. Es bucle local sintético, y
-  solo en las pruebas: hay una que comprueba que construir el adaptador y pedirle el estado **no
-  abre ninguna conexión**.
-- En reposo no hay hilos de fondo, ni temporizadores, ni sockets.
+- El transporte HTTPS vive en `transporte/`: `reqwest` con `rustls` y las raíces dentro del binario,
+  las mismas que `campus-auth`. **Nunca** la pila TLS del sistema: la CI busca por nombre `openssl`,
+  `native-tls`, `hyper-tls`, `schannel` y `security-framework` y falla si aparecen.
+- `campus-mail` depende de `campus-core`, `campus-writes`, `serde_json`, `thiserror`, `reqwest` y
+  `tokio`. El lock no gana ni un paquete: `reqwest` y `rustls` ya estaban por `campus-auth`.
+- El cliente no se construye al arrancar ni en `estado()`: se construye cuando alguien pide un
+  adaptador con transporte, y entonces nace **apagado** para cualquier destino que no esté en la
+  política. En reposo no hay hilos de fondo, ni temporizadores, ni sockets.
+- Las pruebas usan `std::net` contra `127.0.0.1` con un puerto efímero, y el transporte de verdad se
+  prueba con TLS de laboratorio contra una CA sintética. Sigue siendo bucle local: ninguna prueba
+  sale de la máquina.
+- El buzón real sigue cerrado, y ahora por una razón escrita: ver `docs/CORREO-TRANSPORTE.md` §7.
 
 ## Lo que está bloqueado, con el motivo exacto
 
@@ -155,9 +161,13 @@ devuelve un `id` simulado y lo dice.
    navegadores.
 3. **No hay llavero.** El token entra por el constructor (`TokenAcceso`) y solo sale en la cabecera
    `Authorization`. Guardarlo es de la interfaz, no del motor.
-4. **No hay TLS.** Un canal IMAP real necesita TLS y XOAUTH2; un cliente Graph real necesita TLS y
-   su propio manejo de errores de transporte. Eso entra con la fase que tenga permiso, detrás de las
-   mismas dos costuras.
+4. **TLS ya hay, y no es lo que falta.** El transporte HTTPS con `rustls` está escrito y probado
+   contra una CA sintética: verificación de cadena, nombre y fecha, redirecciones sin seguir, el
+   `Bearer` atado a su dominio y una lista cerrada de destinos. Lo que sigue faltando es el
+   consentimiento, que no lo da un certificado. **IMAP con XOAUTH2 no está implementado**: Microsoft
+   exige para eso un consentimiento de administrador del tenant y registrar el *service principal* en
+   Exchange, y ninguna de las dos cosas está a nuestro alcance. Detalle y fuentes en
+   `docs/CORREO-TRANSPORTE.md` §7.
 
 Por eso el motor publica **una** herramienta (`correo_motor_estado`), opt-in, que dice
 `lectura_disponible: false`. No se anuncia ninguna herramienta de lectura: anunciar lo que no hay

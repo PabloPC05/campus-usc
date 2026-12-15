@@ -22,7 +22,7 @@ campus-ui-desktop ────────────┴   (la ventana: egui/ef
 | --- | --- | --- | --- |
 | `campus-core` | `serde_json`, `rust_decimal`, `unicode-normalization`, `caseless` | nada del workspace, ni red, ni async, ni `rmcp` | dominio: texto, fechas, cursos, eventos, notas, simulación, saneado |
 | `campus-auth` | `campus-core`, `serde_json`, `thiserror`, `reqwest` (rustls), `tokio` | `rmcp`, `campus-protocol` | el trait `TransporteCampus`, el transporte sintético, el transporte HTTP y la capa que sabe *cómo* se pide (paginación, clasificaciones, envoltorio de lectura, lecturas P1) |
-| `campus-mail` | `campus-core`, `serde_json`, `thiserror` | `rmcp`, `tokio`, `campus-protocol`, cualquier cliente HTTP o de sockets | el contrato del motor de correo, los adaptadores IMAP/Graph sobre sus costuras, el saneado y el registro opt-in |
+| `campus-mail` | `campus-core`, `campus-writes`, `serde_json`, `thiserror`, `reqwest` (rustls), `tokio` | `rmcp`, `campus-protocol`, la pila TLS del sistema, sockets fuera de sus pruebas | el contrato del motor de correo, los adaptadores IMAP/Graph sobre sus costuras, el transporte HTTPS con su política de destinos, el envío con aprobación e idempotencia, el saneado y el registro opt-in |
 | `campus-protocol` | `campus-core`, `campus-auth`, `campus-mail`, `serde_json`, `rust_decimal`, `thiserror` | `rmcp`, `tokio` | el registro de herramientas, las cuatro entradas de `tools/list` del piloto (más la del correo, opt-in), las 17 lecturas P1, el despacho y los mensajes de error del cable |
 | `campus-ui` | `serde_json` | todo lo demás | bloques y filas para pintar una respuesta; es la costura de la futura ventana |
 | `campus-cli` | los cuatro anteriores, `rmcp`, `tokio`, `serde_json` | — | el binario: adaptador `rmcp`, órdenes (`serve`, `manifest`, `call`, `doctor`) y el reloj inyectable |
@@ -36,8 +36,10 @@ campus-ui-desktop ────────────┴   (la ventana: egui/ef
   un servidor y sin que la versión del SDK pueda colarse en una comparación.
 - **`campus-auth` con un trait síncrono** deja la puerta abierta a un transporte HTTP sin cambiar
   ni el dominio ni el contrato, y hace imposible que una herramienta se salte la costura.
-- **`campus-mail` sin cliente HTTP ni de sockets** es lo que permite probar el motor de correo contra
-  un buzón sintético y un bucle local, y dejar la red para la fase que tenga permiso.
+- **`campus-mail` con transporte pero sin autenticación** es lo que permite probar el motor de correo
+  contra un buzón sintético y un bucle local, y tener el TLS escrito y probado mientras el permiso del
+  proveedor sigue sin demostrarse: el transporte no pide tokens, no guarda sesiones y no tiene una
+  ruta a un buzón real, así que tenerlo no adelanta nada que no esté consentido.
 - **`campus-protocol` sin `rmcp`** separa «qué se contesta» de «cómo se serializa»: si el SDK
   cambia de versión mayor, se toca un fichero, no el contrato.
 - **`campus-ui` sin transporte** demuestra que la ventana futura no necesita el SDK ni el
