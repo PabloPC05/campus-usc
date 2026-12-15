@@ -6,6 +6,7 @@
 
 #![forbid(unsafe_code)]
 
+mod acceso;
 mod ordenes;
 mod reloj;
 mod servidor;

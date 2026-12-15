@@ -3,13 +3,16 @@
 # Qué se comprueba y por qué:
 #   fmt        — el formato no se discute en la revisión.
 #   clippy     — con -D warnings, incluidos los lints pedantic del workspace.
-#   test       — 124 pruebas: paridad contra los dorados del oráculo, protocolo por stdio, dominio y correo.
+#   test       — todo el workspace: paridad contra los dorados del oráculo, protocolo por stdio,
+#                dominio, sesión, escrituras, correo, fuentes públicas y la ventana sin abrirla.
 #   build      — release con --locked, para que lo que se mide sea lo que se compila.
 #   dependencias — el árbol normal puede tener cliente HTTP (reqwest/hyper/rustls) pero no la
 #                  pila TLS del sistema (openssl, native-tls): el binario sigue siendo portátil.
 #   artefactos — un binario por sistema y arquitectura, con su sha256, sin publicar nada.
 #   interfaz   — la ventana nativa se prueba sin abrirla y contesta por `--resumen` en los tres
 #                sistemas; es lo que demuestra que el binario de escritorio arranca de verdad.
+#   cerrado    — sin `CAMPUS_USC_RS_FIXTURES`, el binario no contesta datos: falla cerrado. Es el
+#                modo de producción y por eso se comprueba en los tres sistemas, no en uno.
 #
 # No hay acciones de terceros para la cadena de Rust: `rustup` ya está en los runners y así no
 # entra una versión de acción sin fijar. `actions/checkout` va fijada por SHA, como en ci.yml.
@@ -74,6 +77,35 @@ jobs:
 
       - name: Build release
         run: cargo build --release --locked
+
+      # El modo de producción no es el de las pruebas: sin el interruptor, ninguna herramienta
+      # puede contestar datos del Campus. Si esto se rompe, el binario estaría sirviendo un Campus
+      # inventado a quien no lo pidió, que es el fallo más caro que puede tener este programa.
+      - name: Sin fixtures, el binario falla cerrado
+        run: |
+          binario=target/release/campus-mcp-rs
+          if [ -f "$binario.exe" ]; then binario="$binario.exe"; fi
+          salida=$(env -u CAMPUS_USC_RS_FIXTURES "$binario" manifest)
+          if ! printf '%s\n' "$salida" | grep -q '"source": "closed"'; then
+            echo "el manifiesto no dice que está cerrado" >&2
+            exit 1
+          fi
+          estado=$(env -u CAMPUS_USC_RS_FIXTURES "$binario" call list_courses 2>&1 || true)
+          if ! printf '%s\n' "$estado" | grep -q "No hay una sesión del Campus Virtual"; then
+            echo "sin fixtures, list_courses no falló cerrado: $estado" >&2
+            exit 1
+          fi
+          if printf '%s\n' "$estado" | grep -q "G2021V01"; then
+            echo "se escaparon datos de las fixtures: $estado" >&2
+            exit 1
+          fi
+          echo "cerrado por defecto: las cuatro se anuncian y ninguna contesta datos"
+
+      - name: En modo fixtures, el Campus inventado se sirve a quien lo pide
+        run: |
+          binario=target/release/campus-mcp-rs
+          if [ -f "$binario.exe" ]; then binario="$binario.exe"; fi
+          CAMPUS_USC_RS_FIXTURES=1 "$binario" call list_courses | head -5
 
       - name: El árbol de dependencias no lleva la pila TLS del sistema
         run: |

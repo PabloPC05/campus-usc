@@ -6,11 +6,10 @@
 
 use std::process::ExitCode;
 
-use campus_auth::TransporteCampus;
-use campus_auth::sintetico::Sintetico;
 use campus_protocol::despacho::{Pedido, invocar};
 use serde_json::{Value, json};
 
+use crate::acceso;
 use crate::reloj;
 use crate::servidor::ServidorCampus;
 
@@ -28,10 +27,12 @@ Uso:
   campus-mcp-rs --help          esta ayuda
 
 Variables de entorno:
+  CAMPUS_USC_RS_FIXTURES=1        sirve el Campus sintético de las fixtures (por defecto: cerrado)
   CAMPUS_USC_RS_AHORA=<segundos>  congela el reloj (pruebas y arnés de paridad)
 
-No hace red, no abre ventanas y no lee credenciales: el transporte es sintético y los datos
-salen de fixtures compilados dentro del binario.";
+Por defecto **no hay sesión y no hay datos**: toda llamada falla cerrada con el mensaje del
+oráculo. El Campus inventado solo se sirve en modo fixtures, y hay que pedirlo. No hace red, no
+abre ventanas y no lee credenciales.";
 
 /// Ejecuta la orden que toque y devuelve el código de salida.
 pub(crate) fn ejecutar(argumentos: &[String]) -> ExitCode {
@@ -97,7 +98,7 @@ fn manifiesto() -> ExitCode {
             "name": crate::servidor::NOMBRE,
             "version": crate::servidor::VERSION,
             "transport": "stdio",
-            "source": "synthetic",
+            "source": if acceso::modo_fixtures() { "synthetic" } else { "closed" },
         },
         "tools": campus_protocol::herramientas_por_entorno(),
     });
@@ -133,12 +134,12 @@ fn llamar(resto: &[String]) -> ExitCode {
             }
         },
     };
-    let transporte = Sintetico::nuevo();
+    let transporte = acceso::transporte();
     let pedido = Pedido {
         nombre,
         argumentos: &argumentos,
     };
-    match invocar(&pedido, &transporte, reloj::ahora()) {
+    match invocar(&pedido, transporte.as_ref(), reloj::ahora()) {
         Ok(respuesta) => {
             if humano {
                 for bloque in bloques(nombre, &respuesta.valor) {
@@ -169,10 +170,15 @@ fn bloques(nombre: &str, valor: &Value) -> Vec<campus_ui::Bloque> {
 }
 
 fn doctor() -> ExitCode {
-    let transporte = Sintetico::nuevo();
+    let transporte = acceso::transporte();
     let identidad = transporte.identidad();
+    let descripcion = if acceso::modo_fixtures() {
+        "transporte: sintético (fixtures, sin red, sin credenciales)"
+    } else {
+        "transporte: cerrado (sin sesión, toda llamada falla cerrada)"
+    };
     let mut lineas = vec![
-        "transporte: sintético (sin red, sin credenciales)".to_owned(),
+        descripcion.to_owned(),
         format!("reloj: {}", reloj::ahora()),
         format!(
             "herramientas: {} de las 100 del oráculo",

@@ -57,6 +57,7 @@ pub mod reloj;
 pub mod secreto;
 pub mod servicio;
 pub mod sesion;
+pub mod sin_credencial;
 pub mod sintetico;
 
 use serde_json::Value;
