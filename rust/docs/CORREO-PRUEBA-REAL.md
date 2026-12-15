@@ -8,6 +8,22 @@ Contexto obligatorio: `docs/CORREO-AUDITORIA.md`. Los bloqueos B-1 a B-5 de ese 
 estar cerrados con evidencia fechada antes de que este plan tenga algo que ejecutar. Hoy no lo están,
 así que lo que se aprueba hoy es el plan, no la prueba.
 
+### Nota de la revisión 2 (HEAD `3e810aa`)
+
+Desde que se escribió este plan, el transporte ha pasado de no existir a existir como contrato. Eso
+cambia **qué falta**, no lo que se autoriza:
+
+- **Ya está escrito y probado**: el canal TLS como contrato (`tls.rs`), la aplicación propia
+  (`proveedor.rs`, con los cinco clientes ajenos rechazados), la costura del token (`token.rs`), el
+  plan de envío con aprobación ligada al contenido (`envio.rs`), el canal de IMAP (`imap_tls.rs`), la
+  conexión de Graph (`graph_tls.rs`) y el ejecutor `EjecutorEnvioGraph`.
+- **Sigue sin existir**: la criptografía (`impl SesionTls` y su fábrica), el adaptador del token sobre
+  el llavero de `#45`, el consentimiento del tenant y la aplicación registrada. Sin esas cuatro cosas
+  el paso 5 no tiene con qué.
+- **Corrección de alcance**: este árbol **no tiene SMTP**. El único camino de envío que sabe componer
+  es `POST /v1.0/me/sendMail` de Microsoft Graph (`graph_tls.rs:49`, `:485`). Una prueba «por
+  IMAP/SMTP» no tiene por dónde salir, así que la vía de esta prueba, si se ejecuta, es Graph.
+
 ## 1. Alcance exacto
 
 Lo que se autoriza, y nada más:
@@ -23,6 +39,8 @@ Lo que se autoriza, y nada más:
 | Lecturas | solo la del mensaje de la prueba, y solo por una de las dos rutas del paso 6 |
 | Asunto | `[TEST] ida y vuelta <nonce>`, con `<nonce>` de 16 hex decidido antes y escrito en el plan |
 | Cuerpo | la plantilla del paso 3, sin datos personales, con la huella del plan dentro |
+| Vía | **Graph**, `POST /v1.0/me/sendMail`. No hay SMTP en este árbol, así que no hay una segunda vía de envío |
+| Alcance pedido | el mínimo: `Mail.Read` para la vuelta y `Mail.Send` para el envío. Nunca `Mail.ReadWrite` |
 | Duración | una sesión; si se interrumpe, no se reanuda: se cierra y se informa |
 
 Las dos direcciones se escriben siempre como marcadores —«dirección propia A, confirmada por Pablo»,
@@ -100,10 +118,15 @@ prisa: si no hay línea, no hay envío, aunque el plan esté aprobado en abstrac
 
 ### Paso 1 — Cerrar los bloqueos, sobre el papel
 
-- **Qué se hace**: leer `docs/CORREO-AUDITORIA.md` y comprobar que B-1 (consentimiento del tenant),
-  B-2 (aplicación propia registrada), B-3 (canal TLS) y B-5 (transporte) están cerrados, cada uno con
-  su evidencia fechada.
-- **Éxito**: los cuatro cerrados y la evidencia archivada fuera del repositorio.
+- **Qué se hace**: leer `docs/CORREO-AUDITORIA.md` y comprobar que están cerrados, con evidencia
+  fechada: B-1 (consentimiento del tenant), B-2 (aplicación propia registrada), B-3 (canal TLS: falta
+  una `impl SesionTls` real y su fábrica, con la biblioteca elegida por escrito) y B-4 (adaptador del
+  token sobre el llavero de `#45`). B-5 —los dos adaptadores— se cierra solo cuando existan las dos
+  piezas anteriores, así que no se comprueba aparte.
+- **Éxito**: los cuatro cerrados y la evidencia archivada fuera del repositorio. La prueba
+  `ninguno_de_los_dos_adaptadores_puede_hablar_con_un_servidor_de_verdad`
+  (`crates/campus-transporte/tests/adaptadores_tls.rs:1665`) tiene que haber cambiado de sentido: ese
+  cambio es la señal de que B-3 y B-5 se cerraron de verdad y no solo en el papel.
 - **Aborto**: cualquiera abierto. No se sigue: se va a la sección 6 y se documenta el bloqueo.
   **Este paso es donde se para hoy.**
 
@@ -271,23 +294,28 @@ contenido. Si las dos existen, se apuntan las dos en el informe.
 
 ## 8. Qué falta para poder ejecutar esto
 
-No es una lista de deseos: sin esto, el paso 5 no tiene con qué. Ninguna pieza está escrita hoy, y
-escribirlas no forma parte de este plan.
+No es una lista de deseos: sin esto, el paso 5 no tiene con qué. Estado medido en `3e810aa`: las seis
+piezas del transporte están escritas, pero **por dentro faltan dos cosas** —la criptografía y el
+adaptador del token— y sin ellas nada sale de casa.
 
-1. **Un ejecutor real** de `EjecutorEnvio` (SMTP *submission* o `sendMail` de Graph) sobre el canal
-   TLS de B-3. Hoy solo existen `EjecutorSintetico` y `EjecutorBloqueado`.
-2. **Levantar el rechazo de `ModoEnvio::Produccion`** en `planificar`
-   (`crates/campus-transporte/src/envio.rs`), que hoy devuelve `ProduccionNoAutorizada`. Ese cambio
-   es una decisión de Pablo, con su revisión y su prueba, y **no se hace para esta prueba sin
-   aprobarlo aparte**: saltárselo por la puerta de atrás convertiría la garantía en un comentario.
-3. **La validación de la aplicación propia** (`proveedor.rs`): GUID propio, rechazo de los cinco
-   clientes ajenos, sin secreto de cliente.
-4. **La costura del token** (`token.rs`) y el llavero de `#45`.
-5. **Un binario o ejemplo de prueba** que haga exactamente los pasos 2 a 7 y nada más. Que no exista
-   una herramienta MCP que envíe correo es deliberado: la prueba se ejecuta por un camino que se lee
-   entero, no por una herramienta expuesta.
-6. **La documentación `docs/CORREO-TRANSPORTE.md`**, que `crates/campus-transporte/src/lib.rs` cita y
-   que no existe.
+1. **La criptografía.** Una `impl SesionTls` real y su `FabricaSesiones`, con la biblioteca TLS elegida
+   por escrito (`rustls` o `native-tls`: hoy la CI prohíbe las dos) y con plazo de lectura, que el
+   contrato no tiene. Es B-3 y es la pieza que desbloquea todo lo demás. *No existe.*
+2. **El token.** El adaptador de `ProveedorToken` sobre el gestor de `#45`; la forma está escrita en
+   `crates/campus-transporte/src/token.rs:21-57` y no implementada. *No existe.*
+3. **Levantar el rechazo de `ModoEnvio::Produccion`** en `planificar`
+   (`crates/campus-transporte/src/envio.rs`), que hoy devuelve `ProduccionNoAutorizada`. Ese cambio es
+   una decisión de Pablo, con su revisión y su prueba, y **no se hace para esta prueba sin aprobarlo
+   aparte**: saltárselo por la puerta de atrás convertiría la garantía en un comentario.
+4. **Un binario o ejemplo de prueba** que haga exactamente los pasos 2 a 7 y nada más, llamando a
+   `despachar` y no al ejecutor por su cuenta (ver N-2 de la auditoría: llamar al ejecutor se salta la
+   aprobación). Que no exista una herramienta MCP que envíe correo es deliberado: la prueba se ejecuta
+   por un camino que se lee entero, no por una herramienta expuesta.
+
+Lo que **ya no** falta, y conviene decirlo para no pedirlo dos veces: la validación de la aplicación
+propia (`proveedor.rs`), el plan con aprobación ligada al contenido y sin copias (`envio.rs`), el
+ejecutor de Graph (`EjecutorEnvioGraph`, `graph_tls.rs:520`), los dos adaptadores (`imap_tls.rs`,
+`graph_tls.rs`) y la documentación del transporte (`docs/CORREO-TRANSPORTE.md`).
 
 ## 9. Informe final
 

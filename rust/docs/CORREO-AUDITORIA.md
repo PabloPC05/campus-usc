@@ -1,390 +1,459 @@
 # Auditoría del correo: qué es real, qué es sintético y qué está bloqueado
 
-Este documento es el modelo de amenazas y el inventario del correo del piloto, escrito para que un
-revisor independiente pueda aprobarlo o rechazarlo leyendo el árbol y ejecutando comandos. No hay
-nada aquí que no se pueda comprobar con un `grep`, un `sha256` o uno de los comandos de la sección 5.
+Revisión 2. La revisión 1 auditó `df5deb3`, cuando cinco de los seis módulos de `campus-transporte`
+estaban vacíos. Desde entonces se han escrito, se han corregido cuatro de los quince hallazgos, y
+este documento se ha vuelto a medir contra el árbol real. **Lo que se encontró no se borra**: la
+sección 4 conserva los quince hallazgos con su estado, y añade los nuevos.
 
-En esta ronda **no se ha ejecutado ninguna prueba**: ni `cargo test`, ni `fmt`, ni `clippy`, ni nada
-contra un servicio. Se ha leído el árbol y se ha escrito esto. Los resultados de pruebas que se citan
-son los que declara `docs/CORREO-INTEGRACION.md`, y se citan como suyos.
-
-## 0. Sobre qué árbol se ha auditado
+## 0. Sobre qué árbol se audita
 
 | Dato | Valor |
 | --- | --- |
 | Repositorio | `campus-usc` |
 | Rama | `rust/mail-completion` |
-| Commit | `df5deb36b133a0a6d59e834277c7956c16cfa779` (`Correo: la procedencia se comprueba…`) |
-| Árbol de trabajo | **sucio**: `Cargo.toml`, `Cargo.lock`, `crates/campus-mail/src/capacidad.rs` y `crates/campus-ui/src/lib.rs` modificados; `crates/campus-transporte/` sin versionar |
-| Miembros del workspace | 7 (`rust/Cargo.toml`, campo `members`) |
+| Commit | `3e810aae7c405a8124bb09f2a23045c043951ce4` (`Documentación: el transporte, la auditoría y el plan de la prueba real`) |
+| Árbol de trabajo | limpio (`git status -s rust` sin salida) |
+| Miembros del workspace | 7 (`rust/Cargo.toml`) |
+| Fecha de la pasada | 2026-12-15, hora UTC en la sección 8 |
 
-`crates/campus-transporte` se está escribiendo **mientras se redacta este documento**: durante la
-lectura, `envio.rs` cambió tres veces (18:56:38, 18:56:55 y 18:59 del 2026-12-15 UTC) y pasó de 739 a
-744 líneas. Por eso cada afirmación sobre ese crate cita el `sha256` con el que se leyó, y las citas
-llevan el texto literal de la línea para poder encontrarla aunque la numeración se mueva. Si el hash ya no coincide, el fichero ha cambiado y la cita describe
-una versión anterior; las citas llevan también el texto literal de la línea para que se pueda
-localizar por búsqueda aunque la numeración se haya movido.
+Lo que cambió entre la revisión 1 y esta, medido con `git diff --stat df5deb3..HEAD`: **34 ficheros,
++8858 / −36**. Los cuatro commits de diferencia son `78f6275` (no escribir órdenes ni pedir el token a
+otro host), `67eab14` (transporte), `1af53f9` (estado y capacidades) y `3e810aa` (documentación). El
+workflow de CI **no ha cambiado**: `git diff df5deb3..HEAD -- .github` no imprime nada.
 
 Hashes de la instantánea auditada (`shasum -a 256`, desde `rust/`):
 
-| Fichero | sha256 |
-| --- | --- |
-| `crates/campus-mail/src/motor.rs` | `27a3084c8eea604df2c8a015e173c57854c60afc558e0e80974ef44482159695` |
-| `crates/campus-mail/src/http.rs` | `92cd30176406d00d7ed4a0fc8cbc2d2ab5390f7f828aa5c6b55893757d39b2e3` |
-| `crates/campus-mail/src/graph.rs` | `43b014299a47c34bf678104f02528d51237b4058c143d156ddf434a2308e90c8` |
-| `crates/campus-mail/src/imap.rs` | `84274fa1a4ca04b756cec4e2900f2835625f172147fb07132ee95626f1d471a2` |
-| `crates/campus-mail/src/busqueda.rs` | `094fa0ca619d7bf1815592930320a4cec6953f928bf67e1602df760eb74a6354` |
-| `crates/campus-mail/src/adjuntos.rs` | `bb787f7d3dd56789f97eac1946d417a009094b12bfba73bf0384b7f716f5a07c` |
-| `crates/campus-mail/src/saneado.rs` | `a8159f4d8174411c7005b9befb58abc77f71f77098cf73732747b320570c47e8` |
-| `crates/campus-mail/src/capacidad.rs` | `c8ff17220ec67089ee5f51194f93e93a822535a43fe24da887d0f538792271f7` |
-| `crates/campus-mail/src/contrato.rs` | `22e349ae1e2b1a4ac336b5f96f7214f062191761487fd87aaad14160fd5492fd` |
-| `crates/campus-mail/src/sintetico.rs` | `065cfd3bac8231633b699b1bf29d1033b0145d779e80444bbb39c2e6219ebaf9` |
-| `crates/campus-transporte/src/envio.rs` | `93b22fd5da2a475625e98272adf35537a38c36f64ed97975f3aeef676b308387` (744 líneas) |
-| `crates/campus-transporte/src/lib.rs` | `98aef83361fd5f617323ac8ad31207503339e0d28e2ecda4611e4ea72c5be2d4` |
+| Fichero | líneas | sha256 |
+| --- | --- | --- |
+| `crates/campus-transporte/src/tls.rs` | 742 | `ea893b01fa4114ce3393cd220f47bb9d8eeb21152a6d26db5b92364f8b94a599` |
+| `crates/campus-transporte/src/proveedor.rs` | 625 | `ce477b1a71393ad8aca9d0a36dd62cc9a0d515f49ca3e2456f6642e7902f5a61` |
+| `crates/campus-transporte/src/token.rs` | 554 | `bf1ce88ba3340bfedf468a3a104418b99d96b9e65de906611d13be6d05a48130` |
+| `crates/campus-transporte/src/envio.rs` | 744 | `93b22fd5da2a475625e98272adf35537a38c36f64ed97975f3aeef676b308387` |
+| `crates/campus-transporte/src/imap_tls.rs` | 558 | `e3e76febc213245ec05a3d5098943e5cdf85e7d5589061575d54166777dd181a` |
+| `crates/campus-transporte/src/graph_tls.rs` | 565 | `e16ae7be0298f6a4ad58078acebe40ca6119ec3f95abb58e2f31b4d5b77aeb2f` |
+| `crates/campus-mail/src/graph.rs` | 775 | `42cc84e9e68efe1a4fdf384954926e58c337ff66672ad8d67d5d54311c799937` |
+| `crates/campus-mail/src/busqueda.rs` | 632 | `8caf9fd7fa047084e87fde23f6c022946afcb7192ace94d7e5bd2c7f32b41c33` |
+| `crates/campus-mail/src/http.rs` | 341 | `6fa37183bad6b1fbc098728c756e216cc66dae76d88a7b957c60ec3451250cea` |
+| `crates/campus-mail/src/motor.rs` | 262 | `ec69b72fc6368ddf318d5ab7766550b8f034f8758dd45501bef0788e653b79ee` |
+| `crates/campus-mail/src/capacidad.rs` | 584 | `5edadba25d6952198752d0893bc136e80ea0fa96a3a253d67a0f682a47f7267f` |
+| `docs/CORREO-TRANSPORTE.md` | 160 | nuevo desde `df5deb3` |
 
 ## 1. Inventario: qué es sintético y qué es real
 
-La regla de lectura es esta: **nada de este árbol ha hablado con un proveedor de correo**. Lo que hay
-son datos escritos a mano, un buzón en memoria y sockets de bucle local. Lo que sigue separa las tres
-cosas sin mezclarlas.
+La regla no ha cambiado: **nada de este árbol ha hablado con un proveedor de correo**. Lo que ha
+cambiado es que ahora existe el *contrato* del canal, con sus dobles, y sigue sin existir el canal.
 
 ### 1.1. Lo que se prueba contra un socket de verdad, en bucle local
 
-| Qué | Dónde | Qué se prueba de verdad | Qué no |
+| Qué | Dónde | Qué se prueba | Qué no |
 | --- | --- | --- | --- |
-| Graph contra un HTTP mínimo | `crates/campus-mail/tests/graph_loopback.rs`, servidor en `tests/comun/mod.rs:38` (`TcpListener::bind("127.0.0.1:0")`) | bytes en el cable: URL pedida, `$select`/`$expand`/`$filter`, paginación por `@odata.nextLink`, `429`/`401`, saneado de lo que llega, adjunto a disco, y que en reposo no se abre ninguna conexión | TLS, DNS, autenticación, tenant, ni una sola respuesta real de Microsoft |
-| IMAP contra un socket de verdad | `crates/campus-mail/tests/imap_loopback.rs`, mismo servidor en `tests/comun/mod.rs:217` | composición de órdenes, lectura de literales `{n}` por sus bytes, paginación por `UID`, `BODY.PEEK` (aserción en `tests/imap_loopback.rs:193-199`), hilo, y que escribir no está disponible | TLS, XOAUTH2, IDLE, y el comportamiento de un servidor IMAP real, que lee literales a su manera |
+| Graph contra un HTTP mínimo | `crates/campus-mail/tests/graph_loopback.rs` y `crates/campus-transporte/tests/adaptadores_tls.rs:1500` | bytes en el cable: URL pedida, `$select`/`$expand`/`$filter`, paginación por `@odata.nextLink`, `429`/`401`, saneado, adjunto a disco, cero conexiones en reposo | TLS, DNS, autenticación, tenant, ni una respuesta real de Microsoft |
+| IMAP contra un socket | `tests/imap_loopback.rs` y `adaptadores_tls.rs:869` (`servidor_imap`) | órdenes, literales, paginación por `UID`, `BODY.PEEK`, hilo, y que escribir no está disponible | TLS real, XOAUTH2 real, IDLE |
+| El canal TLS contra `127.0.0.1` | `tests/comun/mod.rs` | que el canal compone y lee lo que dice | criptografía: **no hay** |
 
-Es bucle local **sintético**: `127.0.0.1`, puerto efímero, respuestas escritas a mano. Una prueba
-contra `127.0.0.1` demuestra que el adaptador compone y lee lo que dice componer y leer; no
-demuestra nada sobre un servidor de la universidad.
+El socket es de verdad; el servidor es un guion escrito a mano. Sirve para saber que el adaptador
+compone y lee lo que dice componer y leer; no dice nada de un servidor de la universidad.
 
 ### 1.2. Lo que se prueba contra datos en memoria
 
 | Qué | Dónde | Naturaleza |
 | --- | --- | --- |
-| El contrato (7 operaciones, alias, topes, códigos) | `crates/campus-mail/src/contrato.rs` | Port del `contrato.py` de `#39`. Se compara con el oráculo por texto exacto en `tests/contrato_diferencial.rs` contra `fixtures/correo/golden_contrato.json` (94 casos, generados por `tools/correo-paridad/make_golden.py`, que saca el Python con `git show`) |
-| Fixtures de correo | `fixtures/correo/correo_sintetico.json` | Copiadas de `#39` con procedencia en `fixtures/correo/PROCEDENCIA.json` (commit `2c1ca5a3…`, sha256 de origen y sha1 de las copias) |
-| Buzón sintético | `crates/campus-mail/src/sintetico.rs` | `Buzon` y `Guion` en memoria: pagina, agrupa, sanea y reproduce las fixtures. No guarda nada |
-| Aprobación humana | `crates/campus-mail/src/motor.rs:91` (`pub struct AprobacionHumana`) | Un valor en memoria, no un token de red, que se gasta al usarse |
-| Plan y despacho de envío | `crates/campus-transporte/src/envio.rs` | Validación del mensaje de prueba, huella del plan, agenda de direcciones propias, y `EjecutorBloqueado` como ejecutor por defecto. **No hay envío** |
-| Estado del módulo | `crates/campus-mail/src/capacidad.rs:177` (`pub fn estado()`) | JSON con `lectura_disponible: false` y el inventario de capacidades, todas con `disponible: false` (`capacidad.rs:100-112`) |
-
-Todo dato personal de estas fixtures usa el dominio reservado `.test`. Lo comprueba una prueba
-(`tests/contrato_diferencial.rs:319-346`, `ninguna_fixture_lleva_un_buzon_real`) y lo vuelve a
-comprobar el barrido de la sección 6.
+| El contrato (7 operaciones, alias, topes, códigos) | `crates/campus-mail/src/contrato.rs` | port del `contrato.py` de `#39`, comparado por texto exacto: 94 casos en `fixtures/correo/golden_contrato.json` |
+| Fixtures de correo | `fixtures/correo/correo_sintetico.json` | copiadas de `#39`, procedencia en `PROCEDENCIA.json` (commit `2c1ca5a3…`, sha256 de origen) |
+| Buzón sintético | `crates/campus-mail/src/sintetico.rs` | pagina, agrupa, sanea, reproduce las fixtures; no guarda nada |
+| Canal TLS de guion | `crates/campus-transporte/src/tls.rs` (`TlsSintetico`) | obedece el contrato —nombre, versión, ALPN, topes— y **no cifra nada** |
+| Canal TLS bloqueado | `tls.rs` (`TlsBloqueado`) | lo que hay hoy de verdad: `NoImplementado` con su motivo |
+| Proveedor de token fijo/bloqueado | `token.rs` (`ProveedorFijo`, `ProveedorBloqueado`) | concede lo que le digan, o nada; no pide tokens |
+| Plan y despacho de envío | `envio.rs` | validación, huella, agenda propia, aprobación de un solo uso, `EjecutorBloqueado` |
+| Ejecutor de envío de Graph | `graph_tls.rs:533` (`EjecutorEnvioGraph`) | compone el `POST /v1.0/me/sendMail` y exige `202`. Sobre la fábrica bloqueada, no sale de casa |
+| Estado del módulo | `capacidad.rs` (`estado()`) y `crates/campus-ui/src/correo.rs` | JSON y sus filas; ninguna cifra inventada |
 
 ### 1.3. Lo que no existe
 
-Esto es lo que hay que leer dos veces, porque es la mitad del asunto:
-
 | No existe | Consecuencia | Dónde se declara |
 | --- | --- | --- |
-| **Canal TLS criptográfico** | No hay forma de hablar con `outlook.office365.com` ni con `graph.microsoft.com`. `crates/campus-transporte/src/tls.rs` contiene una sola línea, `//! Pendiente de implementación.` | `crates/campus-transporte/src/lib.rs:10-13`; bloqueo B-3 |
-| **Canal IMAP real** | `CanalImap` no tiene implementación fuera de las pruebas (sin autenticación, sin TLS) | `crates/campus-mail/src/imap.rs:9-11` |
-| **Cliente HTTP** | `ConexionHttp` no tiene implementación fuera de las pruebas | `crates/campus-mail/src/http.rs:261` |
-| **SMTP o envío de Graph** | `ModoEnvio::Produccion` no se puede planificar; no hay `EjecutorEnvio` real | `crates/campus-transporte/src/envio.rs`, `planificar` rechaza producción |
-| **Consentimiento del tenant** | No se ha consultado la política de la USC ni se ha hecho ningún acceso | `capacidad.rs` (`"consentimiento": "no_verificado"`); bloqueo B-1 |
-| **Aplicación propia registrada** | No hay `client_id` propio, ni registro, ni se reutiliza el de otro programa | bloqueo B-2 |
-| **Llavero** | El token entra por el constructor; guardarlo es de `#45` | `docs/CORREO-INTEGRACION.md`, tabla de decisiones; bloqueo B-4 |
-| **Buzón** | No hay ninguna cuenta conectada, ni de Pablo ni de prueba | `docs/CORREO-MOTOR.md`, «Qué no se ha hecho» |
-| **Documentación del transporte** | `crates/campus-transporte/src/lib.rs:29` remite a `docs/CORREO-TRANSPORTE.md`, que **no está en `rust/docs/`** | hallazgo F-2 |
+| **Criptografía / canal TLS real** | `impl SesionTls` no existe. `tls.rs` fija la política y ofrece guion y bloqueo | `tls.rs:7-30`, `docs/CORREO-TRANSPORTE.md` |
+| **Fábrica de sesiones real** | `FabricaSesiones` es una costura; la implementación honesta es `FabricaBloqueada` | `graph_tls.rs` |
+| **Adaptador del token de `#45`** | `ProveedorToken` está; quien lo implementa con el llavero, no | `token.rs:21-57` |
+| **Consentimiento del tenant** | no se ha consultado la política de la USC ni se ha hecho ningún acceso; el estado lo dice: `"consentimiento": "no_verificado"` | bloqueo B-1 |
+| **Aplicación registrada** | no hay `client_id` propio; `proveedor.rs` valida el que se le dé, no registra nada | bloqueo B-2 |
+| **SMTP** | **no hay ningún módulo de SMTP**: el único envío que este árbol compone es `POST /me/sendMail` de Graph | `graph_tls.rs:49` (`RUTA_ENVIO`) |
+| **Buzón** | ninguna cuenta conectada, ni de Pablo ni de prueba | `CORREO-MOTOR.md` |
 
 ## 2. Superficie de ataque y qué la contiene
 
-Cada fila dice: cuál es el vector, qué lo contiene **hoy** (y con qué se comprueba), y qué lo
-contendría de verdad cuando exista canal. «Hoy» casi siempre significa «no hay canal», y eso hay que
-decirlo tal cual: la contención de la mitad de esta tabla es la ausencia de transporte, no el código.
+Cada fila: el vector, qué lo contiene **hoy** y con qué se comprueba, y qué queda abierto. Tres de
+estas filas están cerradas desde la revisión 1 y se marcan como tales.
 
 ### 2.1. Contenido de correo no confiable
 
-| Vector | Qué lo contiene hoy | Hueco |
+| Vector | Qué lo contiene | Hueco |
 | --- | --- | --- |
-| HTML activo (`script`, `iframe`, `object`, `svg`…) | `saneado.rs:117` `html_seguro`: lista blanca de 17 etiquetas (`saneado.rs:24-43`), sin un solo atributo, y contenido tirado entero para las 9 peligrosas (`saneado.rs:45-48`) | `abrir_etiqueta` corta en el primer `>` (`saneado.rs:161-192`), así que un atributo con `>` dentro deja el resto como texto. No es una etiqueta, es texto inerte: aceptable, pero conviene saberlo |
-| Recursos remotos (píxel de seguimiento) | `saneado.rs:50-52`: 9 etiquetas con recurso se descartan enteras, y no se pide ninguna imagen nunca | Si algún día se pintan imágenes, falta el filtro de rangos privados: está declarado como decisión pendiente en `CORREO-INTEGRACION.md` |
-| Cabeceras plegadas y RFC 2047 | `mime.rs` despliega y decodifica; probado en `mime.rs` (`las_cabeceras_se_despliegan…`) | No hay tope de longitud por cabecera: un mensaje con una cabecera de megabytes se materializa hasta el tope de 4 MiB del cuerpo, que no cubre cabeceras |
-| Literales IMAP (`{n}`) | `imap.rs:571` `literales`: suma con `checked_add` (`imap.rs:598`) y descarta lo que no cabe; prueba con `{18446744073709551615}` en `imap.rs:794-800` | Un literal declarado mayor que lo recibido se recorta con `.min(bytes.len())` (`imap.rs:598`): no desborda, pero **no distingue una respuesta truncada de una completa**. Con un canal real, eso es un mensaje a medias leído como entero |
-| MIME anidado | `mime.rs:22` `MAX_PROFUNDIDAD = 3`; más profundo no se recorre | No se soporta `message/rfc822` anidado (declarado en `CORREO-MOTOR.md`) |
-| Cuerpo enorme | `saneado.rs:70-92`: se recorta **antes** de sanear, al tope de `LIMITES.cuerpo_bytes` (4 MiB) | Ninguno, y la propiedad está probada |
+| HTML activo | `saneado.rs:117` `html_seguro`: 17 etiquetas permitidas (`saneado.rs:24-43`), cero atributos, contenido tirado para 9 peligrosas (`saneado.rs:45-48`) | `abrir_etiqueta` corta en el primer `>` (`saneado.rs:161-192`); un atributo con `>` deja texto inerte. Aceptable, pero conviene saberlo |
+| Recursos remotos | `saneado.rs:50-52`: 9 etiquetas con recurso, descartadas enteras | si algún día se pintan imágenes, falta el filtro de rangos privados |
+| Cabeceras plegadas, RFC 2047 | `mime.rs` despliega y decodifica | sin tope por cabecera: el tope de 4 MiB es del cuerpo |
+| Literales IMAP | `imap.rs:571`, suma con `checked_add` (`imap.rs:598`); en el canal, `TOPE_LITERAL` 16 MiB e `imap_tls.rs:481-486` que rechaza el que se pasa **antes de leerlo** | un literal declarado mayor que lo recibido se recorta y no distingue respuesta truncada de completa: el canal nuevo lo convierte en error, el adaptador antiguo no |
+| MIME anidado | `mime.rs:22` `MAX_PROFUNDIDAD = 3` | sin `message/rfc822` anidado |
+| Cuerpo enorme | `saneado.rs:70-92`: recorta **antes** de sanear | ninguno |
 
 ### 2.2. Rutas de adjuntos
 
-El nombre del adjunto es dato del remitente. `adjuntos::nombre_seguro` (`adjuntos.rs:89`) se queda en
-el último componente, quita controles y prohibidos, corrige 25 nombres reservados de Windows
-(`adjuntos.rs:36-40`) y recorta conservando extensión. El destino se resuelve y se comprueba
-(`adjuntos.rs:204-223`), se escribe con `create_new` (`adjuntos.rs:237`) y `0600` en Unix
-(`adjuntos.rs:241`).
+`adjuntos.rs:89` sanea el nombre al último componente, quita controles y 25 reservados de Windows
+(`adjuntos.rs:36-40`), comprueba el padre (`:204-223`), escribe con `create_new` (`:237`) y `0600`
+(`:241`). Sigue abierto lo mismo que en la revisión 1, y es poco: no hay `O_NOFOLLOW` explícito (lo
+cubre `O_EXCL` de `create_new`) y hay un TOCTOU entre canonicalizar el directorio (`:176`) y usarlo.
 
-Lo que queda fuera y hay que decir:
+### 2.3. Redirecciones HTTP y fuga de `Authorization` — **cerrado, en tres capas**
 
-- **No hay `O_NOFOLLOW`**, pero `create_new` implica `O_EXCL`, así que un enlace simbólico en el
-  nombre destino hace fallar la escritura (`DescargaError::YaExiste`). Es suficiente, y es por
-  accidente de `create_new`, no por diseño explícito.
-- **TOCTOU del directorio**: se canonicaliza al abrir (`adjuntos.rs:176`) y se usa después. Si algo
-  sustituye el directorio entre las dos cosas, la comprobación de padre no lo ve. En el modelo de
-  amenazas esto importa poco (el atacante tendría que escribir ya en el sistema de ficheros), pero no
-  es cero.
-- **La descarga es explícita**: `descargar` exige `id` e índice (`adjuntos.rs:271`) y nunca se llama
-  desde una búsqueda ni desde una lectura.
+Era el hallazgo F-3 y está cerrado con tres defensas independientes, cada una con su prueba:
 
-### 2.3. Redirecciones HTTP y fuga de `Authorization`
+1. **El adaptador no sigue un enlace de otro origen.** `graph.rs:81` (`pagina_del_mismo_origen`) y
+   `graph.rs:94` (`autoridad`) comparan la autoridad del `@odata.nextLink` con la de la base, y
+   `graph.rs:305-315` devuelve `MotorError::Contrato` sin mandar nada. Prueba:
+   `graph.rs` `un_enlace_a_otro_origen_no_se_sigue` (tres casos: otro host, `//otro.host`,
+   `graph.test.evil`), que además comprueba que **no sale ninguna petición**.
+2. **La conexión solo habla con `graph.microsoft.com:443`.** `graph_tls.rs:224` (`ruta_de`) exige
+   `https://`, rechaza credenciales en la URL, y rechaza otro nombre o puerto (`:255`, `:260`).
+   Prueba: `adaptadores_tls.rs:1308` y la lista de destinos inválidos.
+3. **Un `3xx` es un error.** `graph_tls.rs:184` lo convierte en `HttpError::Transporte` en vez de
+   seguirlo. Prueba: `una_redireccion_es_un_error_y_no_se_sigue`.
 
-Esta es la parte más floja del árbol, y son tres cosas distintas que conviene no confundir:
+Lo que sigue siendo cierto: la costura `ConexionHttp` (`http.rs:265`) no obliga a nada de esto. Las
+tres capas son de *esta* implementación; una implementación futura puede no tenerlas, y el contrato
+no la obliga. Debe escribirse en el trait antes de que exista una segunda.
 
-1. **`@odata.nextLink` se sigue sin comprobar el host.** `graph.rs:274` toma la URL absoluta que
-   manda el servidor (`Some(pagina) if pagina.starts_with("g:") => pagina.trim_start_matches("g:")`)
-   y `graph.rs:71` le pone `Authorization: Bearer <token>` a lo que sea. Un `nextLink` que apunte a
-   otro host manda el token a ese host. La prueba de bucle local lo presenta como indiferente:
-   `tests/graph_loopback.rs:9-11`, «El adaptador no lo interpreta: lo devuelve como
-   `siguiente_pagina` y lo pide tal cual». Es un hallazgo, no una decisión inocente.
-2. **El identificador se interpola crudo en la URL.** `graph.rs:310`
-   (`"me/messages/{id}?$select=…"`) y `graph.rs:357` usan el `id` que llega del cliente sin
-   escapar. `contrato.rs:502-505` solo exige que sea texto no vacío. Un `id` con `?`, `&` o `../`
-   reescribe la consulta o la ruta; con `/users/<otro>/messages` apunta a otro buzón. Está contenido hoy solo
-   porque no hay cliente HTTP; es un fallo del adaptador, no del transporte.
-3. **El contrato de la costura no dice nada de redirecciones.** `http.rs:261` y
-   `CORREO-INTEGRACION.md` («mandar el pedido con sus cabeceras») no fijan política de `30x`, ni de
-   tiempos de espera, ni de lista de hosts permitidos. Un `ConexionHttp` real que siga redirecciones
-   reenvía el `Authorization` al destino, que es el fallo clásico. Eso tiene que estar escrito en el
-   contrato **antes** de escribir el cliente.
+### 2.4. Inyección en la petición: identificador y órdenes — **cerrado**
 
-### 2.4. Throttling
+- **Ruta de Graph**: el `id` se codifica (`graph.rs:352-356`, `:401-404`, `:444-447`) con `codificar`
+  → `..%2F` ya no es una ruta. Prueba: `graph.rs` `un_identificador_no_puede_reescribir_la_ruta`.
+  Queda un residuo: `codificar` deja el punto, así que el segmento sigue siendo `..` tras decodificar
+  `%2F`; ver N-3.
+- **Cabeceras del pedido**: `graph_tls.rs:305-317` valida el nombre (testigo) y rechaza `\r`/`\n` en
+  el valor; la ruta no admite espacios ni controles (`graph_tls.rs:266-276`).
+- **Órdenes IMAP**: `busqueda.rs:481-496` descarta los caracteres de control antes de entrecomillar,
+  y `imap_tls.rs:284-288` rechaza cualquier orden con `\r` o `\n` **antes de escribir**. Dos capas,
+  dos pruebas: `busqueda.rs` `un_salto_de_linea_no_puede_cerrar_la_orden` y
+  `adaptadores_tls.rs:564` `una_orden_con_salto_de_linea_no_se_manda`.
 
-`graph.rs:79-107` traduce `401`/`403` a `sin_permiso`, `404` a `no_existe`, `429`/`503` a `throttled`
-con su `Retry-After` entero (`http.rs:202-205`; una fecha HTTP devuelve `None` a propósito) y por
-encima de 120 s a `limite`. Un `429` sin `Retry-After` devuelve 30 s.
+### 2.5. Throttling
 
-Lo que hay que saber: **no se reintenta nada**. No hay bucle, ni cola, ni temporizador. La espera la
-decide quien llama. Eso es lo correcto para un motor puro, pero el comentario `graph.rs:103` («se
-reintenta como mucho una vez») y la cabecera `graph.rs:5-6` describen un reintento que no existe:
-hallazgo F-6.
+`graph.rs:123-146`: `401`/`403` → `sin_permiso`, `404` → `no_existe`, `429`/`503` → `throttled` con
+su `Retry-After` entero (`http.rs:206`), por encima de 120 s → `limite`. Un `429` sin `Retry-After`
+devuelve 30 s y lo dice.
 
-Tampoco hay limitación de ritmo en el lado del cliente: nada impide llamar en bucle. Con un canal
-real, un `429` repetido es un problema de quien llama, y hoy ese «quien llama» no existe.
+Sigue sin reintentarse nada, y ahora el texto lo dice sin adornos (`graph.rs:6-11`: «el texto
+anterior decía que se reintentaba una sola vez, y no era verdad»). Tampoco hay límite de ritmo en el
+cliente: un llamante puede pedir en bucle.
 
-### 2.5. Aprobación humana de un solo uso
+### 2.6. Aprobación humana de un solo uso
 
-`AprobacionHumana` (`motor.rs:91-139`) compara por nombre de acción y se gasta con
-`AtomicBool::swap` (`motor.rs:123`), así que una segunda llamada con la misma aprobación falla. Es
-una garantía real **dentro de un proceso**, y es lo que impide duplicar un envío por descuido.
+`AprobacionHumana` (`motor.rs:104`) compara por acción y se gasta con `AtomicBool::swap`
+(`motor.rs:144`). `envio.rs` (`AprobacionDeEnvio`, `:445`) la ata a la huella del plan y `despachar`
+(`envio.rs:643`) comprueba la huella y **gasta antes de llamar al ejecutor**, así que un fallo no
+deja el permiso vivo. El permiso no es `Clone`; el plan no se construye fuera de `planificar`.
 
-Lo que no es:
+Lo que sigue abierto, y son dos cosas distintas:
 
-- **No prueba que una persona viera nada.** `emitir` es público y acepta cualquier `&'static str`
-  (`motor.rs:104`); cualquiera que llame al motor puede fabricarse el permiso en una línea. La
-  garantía es «el llamante pasó un valor», no «un humano lo aprobó».
-- **No está ligada al contenido en el motor.** El motor aprueba una *acción*, no un mensaje.
-  `crates/campus-transporte/src/envio.rs` sí ata la aprobación a la huella del plan (SHA-1 de una
-  cadena canónica con longitudes por campo) y se lleva el permiso por valor, sin `Clone`. Esa es la
-  pieza que hace falta, y está en un crate sin versionar.
-- **No sobrevive a un reinicio, y no lo pretende**: no hay estado en disco, así que no hay nada que
-  reutilizar ni que revocar.
+- **No prueba que una persona viera nada.** `AprobacionHumana::emitir` es público y acepta cualquier
+  `&'static str` (`motor.rs:117`). Acredita que alguien pasó por ese camino, no que alguien aprobara.
+  Ahora está escrito en `motor.rs:16-23`.
+- **La garantía vive en `despachar`, no en los tipos.** `EjecutorEnvio::enviar` es público y
+  `EjecutorEnvioGraph::enviar` (`graph_tls.rs:533-556`) manda el pedido sin mirar la aprobación,
+  porque se supone que ya se gastó. Quien llame al ejecutor directamente envía sin aprobación. Hoy lo
+  contiene que no hay canal real ni token; ver N-2.
 
-### 2.6. Destinatarios restringidos
+### 2.7. Destinatarios restringidos
 
-Aquí hay una tensión que conviene resolver antes de la prueba real:
+El motor sigue admitiendo `cc` y `cco` en un borrador (`contrato.rs:519-536`) y `para` es una lista.
+La restricción está en `envio.rs`: `MensajeDePrueba` sin campo de copia, `AgendaPropia` con
+`verificada = true`, `validar_direccion` que rechaza comas, espacios, controles y `cc:`/`bcc:`, y
+`pedido_de_envio` (`graph_tls.rs:484-521`) que compone `toRecipients` con **una** dirección y no tiene
+de dónde sacar copias. Prueba: `adaptadores_tls.rs:1553` `el_pedido_de_envio_no_lleva_copias_ni_inventa_nada`.
 
-- El **motor** admite `cc` y `cco` en un borrador: `contrato.rs:519-536` los tiene en la lista de
-  claves permitidas, y `para` es una lista.
-- La **restricción** (un único destinatario, dirección propia y verificada, sin copia) vive en
-  `crates/campus-transporte/src/envio.rs`: `MensajeDePrueba` no tiene campo de copia, `planificar`
-  admite un destinatario de la `AgendaPropia` con `verificada = true`, y `validar_direccion` rechaza
-  comas, puntos y coma, espacios, controles y `: < > "` — además de las marcas `cc:` y `bcc:`.
-- El **estado publicado** afirma lo segundo: `capacidad.rs` incluye `"destinatarios": "solo
-  direcciones propias verificadas"` y `"aprobacion": "obligatoria"`.
+Y el estado del módulo ya no lo atribuye al motor: dice, en `capacidad.rs:222-232`, que la restricción
+es del transporte y que el contrato del motor no restringe destinatarios. Eso cierra F-5.
 
-Ese JSON promete una restricción que no está en el motor y que hoy solo existe en un crate sin
-versionar y sin ejecutor real. Si alguien usa `campus-mail` directamente, la restricción no está.
-Hallazgo F-5.
+### 2.8. La prohibición de reutilizar el cliente de otro programa — **cerrado como código**
 
-### 2.7. La prohibición de reutilizar el cliente de Thunderbird o el de otro programa
+`proveedor.rs:68-79` (`CLIENTES_DE_OTROS`) contiene los cinco clientes públicos ajenos y
+`validar_client_id` (`proveedor.rs:335`) rechaza el que no sea GUID y el que esté en la lista.
+Prueba: `proveedor.rs` (`un_cliente_de_otro_programa_se_rechaza`). Sin `MCP_USC_CORREO_CLIENT_ID`, no
+hay proveedor, y con `MCP_USC_CORREO_CLIENT_SECRET` tampoco (`proveedor.rs:199`).
 
-El oráculo lo hace con código: `ajustes.py` valida que el `client_id` sea un GUID y rechaza cinco
-clientes públicos conocidos (`Thunderbird`, Office, Azure CLI, Azure PowerShell, OneDrive
-SyncEngine), además de exigir `MCP_USC_CORREO_CLIENT_ID`.
+Esto es lo que hace que la sección 6 ya no pueda exigir «ni un GUID en el árbol»: hay cinco, y son
+una **lista de rechazo**, no una credencial. Ver allí el criterio nuevo.
 
-En Rust **eso no existe**: no hay `proveedor.rs` implementado, no hay validación de identificador, y
-la prohibición solo está escrita en prosa (`crates/campus-transporte/src/lib.rs:14-17`) y en el JSON
-de estado (`"cliente_reutilizado": "ninguno: …"`). Mientras no haya `proveedor.rs`, la prohibición es
-una intención. Se audita como contrato en el apartado 3.
+### 2.9. Leer sin final: topes y plazos
 
-### 2.8. Inyección de órdenes IMAP por saltos de línea
+- **Topes, y se cumplen.** 16 KiB por trozo (`tls.rs` `TROZO_MAXIMO`), 16 MiB por literal y 24 MiB por
+  respuesta (`imap_tls.rs:67`, `:73`), 32 MiB por respuesta HTTP (`graph_tls.rs:56`), 64 KiB por
+  mensaje de prueba (`envio.rs:45`). Los tres bucles de lectura comprueban la suma con `checked_add`
+  antes de crecer (`imap_tls.rs:417-431`, `graph_tls.rs:455-470`) y devuelven error si no cabe.
+- **El bucle de `recibir` termina.** `leer_mas` (`imap_tls.rs:417`) convierte un trozo vacío en
+  `Fallo::Cerrado`, así que un canal que no dé nada no gira en vacío; cada vuelta añade bytes o
+  termina.
+- **El plazo, no.** `SesionTls::leer` no tiene tiempo de espera y el contrato no lo pide (`tls.rs`,
+  `CORREO-TRANSPORTE.md`: «una conexión sin plazo es una conexión que puede colgar una herramienta
+  para siempre»). Con `TlsBloqueado` no se bloquea nada porque no hay canal; con uno real, una lectura
+  que no vuelve cuelga `mandar` con el `Mutex` tomado. Ver N-7.
 
-`busqueda::comillas` (`busqueda.rs:474-477`) escapa `\` y `"`, y **no** rechaza `\r`, `\n` ni otros
-controles. Se usa para `SELECT` (`imap.rs:134`) y para los criterios de búsqueda
-(`busqueda.rs:215-224`).
+### 2.10. El token: dónde puede acabar
 
-El nombre de carpeta puede venir de un alias `r:<nombre>` del cliente (`contrato.rs` acepta cualquier
-`r:` en una búsqueda) o de la carpeta que viaja en base64 dentro del `id` (`imap.rs:209-224`). Un
-`\r\n` ahí dentro es una segunda orden IMAP. Nadie lo prueba: no hay ninguna prueba con CRLF en
-carpeta ni en texto de búsqueda. Hoy lo contiene que **no hay canal**, no el código. Hallazgo F-4.
+Seis sitios, y ninguno es un registro:
+
+| Dónde | Qué pasa |
+| --- | --- |
+| `graph.rs:103`, `imap_tls.rs:201`, `graph_tls.rs:507` | los **tres únicos** sitios donde el token se convierte en `String`, y los tres van a una cabecera `Authorization` o a la respuesta SASL |
+| `TokenAcceso` (`http.rs:58`) | `Debug` = `[redactado]`, sin `Display`, sin `Serialize` |
+| `TokenConcedido` (`token.rs:143`) | `Debug` a mano con `[redactado]` (`:196`) |
+| `ProveedorFijo` (`token.rs:274`) | `Debug` a mano con `[redactado]` (`:300`) |
+| `CanalImapTls` (`imap_tls.rs:141`) | no guarda el token: se usa en `abrir` y se suelta (`drop`), y su `Debug` (`:315`) no tiene campo donde ponerlo |
+| `EjecutorEnvioGraph` (`graph_tls.rs:520`) | guarda `TokenAcceso`; su `Debug` lo tapa |
+
+Además, el rechazo de autenticación **no copia el texto del servidor** (`imap_tls.rs:229-241`)
+justamente porque el servidor puede devolver lo que recibió. Y la orden no puede llevar saltos de
+línea (`imap_tls.rs:284`), así que el token no se puede convertir en una cabecera de más.
+
+Lo que no está: borrado seguro del `String` del SASL. Está dicho en `imap_tls.rs:43-47` y no se
+promete.
 
 ## 3. Bloqueos exactos
 
-Cada bloqueo dice qué falta, qué lo desbloquearía y cómo se comprobaría que se desbloqueó. Ninguno
-se puede resolver dentro de este crate, y ninguno se resuelve improvisando.
+Cada uno: qué falta, qué lo desbloquearía, cómo se comprueba.
 
 ### B-1. Consentimiento del tenant no verificado — **bloqueante para todo**
 
-- **Qué falta**: no se ha consultado la política de la USC sobre aplicaciones de alumno con permiso
-  delegado, y no se ha hecho **ningún** acceso. Estado publicado: `"consentimiento":
-  "no_verificado"`.
-- **Qué lo desbloquearía**: una respuesta por escrito de quien administra el tenant (o la política
-  publicada) diciendo si una aplicación registrada por un alumno puede recibir `Mail.Read` /
-  `IMAP.AccessAsUser.All`, y si hace falta aprobación de administrador.
-- **Cómo se comprobaría**: la respuesta archivada y fechada, y una prueba con un tenant autorizado
-  que devuelva `AADSTS65001`/`AADSTS90094` o un token. El código que los traduce existe en el
-  oráculo (`docs/CORREO-MODULO.md`); aquí no hay código que los reciba.
+- **Falta**: no se ha consultado la política de la USC y no se ha hecho ningún acceso. El estado
+  publica `"consentimiento": "no_verificado"` (`capacidad.rs`).
+- **Lo desbloquea**: una respuesta escrita de quien administra el tenant sobre si una aplicación de
+  alumno puede recibir `Mail.Read` / `IMAP.AccessAsUser.All`, y si hace falta aprobación de
+  administrador.
+- **Cómo se comprueba**: la respuesta archivada y fechada, y un intento autorizado que devuelva
+  `AADSTS65001`/`AADSTS90094` o un token.
 
 ### B-2. Aplicación propia sin registrar — **bloqueante**
 
-- **Qué falta**: no hay aplicación registrada en Entra, ni `client_id` propio. No se registra ni se
-  prueba contra un tenant real en esta ronda, y no se reutiliza el cliente de Thunderbird ni el de
-  ningún otro programa.
-- **Qué lo desbloquearía**: que Pablo registre su aplicación y decida su identificador; después,
-  `proveedor.rs` con la misma regla del oráculo (GUID y rechazo de los cinco clientes ajenos) y su
-  prueba.
-- **Cómo se comprobaría**: `proveedor.rs` con pruebas de GUID válido, cliente ajeno rechazado y sin
-  secreto de cliente; y el barrido de la sección 6 sin un solo GUID en el árbol (hoy: cero GUID, S3).
+- **Falta**: el registro y el `client_id`. `proveedor.rs` ya valida (GUID, cinco ajenos rechazados,
+  sin secreto, autoridad no genérica) pero no registra nada.
+- **Lo desbloquea**: que Pablo registre su aplicación; el código que la valida ya está y no cambia.
+- **Cómo se comprueba**: `proveedor.rs` con sus pruebas (ya verdes), y el barrido S3 con los cinco
+  GUID ajenos **solo** en la constante de rechazo.
 
-### B-3. Canal TLS criptográfico no implementado — **bloqueante técnico**
+### B-3. Canal TLS criptográfico no implementado — **bloqueante técnico, y ahora es una decisión**
 
-- **Qué falta**: `crates/campus-transporte/src/tls.rs` está vacío. Hace falta la costura
-  `SesionTls` (versión mínima, nombre del servidor, verificación de certificado obligatoria, sin
-  `STARTTLS` y sin vuelta a claro) y una implementación con una biblioteca TLS **auditada**.
-- **Qué lo desbloquearía**: una decisión de dependencias. Hoy el árbol la prohíbe: el workflow
-  rechaza `rustls`, `native-tls`, `openssl`, `reqwest` y `hyper`
-  (`.github/workflows/rust.yml:77-83`), y `docs/SECURITY.md` lo repite. Añadir TLS es una decisión
-  de fase con revisión, no un `cargo add`.
-- **Cómo se comprobaría**: `cargo tree` mostraría la biblioteca elegida; y una prueba de canal que
-  falle si se acepta un certificado inválido, si se negocia por debajo de la versión mínima o si el
-  nombre del servidor no coincide.
+Este bloqueo ha cambiado de forma. Antes era «no hay nada»; ahora es «está el contrato, falta quien lo
+cumpla»:
+
+- **Falta**: una `impl SesionTls` real y su fábrica. La costura está escrita y probada
+  (`tls.rs:353-390` el trait; `tls.rs:600` sus pruebas; `docs/CORREO-TRANSPORTE.md` las tres
+  decisiones pendientes: biblioteca, tiempos de espera y cierre).
+- **Lo desbloquea**: elegir `rustls` o `native-tls` con una decisión de dependencias revisada —hoy el
+  workflow rechaza las dos (`.github/workflows/rust.yml:77-83`, sin cambios)— y escribir la sesión.
+  La política ya no se negocia: TLS implícito, mínimo 1.2, nombre validado, certificado verificado.
+- **Cómo se comprueba**: `cargo tree` mostraría la biblioteca; y las pruebas de `tls_politica.rs` ya
+  fijan el rechazo por versión, por ALPN y por nombre. Añadir: una prueba con un certificado inválido
+  y otra con el nombre equivocado, contra un servidor de pruebas con TLS de verdad.
 
 ### B-4. Llavero fuera de este crate (#45) — **bloqueante**
 
-- **Qué falta**: `crates/campus-transporte/src/token.rs` está vacío. El token entra por
-  `TokenAcceso` (`http.rs:54`) y solo sale en la cabecera. Guardarlo, renovarlo y borrarlo es de
-  `#45`.
-- **Qué lo desbloquearía**: la costura de `#45` con el llavero del sistema en las tres plataformas,
-  y la decisión de qué backend se acepta (el oráculo ya rechaza el backend sin protección y el de
-  archivo; eso está en `docs/CORREO-MODULO.md`).
-- **Cómo se comprobaría**: pruebas de «sin llavero, falla cerrado», «no se escribe ningún fichero» y
-  «ninguna herramienta devuelve un token»; y el barrido S4 sin `eyJ` ni `refresh_token` en el árbol.
+- **Falta**: el adaptador de `ProveedorToken` sobre el `Gestor` de `#45`. La forma está escrita en
+  `token.rs:21-57`, incluida la traducción de errores y la advertencia de que la sesión del Campus no
+  es la del correo.
+- **Lo desbloquea**: que `rust/local-auth` entre en el árbol.
+- **Cómo se comprueba**: pruebas de «sin llavero, falla cerrado», «no se escribe ningún fichero» y el
+  barrido S4.
 
-### B-5. Ningún transporte real — **bloqueante**
+### B-5. Transporte real: los adaptadores están, la sesión no — **bloqueante, reformulado**
 
-- **Qué falta**: `imap_tls.rs` y `graph_tls.rs` vacíos (una línea de «pendiente»), y ningún
-  `EjecutorEnvio` real. En `campus-mail`, `ConexionHttp` y `CanalImap` no tienen implementación
-  fuera de las pruebas.
-- **Qué lo desbloquearía**: B-1, B-2 y B-3, y después los adaptadores sobre el canal.
-- **Cómo se comprobaría**: una prueba que falle si en reposo se abre una conexión (la hay para
-  Graph: `tests/graph_loopback.rs:291`), más una prueba contra el proveedor autorizado.
+- **Falta**: `CanalImapTls` (`imap_tls.rs`) y `ConexionGraph` (`graph_tls.rs`) existen y están
+  probados contra guion y contra socket, pero ambos necesitan una `SesionTls` y una fábrica que no
+  existen. `EjecutorEnvioGraph` también existe y también las necesita.
+- **Lo desbloquea**: B-3 (la sesión) y B-2/B-4 (token).
+- **Cómo se comprueba**: la prueba `ninguno_de_los_dos_adaptadores_puede_hablar_con_un_servidor_de_verdad`
+  (`adaptadores_tls.rs:1665`) comprueba hoy el estado honesto; cuando haya sesión real, tiene que
+  cambiar de sentido, y ese cambio es la señal de que el bloqueo se cerró.
 
 ### B-6. Ninguna prueba sintética demuestra compatibilidad con un proveedor — **permanente**
 
-- **Qué falta**: nada; es una propiedad del método. Un HTTP de bucle local obedece lo que le
-  escribes. IMAP real lee literales a su manera, cierra sesiones, pagina distinto y devuelve MIME que
-  nadie ha imaginado.
-- **Qué lo desbloquearía**: una prueba de ida y vuelta contra el proveedor, con permiso, que es
-  exactamente `docs/CORREO-PRUEBA-REAL.md`, y solo después de B-1..B-5.
-- **Cómo se comprobaría**: que el estado del módulo siga diciendo `lectura_disponible: false` y
-  `real: false` mientras no exista esa prueba. Si alguien pone `true` sin ella, es un fallo.
+Un guion obedece lo que se le escribe. Lo desbloquea una prueba de ida y vuelta con permiso
+(`docs/CORREO-PRUEBA-REAL.md`), y ni eso demuestra otros buzones ni otras políticas. Se comprueba
+vigilando que el estado siga en `lectura_disponible: false` y `tls: false` mientras no exista.
 
-### B-7. Los destinatarios restringidos solo están en un crate sin versionar — **bloqueante para la prueba**
+### B-7. Los destinatarios restringidos siguen sin estar en el contrato del motor
 
-- **Qué falta**: `cc`/`cco` siguen en el contrato del motor (`contrato.rs:519-536`) y no hay ninguna
-  comprobación de destinatario en `campus-mail`. La restricción vive en `envio.rs`, que no está en
-  git.
-- **Qué lo desbloquearía**: decidir si la restricción sube al contrato (y entonces el port del
-  oráculo cambia y hay que regenerar el dorado) o se queda en la capa de transporte con una prueba
-  que la ate. Versionar el crate, en cualquier caso.
-- **Cómo se comprobaría**: `git status -s rust` sin `?? rust/crates/campus-transporte/`, y una
-  prueba que falle si el JSON de estado promete una restricción que el contrato no tiene.
+Ya no depende de un crate sin versionar (está en git), pero la asimetría sigue: `contrato.rs` admite
+`cc`/`cco` y `envio.rs` no. **Lo desbloquea**: decidir si la restricción sube al contrato —y entonces
+cambia el port del oráculo y hay que regenerar el dorado— o se queda donde está, atada por la prueba
+`adaptadores_tls.rs:1553`. El estado del módulo ya dice de quién es cada cosa (`capacidad.rs:222-232`),
+así que la decisión puede esperar sin mentir.
 
-### B-8. Permiso de escritura del buzón — **por diseño, no es un olvido**
+### B-8. Permiso de escritura del buzón — **por diseño**
 
-Ni `Mail.ReadWrite` ni `Mail.Modify`: no se piden, porque no hay motor que escriba en el buzón y
-pedir un permiso que nadie usa es pedir de más (`ajustes.py:36-41`, `docs/CORREO-MODULO.md`).
-Consecuencia que hay que decir en voz alta: **una prueba real no puede borrar el mensaje que envía**.
-El residuo está en el plan (`CORREO-PRUEBA-REAL.md`, paso 9).
+Ni `Mail.ReadWrite` ni `Mail.Modify`. Consecuencia que hay que decir: **la prueba real no puede borrar
+los dos mensajes que deja**. Está aceptado por escrito en el plan (`CORREO-PRUEBA-REAL.md`, paso 8).
 
-## 4. Hallazgos: afirmaciones que no se sostienen
+## 4. Hallazgos: los quince, con su estado, y los nuevos
 
-Ordenados por gravedad. Todos son comprobables leyendo el fichero citado.
+### 4.1. Los quince de la revisión 1
 
-| # | Gravedad | Afirmación | Qué dice el código |
-| --- | --- | --- | --- |
-| F-1 | **alta** | «El transporte trae el contrato escrito entero, con implementaciones sintéticas que lo obedecen» (`crates/campus-transporte/src/lib.rs:4-7`) | De seis módulos, cinco están vacíos: `tls.rs`, `proveedor.rs`, `token.rs`, `imap_tls.rs`, `graph_tls.rs` contienen `//! Pendiente de implementación.` y 34 bytes cada uno. Solo `envio.rs` tiene contrato, y su ejecutor por defecto no envía |
-| F-2 | **alta** | `crates/campus-transporte/src/lib.rs:29` remite a `docs/CORREO-TRANSPORTE.md` | Ese fichero no existe: `ls rust/docs` no lo lista |
-| F-3 | **alta** | `@odata.nextLink` se sigue «tal cual» (`tests/graph_loopback.rs:9-11`) | `graph.rs:274` acepta cualquier URL absoluta y `graph.rs:71` le pone el `Authorization`. No hay lista de hosts permitidos |
-| F-4 | **alta** | Leer no tiene efectos y las órdenes están bien compuestas (`imap.rs:1-20`) | `comillas` (`busqueda.rs:474`) no rechaza CR/LF: `SELECT` (`imap.rs:134`) y los criterios (`busqueda.rs:215-224`) admiten una segunda orden. No hay prueba que lo cubra |
-| F-5 | **media-alta** | El estado publica «solo direcciones propias verificadas» y «aprobación obligatoria» (`capacidad.rs`, bloque `envio`) | El contrato del motor sigue admitiendo `cc`/`cco` (`contrato.rs:519-536`) y no comprueba destinatarios. La promesa es de otro crate, sin versionar |
-| F-6 | **media** | «Un `429` se reintenta una sola vez» (`graph.rs:5-6`, `graph.rs:103`) | No se reintenta: `interpretar` devuelve `Throttled` y el pedido no se vuelve a mandar. La prueba `un_429_pide_esperar…` comprueba el error, no un reintento |
-| F-7 | **media** | «No hay forma de recuperar el valor del token salvo para construir la cabecera del pedido» (`http.rs:51-54`) | `TokenAcceso::cabecera_autorizacion` es `pub` (`http.rs:71`) y devuelve un `String` con el token: cualquiera lo extrae |
-| F-8 | **media** | «Con aprobación, el resultado se marca como **simulado**» (`motor.rs:14-16`) | El buzón sintético devuelve `{"mensaje": "sintetico.s.1", "enviado": true}` (`sintetico.rs:465-478`) sin campo `simulado`, mientras `escritura_disponible()` es `false` (`sintetico.rs:483`). El único indicio es el prefijo del `id` |
-| F-9 | **media** | «Las escrituras solo con aprobación humana» (`motor.rs:14-16`) | `AprobacionHumana::emitir` es `pub` y toma cualquier `&'static str` (`motor.rs:104`): el permiso se fabrica en una línea. Prueba que alguien pasó un valor, no que alguien lo aprobó |
-| F-10 | baja | «Los cinco crates llevan `#![forbid(unsafe_code)]`» (`docs/SECURITY.md:51`); «cinco crates» (`docs/PARITY-CONTRACT.md:12`, `docs/PILOT.md:76`); «seis crates» (`docs/CRATE-BOUNDARIES.md:41`, `rust/README.md:28`) | El workspace tiene **siete** miembros (`rust/Cargo.toml`) y los siete llevan `#![forbid(unsafe_code)]` |
-| F-11 | baja | «6 diferenciales» (`docs/CORREO-INTEGRACION.md`, tabla de pruebas) | `tests/contrato_diferencial.rs` tiene 7 `#[test]`; el total de 103 del crate cuadra igualmente |
-| F-12 | baja | «El HTML se reduce a una lista blanca de etiquetas» conservando `table` (`saneado.rs:24-43`) | La lista tiene `table`, `thead`, `tbody`, `tr` y **no** tiene `td` ni `th`: el texto de una tabla se pega sin separación de celdas |
-| F-13 | baja | «SHA-1 no se usa para seguridad» (`huella.rs:8-11`) | `envio.rs` usa el mismo `sha1_hex` como huella de la aprobación. En la práctica importa la resistencia a preimagen (que SHA-1 conserva), pero el documento y el uso se contradicen |
-| F-14 | informativa | `crates/campus-transporte/src/lib.rs:7-8` dice «Cinco piezas» | Lista seis módulos (`tls`, `proveedor`, `token`, `envio`, `imap_tls`, `graph_tls`) |
-| F-15 | informativa | `crates/campus-transporte/src/lib.rs:14` contiene `[`tls::SesionTls`]` | Ese tipo no existe: el enlace intra-doc no resuelve y `cargo doc` lo dirá |
+| # | Gravedad | Qué era | Estado | Con qué |
+| --- | --- | --- | --- | --- |
+| F-1 | alta | `campus-transporte/src/lib.rs` decía «contrato escrito entero» con cinco módulos vacíos | **cerrado** | `tls.rs` 742, `proveedor.rs` 625, `token.rs` 554, `imap_tls.rs` 558, `graph_tls.rs` 565, `envio.rs` 744; `docs/CORREO-TRANSPORTE.md` describe las seis piezas. Commit `67eab14` |
+| F-2 | alta | `lib.rs` remitía a `docs/CORREO-TRANSPORTE.md`, que no existía | **cerrado** | el documento existe: 160 líneas. Commit `3e810aa` |
+| F-3 | alta | `@odata.nextLink` se seguía a cualquier host con el `Authorization` puesto | **cerrado** | `graph.rs:81`, `graph.rs:94`, `graph.rs:305-315`; pruebas `un_enlace_a_otro_origen_no_se_sigue`, `una_redireccion_es_un_error_y_no_se_sigue`, y `graph_tls.rs:224` con host fijo. Commit `78f6275` |
+| F-4 | alta | `comillas` no rechazaba CR/LF: inyección de órdenes IMAP | **cerrado** | `busqueda.rs:481-496` filtra controles; prueba `un_salto_de_linea_no_puede_cerrar_la_orden`; segunda capa en `imap_tls.rs:284`. Commit `78f6275` |
+| F-5 | media-alta | El estado prometía destinatarios restringidos y aprobación obligatoria que el contrato no tenía | **cerrado** | `capacidad.rs:222-232` atribuye la restricción al transporte y dice que el contrato del motor no restringe. Commit `1af53f9` |
+| F-6 | media | `graph.rs` decía que un `429` «se reintenta una sola vez», y no se reintentaba | **cerrado** | `graph.rs:6-11` lo dice entero y explica por qué. Commit `78f6275` |
+| F-7 | media | «No hay forma de recuperar el valor del token» era falso: `cabecera_autorizacion` es `pub` | **cerrado** | `http.rs:52-57`: «No es una caja fuerte… y eso hay que decirlo». Commit `78f6275` |
+| F-8 | media | Se prometía un campo «simulado» que la respuesta no lleva; `enviado: true` con `escritura_disponible: false` | **cerrado como documentación** | `motor.rs:16-23` explica que lo distingue es qué motor atendió, no un campo, porque las claves del contrato están cerradas. El código (`sintetico.rs:465-478`) no ha cambiado: es deliberado |
+| F-9 | media | La aprobación humana no acredita que un humano viera nada | **abierto, documentado** | `motor.rs:16-23` lo dice: `emitir` es público y «quien pueda ejecutar código en este proceso puede fabricarse una». Sigue siendo un hueco de diseño, no un fallo que se arregle con un comentario |
+| F-10 | baja | Los documentos decían «cinco» o «seis» crates con siete en el árbol | **cerrado** | `SECURITY.md:51`, `CRATE-BOUNDARIES.md:47`, `PARITY-CONTRACT.md:12`, `PILOT.md:76` y `README.md:31` dicen «siete» |
+| F-11 | baja | `CORREO-INTEGRACION.md` decía «6 diferenciales» y había 7 | **cerrado** | `CORREO-INTEGRACION.md:142` dice «7 diferenciales» y el reparto de 234 pruebas, que coincide con lo medido (sección 8) |
+| F-12 | baja | La lista blanca conserva `table` pero no `td`/`th`: el texto de una tabla se pega | **abierto** | `saneado.rs:24-43` sigue igual. No he encontrado prueba que lo cubra |
+| F-13 | baja | `huella.rs` decía «no se usa para seguridad» y `envio.rs` la usa como huella de aprobación | **cerrado** | `huella.rs:9-16`: dice que identifica el contenido y que **no es una firma**: quien pueda cambiar el plan recalcula la huella. Commit `78f6275` |
+| F-14 | baja | `lib.rs` decía «Cinco piezas» y listaba seis módulos | **cerrado** | `lib.rs:9` dice ahora «Seis piezas» y lista cinco viñetas, la última con dos módulos: cuadra. |
+| F-15 | información | `[tls::SesionTls]` no resolvía: el tipo no existía | **cerrado** | `SesionTls` está en `tls.rs:353`. `cargo doc` ya no debería avisar; es el criterio 7 de la sección 5 y no se ha ejecutado |
 
-Nada de esto es un fallo de seguridad explotable hoy: sin canal no hay a dónde ir. Son fallos de
-contrato, y se arreglan **antes** de que haya canal, no después.
+### 4.2. Hallazgos nuevos de esta pasada
+
+Ordenados por gravedad. Todos con fichero y línea, y todos leídos, no supuestos.
+
+**N-1 (media). El alcance del token se comprueba con la vía equivocada.**
+`TokenConcedido::cubre` (`token.rs:187-193`) devuelve `true` si lo concedido cubre **cualquiera** de
+las dos vías (`Via::TODAS.into_iter().any(...)`). `CanalImapTls::abrir` lo usa como puerta del canal
+de IMAP (`imap_tls.rs:179`), así que un token concedido solo para Graph (`Mail.Read`) **pasa** la
+puerta y se manda como XOAUTH2 al servidor de IMAP. La propia documentación dice lo contrario
+(`token.rs:185`: «un token de una vía no puede pasar por el de la otra») y hay una prueba que afirma
+las dos cosas a la vez: `token.rs:466` comenta «Un token de Graph no cubre lo que pide IMAP» y
+`token.rs:468` comprueba `assert!(otro.cubre(Alcance::Lectura))` con solo `GRAPH_LECTURA`. Lo correcto
+es `alcances(Via::Imap, Lectura)` en la puerta del canal de IMAP. No filtra nada —el token va al
+servidor legítimo— pero convierte un rechazo previsto en un intento de autenticación fallido.
+
+**N-2 (media). La aprobación se puede saltar llamando al ejecutor.**
+`despachar` (`envio.rs:643`) es el único sitio que comprueba la huella y gasta la aprobación. Pero
+`EjecutorEnvio::enviar` es un método público de un trait público, y `EjecutorEnvioGraph::enviar`
+(`graph_tls.rs:533-556`) compone y manda el pedido sin mirar ninguna aprobación, porque «ya se gastó».
+Cualquiera que tenga el ejecutor y un plan lo llama directamente y envía. Hoy lo contiene que no hay
+canal real, ni token, y que `FabricaBloqueada` no abre nada; el día que haya sesión, la garantía
+depende de que todo el mundo use `despachar`. Arreglo: que el ejecutor reciba algo que solo `despachar`
+pueda producir (un `PlanAprobado`), o que `enviar` sea privado del crate.
+
+**N-3 (baja). El `id` codificado puede seguir siendo un `..` para un servidor que decodifique antes
+de normalizar.** `codificar` (`graph.rs:534-550`) deja el punto sin codificar (es unreserved según
+RFC 3986), así que un id `../../me/sendMail?` sale como `..%2F..%2Fme%2FsendMail%3F`, y la prueba
+`un_identificador_no_puede_reescribir_la_ruta` **afirma esa forma** como correcta. En un servidor que
+normalice segmentos después de decodificar `%2F` eso vuelve a ser un `..`. La defensa completa es
+codificar el punto cuando el segmento entero sea `.` o `..`, o rechazar el id que los contenga.
+
+**N-4 (baja). `CanalImapTls::abrir` deja la sesión abierta si falla al escribir o al leer.**
+`imap_tls.rs:214` (`escribir(...)?`) y `:218` (`recibir(...)?`) propagan con `?` sin llamar a
+`cerrar()`; los caminos de continuación (`:222`) y de rechazo (`:233`) sí cierran. Una sesión TLS que
+queda abierta es un recurso y un rastro de conexión que nadie pidió.
+
+**N-5 (baja). Dos frases del estado que el código desmiente.**
+`capacidad.rs:226` dice que «el contrato del motor no la impone» refiriéndose a la aprobación; pero
+`MotorCorreo::borrador` y `MotorCorreo::enviar` la exigen en la firma (`motor.rs:200`, `:212`) y el
+motor sintético la consume (`sintetico.rs:457`, `:472`). Lo que el motor no hace es **ligarla al
+contenido**, que es lo que hay que decir. Y `capacidad.rs:234` dice `"red": "ninguna: el árbol de
+dependencias no tiene cliente HTTP"`: es cierto que no hay dependencia, pero desde esta ronda hay un
+cliente HTTP/1.1 escrito a mano (`graph_tls.rs:287`). La frase honesta es «no hay biblioteca de red y
+no hay canal criptográfico».
+
+**N-6 (información). Un `{n}` numérico se reconoce como literal sin entender comillas.**
+`literal_de` (`imap_tls.rs:453-484`) exige que la línea acabe en `}` y busca el último `{`: una cadena
+entrecomillada que acabase en `}` sería un literal falso. No he construido un caso con IMAP bien
+formado que lo consiga —una cadena termina en `"`— y la prueba
+`dos_literales_en_una_linea_y_un_texto_que_parece_un_literal_dentro` cubre el caso anidado; queda como
+residuo declarado, no como fallo demostrado.
+
+**N-7 (información, ya declarado por el autor). Sin plazos.** `SesionTls::leer` no tiene tiempo de
+espera, así que con un canal real una lectura colgada bloquea `mandar` con el `Mutex` tomado
+(`imap_tls.rs:291`). `CORREO-TRANSPORTE.md` lo dice y lo pone como decisión pendiente de B-3. Lo
+apunto aquí porque es la respuesta a «¿puede quedarse leyendo para siempre?»: los **topes** son de
+24 MiB por respuesta y están probados; el **plazo** no existe.
+
+**N-8 (información). `una_continuacion` mira el contenido de los literales.** `imap_tls.rs:489`
+considera continuación cualquier línea que empiece por `+`, incluido el interior de un literal; solo se
+usa en la apertura, antes de que haya literales, así que hoy no tiene consecuencia.
+
+### 4.3. Lo que esta pasada encontró limpio, con la comprobación
+
+No todo va a ser hallazgos:
+
+- **Cero pánicos en el código que no es de prueba.** `panic!`, `unwrap()` y `expect(` no aparecen ni
+  una vez por encima de la línea `#[cfg(test)]` en los siete ficheros de `campus-transporte`
+  (`envio.rs` 1-710, `imap_tls.rs` 1-512, `proveedor.rs` 1-414, `tls.rs` 1-599, `token.rs` 1-366), y
+  `graph_tls.rs` no tiene ninguno en todo el fichero.
+- **Sin cortes de cadena por índice en `graph_tls.rs`**: todos los accesos son `.get(..)` con
+  `unwrap_or_default`, y las posiciones de `buscar`/`ruta_de` se calculan sobre bytes ASCII.
+- **Los tres bucles de lectura acotan antes de crecer**, con `checked_add` (`imap_tls.rs:417-431`,
+  `graph_tls.rs:455-470`) y con el tope del literal comprobado **antes** de leerlo (`imap_tls.rs:481`).
+- **El candado envenenado no es un pánico**: `imap_tls.rs:291` lo convierte en `ImapError::Canal`.
 
 ## 5. Criterios de aceptación
 
-Un revisor independiente acepta la rama si todo lo siguiente sale como se dice. Son los mismos cuatro
-comandos que ya corre la CI (`.github/workflows/rust.yml:63-83`), más dos comprobaciones que la CI no
-hace.
+Lo que un revisor independiente puede ejecutar. Los resultados de esta pasada están al lado; la
+medición completa, en la sección 8.
 
 ```bash
 cd rust
 
-# 1. Formato. Salida esperada: ninguna.
+# 1. Formato. Esperado: nada. Medido en esta pasada: nada (exit 0).
 cargo fmt --all --check
 
-# 2. Linter. Salida esperada: ninguna; el workspace niega los avisos de clippy.
+# 2. Linter. Esperado: nada. Medido: nada (exit 0, `Finished dev profile`).
 cargo clippy --workspace --all-targets --locked -- -D warnings
 
-# 3. Pruebas. Salida esperada: 0 fallos. El número exacto se lee en la última línea.
+# 3. Pruebas. Esperado: 0 fallos. Medido: 234 pasadas, 0 fallos, 0 ignoradas.
 cargo test --workspace --locked
 
-# 4. Sin clientes de red en el árbol de dependencias.
-#    Salida esperada: «OK: sin clientes de red».
-cargo tree --workspace -e normal --prefix none | sort -u \
-  | grep -E '^(reqwest|hyper|openssl|native-tls|rustls) ' \
-  && echo "FALLO: hay clientes de red" || echo "OK: sin clientes de red"
+# 4. Lo mismo con el módulo encendido. Medido: 234 pasadas, 0 fallos.
+CAMPUS_USC_RS_CORREO=1 cargo test --workspace --locked
 
-# 5. Los miembros del workspace, para que nadie diga un recuento que no es.
-#    Salida esperada: campus-auth, campus-cli, campus-core, campus-mail,
-#    campus-protocol, campus-transporte, campus-ui (siete).
+# 5. Sin clientes de red en el árbol. Esperado: nada.
+#    Medido: nada (grep sale con 1, o sea, cero coincidencias).
+cargo tree --workspace -e normal | grep -E '^(reqwest|hyper|openssl|native-tls|rustls) '
+
+# 6. Siete miembros, para que nadie diga un recuento que no es.
 cargo metadata --format-version 1 --locked --no-deps \
   | python3 -c 'import json,sys; print("\n".join(sorted(p["name"] for p in json.load(sys.stdin)["packages"])))'
 
-# 6. Documentación: el enlace `tls::SesionTls` de campus-transporte no resuelve.
-#    Salida esperada hoy: al menos un aviso en crates/campus-transporte/src/lib.rs.
-#    Cuando tls.rs exista, esperado: ninguno.
+# 7. Enlaces de documentación. Esperado hoy: ninguno roto.
 cargo doc --workspace --no-deps 2>&1 | grep -i 'unresolved link' || echo "sin enlaces rotos"
+
+# 8. El ledger sigue con 100 filas de herramienta.
+python3 - <<'PY'
+filas = []
+for linea in open('docs/PARITY-LEDGER.md'):
+    celdas = [c.strip() for c in linea.strip().strip('|').split('|')]
+    if len(celdas) != 4 or not linea.startswith('|'): continue
+    if set(celdas[0]) <= set('-: ') or celdas[0] in {'Herramienta', 'Prioridad'}: continue
+    if celdas[1] in {'Tipo', 'Cuántas'}: continue
+    filas.append(celdas[0])
+print(len(filas), 'filas;', len(set(filas)), 'únicas')
+PY
 ```
 
-Nota de estado: en esta ronda **no se han ejecutado** estos comandos. `docs/CORREO-INTEGRACION.md`
-declara `fmt` limpio, `clippy` limpio y 124 pruebas sin fallos en su rama; eso es lo que dice ese
-documento, no lo que se ha medido aquí.
+El criterio 7 no lo he ejecutado en esta pasada (no estaba en el encargo y no cambia ninguna
+conclusión): está aquí para que lo corra quien revise.
 
-## 6. Barrido de texto: ni direcciones reales, ni tokens, ni identificadores de cliente
+## 6. Barrido de texto
 
-Cuatro barridos, copiables, con la salida esperada al lado. Se ejecutan desde `rust/`.
+El criterio de la revisión 1 —«ni una dirección que no sea `.test`, ni un GUID»— **ya no es el
+correcto**, y hay que decirlo antes de que alguien lo lea como un fallo: desde esta ronda el árbol
+contiene a propósito (a) los cinco GUID públicos de otros programas, como **lista de rechazo**, y
+(b) el nombre `graph.microsoft.com`, como **único host permitido**. Los barridos de abajo llevan su
+lista blanca explícita y su salida esperada, medida.
 
-**S1 — Dominios reales en el correo.** Solo pueden aparecer como *marcadores de lo prohibido*.
+**S1 — Dominios reales en el correo.** Solo valen como marcador de lo prohibido o como ejemplo de
+dominio.
 
 ```bash
-grep -RInE 'usc\.es|gmail\.com|outlook\.com|hotmail\.com|usal\.es|yahoo\.' \
-  crates/campus-mail crates/campus-transporte fixtures/correo
+grep -RInE 'usc\.es|us\.es|gmail\.com|outlook\.com|hotmail\.com|usal\.es|yahoo\.' \
+  crates/campus-mail crates/campus-transporte crates/campus-ui fixtures/correo
 ```
 
-Salida esperada, exactamente estas seis líneas y ninguna más:
+Salida medida: **9 líneas**, todas esperadas.
 
 ```
 crates/campus-mail/tests/contrato_diferencial.rs:331:        "@usc.es",
@@ -392,76 +461,167 @@ crates/campus-mail/tests/contrato_diferencial.rs:332:        "@gmail.com",
 crates/campus-mail/tests/contrato_diferencial.rs:333:        "@outlook.com",
 crates/campus-mail/tests/contrato_diferencial.rs:334:        "@hotmail.com",
 crates/campus-mail/tests/contrato_diferencial.rs:335:        "usal.es",
-crates/campus-mail/src/capacidad.rs:417:        for prohibido in ["access_token", "Bearer ", "refresh_token", "eyJ", "@usc.es"] {
+crates/campus-mail/src/capacidad.rs:498:        for prohibido in ["access_token", "Bearer ", "refresh_token", "eyJ", "@usc.es"] {
+crates/campus-transporte/src/proveedor.rs:311:         dominio (por ejemplo, usc.es)"
+crates/campus-transporte/src/proveedor.rs:558:            "https://login.microsoftonline.com/usc.es",
+crates/campus-transporte/src/proveedor.rs:560:            "-usc.es",
 ```
 
-Las cinco primeras son la lista de lo que la prueba prohíbe; la sexta es la lista de lo que el estado
-no puede contener. Cualquier otra línea es un hallazgo.
+Las cinco primeras son la lista de lo que la prueba prohíbe; `capacidad.rs:498` la de lo que el estado
+no puede contener; `proveedor.rs:311` es un ejemplo de dominio en un mensaje de error, y `:558`/`:560`
+son dos autoridades **inválidas** que la prueba exige rechazar. Cualquier otra línea es un hallazgo.
 
-**S2 — Cualquier dirección que no sea del dominio reservado.**
+**S2 — Direcciones que no son del dominio reservado.**
 
 ```bash
-grep -RhoE '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+' crates/campus-mail crates/campus-transporte fixtures/correo \
+grep -RhoE '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+' crates/campus-mail crates/campus-transporte crates/campus-ui fixtures/correo \
   | grep -viE '\.test$' | sort -u
 ```
 
-Salida esperada, tres cadenas y son casos de rechazo declarados:
+Salida medida: **4 cadenas**, todas casos de rechazo declarados.
 
 ```
 a@b
 alumno@usc
+clave@graph.microsoft.com
 otro@c
 ```
 
-`a@b` y `otro@c` salen del comentario de `imap.rs:720` (cómo se parte una lista de direcciones);
-`alumno@usc` de la lista de direcciones mal escritas de `crates/campus-transporte/tests/envio.rs`.
-Cualquier otra es un hallazgo.
+`a@b` y `otro@c` son del comentario de `imap.rs:721` (cómo se parte una lista de direcciones);
+`alumno@usc` de la lista de direcciones mal escritas de `tests/envio.rs`; y
+`clave@graph.microsoft.com` de `adaptadores_tls.rs:1391`, que comprueba que una URL **con credenciales**
+se rechaza. Ninguna es una dirección personal. Cualquier otra es un hallazgo.
 
-**S3 — Identificadores de cliente (GUID).**
+**S3 — Identificadores de cliente.** El criterio cambió: ahora se distingue lista de rechazo de
+credencial.
 
 ```bash
-grep -RInoE '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}' \
-  crates/campus-mail crates/campus-transporte fixtures/correo
+# 3a. Todo GUID del árbol. Esperado: 8, y todos en proveedor.rs, entre la lista de rechazo
+#     (5) y los dos identificadores sintéticos de sus pruebas (más una repetición).
+grep -RInoE '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}' crates fixtures
 ```
 
-Salida esperada: **ninguna**. Ni el cliente de Thunderbird, ni el de Office, ni el de la USC, ni
-ninguno: si aparece un GUID, alguien ha pegado un identificador.
+Salida medida: 8 líneas, las 8 en `crates/campus-transporte/src/proveedor.rs` (`:70`, `:72`, `:74`,
+`:76`, `:78` la lista de rechazo; `:420`, `:572` el GUID sintético del tenant; `:477` la prueba del
+cliente ajeno). **Lo que importa es la segunda mitad**: que no haya un GUID fuera de un valor
+`&'static str` de esa constante.
+
+```bash
+# 3b. De dónde sale el identificador: solo del entorno, y solo una vez.
+grep -RIn 'env::var' crates/campus-mail crates/campus-transporte
+
+# 3c. Las variables que el correo nombra. Esperado: cuatro, y ninguna es un valor.
+grep -Rhno 'MCP_USC_CORREO_[A-Z_]*' crates/campus-mail crates/campus-transporte \
+  | sed 's/.*://' | sort -u
+```
+
+Salida medida para 3b: **2 líneas** — `campus-mail/src/capacidad.rs:122` (el interruptor del módulo) y
+`campus-transporte/src/proveedor.rs:182` (el lector del entorno, que existe para que las pruebas no
+toquen el entorno del proceso). No hay ningún otro sitio de donde pueda salir un identificador: ni un
+fichero de configuración, ni un valor por defecto, ni una constante con un GUID propio.
+
+Salida medida para 3c: `MCP_USC_CORREO_CLIENT_ID`, `MCP_USC_CORREO_CLIENT_SECRET`,
+`MCP_USC_CORREO_TENANT`, `MCP_USC_CORREO_VIA`. Los cuatro son **nombres** de variable
+(`proveedor.rs:38-56`); el secreto solo se nombra para rechazarlo (`proveedor.rs:199`).
 
 **S4 — Tokens y claves.**
 
 ```bash
-grep -RInE 'eyJ[A-Za-z0-9_-]{10,}|BEGIN [A-Z ]*PRIVATE KEY|Bearer [A-Za-z0-9._-]{12,}|(client_secret|refresh_token|access_token)[[:space:]]*[:=][[:space:]]*[^[:space:]"]+' \
-  crates/campus-mail crates/campus-transporte fixtures/correo
+grep -RInE 'eyJ[A-Za-z0-9_-]{10,}|BEGIN [A-Z ]*PRIVATE KEY|Bearer [A-Za-z0-9._-]{20,}|(client_secret|refresh_token|access_token)[[:space:]]*[:=][[:space:]]*[^[:space:]"]+' \
+  crates fixtures/correo
 ```
 
-Salida esperada, dos líneas, y las dos son marcadores:
+Salida medida: **2 líneas**, las dos marcadores.
 
 ```
 crates/campus-mail/tests/contrato_diferencial.rs:343:    for marca in ["eyJ", "BEGIN PRIVATE KEY", "client_secret", "refresh_token"] {
-crates/campus-mail/src/http.rs:301:            Some("Bearer AAA-token-real")
+crates/campus-mail/src/graph.rs:758:                Some("Bearer TOKEN-QUE-NO-DEBE-SALIR")
 ```
 
-La segunda es el valor ficticio de la prueba que comprueba que el `Debug` lo tapa. Un token de
-verdad no se parece a `AAA-token-real`, y el barrido no pretende detectarlo: pretende que no haya
-ninguno escrito.
+La segunda es el valor ficticio de la prueba que exige que el `Debug` lo tape (`graph.rs`
+`un_enlace_a_otro_origen_no_se_sigue` lo usa para comprobar que la cabecera sí lo lleva y el registro
+no).
 
-**S5 — Cliente de otro programa en el código.** Ni una mención ejecutable: solo prosa en documentos.
+**S5 — Dominios de fixtures y pruebas.** Ningún dominio fuera de la lista blanca.
 
 ```bash
-grep -RIn 'Thunderbird' crates/campus-mail crates/campus-transporte | grep -v '^\S*:[0-9]*: *//' || echo "sin menciones"
+grep -RhoE '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+' crates/*/tests fixtures | sed 's/.*@//' | sort -u
 ```
+
+Salida medida: `USC.TEST`, `example.test`, `graph.microsoft.com`, `usc`, `usc.test`. Lista blanca:
+`.test`, `.example`, `.invalid`, más `graph.microsoft.com` (en `adaptadores_tls.rs:1391`, como host de
+una URL con credenciales que se rechaza). `usc` sale de la dirección rota `alumno@usc`, que es un caso
+de rechazo. Fuera de eso, un dominio nuevo es un hallazgo.
+
+**S6 — Cliente de otro programa fuera de la lista de rechazo.**
+
+```bash
+grep -RIn 'Thunderbird' crates/campus-mail crates/campus-transporte crates/campus-ui
+```
+
+Salida medida: **4 líneas**, y las cuatro son prosa, no código: `capacidad.rs:53` y `:216` (el motivo
+del estado), `proveedor.rs:285` (el mensaje de rechazo) y `proveedor.rs:478` (el nombre de una prueba).
+Ninguna es un identificador ni una llamada: el rechazo real está en `CLIENTES_DE_OTROS`
+(`proveedor.rs:68-79`) y en `validar_client_id` (`proveedor.rs:335`).
 
 ## 7. Lo que esta auditoría no cubre
 
-- **No hay ninguna prueba contra un proveedor**, y no la puede haber: B-1, B-2 y B-3 están abiertos.
-- **No se ha ejecutado `cargo`**, así que los recuentos de pruebas y los resultados de `fmt`/`clippy`
-  de este documento son citas de `docs/CORREO-INTEGRACION.md`, no medidas de esta sesión.
-- **No se audita el módulo de `#39`** (`core/src/campus_usc_core/correo/*`): se lee como oráculo,
-  para comparar el contrato y la regla de la aplicación propia.
-- **No se audita la criptografía de nadie**: no hay criptografía. El único hash del árbol es SHA-1
-  propio, para identificadores de hilo y para la huella de la aprobación.
-- **No se cubre el empaquetado, el escritorio ni el resto de crates**, salvo en lo que toca al
-  recuento y al árbol de dependencias.
-- **`crates/campus-transporte` cambia mientras se escribe esto.** Los hallazgos F-1, F-2 y F-14 se
-  refieren a la instantánea de la sección 0; si el crate se completa, hay que releer y volver a
-  auditar esos tres.
+- **No hay ninguna prueba contra un proveedor**, ni la puede haber: B-1, B-2 y B-3 abiertos.
+- **No se audita criptografía**: no la hay. `TlsSintetico` no cifra, y lo dice.
+- **No se audita el módulo de `#39`**: se lee como oráculo del contrato y de la regla del cliente.
+- **No se audita el resto de crates** salvo en lo que toca al árbol de dependencias y al recuento.
+- **No se ha ejecutado `cargo doc`** (criterio 7 de la sección 5).
+- **Windows y Linux no se han probado aquí**: esta pasada es macOS arm64. Los cubre la matriz de CI,
+  que no ha cambiado.
+
+## 8. Verificación reproducible
+
+Todo lo de esta sección se ejecutó desde `rust/` el 2026-12-15, entre las 18:11 y las 18:30 UTC,
+sobre `3e810aa` con el árbol limpio. Quien lo repita en el mismo commit tiene que obtener lo mismo.
+
+| Comprobación | Comando | Resultado medido |
+| --- | --- | --- |
+| Formato | `cargo fmt --all --check` | salida vacía, `exit 0` |
+| Linter | `cargo clippy --workspace --all-targets --locked -- -D warnings` | `Finished dev profile`, `exit 0`, cero avisos |
+| Linter, en frío | lo mismo tras `cargo clean -p` de los siete crates | `exit 0` en 9,02 s: compiló los siete (`Checking …`) y no emitió un solo aviso |
+| Pruebas, módulo apagado | `cargo test --workspace --locked` | **234 pasadas, 0 fallos, 0 ignoradas**, 24 suites, `exit 0` |
+| Pruebas, módulo encendido | `CAMPUS_USC_RS_CORREO=1 cargo test --workspace --locked` | **234 pasadas, 0 fallos**, `exit 0` |
+| Árbol de dependencias | `cargo tree --workspace -e normal \| grep -E '^(reqwest\|hyper\|openssl\|native-tls\|rustls) '` | ninguna línea (`grep` sale con 1) |
+| Paquetes en el árbol | `cargo tree --workspace -e normal --prefix none \| sort -u \| wc -l` | 93 líneas |
+| Miembros | `cargo metadata --format-version 1 --locked --no-deps` | 7: `campus-auth`, `campus-cli`, `campus-core`, `campus-mail`, `campus-protocol`, `campus-transporte`, `campus-ui` |
+| Ledger | el script de la sección 5 | `100 filas; 100 únicas` |
+| CI sin tocar | `git diff df5deb3..HEAD -- .github` | sin salida |
+| Cambio total | `git diff --stat df5deb3..HEAD` | 34 ficheros, +8858 / −36 |
+| Direcciones reales | barrido S1 | 9 líneas, todas marcadores (sección 6) |
+| Direcciones no `.test` | barrido S2 | 4 cadenas, todas casos de rechazo |
+| Identificadores | barrido S3 | 8 GUID, los 8 en `proveedor.rs`, entre lista de rechazo y pruebas |
+| Tokens | barrido S4 | 2 líneas, las dos marcadores |
+
+Reparto de las 234 pruebas, medido suite a suite y coincidente con `docs/CORREO-INTEGRACION.md:142`:
+
+| Suite | Pruebas |
+| --- | --- |
+| `campus-mail` unitarias (`src/**`) | 94 |
+| `campus-mail` `contrato_diferencial` | 7 |
+| `campus-mail` `graph_loopback` | 6 |
+| `campus-mail` `imap_loopback` | 6 |
+| `campus-mail` doc-test | 1 |
+| `campus-transporte` unitarias | 32 |
+| `campus-transporte` `adaptadores_tls` | 26 |
+| `campus-transporte` `envio` | 25 |
+| `campus-transporte` `tls_politica` | 10 |
+| `campus-cli` `stdio` | 7 |
+| `campus-core` `micro_paridad` | 6 |
+| `campus-ui` `correo` | 6 |
+| `campus-protocol` `correo_opt_in` | 3 |
+| `campus-protocol` `paridad_piloto` | 5 |
+| **Total** | **234** |
+
+Dos cautelas para quien lo repita. La primera: `cargo clippy` sale de la caché de `target/` si nada
+ha cambiado, así que un `Finished` de 0,08 s no es un linter recién pasado; para forzarlo, `cargo clean
+-p` de los siete crates antes (es lo que se hizo aquí, y volvió a salir limpio). La segunda: las cifras
+de pruebas de arriba se midieron dos veces, en caliente y en frío, y dieron lo mismo.
+
+Una nota sobre lo que estos números **no** dicen: 234 pruebas verdes sobre guiones y sockets no son
+234 pruebas contra un proveedor. Son la demostración de que el contrato, los topes, la redacción del
+token y las prohibiciones se cumplen donde hay algo que cumplir. Lo demás es B-6.
