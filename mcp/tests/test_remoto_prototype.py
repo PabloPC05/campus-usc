@@ -369,3 +369,27 @@ def test_no_tool_in_the_prototype_surface_accepts_a_campus_credential_as_argumen
     ]
 
     assert offenders == []
+
+
+def test_a_request_never_writes_the_token_or_the_credential_to_a_log(caplog) -> None:
+    """Invariant I7 of ``ACCESO-DELEGADO.md`` §7.4, on our side of the boundary.
+
+    The provider contract asks that neither academic content nor secrets reach a log. This
+    gateway never logs a credential, and the test says so out loud instead of trusting it:
+    a request goes through with a token and a synthetic session, and neither may appear in
+    what the logger captured.
+    """
+
+    import logging
+
+    registry = AccountRegistry()
+    token = registry.create("ana", credential="synthetic-session-ana")
+    caplog.set_level(logging.DEBUG)
+
+    with TestClient(_gateway(registry=registry)) as client:
+        _whoami(client, token)
+
+    captured = caplog.text
+    assert token not in captured
+    assert "synthetic-session-ana" not in captured
+    assert "rms_" not in captured

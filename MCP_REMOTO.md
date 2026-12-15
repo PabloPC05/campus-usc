@@ -28,6 +28,13 @@ Este estudio no diseña el login ni la app: eso vive en otros dos documentos y a
   `e8266ca` de #21), la vía móvil de este documento es allí la **opción B0** —la recomendada para
   «hoy, sin ordenador»— y el puente en casa baja a **B1**; hablamos de lo mismo con los mismos
   límites, y este documento no reabre esa decisión.
+- **Acceso delegado ([PR #22](https://github.com/PabloPC05/campus-usc/pull/22),
+  `ACCESO-DELEGADO.md`)**: allí está el estado de los mecanismos autorizados de Moodle y el
+  contrato `ProveedorDelegado` que tendría que implementar un agente remoto. Este documento **no
+  lo implementa**: el prototipo de aquí es sintético y no habla con Moodle, así que no toca
+  scopes, confirmaciones ni errores tipados. Si algún día se construye el proveedor, manda ese
+  contrato, no este documento. Al cierre de este PR, la línea de acceso delegado sigue
+  **bloqueada** por falta de vía oficial en la USC.
 
 ## Veredicto en una tabla
 
@@ -179,15 +186,41 @@ metadatos RFC 9728 (`/.well-known/oauth-protected-resource`), 401 con puntero a 
 429 con `Retry-After`, superficie limitada a herramientas de solo lectura, y **cero** contacto
 con `cv.usc.es`. Sus pruebas
 ([`test_remoto_prototype.py`](mcp/tests/test_remoto_prototype.py)) incluyen las que importan:
-dos cuentas concurrentes no se ven la credencial, una cabecera `x-usc-moodle-session` colada no
-cambia la cuenta ligada, la cuota de una no gasta la de otra, y el token no aparece en salud ni
-en metadatos.
+dos cuentas concurrentes no se ven la credencial, la cabecera de sesión se rechaza, la cuota de
+una no gasta la de otra, y el token no aparece ni en salud, ni en metadatos, ni en el registro.
+
+Este prototipo y el contrato de `ACCESO-DELEGADO.md` §7.4 no son lo mismo, y conviene no
+confundirlos: aquel describe un proveedor de Moodle que aún no existe; este demuestra el
+**límite del servidor**. Cruce honesto de las ocho invariantes:
+
+| Invariante del proveedor | ¿Cubre algo este prototipo? |
+|---|---|
+| I1 sin contraseña ni ROPC | Sí, por ausencia: no hay flujo de entrada ninguno |
+| I2 ninguna cookie entra ni sale | **Sí, y es lo que más se prueba aquí**: 400 a la cabecera y ningún parámetro de credencial |
+| I3 revocar corta la siguiente llamada | **Sí**, con prueba |
+| I4 renovar nunca amplía scopes | No aplica: aquí no hay tokens OAuth ni refresh |
+| I5 escritura destructiva con confirmación | No aplica: esta superficie es de solo lectura |
+| I6 aislamiento entre cuentas | **Sí**, incluso con dos peticiones a la vez |
+| I7 ni contenido ni secretos en registros | **Sí**, sobre lo que este servidor registra |
+| I8 todo sintético y sin red | Sí, por construcción: no se instancia ningún cliente HTTP |
+
+Lo que falta (I4, I5 y el resto de escrituras) es del agente remoto 2, y se construye contra el
+proveedor simulado de #22, no contra este prototipo.
 
 Es decir: **el bloqueador no es la ingeniería**. Es que los puntos 1 y 2 son, exactamente, un
 sistema de recogida de sesiones ajenas, y el roadmap lo prohíbe. Además:
 
 - La USC tiene el servicio web móvil de Moodle desactivado (`enablemobilewebservice = 0`), así
-  que no hay OAuth ni token de Moodle que pedir al alumno.
+  que no hay tokens de Moodle que pedir al alumno. Y aunque se activara, la REST API nueva de
+  Moodle **no da paridad**: la documentación de 5.3 dice que «only a few parts of Moodle are
+  available through the REST API». Lo que sí cubriría el catálogo del motor es el **servicio web
+  clásico**, y ese exige que el sitio lo habilite, cree un servicio con esas funciones y conceda
+  `webservice/rest:use`: no es algo que el alumno pueda activar solo. Todo eso, con fuentes, en
+  [`ACCESO-DELEGADO.md`](https://github.com/PabloPC05/campus-usc/pull/22).
+- *Client credentials* está descartado por definición y no por criterio nuestro: la documentación
+  de Moodle dice que actúa **como el administrador del sitio**. Y las duraciones reales del resto
+  (access token 1 h, refresh 1 mes, secreto de cliente 1 año, token personal de 7 días a 1 año)
+  son las que hacen que un token sí sería revocable y una cookie no.
 - Un login por persona cada pocas semanas exige **una persona delante**; automatizarlo es
   justo lo que no se hace.
 - Guardar cookies de cientos de alumnos convierte al proyecto en custodio de credenciales
@@ -361,6 +394,23 @@ Tres salidas, todas dentro del objetivo:
 9,45 / 14,85 / 21,60 USD (tabla del apartado 4), sin contar el contenedor de perfiles. **Fuera
 del objetivo y, sobre todo, del criterio de seguridad.**
 
+Ese número asume la **cookie**: navegador por persona, MFA y perfiles en disco. Si algún día
+existiera un **token delegado** del alumno —lo que pide la línea 1 de #22—, el coste cambia de
+forma, y conviene tenerlo escrito para que la decisión sea informada:
+
+| Con cookie (hoy) | Con token delegado (si la USC lo habilitara) |
+|---|---|
+| Navegador para cada alta: 15 / 75 / 150 h al mes | **0**: el alumno autoriza en su navegador, una vez, y el servidor nunca ve una ventana |
+| Perfiles con la sesión en nuestro disco | Tokens revocables: access 1 h, refresh 1 mes |
+| 3 altas por alumno y mes (supuesto) | 1 autorización inicial + renovaciones que no piden persona |
+| Cualquier escritura es un riesgo nuevo | Scopes por operación y confirmación por escritura (contrato §7) |
+
+Traducido: con token, B dejaría de costar 9–22 USD en navegador y se quedaría en la base de
+Workers/Cloud Run; es decir, **el coste no es lo que bloquea B, es la falta de mecanismo**. Por
+eso la pregunta del apartado 12 es la que de verdad mueve la aguja, y por eso la REST API nueva
+de Moodle no basta: cubre solo una parte del producto, y sin paridad no hay fase 7 privada con
+sentido.
+
 ### Coste de la parte Apple
 
 99 USD/año ≈ 7,6 EUR/mes, solo para distribuir C4. Por eso C4 está aparcado.
@@ -449,8 +499,10 @@ reescribir el motor sin necesidad.
 3. **¿Se escribe la guía de exportación (C2) antes que la PWA?** Es media hora de texto y
    resuelve el caso «mis apuntes» sin infraestructura.
 4. **¿Se pregunta a la USC?** Sin colaboración institucional no habrá datos privados en el
-   móvil. Pedir una API o un servicio web es compatible con todo lo anterior y no compromete
-   nada; no hacerlo deja el proyecto en datos públicos para siempre.
+   móvil. No basta con «habilitad OAuth»: lo que hace falta es un **servicio web con las
+   funciones que el motor usa** y `webservice/rest:use`, o **tokens personales** de Moodle; la
+   REST API nueva de 5.3, sola, no da paridad. Es compatible con todo lo anterior y no compromete
+   nada; no preguntarlo deja el proyecto en datos públicos para siempre.
 
 **Lo que no hace falta pedirle a la fase 2.** Ningún método de login nuevo: `moodle_webservice`
 ya está en `auth_flow`, y lo que falta no es contrato sino que la USC exponga el servicio web. El
@@ -460,11 +512,14 @@ más en el contrato, nunca una escalera paralela.
 
 ## Dependencias y estado
 
-- **Fase 7 y fases 2/móvil.** La vía móvil (C1, C2, C3) **no depende** de #20 ni de #21: son
-  datos públicos y ficheros del alumno, sin sesión. La vía privada sí depende de las dos, y las
-  dos la dejan bloqueada, cada una por su lado: #20 porque `log_in()` necesita persona y
-  pantalla, y `renew()` necesita un perfil con la sesión en disco; #21 porque en móvil no hay
-  forma legítima de sacar la cookie del dispositivo. Los dos documentos se citan, no se repiten.
+- **Fase 7 y fases 2, móvil y delegado.** La vía móvil (C1, C2, C3) **no depende** de #20, #21
+  ni #22: son datos públicos y ficheros del alumno, sin sesión. La vía privada depende de las
+  tres, y las tres la dejan bloqueada, cada una por su lado: #20 porque `log_in()` necesita
+  persona y pantalla y `renew()` necesita un perfil con la sesión en disco; #21 porque en móvil
+  no hay forma legítima de sacar la cookie; #22 porque hoy no existe mecanismo autorizado en la
+  USC y la REST API nueva de 5.3 no da paridad. Los tres documentos se citan, no se repiten.
+- **Orden de rebase.** #20 ya está rebasado sobre `ac71691` (head `896c609`); cuando #13 avance,
+  el rebase de esta rama debería ser trivial porque sus ficheros son nuevos.
 - Base de desarrollo: HEAD de integración anterior (**PR #13**), que está incorporando #12 y
   #14. Cuando #13 avance, esta rama necesita **rebase**; los ficheros que añade son nuevos
   (`MCP_REMOTO.md`, `mcp/src/mcp_usc/remote_prototype.py`, `mcp/src/mcp_usc/public_deployment.py`
