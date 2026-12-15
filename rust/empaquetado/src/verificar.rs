@@ -316,6 +316,7 @@ impl<'a> Verificacion<'a> {
         self.comprobar_ficheros();
         self.comprobar_componentes();
         self.comprobar_los_documentos_de_cliente();
+        self.comprobar_el_manifiesto_de_fuera();
         self.comprobar_sumas();
         self.comprobar_version_del_mcp();
         self.comprobar_manifest_de_la_cli();
@@ -396,6 +397,17 @@ impl<'a> Verificacion<'a> {
     fn comprobar_los_documentos_de_cliente(&mut self) {
         let comprobaciones = comprobar_cliente(&self.opciones.directorio, &self.documento);
         self.recolector.comprobaciones.extend(comprobaciones);
+    }
+
+    /// El `sha256_archivo` del manifiesto de fuera contra el archivo de verdad.
+    ///
+    /// Es la comprobación que podría dar verde sin comprobar nada si se callara, así que dice lo
+    /// que ha podido mirar. Una carpeta descomprimida sin su archivo, o sin el manifiesto de fuera,
+    /// se verifica igual: no falta nada de lo que viaja dentro. Lo que no se perdona es que los dos
+    /// estén y el hash no cuadre.
+    fn comprobar_el_manifiesto_de_fuera(&mut self) {
+        let resultado = revisar_manifiesto_de_fuera(&self.opciones.directorio, &self.documento);
+        self.recolector.anotar("manifiesto de fuera", resultado);
     }
 
     /// `SHA256SUMS`, línea a línea contra los ficheros.
@@ -1415,9 +1427,9 @@ fn revisar_paquete(
     ))
 }
 
-/// El manifiesto que va al lado del archivo: el único que puede declarar el hash del `.mcpb`.
-fn manifiesto_de_fuera(directorio: &Path, documento: &Value) -> Result<(PathBuf, Value), String> {
-    let nombre = match texto_de(documento, "archivo") {
+/// Cómo se llama el manifiesto que va al lado del archivo: el del artefacto con `.json`.
+fn nombre_del_manifiesto_de_fuera(directorio: &Path, documento: &Value) -> String {
+    match texto_de(documento, "archivo") {
         Ok(archivo) => Path::new(&archivo)
             .with_extension("json")
             .to_string_lossy()
@@ -1426,7 +1438,63 @@ fn manifiesto_de_fuera(directorio: &Path, documento: &Value) -> Result<(PathBuf,
             || "artefacto.json".to_owned(),
             |nombre| format!("{}.json", nombre.to_string_lossy()),
         ),
+    }
+}
+
+/// El `sha256_archivo` que el manifiesto de fuera declara, contra el archivo de verdad.
+///
+/// Tres desenlaces, y solo uno es un fallo: los dos ficheros están y el hash cuadra (se dice el
+/// hash); falta el manifiesto de fuera, o falta el archivo (se dice cuál y no se falla, porque una
+/// carpeta descomprimida sin sus ficheros de al lado es una forma válida de verificarla); o están
+/// los dos y no cuadra (fallo, con los dos números).
+fn revisar_manifiesto_de_fuera(directorio: &Path, documento: &Value) -> Result<String, String> {
+    let nombre_externo = nombre_del_manifiesto_de_fuera(directorio, documento);
+    let Some(ruta_externo) = buscar_al_lado(directorio, &nombre_externo) else {
+        return Ok(format!(
+            "no está {nombre_externo} al lado del artefacto: el sha256 del archivo no se puede \
+             comparar, y una carpeta descomprimida sin él se verifica igual"
+        ));
     };
+    // Si está y no es JSON válido, eso sí es un fallo: alguien publicó un manifiesto roto.
+    let externo = manifiesto::leer(&ruta_externo)?;
+    let archivo = match texto_de(documento, "archivo") {
+        Ok(archivo) => archivo,
+        Err(fallo) => {
+            return Ok(format!(
+                "{} está, pero el manifiesto de dentro no dice qué archivo comparar: {fallo}",
+                ruta_externo.display()
+            ));
+        }
+    };
+    let Some(ruta_archivo) = buscar_al_lado(directorio, &archivo) else {
+        return Ok(format!(
+            "{} está, pero no se encontró «{archivo}» al lado del artefacto: no hay archivo con el \
+             que comparar su sha256_archivo",
+            ruta_externo.display()
+        ));
+    };
+    let declarada = externo["sha256_archivo"].as_str().ok_or_else(|| {
+        format!(
+            "{} no trae «sha256_archivo» como texto",
+            ruta_externo.display()
+        )
+    })?;
+    let real = manifiesto::hash_de(&ruta_archivo)?;
+    if declarada != real {
+        return Err(format!(
+            "{} dice sha256_archivo {declarada} y {} es {real}",
+            ruta_externo.display(),
+            ruta_archivo.display()
+        ));
+    }
+    Ok(format!(
+        "{archivo}: sha256_archivo {real}, el mismo que el del fichero"
+    ))
+}
+
+/// El manifiesto que va al lado del archivo: el único que puede declarar el hash del `.mcpb`.
+fn manifiesto_de_fuera(directorio: &Path, documento: &Value) -> Result<(PathBuf, Value), String> {
+    let nombre = nombre_del_manifiesto_de_fuera(directorio, documento);
     let ruta = buscar_al_lado(directorio, &nombre).ok_or_else(|| {
         format!(
             "no se encontró {nombre} al lado del artefacto: sin el manifiesto de fuera no hay contra \
@@ -1919,21 +1987,189 @@ fn cerrar(sesion: &mut Sesion, limite: Duration) -> Result<String, String> {
     ))
 }
 
+/// El fichero del dorado del oráculo: el caso de referencia y su texto.
+pub(crate) const FICHERO_DORADO: &str = "pilot_cases.json";
+
+/// El fichero del inventario del oráculo: las herramientas que existen.
+pub(crate) const FICHERO_INVENTARIO: &str = "tools_manifest.json";
+
 /// Dónde está el dorado del oráculo si no se dice otra cosa.
-#[must_use]
-pub(crate) fn fixtures_por_defecto() -> PathBuf {
-    carpeta_de_dorados().join("pilot_cases.json")
+///
+/// # Errors
+///
+/// Si no está en ninguno de los sitios donde puede estar; el mensaje los enumera, porque un «no se
+/// encontró» sin las rutas probadas no se puede arreglar.
+pub(crate) fn fixtures_por_defecto() -> Result<PathBuf, String> {
+    buscar_en_el_oraculo(FICHERO_DORADO, "--fixtures")
 }
 
 /// Dónde está el inventario del oráculo si no se dice otra cosa.
-#[must_use]
-pub(crate) fn inventario_por_defecto() -> PathBuf {
-    carpeta_de_dorados().join("tools_manifest.json")
+///
+/// # Errors
+///
+/// Igual que el dorado: si no está, se dice en qué rutas se buscó.
+pub(crate) fn inventario_por_defecto() -> Result<PathBuf, String> {
+    buscar_en_el_oraculo(FICHERO_INVENTARIO, "--inventario")
 }
 
+/// Los sitios donde se busca un fichero del oráculo, en el orden en que se prueban.
+///
+/// El árbol de compilación no es el único sitio: un `campus-dist` copiado a otra carpeta sigue
+/// teniendo que encontrar sus dorados, y un script que llama desde la raíz del repositorio no está
+/// en la carpeta del crate. De ahí el orden: lo que hay al lado de quien llama, lo que hay al lado
+/// del ejecutable, y solo al final la ruta del árbol donde se compiló, que en un binario copiado no
+/// existe.
+fn sitios_del_oraculo(fichero: &str) -> Vec<PathBuf> {
+    let mut sitios = vec![
+        // (a) y (b): desde el directorio actual. Un script en la raíz del repositorio usa el
+        // segundo; uno que ya está en `rust/`, el primero.
+        PathBuf::from("fixtures").join("golden").join(fichero),
+        PathBuf::from("rust")
+            .join("fixtures")
+            .join("golden")
+            .join(fichero),
+    ];
+    // (c) junto al ejecutable, que es lo único que viaja con el binario cuando se copia: en
+    // `fixtures/golden/` al lado y en `../fixtures/golden/`, por si el binario va en un `bin/`.
+    if let Ok(ejecutable) = std::env::current_exe()
+        && let Some(carpeta) = ejecutable.parent()
+    {
+        sitios.push(carpeta.join("fixtures").join("golden").join(fichero));
+        if let Some(padre) = carpeta.parent() {
+            sitios.push(padre.join("fixtures").join("golden").join(fichero));
+        }
+    }
+    // (d) el árbol donde se compiló, como hasta ahora.
+    sitios.push(carpeta_de_dorados().join(fichero));
+    sitios
+}
+
+/// El primer sitio de la lista que existe de verdad.
+fn primera_que_existe(sitios: &[PathBuf]) -> Option<PathBuf> {
+    sitios.iter().find(|ruta| ruta.is_file()).cloned()
+}
+
+/// El primer sitio donde está el fichero, o el error que enumera todos los que se probaron.
+fn buscar_en_el_oraculo(fichero: &str, opcion: &str) -> Result<PathBuf, String> {
+    let sitios = sitios_del_oraculo(fichero);
+    primera_que_existe(&sitios).ok_or_else(|| error_de_no_encontrado(fichero, opcion, &sitios))
+}
+
+/// El error de un fichero del oráculo que no está en ninguno de los sitios probados.
+fn error_de_no_encontrado(fichero: &str, opcion: &str, sitios: &[PathBuf]) -> String {
+    let probadas: Vec<String> = sitios
+        .iter()
+        .map(|ruta| ruta.display().to_string())
+        .collect();
+    format!(
+        "no se encontró «{fichero}»: se buscó en {}. Indícalo con {opcion} o ejecuta desde la raíz \
+         del repositorio",
+        probadas.join(", ")
+    )
+}
+
+/// La carpeta de los dorados en el árbol donde se compiló: el último recurso.
 fn carpeta_de_dorados() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("..")
         .join("fixtures")
         .join("golden")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn los_sitios_van_del_directorio_actual_al_arbol_de_compilacion() {
+        let sitios = sitios_del_oraculo(FICHERO_DORADO);
+        assert_eq!(sitios[0], PathBuf::from("fixtures/golden/pilot_cases.json"));
+        assert_eq!(
+            sitios[1],
+            PathBuf::from("rust/fixtures/golden/pilot_cases.json")
+        );
+        assert_eq!(
+            sitios.last().map(PathBuf::as_path),
+            Some(carpeta_de_dorados().join(FICHERO_DORADO).as_path()),
+            "la ruta del árbol compilado va la última: en un binario copiado no existe"
+        );
+        // Los dos de junto al ejecutable van en medio, y son los dos: al lado y un nivel arriba.
+        match std::env::current_exe() {
+            Ok(ejecutable) => {
+                let carpeta = ejecutable.parent().expect("la carpeta del ejecutable");
+                assert_eq!(
+                    sitios[2],
+                    carpeta.join("fixtures").join("golden").join(FICHERO_DORADO)
+                );
+                assert_eq!(
+                    sitios[3],
+                    carpeta
+                        .parent()
+                        .expect("la carpeta de encima")
+                        .join("fixtures")
+                        .join("golden")
+                        .join(FICHERO_DORADO)
+                );
+                assert_eq!(sitios.len(), 5, "{sitios:?}");
+            }
+            Err(_) => assert_eq!(sitios.len(), 3, "{sitios:?}"),
+        }
+    }
+
+    #[test]
+    fn se_queda_con_el_primero_que_existe() {
+        let trabajo = std::env::temp_dir().join(format!("campus-oraculo-{}", std::process::id()));
+        std::fs::create_dir_all(&trabajo).expect("carpeta temporal");
+        let primero = trabajo.join("primero.json");
+        let segundo = trabajo.join("segundo.json");
+        std::fs::write(&segundo, b"{}").expect("escribir el segundo");
+        let sitios = [primero.clone(), segundo.clone()];
+        assert_eq!(primera_que_existe(&sitios), Some(segundo.clone()));
+        std::fs::write(&primero, b"{}").expect("escribir el primero");
+        assert_eq!(
+            primera_que_existe(&sitios),
+            Some(primero.clone()),
+            "manda el orden: el primero que existe, no el último"
+        );
+        assert_eq!(primera_que_existe(&[trabajo.join("tercero.json")]), None);
+        std::fs::remove_dir_all(&trabajo).ok();
+    }
+
+    // Un «no se encontró» sin las rutas probadas no se puede arreglar: el error las enumera todas.
+    #[test]
+    fn el_error_enumera_todas_las_rutas_probadas() {
+        let sitios = [
+            PathBuf::from("/no/existe/fixtures/golden/pilot_cases.json"),
+            PathBuf::from("/tampoco/rust/fixtures/golden/pilot_cases.json"),
+        ];
+        let error = error_de_no_encontrado(FICHERO_DORADO, "--fixtures", &sitios);
+        for ruta in &sitios {
+            assert!(
+                error.contains(&ruta.display().to_string()),
+                "el error no nombra {ruta:?}: {error}"
+            );
+        }
+        assert!(error.contains("--fixtures"), "{error}");
+        assert!(error.contains(FICHERO_DORADO), "{error}");
+    }
+
+    // En este árbol los dorados están en `rust/fixtures/golden`: los valores por defecto tienen que
+    // encontrarlos sin que nadie pase `--fixtures` ni `--inventario`.
+    #[test]
+    fn en_este_arbol_los_dorados_por_defecto_estan() {
+        for resultado in [fixtures_por_defecto(), inventario_por_defecto()] {
+            let ruta = resultado.expect("los dorados tienen que estar");
+            assert!(ruta.is_file(), "{} no es un fichero", ruta.display());
+        }
+        assert!(
+            fixtures_por_defecto()
+                .expect("dorado")
+                .ends_with(FICHERO_DORADO)
+        );
+        assert!(
+            inventario_por_defecto()
+                .expect("inventario")
+                .ends_with(FICHERO_INVENTARIO)
+        );
+    }
 }

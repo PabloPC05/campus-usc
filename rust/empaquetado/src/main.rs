@@ -64,8 +64,9 @@ Uso:
                         [--json]                comprueba un artefacto desplegado: manifiesto,
                                                 componentes, documentos de cliente, el paquete
                                                 .mcpb, herramientas y contrato stdio
-      --inventario RUTA     el inventario del oráculo (por defecto,
-                            rust/fixtures/golden/tools_manifest.json)
+      --inventario RUTA     el inventario del oráculo; por defecto se busca en
+                            fixtures/golden/ junto a quien llama y junto al
+                            ejecutable (igual que los dorados de --fixtures)
   campus-dist enchufe --destino ID [--version V]
                                                 qué documentos de cliente se generan, dónde van y
                                                 qué sigue siendo de #38 y de #41
@@ -206,10 +207,16 @@ fn orden_empaquetar(argumentos: &[String]) -> Result<(), (u8, String)> {
 fn orden_verificar(argumentos: &[String]) -> Result<(), (u8, String)> {
     let directorio =
         opcion(argumentos, "--directorio").map_or_else(|| PathBuf::from("."), PathBuf::from);
-    let fixtures = opcion(argumentos, "--fixtures")
-        .map_or_else(verificar::fixtures_por_defecto, PathBuf::from);
-    let inventario = opcion(argumentos, "--inventario")
-        .map_or_else(verificar::inventario_por_defecto, PathBuf::from);
+    // Los dorados y el inventario se buscan al lado de quien llama y al lado del ejecutable; si no
+    // están en ninguno de esos sitios, se dice en cuáles se buscó en vez de fallar al leerlos.
+    let fixtures = match opcion(argumentos, "--fixtures") {
+        Some(texto) => PathBuf::from(texto),
+        None => verificar::fixtures_por_defecto().map_err(|error| (1, error))?,
+    };
+    let inventario = match opcion(argumentos, "--inventario") {
+        Some(texto) => PathBuf::from(texto),
+        None => verificar::inventario_por_defecto().map_err(|error| (1, error))?,
+    };
     let limite = match opcion(argumentos, "--limite") {
         Some(texto) => texto
             .parse::<u64>()

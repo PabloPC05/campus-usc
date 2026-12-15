@@ -162,6 +162,21 @@ struct Salida {
     stderr: String,
 }
 
+/// Lo mismo que `correr`, desde un directorio concreto: es lo que hace un script que llama desde
+/// la raíz del repositorio, o un binario copiado que se ejecuta desde otra carpeta.
+fn correr_en(programa: &str, argumentos: &[&str], directorio: &Path) -> Salida {
+    let salida = Command::new(programa)
+        .args(argumentos)
+        .current_dir(directorio)
+        .output()
+        .expect("no se pudo ejecutar");
+    Salida {
+        estado: salida.status.success(),
+        stdout: String::from_utf8_lossy(&salida.stdout).into_owned(),
+        stderr: String::from_utf8_lossy(&salida.stderr).into_owned(),
+    }
+}
+
 fn correr(programa: &str, argumentos: &[&str], entorno: &[(&str, &str)]) -> Salida {
     let mut orden = Command::new(programa);
     orden.args(argumentos);
@@ -307,6 +322,7 @@ fn empaqueta_verifica_y_desinstala_sin_dejar_rastro() {
         "ok   cliente plugin.json",
         "ok   cliente manifest.json",
         "ok   paquete .mcpb",
+        "ok   manifiesto de fuera",
         "ok   SHA256SUMS",
         "ok   --version (mcp-cli)",
         "ok   manifest (mcp-cli)",
@@ -1214,6 +1230,23 @@ impl Artefacto {
         self.salida.join(self.nombre_mcpb())
     }
 
+    /// El manifiesto que va al lado del archivo: el de fuera, el único con `sha256_archivo`.
+    fn ruta_manifiesto_de_fuera(&self) -> PathBuf {
+        let archivo = self.manifiesto["manifiesto"]["archivo"]
+            .as_str()
+            .expect("archivo");
+        self.salida.join(Path::new(archivo).with_extension("json"))
+    }
+
+    /// El archivo `.tar` o `.zip` del artefacto.
+    fn ruta_archivo(&self) -> PathBuf {
+        self.salida.join(
+            self.manifiesto["manifiesto"]["archivo"]
+                .as_str()
+                .expect("archivo"),
+        )
+    }
+
     /// El `manifest.json` del `.mcpb`, ya como documento.
     fn manifest_del_paquete(&self) -> (Vec<u8>, Vec<u8>, String) {
         let manifiesto = std::fs::read(self.documento("manifest.json")).expect("manifest.json");
@@ -1810,4 +1843,226 @@ fn el_paquete_se_encuentra_cuando_la_carpeta_se_descomprime_aparte() {
             verificacion.stdout
         );
     }
+}
+
+// ---------------------------------------------------------------------------------------------
+// El manifiesto de fuera y los dorados que no están donde se compiló
+// ---------------------------------------------------------------------------------------------
+
+/// El `sha256_archivo` del manifiesto de fuera es el único sitio donde se declara el hash del
+/// archivo: si nadie lo compara con el fichero, esa comprobación da verde sin comprobar nada.
+#[test]
+fn el_manifiesto_de_fuera_cuadra_con_el_archivo() {
+    let Some(artefacto) = Artefacto::nuevo("fuera-cuadra") else {
+        omitida_sin_binarios();
+        return;
+    };
+    let verificacion = artefacto.verificar();
+    assert!(
+        verificacion.estado,
+        "el artefacto tiene que verificar sin fallos:\n{}\n{}",
+        verificacion.stdout, verificacion.stderr
+    );
+    assert!(
+        verificacion.stdout.contains("ok   manifiesto de fuera"),
+        "el informe no comprueba el manifiesto de fuera:\n{}",
+        verificacion.stdout
+    );
+    let sha256_archivo = artefacto.manifiesto["manifiesto"]["sha256_archivo"]
+        .as_str()
+        .expect("sha256_archivo");
+    assert!(
+        verificacion
+            .stdout
+            .contains(&format!("sha256_archivo {sha256_archivo}")),
+        "el detalle tiene que decir el hash que ha comprobado:\n{}",
+        verificacion.stdout
+    );
+    assert!(
+        artefacto.ruta_archivo().is_file() && artefacto.ruta_manifiesto_de_fuera().is_file(),
+        "la prueba necesita los dos ficheros al lado"
+    );
+}
+
+#[test]
+fn un_sha256_archivo_que_no_cuadra_es_un_fallo() {
+    let Some(artefacto) = Artefacto::nuevo("fuera-torcido") else {
+        omitida_sin_binarios();
+        return;
+    };
+    let inventado = "00".repeat(32);
+    tocar_json(&artefacto.ruta_manifiesto_de_fuera(), |valor| {
+        valor["sha256_archivo"] = serde_json::json!(inventado);
+    });
+    let verificacion = artefacto.verificar();
+    assert!(
+        !verificacion.estado,
+        "un sha256_archivo que no es el del archivo no puede pasar:\n{}",
+        verificacion.stdout
+    );
+    assert!(
+        verificacion.stdout.contains("FALLO manifiesto de fuera"),
+        "{}",
+        verificacion.stdout
+    );
+    // El detalle lleva los dos números: el que declara el manifiesto y el del fichero.
+    assert!(
+        verificacion.stdout.contains(&inventado),
+        "el detalle tiene que decir lo que declara el manifiesto:\n{}",
+        verificacion.stdout
+    );
+    assert!(
+        verificacion
+            .stdout
+            .contains(&format!("{} es", artefacto.ruta_archivo().display())),
+        "y el que tiene el archivo:\n{}",
+        verificacion.stdout
+    );
+    // Lo demás sigue bien: el fallo es del hash del archivo, no de los componentes ni del paquete.
+    for nombre in ["ok   paquete .mcpb", "ok   SHA256SUMS"] {
+        assert!(
+            verificacion.stdout.contains(nombre),
+            "«{nombre}» no debería fallar por el manifiesto de fuera:\n{}",
+            verificacion.stdout
+        );
+    }
+}
+
+// Una carpeta descomprimida sin su manifiesto de fuera se verifica igual: lo que no puede pasar es
+// que la comprobación se calle y dé verde sin decir que no ha podido comparar nada.
+#[test]
+fn sin_manifiesto_de_fuera_no_es_un_fallo_pero_se_dice() {
+    let Some(artefacto) = Artefacto::nuevo("fuera-sin-manifiesto") else {
+        omitida_sin_binarios();
+        return;
+    };
+    let ruta = artefacto.ruta_manifiesto_de_fuera();
+    std::fs::remove_file(&ruta).expect("quitar el manifiesto de fuera");
+    let verificacion = artefacto.verificar();
+    assert!(
+        verificacion.stdout.contains("ok   manifiesto de fuera"),
+        "sin manifiesto de fuera no se falla, pero la comprobación tiene que estar:\n{}",
+        verificacion.stdout
+    );
+    assert!(
+        verificacion.stdout.contains("no está")
+            && verificacion.stdout.contains(
+                &ruta
+                    .file_name()
+                    .expect("nombre")
+                    .to_string_lossy()
+                    .into_owned()
+            ),
+        "el detalle tiene que decir qué manifiesto falta:\n{}",
+        verificacion.stdout
+    );
+    // El `.mcpb` sigue siendo obligatorio, y su hash vive en ese mismo manifiesto: sin él, eso sí
+    // es un fallo, y es el único que se espera aquí.
+    assert!(
+        verificacion.stdout.contains("FALLO paquete .mcpb"),
+        "{}",
+        verificacion.stdout
+    );
+}
+
+#[test]
+fn sin_el_archivo_al_lado_no_se_falla_por_el_manifiesto_de_fuera() {
+    let Some(artefacto) = Artefacto::nuevo("fuera-sin-archivo") else {
+        omitida_sin_binarios();
+        return;
+    };
+    let archivo = artefacto.ruta_archivo();
+    std::fs::remove_file(&archivo).expect("quitar el archivo");
+    let verificacion = artefacto.verificar();
+    assert!(
+        verificacion.stdout.contains("ok   manifiesto de fuera"),
+        "sin el archivo no se falla, pero la comprobación tiene que estar:\n{}",
+        verificacion.stdout
+    );
+    assert!(
+        verificacion.stdout.contains("no se encontró"),
+        "el detalle tiene que decir que no encontró el archivo:\n{}",
+        verificacion.stdout
+    );
+    // Y el resto del artefacto sigue verificándose entero: lo que falta es el fichero de al lado,
+    // no nada de lo que viaja dentro de la carpeta.
+    assert!(
+        verificacion.estado,
+        "una carpeta sin su archivo al lado tiene que verificar igual:\n{}\n{}",
+        verificacion.stdout, verificacion.stderr
+    );
+}
+
+// Un `campus-dist` copiado a otra carpeta no tiene el árbol donde se compiló: los dorados y el
+// inventario tienen que encontrarse junto al ejecutable o junto a quien llama.
+#[test]
+fn el_oraculo_se_encuentra_junto_al_ejecutable_y_junto_a_quien_llama() {
+    let trabajo = carpeta_de_trabajo("oraculo");
+    // La forma de un paquete copiado: el binario en `bin/` y los dorados un nivel más arriba.
+    let bin = trabajo.join("bin");
+    std::fs::create_dir_all(&bin).expect("carpeta bin");
+    let copia = bin.join("campus-dist");
+    std::fs::copy(campus_dist(), &copia).expect("copiar el binario");
+    copiar_carpeta(&dorados(), &trabajo.join("fixtures").join("golden"));
+    // Un artefacto con la forma del esquema 2: aquí no hacen falta los dos binarios de verdad,
+    // porque lo que se mira es que el inventario se encuentre.
+    let carpeta = artefacto_de_mentira(&trabajo);
+    let directorio = carpeta.to_string_lossy().into_owned();
+
+    // (c) desde una carpeta sin dorados: los encuentra junto al ejecutable.
+    let otro = trabajo.join("otro");
+    std::fs::create_dir_all(&otro).expect("carpeta otro");
+    let corrida = correr_en(
+        &copia.to_string_lossy(),
+        &["verificar", "--directorio", &directorio, "--json"],
+        &otro,
+    );
+    let informe: serde_json::Value =
+        serde_json::from_str(&corrida.stdout).unwrap_or_else(|error| {
+            panic!(
+                "verificar --json no devolvió JSON: {error}\n{}",
+                corrida.stderr
+            );
+        });
+    assert!(
+        informe["inventario"]["herramientas"].as_u64().unwrap_or(0) > 0,
+        "no se encontró el inventario junto al ejecutable: {}",
+        corrida.stderr
+    );
+    assert!(
+        informe["inventario"]["error"].is_null(),
+        "el inventario se encontró y no puede traer error: {}",
+        informe["inventario"]["error"]
+    );
+
+    // (a) desde una carpeta que sí tiene `fixtures/golden` al lado: manda lo de quien llama.
+    let desde = trabajo.join("desde");
+    copiar_carpeta(
+        &trabajo.join("fixtures").join("golden"),
+        &desde.join("fixtures").join("golden"),
+    );
+    let corrida = correr_en(
+        &copia.to_string_lossy(),
+        &["verificar", "--directorio", &directorio, "--json"],
+        &desde,
+    );
+    let informe: serde_json::Value =
+        serde_json::from_str(&corrida.stdout).unwrap_or_else(|error| {
+            panic!(
+                "verificar --json no devolvió JSON: {error}\n{}",
+                corrida.stderr
+            );
+        });
+    assert!(
+        informe["inventario"]["herramientas"].as_u64().unwrap_or(0) > 0,
+        "no se encontró el inventario junto a quien llama: {}",
+        corrida.stderr
+    );
+    assert!(
+        informe["inventario"]["error"].is_null(),
+        "{}",
+        informe["inventario"]["error"]
+    );
+
+    std::fs::remove_dir_all(&trabajo).ok();
 }
