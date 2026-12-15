@@ -1,0 +1,44 @@
+{
+  "ficticio": true,
+  "aviso": "Datos inventados para pruebas. No describen a ninguna persona ni a la USC.",
+  "titulaciones": [
+    {
+      "id": "demo-grado-informatica",
+      "nombre": "Grado en Informática de Ejemplo",
+      "centro": "Facultad de Ejemplo",
+      "curso": 1
+    },
+    {
+      "id": "demo-grado-enfermeria",
+      "nombre": "Grado en Enfermería de Ejemplo",
+      "centro": "Facultad de Ejemplo",
+      "curso": 1
+    }
+  ],
+  "materias": [
+    {
+      "id": "demo-materia-programacion",
+      "nombre": "Programación de Ejemplo",
+      "titulacion_id": "demo-grado-informatica",
+      "curso": 1,
+      "ects": 6,
+      "url": "https://example.com/campus-demo/materias/demo-materia-programacion"
+    },
+    {
+      "id": "demo-materia-bases",
+      "nombre": "Bases de Datos de Ejemplo",
+      "titulacion_id": "demo-grado-informatica",
+      "curso": 2,
+      "ects": 6,
+      "url": "https://example.com/campus-demo/materias/demo-materia-bases"
+    },
+    {
+      "id": "demo-materia-cuidados",
+      "nombre": "Cuidados de Ejemplo",
+      "titulacion_id": "demo-grado-enfermeria",
+      "curso": 1,
+      "ects": 6,
+      "url": "https://example.com/campus-demo/materias/demo-materia-cuidados"
+    }
+  ]
+}

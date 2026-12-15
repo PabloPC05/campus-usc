@@ -53,8 +53,8 @@ jobs:
 
       - name: Lint
         run: |
-          "$PY" -m ruff check core/src mcp/src mcp/tests src tests modulos instalar.py ci benchmarks
-          "$PY" -m ruff format --check core/src mcp/src mcp/tests src tests modulos instalar.py ci benchmarks
+          "$PY" -m ruff check core/src mcp/src mcp/tests src tests modulos instalar.py ci benchmarks remote
+          "$PY" -m ruff format --check core/src mcp/src mcp/tests src tests modulos instalar.py ci benchmarks remote
 
       # The four pieces are published together: one version in all four, and exact pins between
       # them (`campus-usc-core==0.11.0`). A branch or the zip of a commit is an error.
@@ -75,6 +75,13 @@ jobs:
       - name: Test the horarios module
         run: |
           "$PY" -m pytest modulos/horarios/tests
+
+      # The example remote package: the validator uses only the standard library, and its
+      # server tests reuse the MCP dependency this job already installed.
+      - name: Validate the example remote package
+        run: |
+          "$PY" remote/validar_paquete.py remote/paquete-demo
+          "$PY" -m pytest remote/tests
 
       - name: Build the packages
         if: matrix.os == 'ubuntu-latest' && matrix.python-version == '3.14'

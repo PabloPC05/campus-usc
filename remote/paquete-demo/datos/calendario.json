@@ -1,0 +1,33 @@
+{
+  "ficticio": true,
+  "aviso": "Calendario inventado para pruebas. Las fechas no corresponden a ningún calendario oficial.",
+  "eventos": [
+    {
+      "id": "demo-evento-examen-programacion",
+      "tipo": "examen",
+      "materia_id": "demo-materia-programacion",
+      "fecha": "2026-12-16",
+      "hora": "10:00",
+      "lugar": "Aula de Ejemplo 1",
+      "url": "https://example.com/campus-demo/eventos/demo-evento-examen-programacion"
+    },
+    {
+      "id": "demo-evento-entrega-bases",
+      "tipo": "entrega",
+      "materia_id": "demo-materia-bases",
+      "fecha": "2026-12-18",
+      "hora": "23:59",
+      "lugar": "Entrega en línea de ejemplo",
+      "url": "https://example.com/campus-demo/eventos/demo-evento-entrega-bases"
+    },
+    {
+      "id": "demo-evento-examen-cuidados",
+      "tipo": "examen",
+      "materia_id": "demo-materia-cuidados",
+      "fecha": "2027-01-12",
+      "hora": "09:00",
+      "lugar": "Aula de Ejemplo 2",
+      "url": "https://example.com/campus-demo/eventos/demo-evento-examen-cuidados"
+    }
+  ]
+}
