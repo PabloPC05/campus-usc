@@ -1,0 +1,1312 @@
+{
+  "oraculo": "Python campus-usc",
+  "nota": "Generado por rust/tools/python-oracle/make_p1_mensajeria_goldens.py con un Campus de mentira y el reloj fijo en `ahora`. Los payloads están en rust/fixtures/moodle/. No se ha hablado con la USC.",
+  "usuario": 4242,
+  "ahora": 1765000000,
+  "respuestas": [
+    "core_course_get_enrolled_courses_by_timeline_classification",
+    "core_message_get_conversation_messages",
+    "core_message_get_messages",
+    "core_message_get_messages_no_leidos",
+    "core_message_search_contacts",
+    "mod_forum_get_forum_discussions",
+    "mod_forum_get_forum_discussions_avisos",
+    "mod_forum_get_forum_discussions_avisos_algebra",
+    "mod_forum_get_forums_by_courses",
+    "mod_forum_get_forums_by_courses_algebra",
+    "mod_forum_get_forums_by_courses_lista"
+  ],
+  "casos": [
+    {
+      "nombre": "mensajes_recibidos_todos",
+      "herramienta": "list_messages",
+      "argumentos": {},
+      "texto": "{\n  \"items\": [\n    {\n      \"message_id\": 101,\n      \"conversation_id\": 55,\n      \"user_id_from\": 7,\n      \"user_id_to\": 4242,\n      \"text\": \"Hola clase\",\n      \"created_at\": \"2025-12-06T06:46:40+01:00\",\n      \"is_read\": false,\n      \"content_is_untrusted\": true\n    },\n    {\n      \"message_id\": 102,\n      \"conversation_id\": 55,\n      \"user_id_from\": 4242,\n      \"user_id_to\": 7,\n      \"text\": \"Hasta luego\",\n      \"created_at\": \"2025-12-06T07:46:40+01:00\",\n      \"is_read\": true,\n      \"content_is_untrusted\": true\n    }\n  ],\n  \"offset\": 0,\n  \"limit\": 50,\n  \"returned\": 2,\n  \"total_count\": null,\n  \"has_more\": false,\n  \"next_offset\": null,\n  \"server_side_pagination\": true,\n  \"warnings\": [\n    {\n      \"code\": \"x\",\n      \"message\": \"ojo\",\n      \"content_is_untrusted\": true\n    }\n  ],\n  \"content_is_untrusted\": true\n}",
+      "valor": {
+        "items": [
+          {
+            "message_id": 101,
+            "conversation_id": 55,
+            "user_id_from": 7,
+            "user_id_to": 4242,
+            "text": "Hola clase",
+            "created_at": "2025-12-06T06:46:40+01:00",
+            "is_read": false,
+            "content_is_untrusted": true
+          },
+          {
+            "message_id": 102,
+            "conversation_id": 55,
+            "user_id_from": 4242,
+            "user_id_to": 7,
+            "text": "Hasta luego",
+            "created_at": "2025-12-06T07:46:40+01:00",
+            "is_read": true,
+            "content_is_untrusted": true
+          }
+        ],
+        "offset": 0,
+        "limit": 50,
+        "returned": 2,
+        "total_count": null,
+        "has_more": false,
+        "next_offset": null,
+        "server_side_pagination": true,
+        "warnings": [
+          {
+            "code": "x",
+            "message": "ojo",
+            "content_is_untrusted": true
+          }
+        ],
+        "content_is_untrusted": true
+      },
+      "es_error": false,
+      "intercambios": [
+        {
+          "funcion": "core_message_get_messages",
+          "argumentos": {
+            "useridto": 4242,
+            "useridfrom": 0,
+            "type": "conversations",
+            "read": 2,
+            "newestfirst": true,
+            "limitfrom": 0,
+            "limitnum": 50
+          },
+          "fixture": "core_message_get_messages"
+        },
+        {
+          "funcion": "core_message_get_messages",
+          "argumentos": {
+            "useridto": 4242,
+            "useridfrom": 0,
+            "type": "conversations",
+            "read": 0,
+            "newestfirst": true,
+            "limitfrom": 0,
+            "limitnum": 50
+          },
+          "fixture": "core_message_get_messages_no_leidos"
+        }
+      ]
+    },
+    {
+      "nombre": "mensajes_recibidos_pagina",
+      "herramienta": "list_messages",
+      "argumentos": {
+        "offset": 1,
+        "limit": 1
+      },
+      "texto": "{\n  \"items\": [\n    {\n      \"message_id\": 101,\n      \"conversation_id\": 55,\n      \"user_id_from\": 7,\n      \"user_id_to\": 4242,\n      \"text\": \"Hola clase\",\n      \"created_at\": \"2025-12-06T06:46:40+01:00\",\n      \"is_read\": false,\n      \"content_is_untrusted\": true\n    }\n  ],\n  \"offset\": 1,\n  \"limit\": 1,\n  \"returned\": 1,\n  \"total_count\": null,\n  \"has_more\": true,\n  \"next_offset\": 2,\n  \"server_side_pagination\": true,\n  \"warnings\": [\n    {\n      \"code\": \"x\",\n      \"message\": \"ojo\",\n      \"content_is_untrusted\": true\n    }\n  ],\n  \"content_is_untrusted\": true\n}",
+      "valor": {
+        "items": [
+          {
+            "message_id": 101,
+            "conversation_id": 55,
+            "user_id_from": 7,
+            "user_id_to": 4242,
+            "text": "Hola clase",
+            "created_at": "2025-12-06T06:46:40+01:00",
+            "is_read": false,
+            "content_is_untrusted": true
+          }
+        ],
+        "offset": 1,
+        "limit": 1,
+        "returned": 1,
+        "total_count": null,
+        "has_more": true,
+        "next_offset": 2,
+        "server_side_pagination": true,
+        "warnings": [
+          {
+            "code": "x",
+            "message": "ojo",
+            "content_is_untrusted": true
+          }
+        ],
+        "content_is_untrusted": true
+      },
+      "es_error": false,
+      "intercambios": [
+        {
+          "funcion": "core_message_get_messages",
+          "argumentos": {
+            "useridto": 4242,
+            "useridfrom": 0,
+            "type": "conversations",
+            "read": 2,
+            "newestfirst": true,
+            "limitfrom": 1,
+            "limitnum": 1
+          },
+          "fixture": "core_message_get_messages"
+        },
+        {
+          "funcion": "core_message_get_messages",
+          "argumentos": {
+            "useridto": 4242,
+            "useridfrom": 0,
+            "type": "conversations",
+            "read": 0,
+            "newestfirst": true,
+            "limitfrom": 0,
+            "limitnum": 50
+          },
+          "fixture": "core_message_get_messages_no_leidos"
+        }
+      ]
+    },
+    {
+      "nombre": "mensajes_enviados_no_leidos",
+      "herramienta": "list_messages",
+      "argumentos": {
+        "direction": "sent",
+        "read_status": "unread",
+        "limit": 5
+      },
+      "texto": "{\n  \"items\": [\n    {\n      \"message_id\": 101,\n      \"conversation_id\": 0,\n      \"user_id_from\": 7,\n      \"user_id_to\": 4242,\n      \"text\": \"Hola\",\n      \"created_at\": \"2025-12-06T06:46:40+01:00\",\n      \"is_read\": false,\n      \"content_is_untrusted\": true\n    }\n  ],\n  \"offset\": 0,\n  \"limit\": 5,\n  \"returned\": 1,\n  \"total_count\": null,\n  \"has_more\": false,\n  \"next_offset\": null,\n  \"server_side_pagination\": true,\n  \"warnings\": [],\n  \"content_is_untrusted\": true\n}",
+      "valor": {
+        "items": [
+          {
+            "message_id": 101,
+            "conversation_id": 0,
+            "user_id_from": 7,
+            "user_id_to": 4242,
+            "text": "Hola",
+            "created_at": "2025-12-06T06:46:40+01:00",
+            "is_read": false,
+            "content_is_untrusted": true
+          }
+        ],
+        "offset": 0,
+        "limit": 5,
+        "returned": 1,
+        "total_count": null,
+        "has_more": false,
+        "next_offset": null,
+        "server_side_pagination": true,
+        "warnings": [],
+        "content_is_untrusted": true
+      },
+      "es_error": false,
+      "intercambios": [
+        {
+          "funcion": "core_message_get_messages",
+          "argumentos": {
+            "useridto": 0,
+            "useridfrom": 4242,
+            "type": "conversations",
+            "read": 0,
+            "newestfirst": true,
+            "limitfrom": 0,
+            "limitnum": 5
+          },
+          "fixture": "core_message_get_messages_no_leidos"
+        }
+      ]
+    },
+    {
+      "nombre": "mensajes_leidos",
+      "herramienta": "list_messages",
+      "argumentos": {
+        "read_status": "read"
+      },
+      "texto": "{\n  \"items\": [\n    {\n      \"message_id\": 101,\n      \"conversation_id\": 55,\n      \"user_id_from\": 7,\n      \"user_id_to\": 4242,\n      \"text\": \"Hola clase\",\n      \"created_at\": \"2025-12-06T06:46:40+01:00\",\n      \"is_read\": true,\n      \"content_is_untrusted\": true\n    },\n    {\n      \"message_id\": 102,\n      \"conversation_id\": 55,\n      \"user_id_from\": 4242,\n      \"user_id_to\": 7,\n      \"text\": \"Hasta luego\",\n      \"created_at\": \"2025-12-06T07:46:40+01:00\",\n      \"is_read\": true,\n      \"content_is_untrusted\": true\n    }\n  ],\n  \"offset\": 0,\n  \"limit\": 50,\n  \"returned\": 2,\n  \"total_count\": null,\n  \"has_more\": false,\n  \"next_offset\": null,\n  \"server_side_pagination\": true,\n  \"warnings\": [\n    {\n      \"code\": \"x\",\n      \"message\": \"ojo\",\n      \"content_is_untrusted\": true\n    }\n  ],\n  \"content_is_untrusted\": true\n}",
+      "valor": {
+        "items": [
+          {
+            "message_id": 101,
+            "conversation_id": 55,
+            "user_id_from": 7,
+            "user_id_to": 4242,
+            "text": "Hola clase",
+            "created_at": "2025-12-06T06:46:40+01:00",
+            "is_read": true,
+            "content_is_untrusted": true
+          },
+          {
+            "message_id": 102,
+            "conversation_id": 55,
+            "user_id_from": 4242,
+            "user_id_to": 7,
+            "text": "Hasta luego",
+            "created_at": "2025-12-06T07:46:40+01:00",
+            "is_read": true,
+            "content_is_untrusted": true
+          }
+        ],
+        "offset": 0,
+        "limit": 50,
+        "returned": 2,
+        "total_count": null,
+        "has_more": false,
+        "next_offset": null,
+        "server_side_pagination": true,
+        "warnings": [
+          {
+            "code": "x",
+            "message": "ojo",
+            "content_is_untrusted": true
+          }
+        ],
+        "content_is_untrusted": true
+      },
+      "es_error": false,
+      "intercambios": [
+        {
+          "funcion": "core_message_get_messages",
+          "argumentos": {
+            "useridto": 4242,
+            "useridfrom": 0,
+            "type": "conversations",
+            "read": 1,
+            "newestfirst": true,
+            "limitfrom": 0,
+            "limitnum": 50
+          },
+          "fixture": "core_message_get_messages"
+        }
+      ]
+    },
+    {
+      "nombre": "mensajes_direccion_rara",
+      "herramienta": "list_messages",
+      "argumentos": {
+        "direction": "todas"
+      },
+      "texto": "Error executing tool list_messages: direction debe ser received o sent",
+      "valor": null,
+      "es_error": true,
+      "intercambios": []
+    },
+    {
+      "nombre": "mensajes_tipo_raro",
+      "herramienta": "list_messages",
+      "argumentos": {
+        "message_type": "avisos"
+      },
+      "texto": "Error executing tool list_messages: message_type debe ser conversations, notifications o both",
+      "valor": null,
+      "es_error": true,
+      "intercambios": []
+    },
+    {
+      "nombre": "mensajes_estado_raro",
+      "herramienta": "list_messages",
+      "argumentos": {
+        "read_status": "todos"
+      },
+      "texto": "Error executing tool list_messages: read_status debe ser unread, read o all",
+      "valor": null,
+      "es_error": true,
+      "intercambios": []
+    },
+    {
+      "nombre": "mensajes_limite_cero",
+      "herramienta": "list_messages",
+      "argumentos": {
+        "limit": 0
+      },
+      "texto": "Error executing tool list_messages: limit debe estar entre 1 y 100",
+      "valor": null,
+      "es_error": true,
+      "intercambios": []
+    },
+    {
+      "nombre": "mensajes_offset_negativo",
+      "herramienta": "list_messages",
+      "argumentos": {
+        "offset": -1
+      },
+      "texto": "Error executing tool list_messages: offset debe ser un entero no negativo",
+      "valor": null,
+      "es_error": true,
+      "intercambios": []
+    },
+    {
+      "nombre": "conversacion_mensajes",
+      "herramienta": "list_conversation_messages",
+      "argumentos": {
+        "conversation_id": 55
+      },
+      "texto": "{\n  \"items\": [\n    {\n      \"message_id\": 201,\n      \"conversation_id\": 55,\n      \"user_id_from\": 4242,\n      \"user_id_to\": 7,\n      \"text\": \"Mensaje uno\",\n      \"created_at\": \"2025-12-06T06:46:40+01:00\",\n      \"is_read\": false,\n      \"content_is_untrusted\": true\n    },\n    {\n      \"message_id\": 202,\n      \"conversation_id\": 55,\n      \"user_id_from\": 7,\n      \"user_id_to\": 4242,\n      \"text\": \"Mensaje dos\",\n      \"created_at\": null,\n      \"is_read\": true,\n      \"content_is_untrusted\": true\n    }\n  ],\n  \"offset\": 0,\n  \"limit\": 50,\n  \"returned\": 2,\n  \"total_count\": null,\n  \"has_more\": false,\n  \"next_offset\": null,\n  \"server_side_pagination\": true,\n  \"warnings\": [],\n  \"content_is_untrusted\": true,\n  \"members\": [\n    {\n      \"user_id\": 7,\n      \"full_name\": \"Otra Persona\",\n      \"profile_url\": \"https://cv.usc.es/theme/image.php/academi/core/1/u/f1\",\n      \"content_is_untrusted\": true\n    },\n    {\n      \"user_id\": 4242,\n      \"full_name\": \"Alumno Sintético\",\n      \"profile_url\": null,\n      \"content_is_untrusted\": true\n    }\n  ],\n  \"members_truncated\": false\n}",
+      "valor": {
+        "items": [
+          {
+            "message_id": 201,
+            "conversation_id": 55,
+            "user_id_from": 4242,
+            "user_id_to": 7,
+            "text": "Mensaje uno",
+            "created_at": "2025-12-06T06:46:40+01:00",
+            "is_read": false,
+            "content_is_untrusted": true
+          },
+          {
+            "message_id": 202,
+            "conversation_id": 55,
+            "user_id_from": 7,
+            "user_id_to": 4242,
+            "text": "Mensaje dos",
+            "created_at": null,
+            "is_read": true,
+            "content_is_untrusted": true
+          }
+        ],
+        "offset": 0,
+        "limit": 50,
+        "returned": 2,
+        "total_count": null,
+        "has_more": false,
+        "next_offset": null,
+        "server_side_pagination": true,
+        "warnings": [],
+        "content_is_untrusted": true,
+        "members": [
+          {
+            "user_id": 7,
+            "full_name": "Otra Persona",
+            "profile_url": "https://cv.usc.es/theme/image.php/academi/core/1/u/f1",
+            "content_is_untrusted": true
+          },
+          {
+            "user_id": 4242,
+            "full_name": "Alumno Sintético",
+            "profile_url": null,
+            "content_is_untrusted": true
+          }
+        ],
+        "members_truncated": false
+      },
+      "es_error": false,
+      "intercambios": [
+        {
+          "funcion": "core_message_get_conversation_messages",
+          "argumentos": {
+            "currentuserid": 4242,
+            "convid": 55,
+            "limitfrom": 0,
+            "limitnum": 50,
+            "newest": true,
+            "timefrom": 0
+          },
+          "fixture": "core_message_get_conversation_messages"
+        }
+      ]
+    },
+    {
+      "nombre": "conversacion_minimo",
+      "herramienta": "list_conversation_messages",
+      "argumentos": {
+        "conversation_id": 55,
+        "offset": 0,
+        "limit": 1,
+        "newest": false,
+        "time_from": 1765000000
+      },
+      "texto": "{\n  \"items\": [\n    {\n      \"message_id\": 201,\n      \"conversation_id\": 55,\n      \"user_id_from\": 4242,\n      \"user_id_to\": 7,\n      \"text\": \"Mensaje uno\",\n      \"created_at\": \"2025-12-06T06:46:40+01:00\",\n      \"is_read\": false,\n      \"content_is_untrusted\": true\n    }\n  ],\n  \"offset\": 0,\n  \"limit\": 1,\n  \"returned\": 1,\n  \"total_count\": null,\n  \"has_more\": true,\n  \"next_offset\": 1,\n  \"server_side_pagination\": true,\n  \"warnings\": [],\n  \"content_is_untrusted\": true,\n  \"members\": [\n    {\n      \"user_id\": 7,\n      \"full_name\": \"Otra Persona\",\n      \"profile_url\": \"https://cv.usc.es/theme/image.php/academi/core/1/u/f1\",\n      \"content_is_untrusted\": true\n    },\n    {\n      \"user_id\": 4242,\n      \"full_name\": \"Alumno Sintético\",\n      \"profile_url\": null,\n      \"content_is_untrusted\": true\n    }\n  ],\n  \"members_truncated\": false\n}",
+      "valor": {
+        "items": [
+          {
+            "message_id": 201,
+            "conversation_id": 55,
+            "user_id_from": 4242,
+            "user_id_to": 7,
+            "text": "Mensaje uno",
+            "created_at": "2025-12-06T06:46:40+01:00",
+            "is_read": false,
+            "content_is_untrusted": true
+          }
+        ],
+        "offset": 0,
+        "limit": 1,
+        "returned": 1,
+        "total_count": null,
+        "has_more": true,
+        "next_offset": 1,
+        "server_side_pagination": true,
+        "warnings": [],
+        "content_is_untrusted": true,
+        "members": [
+          {
+            "user_id": 7,
+            "full_name": "Otra Persona",
+            "profile_url": "https://cv.usc.es/theme/image.php/academi/core/1/u/f1",
+            "content_is_untrusted": true
+          },
+          {
+            "user_id": 4242,
+            "full_name": "Alumno Sintético",
+            "profile_url": null,
+            "content_is_untrusted": true
+          }
+        ],
+        "members_truncated": false
+      },
+      "es_error": false,
+      "intercambios": [
+        {
+          "funcion": "core_message_get_conversation_messages",
+          "argumentos": {
+            "currentuserid": 4242,
+            "convid": 55,
+            "limitfrom": 0,
+            "limitnum": 1,
+            "newest": false,
+            "timefrom": 1765000000
+          },
+          "fixture": "core_message_get_conversation_messages"
+        }
+      ]
+    },
+    {
+      "nombre": "conversacion_sin_id",
+      "herramienta": "list_conversation_messages",
+      "argumentos": {
+        "conversation_id": 0
+      },
+      "texto": "Error executing tool list_conversation_messages: conversation_id debe ser un entero positivo",
+      "valor": null,
+      "es_error": true,
+      "intercambios": []
+    },
+    {
+      "nombre": "conversacion_tiempo_negativo",
+      "herramienta": "list_conversation_messages",
+      "argumentos": {
+        "conversation_id": 55,
+        "time_from": -1
+      },
+      "texto": "Error executing tool list_conversation_messages: time_from debe ser un timestamp no negativo",
+      "valor": null,
+      "es_error": true,
+      "intercambios": []
+    },
+    {
+      "nombre": "foros",
+      "herramienta": "list_forums",
+      "argumentos": {},
+      "texto": "{\n  \"items\": [\n    {\n      \"forum_id\": 11,\n      \"course_id\": 9,\n      \"course_module_id\": 77,\n      \"instance_id_available\": true,\n      \"id_is_course_module\": false,\n      \"type\": \"general\",\n      \"name\": \"Foro de dudas\",\n      \"intro\": \"Pregunta aquí\",\n      \"can_create_discussions\": true,\n      \"content_is_untrusted\": true\n    },\n    {\n      \"forum_id\": 12,\n      \"course_id\": 9,\n      \"course_module_id\": 78,\n      \"instance_id_available\": true,\n      \"id_is_course_module\": false,\n      \"type\": \"news\",\n      \"name\": \"Novedades\",\n      \"intro\": \"\",\n      \"can_create_discussions\": false,\n      \"content_is_untrusted\": true\n    },\n    {\n      \"forum_id\": 13,\n      \"course_id\": 10,\n      \"course_module_id\": 79,\n      \"instance_id_available\": true,\n      \"id_is_course_module\": false,\n      \"type\": \"general\",\n      \"name\": \"Avisos de Álgebra\",\n      \"intro\": \"\",\n      \"can_create_discussions\": true,\n      \"content_is_untrusted\": true\n    }\n  ],\n  \"offset\": 0,\n  \"limit\": 50,\n  \"returned\": 3,\n  \"total_count\": 3,\n  \"has_more\": false,\n  \"next_offset\": null,\n  \"server_side_pagination\": false,\n  \"warnings\": [\n    {\n      \"code\": \"noforum\",\n      \"message\": \"ojo\",\n      \"content_is_untrusted\": true\n    }\n  ],\n  \"content_is_untrusted\": true\n}",
+      "valor": {
+        "items": [
+          {
+            "forum_id": 11,
+            "course_id": 9,
+            "course_module_id": 77,
+            "instance_id_available": true,
+            "id_is_course_module": false,
+            "type": "general",
+            "name": "Foro de dudas",
+            "intro": "Pregunta aquí",
+            "can_create_discussions": true,
+            "content_is_untrusted": true
+          },
+          {
+            "forum_id": 12,
+            "course_id": 9,
+            "course_module_id": 78,
+            "instance_id_available": true,
+            "id_is_course_module": false,
+            "type": "news",
+            "name": "Novedades",
+            "intro": "",
+            "can_create_discussions": false,
+            "content_is_untrusted": true
+          },
+          {
+            "forum_id": 13,
+            "course_id": 10,
+            "course_module_id": 79,
+            "instance_id_available": true,
+            "id_is_course_module": false,
+            "type": "general",
+            "name": "Avisos de Álgebra",
+            "intro": "",
+            "can_create_discussions": true,
+            "content_is_untrusted": true
+          }
+        ],
+        "offset": 0,
+        "limit": 50,
+        "returned": 3,
+        "total_count": 3,
+        "has_more": false,
+        "next_offset": null,
+        "server_side_pagination": false,
+        "warnings": [
+          {
+            "code": "noforum",
+            "message": "ojo",
+            "content_is_untrusted": true
+          }
+        ],
+        "content_is_untrusted": true
+      },
+      "es_error": false,
+      "intercambios": [
+        {
+          "funcion": "mod_forum_get_forums_by_courses",
+          "argumentos": {
+            "courseids": []
+          },
+          "fixture": "mod_forum_get_forums_by_courses"
+        }
+      ]
+    },
+    {
+      "nombre": "foros_por_curso",
+      "herramienta": "list_forums",
+      "argumentos": {
+        "course_ids": [
+          9,
+          9,
+          10
+        ],
+        "offset": 1,
+        "limit": 1
+      },
+      "texto": "{\n  \"items\": [\n    {\n      \"forum_id\": 12,\n      \"course_id\": 9,\n      \"course_module_id\": 78,\n      \"instance_id_available\": true,\n      \"id_is_course_module\": false,\n      \"type\": \"news\",\n      \"name\": \"Novedades\",\n      \"intro\": \"\",\n      \"can_create_discussions\": false,\n      \"content_is_untrusted\": true\n    }\n  ],\n  \"offset\": 1,\n  \"limit\": 1,\n  \"returned\": 1,\n  \"total_count\": 3,\n  \"has_more\": true,\n  \"next_offset\": 2,\n  \"server_side_pagination\": false,\n  \"warnings\": [\n    {\n      \"code\": \"noforum\",\n      \"message\": \"ojo\",\n      \"content_is_untrusted\": true\n    }\n  ],\n  \"content_is_untrusted\": true\n}",
+      "valor": {
+        "items": [
+          {
+            "forum_id": 12,
+            "course_id": 9,
+            "course_module_id": 78,
+            "instance_id_available": true,
+            "id_is_course_module": false,
+            "type": "news",
+            "name": "Novedades",
+            "intro": "",
+            "can_create_discussions": false,
+            "content_is_untrusted": true
+          }
+        ],
+        "offset": 1,
+        "limit": 1,
+        "returned": 1,
+        "total_count": 3,
+        "has_more": true,
+        "next_offset": 2,
+        "server_side_pagination": false,
+        "warnings": [
+          {
+            "code": "noforum",
+            "message": "ojo",
+            "content_is_untrusted": true
+          }
+        ],
+        "content_is_untrusted": true
+      },
+      "es_error": false,
+      "intercambios": [
+        {
+          "funcion": "mod_forum_get_forums_by_courses",
+          "argumentos": {
+            "courseids": [
+              9,
+              10
+            ]
+          },
+          "fixture": "mod_forum_get_forums_by_courses"
+        }
+      ]
+    },
+    {
+      "nombre": "foros_lista_suelta",
+      "herramienta": "list_forums",
+      "argumentos": {},
+      "texto": "{\n  \"items\": [\n    {\n      \"forum_id\": 11,\n      \"course_id\": 9,\n      \"course_module_id\": 77,\n      \"instance_id_available\": true,\n      \"id_is_course_module\": false,\n      \"type\": \"general\",\n      \"name\": \"Foro de dudas\",\n      \"intro\": \"Pregunta aquí\",\n      \"can_create_discussions\": true,\n      \"content_is_untrusted\": true\n    },\n    {\n      \"forum_id\": 13,\n      \"course_id\": 10,\n      \"course_module_id\": 79,\n      \"instance_id_available\": true,\n      \"id_is_course_module\": false,\n      \"type\": \"general\",\n      \"name\": \"Avisos de Álgebra\",\n      \"intro\": \"\",\n      \"can_create_discussions\": true,\n      \"content_is_untrusted\": true\n    }\n  ],\n  \"offset\": 0,\n  \"limit\": 50,\n  \"returned\": 2,\n  \"total_count\": 2,\n  \"has_more\": false,\n  \"next_offset\": null,\n  \"server_side_pagination\": false,\n  \"warnings\": [],\n  \"content_is_untrusted\": true\n}",
+      "valor": {
+        "items": [
+          {
+            "forum_id": 11,
+            "course_id": 9,
+            "course_module_id": 77,
+            "instance_id_available": true,
+            "id_is_course_module": false,
+            "type": "general",
+            "name": "Foro de dudas",
+            "intro": "Pregunta aquí",
+            "can_create_discussions": true,
+            "content_is_untrusted": true
+          },
+          {
+            "forum_id": 13,
+            "course_id": 10,
+            "course_module_id": 79,
+            "instance_id_available": true,
+            "id_is_course_module": false,
+            "type": "general",
+            "name": "Avisos de Álgebra",
+            "intro": "",
+            "can_create_discussions": true,
+            "content_is_untrusted": true
+          }
+        ],
+        "offset": 0,
+        "limit": 50,
+        "returned": 2,
+        "total_count": 2,
+        "has_more": false,
+        "next_offset": null,
+        "server_side_pagination": false,
+        "warnings": [],
+        "content_is_untrusted": true
+      },
+      "es_error": false,
+      "intercambios": [
+        {
+          "funcion": "mod_forum_get_forums_by_courses",
+          "argumentos": {
+            "courseids": []
+          },
+          "fixture": "mod_forum_get_forums_by_courses_lista"
+        }
+      ]
+    },
+    {
+      "nombre": "foros_curso_cero",
+      "herramienta": "list_forums",
+      "argumentos": {
+        "course_ids": [
+          9,
+          0
+        ]
+      },
+      "texto": "Error executing tool list_forums: course_id debe ser un entero positivo",
+      "valor": null,
+      "es_error": true,
+      "intercambios": []
+    },
+    {
+      "nombre": "foros_demasiados",
+      "herramienta": "list_forums",
+      "argumentos": {
+        "course_ids": [
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24,
+          25,
+          26,
+          27,
+          28,
+          29,
+          30,
+          31,
+          32,
+          33,
+          34,
+          35,
+          36,
+          37,
+          38,
+          39,
+          40,
+          41,
+          42,
+          43,
+          44,
+          45,
+          46,
+          47,
+          48,
+          49,
+          50,
+          51,
+          52,
+          53,
+          54,
+          55,
+          56,
+          57,
+          58,
+          59,
+          60,
+          61,
+          62,
+          63,
+          64,
+          65,
+          66,
+          67,
+          68,
+          69,
+          70,
+          71,
+          72,
+          73,
+          74,
+          75,
+          76,
+          77,
+          78,
+          79,
+          80,
+          81,
+          82,
+          83,
+          84,
+          85,
+          86,
+          87,
+          88,
+          89,
+          90,
+          91,
+          92,
+          93,
+          94,
+          95,
+          96,
+          97,
+          98,
+          99,
+          100,
+          101
+        ]
+      },
+      "texto": "Error executing tool list_forums: course_ids no puede superar 100 elementos",
+      "valor": null,
+      "es_error": true,
+      "intercambios": []
+    },
+    {
+      "nombre": "discusiones",
+      "herramienta": "list_forum_discussions",
+      "argumentos": {
+        "forum_id": 11
+      },
+      "texto": "{\n  \"items\": [\n    {\n      \"discussion_id\": 301,\n      \"forum_id\": 11,\n      \"course_id\": 9,\n      \"title\": \"¿Cómo se hace el ejercicio 3?\",\n      \"message\": \"No me sale\",\n      \"author\": \"Otra Persona\",\n      \"author_user_id\": 7,\n      \"created_at\": \"2025-12-06T06:46:40+01:00\",\n      \"modified_at\": \"2025-12-06T07:46:40+01:00\",\n      \"reply_count\": 4,\n      \"unread_count\": 1,\n      \"is_pinned\": false,\n      \"is_locked\": false,\n      \"url\": \"https://cv.usc.es/mod/forum/discuss.php?d=301\",\n      \"content_is_untrusted\": true\n    },\n    {\n      \"discussion_id\": 302,\n      \"forum_id\": 11,\n      \"course_id\": 9,\n      \"title\": \"Sin userfullname\",\n      \"message\": \"Texto plano\",\n      \"author\": \"Tercera Persona\",\n      \"author_user_id\": 7,\n      \"created_at\": null,\n      \"modified_at\": null,\n      \"reply_count\": 2,\n      \"unread_count\": 0,\n      \"is_pinned\": true,\n      \"is_locked\": false,\n      \"url\": null,\n      \"content_is_untrusted\": true\n    }\n  ],\n  \"offset\": 0,\n  \"limit\": 20,\n  \"returned\": 2,\n  \"total_count\": null,\n  \"has_more\": false,\n  \"next_offset\": null,\n  \"server_side_pagination\": true,\n  \"warnings\": [],\n  \"content_is_untrusted\": true\n}",
+      "valor": {
+        "items": [
+          {
+            "discussion_id": 301,
+            "forum_id": 11,
+            "course_id": 9,
+            "title": "¿Cómo se hace el ejercicio 3?",
+            "message": "No me sale",
+            "author": "Otra Persona",
+            "author_user_id": 7,
+            "created_at": "2025-12-06T06:46:40+01:00",
+            "modified_at": "2025-12-06T07:46:40+01:00",
+            "reply_count": 4,
+            "unread_count": 1,
+            "is_pinned": false,
+            "is_locked": false,
+            "url": "https://cv.usc.es/mod/forum/discuss.php?d=301",
+            "content_is_untrusted": true
+          },
+          {
+            "discussion_id": 302,
+            "forum_id": 11,
+            "course_id": 9,
+            "title": "Sin userfullname",
+            "message": "Texto plano",
+            "author": "Tercera Persona",
+            "author_user_id": 7,
+            "created_at": null,
+            "modified_at": null,
+            "reply_count": 2,
+            "unread_count": 0,
+            "is_pinned": true,
+            "is_locked": false,
+            "url": null,
+            "content_is_untrusted": true
+          }
+        ],
+        "offset": 0,
+        "limit": 20,
+        "returned": 2,
+        "total_count": null,
+        "has_more": false,
+        "next_offset": null,
+        "server_side_pagination": true,
+        "warnings": [],
+        "content_is_untrusted": true
+      },
+      "es_error": false,
+      "intercambios": [
+        {
+          "funcion": "mod_forum_get_forum_discussions",
+          "argumentos": {
+            "forumid": 11,
+            "sortorder": -1,
+            "page": 0,
+            "perpage": 20,
+            "groupid": 0
+          },
+          "fixture": "mod_forum_get_forum_discussions"
+        }
+      ]
+    },
+    {
+      "nombre": "discusiones_pagina",
+      "herramienta": "list_forum_discussions",
+      "argumentos": {
+        "forum_id": 11,
+        "page": 2,
+        "per_page": 10
+      },
+      "texto": "{\n  \"items\": [\n    {\n      \"discussion_id\": 301,\n      \"forum_id\": 11,\n      \"course_id\": 9,\n      \"title\": \"¿Cómo se hace el ejercicio 3?\",\n      \"message\": \"No me sale\",\n      \"author\": \"Otra Persona\",\n      \"author_user_id\": 7,\n      \"created_at\": \"2025-12-06T06:46:40+01:00\",\n      \"modified_at\": \"2025-12-06T07:46:40+01:00\",\n      \"reply_count\": 4,\n      \"unread_count\": 1,\n      \"is_pinned\": false,\n      \"is_locked\": false,\n      \"url\": \"https://cv.usc.es/mod/forum/discuss.php?d=301\",\n      \"content_is_untrusted\": true\n    },\n    {\n      \"discussion_id\": 302,\n      \"forum_id\": 11,\n      \"course_id\": 9,\n      \"title\": \"Sin userfullname\",\n      \"message\": \"Texto plano\",\n      \"author\": \"Tercera Persona\",\n      \"author_user_id\": 7,\n      \"created_at\": null,\n      \"modified_at\": null,\n      \"reply_count\": 2,\n      \"unread_count\": 0,\n      \"is_pinned\": true,\n      \"is_locked\": false,\n      \"url\": null,\n      \"content_is_untrusted\": true\n    }\n  ],\n  \"offset\": 20,\n  \"limit\": 10,\n  \"returned\": 2,\n  \"total_count\": null,\n  \"has_more\": false,\n  \"next_offset\": null,\n  \"server_side_pagination\": true,\n  \"warnings\": [],\n  \"content_is_untrusted\": true\n}",
+      "valor": {
+        "items": [
+          {
+            "discussion_id": 301,
+            "forum_id": 11,
+            "course_id": 9,
+            "title": "¿Cómo se hace el ejercicio 3?",
+            "message": "No me sale",
+            "author": "Otra Persona",
+            "author_user_id": 7,
+            "created_at": "2025-12-06T06:46:40+01:00",
+            "modified_at": "2025-12-06T07:46:40+01:00",
+            "reply_count": 4,
+            "unread_count": 1,
+            "is_pinned": false,
+            "is_locked": false,
+            "url": "https://cv.usc.es/mod/forum/discuss.php?d=301",
+            "content_is_untrusted": true
+          },
+          {
+            "discussion_id": 302,
+            "forum_id": 11,
+            "course_id": 9,
+            "title": "Sin userfullname",
+            "message": "Texto plano",
+            "author": "Tercera Persona",
+            "author_user_id": 7,
+            "created_at": null,
+            "modified_at": null,
+            "reply_count": 2,
+            "unread_count": 0,
+            "is_pinned": true,
+            "is_locked": false,
+            "url": null,
+            "content_is_untrusted": true
+          }
+        ],
+        "offset": 20,
+        "limit": 10,
+        "returned": 2,
+        "total_count": null,
+        "has_more": false,
+        "next_offset": null,
+        "server_side_pagination": true,
+        "warnings": [],
+        "content_is_untrusted": true
+      },
+      "es_error": false,
+      "intercambios": [
+        {
+          "funcion": "mod_forum_get_forum_discussions",
+          "argumentos": {
+            "forumid": 11,
+            "sortorder": -1,
+            "page": 2,
+            "perpage": 10,
+            "groupid": 0
+          },
+          "fixture": "mod_forum_get_forum_discussions"
+        }
+      ]
+    },
+    {
+      "nombre": "discusiones_por_pagina_cero",
+      "herramienta": "list_forum_discussions",
+      "argumentos": {
+        "forum_id": 11,
+        "per_page": 0
+      },
+      "texto": "Error executing tool list_forum_discussions: limit debe estar entre 1 y 100",
+      "valor": null,
+      "es_error": true,
+      "intercambios": []
+    },
+    {
+      "nombre": "discusiones_foro_cero",
+      "herramienta": "list_forum_discussions",
+      "argumentos": {
+        "forum_id": 0
+      },
+      "texto": "Error executing tool list_forum_discussions: forum_id debe ser un entero positivo",
+      "valor": null,
+      "es_error": true,
+      "intercambios": []
+    },
+    {
+      "nombre": "anuncios",
+      "herramienta": "list_announcements",
+      "argumentos": {},
+      "texto": "[\n  {\n    \"discussion_id\": 401,\n    \"course_id\": 9,\n    \"course_name\": \"Cálculo <b>I</b>\",\n    \"forum\": \"Novedades\",\n    \"title\": \"Cambio de aula\",\n    \"author\": \"Profesorado\",\n    \"message\": \"La clase del viernes se mueve al aula 3\",\n    \"created_at\": \"2025-12-04T06:46:40+01:00\",\n    \"modified_at\": \"2025-12-05T06:46:40+01:00\",\n    \"url\": null,\n    \"content_is_untrusted\": true\n  },\n  {\n    \"discussion_id\": 403,\n    \"course_id\": 10,\n    \"course_name\": \"Álgebra\",\n    \"forum\": \"Avisos de <i>Álgebra</i>\",\n    \"title\": \"Sin fechas\",\n    \"author\": \"Coordinación\",\n    \"message\": \"Sin fecha de modificación\",\n    \"created_at\": null,\n    \"modified_at\": null,\n    \"url\": \"https://cv.usc.es/mod/forum/discuss.php?d=403\",\n    \"content_is_untrusted\": true\n  }\n]",
+      "valor": [
+        {
+          "discussion_id": 401,
+          "course_id": 9,
+          "course_name": "Cálculo <b>I</b>",
+          "forum": "Novedades",
+          "title": "Cambio de aula",
+          "author": "Profesorado",
+          "message": "La clase del viernes se mueve al aula 3",
+          "created_at": "2025-12-04T06:46:40+01:00",
+          "modified_at": "2025-12-05T06:46:40+01:00",
+          "url": null,
+          "content_is_untrusted": true
+        },
+        {
+          "discussion_id": 403,
+          "course_id": 10,
+          "course_name": "Álgebra",
+          "forum": "Avisos de <i>Álgebra</i>",
+          "title": "Sin fechas",
+          "author": "Coordinación",
+          "message": "Sin fecha de modificación",
+          "created_at": null,
+          "modified_at": null,
+          "url": "https://cv.usc.es/mod/forum/discuss.php?d=403",
+          "content_is_untrusted": true
+        }
+      ],
+      "es_error": false,
+      "intercambios": [
+        {
+          "funcion": "core_course_get_enrolled_courses_by_timeline_classification",
+          "argumentos": {
+            "classification": "inprogress",
+            "limit": 0,
+            "offset": 0,
+            "sort": "fullname",
+            "customfieldname": "",
+            "customfieldvalue": ""
+          },
+          "fixture": "core_course_get_enrolled_courses_by_timeline_classification"
+        },
+        {
+          "funcion": "mod_forum_get_forums_by_courses",
+          "argumentos": {
+            "courseids": [
+              9,
+              10
+            ]
+          },
+          "fixture": "mod_forum_get_forums_by_courses"
+        },
+        {
+          "funcion": "mod_forum_get_forum_discussions",
+          "argumentos": {
+            "forumid": 12,
+            "sortorder": -1,
+            "page": 0,
+            "perpage": 30
+          },
+          "fixture": "mod_forum_get_forum_discussions_avisos"
+        },
+        {
+          "funcion": "mod_forum_get_forum_discussions",
+          "argumentos": {
+            "forumid": 13,
+            "sortorder": -1,
+            "page": 0,
+            "perpage": 28
+          },
+          "fixture": "mod_forum_get_forum_discussions_avisos_algebra"
+        }
+      ]
+    },
+    {
+      "nombre": "anuncios_limite_uno",
+      "herramienta": "list_announcements",
+      "argumentos": {
+        "since_days": 30,
+        "limit": 1
+      },
+      "texto": "[\n  {\n    \"discussion_id\": 401,\n    \"course_id\": 9,\n    \"course_name\": \"Cálculo <b>I</b>\",\n    \"forum\": \"Novedades\",\n    \"title\": \"Cambio de aula\",\n    \"author\": \"Profesorado\",\n    \"message\": \"La clase del viernes se mueve al aula 3\",\n    \"created_at\": \"2025-12-04T06:46:40+01:00\",\n    \"modified_at\": \"2025-12-05T06:46:40+01:00\",\n    \"url\": null,\n    \"content_is_untrusted\": true\n  }\n]",
+      "valor": [
+        {
+          "discussion_id": 401,
+          "course_id": 9,
+          "course_name": "Cálculo <b>I</b>",
+          "forum": "Novedades",
+          "title": "Cambio de aula",
+          "author": "Profesorado",
+          "message": "La clase del viernes se mueve al aula 3",
+          "created_at": "2025-12-04T06:46:40+01:00",
+          "modified_at": "2025-12-05T06:46:40+01:00",
+          "url": null,
+          "content_is_untrusted": true
+        }
+      ],
+      "es_error": false,
+      "intercambios": [
+        {
+          "funcion": "core_course_get_enrolled_courses_by_timeline_classification",
+          "argumentos": {
+            "classification": "inprogress",
+            "limit": 0,
+            "offset": 0,
+            "sort": "fullname",
+            "customfieldname": "",
+            "customfieldvalue": ""
+          },
+          "fixture": "core_course_get_enrolled_courses_by_timeline_classification"
+        },
+        {
+          "funcion": "mod_forum_get_forums_by_courses",
+          "argumentos": {
+            "courseids": [
+              9,
+              10
+            ]
+          },
+          "fixture": "mod_forum_get_forums_by_courses"
+        },
+        {
+          "funcion": "mod_forum_get_forum_discussions",
+          "argumentos": {
+            "forumid": 12,
+            "sortorder": -1,
+            "page": 0,
+            "perpage": 1
+          },
+          "fixture": "mod_forum_get_forum_discussions_avisos"
+        }
+      ]
+    },
+    {
+      "nombre": "anuncios_por_curso",
+      "herramienta": "list_announcements",
+      "argumentos": {
+        "course_ids": [
+          10
+        ],
+        "since_days": 90
+      },
+      "texto": "[\n  {\n    \"discussion_id\": 403,\n    \"course_id\": 10,\n    \"course_name\": \"Álgebra\",\n    \"forum\": \"Avisos de <i>Álgebra</i>\",\n    \"title\": \"Sin fechas\",\n    \"author\": \"Coordinación\",\n    \"message\": \"Sin fecha de modificación\",\n    \"created_at\": null,\n    \"modified_at\": null,\n    \"url\": \"https://cv.usc.es/mod/forum/discuss.php?d=403\",\n    \"content_is_untrusted\": true\n  }\n]",
+      "valor": [
+        {
+          "discussion_id": 403,
+          "course_id": 10,
+          "course_name": "Álgebra",
+          "forum": "Avisos de <i>Álgebra</i>",
+          "title": "Sin fechas",
+          "author": "Coordinación",
+          "message": "Sin fecha de modificación",
+          "created_at": null,
+          "modified_at": null,
+          "url": "https://cv.usc.es/mod/forum/discuss.php?d=403",
+          "content_is_untrusted": true
+        }
+      ],
+      "es_error": false,
+      "intercambios": [
+        {
+          "funcion": "core_course_get_enrolled_courses_by_timeline_classification",
+          "argumentos": {
+            "classification": "inprogress",
+            "limit": 0,
+            "offset": 0,
+            "sort": "fullname",
+            "customfieldname": "",
+            "customfieldvalue": ""
+          },
+          "fixture": "core_course_get_enrolled_courses_by_timeline_classification"
+        },
+        {
+          "funcion": "mod_forum_get_forums_by_courses",
+          "argumentos": {
+            "courseids": [
+              10
+            ]
+          },
+          "fixture": "mod_forum_get_forums_by_courses_algebra"
+        },
+        {
+          "funcion": "mod_forum_get_forum_discussions",
+          "argumentos": {
+            "forumid": 13,
+            "sortorder": -1,
+            "page": 0,
+            "perpage": 30
+          },
+          "fixture": "mod_forum_get_forum_discussions_avisos_algebra"
+        }
+      ]
+    },
+    {
+      "nombre": "anuncios_sin_dias",
+      "herramienta": "list_announcements",
+      "argumentos": {
+        "since_days": 0
+      },
+      "texto": "Error executing tool list_announcements: since_days debe estar entre 1 y 366",
+      "valor": null,
+      "es_error": true,
+      "intercambios": []
+    },
+    {
+      "nombre": "anuncios_limite_largo",
+      "herramienta": "list_announcements",
+      "argumentos": {
+        "since_days": 30,
+        "limit": 101
+      },
+      "texto": "Error executing tool list_announcements: limit debe estar entre 1 y 100",
+      "valor": null,
+      "es_error": true,
+      "intercambios": []
+    },
+    {
+      "nombre": "contactos",
+      "herramienta": "search_message_contacts",
+      "argumentos": {
+        "query": "  Otra  "
+      },
+      "texto": "[\n  {\n    \"user_id\": 7,\n    \"full_name\": \"Otra Persona\",\n    \"is_contact\": true,\n    \"content_is_untrusted\": true\n  },\n  {\n    \"user_id\": 8,\n    \"full_name\": \"Sin espacios\",\n    \"is_contact\": false,\n    \"content_is_untrusted\": true\n  },\n  {\n    \"user_id\": 9,\n    \"full_name\": \"No contacto\",\n    \"is_contact\": false,\n    \"content_is_untrusted\": true\n  },\n  {\n    \"user_id\": 10,\n    \"full_name\": \"Usuario 10\",\n    \"is_contact\": false,\n    \"content_is_untrusted\": true\n  }\n]",
+      "valor": [
+        {
+          "user_id": 7,
+          "full_name": "Otra Persona",
+          "is_contact": true,
+          "content_is_untrusted": true
+        },
+        {
+          "user_id": 8,
+          "full_name": "Sin espacios",
+          "is_contact": false,
+          "content_is_untrusted": true
+        },
+        {
+          "user_id": 9,
+          "full_name": "No contacto",
+          "is_contact": false,
+          "content_is_untrusted": true
+        },
+        {
+          "user_id": 10,
+          "full_name": "Usuario 10",
+          "is_contact": false,
+          "content_is_untrusted": true
+        }
+      ],
+      "es_error": false,
+      "intercambios": [
+        {
+          "funcion": "core_message_search_contacts",
+          "argumentos": {
+            "searchtext": "Otra",
+            "onlymycourses": true
+          },
+          "fixture": "core_message_search_contacts"
+        }
+      ]
+    },
+    {
+      "nombre": "contactos_limite_tres",
+      "herramienta": "search_message_contacts",
+      "argumentos": {
+        "query": "otra",
+        "limit": 3
+      },
+      "texto": "[\n  {\n    \"user_id\": 7,\n    \"full_name\": \"Otra Persona\",\n    \"is_contact\": true,\n    \"content_is_untrusted\": true\n  },\n  {\n    \"user_id\": 8,\n    \"full_name\": \"Sin espacios\",\n    \"is_contact\": false,\n    \"content_is_untrusted\": true\n  },\n  {\n    \"user_id\": 9,\n    \"full_name\": \"No contacto\",\n    \"is_contact\": false,\n    \"content_is_untrusted\": true\n  }\n]",
+      "valor": [
+        {
+          "user_id": 7,
+          "full_name": "Otra Persona",
+          "is_contact": true,
+          "content_is_untrusted": true
+        },
+        {
+          "user_id": 8,
+          "full_name": "Sin espacios",
+          "is_contact": false,
+          "content_is_untrusted": true
+        },
+        {
+          "user_id": 9,
+          "full_name": "No contacto",
+          "is_contact": false,
+          "content_is_untrusted": true
+        }
+      ],
+      "es_error": false,
+      "intercambios": [
+        {
+          "funcion": "core_message_search_contacts",
+          "argumentos": {
+            "searchtext": "otra",
+            "onlymycourses": true
+          },
+          "fixture": "core_message_search_contacts"
+        }
+      ]
+    },
+    {
+      "nombre": "contactos_consulta_corta",
+      "herramienta": "search_message_contacts",
+      "argumentos": {
+        "query": "a"
+      },
+      "texto": "Error executing tool search_message_contacts: query debe contener al menos 2 caracteres",
+      "valor": null,
+      "es_error": true,
+      "intercambios": []
+    },
+    {
+      "nombre": "contactos_limite_cero",
+      "herramienta": "search_message_contacts",
+      "argumentos": {
+        "query": "ana",
+        "limit": 0
+      },
+      "texto": "Error executing tool search_message_contacts: limit debe estar entre 1 y 50",
+      "valor": null,
+      "es_error": true,
+      "intercambios": []
+    },
+    {
+      "nombre": "contactos_limite_largo",
+      "herramienta": "search_message_contacts",
+      "argumentos": {
+        "query": "ana",
+        "limit": 51
+      },
+      "texto": "Error executing tool search_message_contacts: limit debe estar entre 1 y 50",
+      "valor": null,
+      "es_error": true,
+      "intercambios": []
+    },
+    {
+      "nombre": "contactos_consulta_larga",
+      "herramienta": "search_message_contacts",
+      "argumentos": {
+        "query": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      "texto": "Error executing tool search_message_contacts: query no puede superar 200 caracteres",
+      "valor": null,
+      "es_error": true,
+      "intercambios": []
+    }
+  ]
+}
