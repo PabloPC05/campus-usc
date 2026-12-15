@@ -11,12 +11,13 @@
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use campus_ui_state::{
-    Documento, Entrada, Fallo, Foco, IdFoco, Momento, Rol, RolBoton, Tema, Veredicto, Vista,
+    Configuracion, Documento, Entrada, Fallo, Foco, IdFoco, Modo, Momento, Pantalla, Rol, RolBoton,
+    Tema, Veredicto, Vista,
 };
 use eframe::egui::{self, FontId, Key, RichText, TextStyle, Ui};
 
 use crate::escrituras::Escrituras;
-use crate::motor::Motor;
+use crate::motor::{Motor, SinMotor};
 use crate::pintura;
 
 /// El reloj de la ventana. En las pruebas se fija para que la caducidad sea determinista.
@@ -56,11 +57,14 @@ pub struct Panel {
     motor: Box<dyn Motor>,
     escrituras: Box<dyn Escrituras>,
     documento: Documento,
+    /// El modo del binario: lo que se puede ofrecer depende de esto y de nada más.
+    modo: Modo,
+    /// La pantalla que se está viendo.
+    pantalla: Pantalla,
     foco: Foco,
     tema: Tema,
     fallo: Option<Fallo>,
     aviso: Option<String>,
-    aviso_fijo: Option<String>,
     reloj: Reloj,
     estilo_aplicado: Option<Tema>,
 }
@@ -69,6 +73,8 @@ impl std::fmt::Debug for Panel {
     fn fmt(&self, destino: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         destino
             .debug_struct("Panel")
+            .field("modo", &self.modo)
+            .field("pantalla", &self.pantalla)
             .field("tema", &self.tema)
             .field("campus", &self.documento.campus)
             .field("fallo", &self.fallo)
@@ -78,11 +84,16 @@ impl std::fmt::Debug for Panel {
 }
 
 impl Panel {
-    /// La ventana, con su motor y su costura de escrituras.
+    /// La ventana, con su motor, su costura de escrituras y el modo del binario.
+    ///
+    /// El modo se pasa explícito a propósito: es lo que decide qué se puede ofrecer, y un valor por
+    /// defecto silencioso es exactamente el error que hacía que la ventana prometiera una sesión
+    /// que no tenía detrás.
     #[must_use]
     pub fn nuevo(
         mut motor: Box<dyn Motor>,
         escrituras: Box<dyn Escrituras>,
+        modo: Modo,
         tema: Tema,
         reloj: Reloj,
     ) -> Self {
@@ -95,21 +106,27 @@ impl Panel {
             motor,
             escrituras,
             documento,
+            modo,
+            pantalla: Pantalla::Principal,
             foco,
             tema,
             fallo,
             aviso: None,
-            aviso_fijo: None,
             reloj,
             estilo_aplicado: None,
         }
     }
 
-    /// Un aviso que se queda siempre visible (por ejemplo, que esto es una demostración).
+    /// La ventana del modo cerrado: sin motor de acceso y sin escrituras.
     #[must_use]
-    pub fn con_aviso(mut self, aviso: impl Into<String>) -> Self {
-        self.aviso_fijo = Some(aviso.into());
-        self
+    pub fn cerrado(tema: Tema, reloj: Reloj) -> Self {
+        Self::nuevo(
+            Box::new(SinMotor::nuevo()),
+            Box::new(crate::escrituras::SoloLectura),
+            Modo::Cerrado,
+            tema,
+            reloj,
+        )
     }
 
     /// El documento que se está enseñando.
@@ -124,6 +141,24 @@ impl Panel {
         self.tema
     }
 
+    /// El modo del binario.
+    #[must_use]
+    pub fn modo(&self) -> Modo {
+        self.modo
+    }
+
+    /// La pantalla que se está viendo.
+    #[must_use]
+    pub fn pantalla_actual(&self) -> Pantalla {
+        self.pantalla
+    }
+
+    /// La pantalla de configuración, con lo que se sabe de la credencial.
+    #[must_use]
+    pub fn configuracion(&self) -> Configuracion {
+        Configuracion::desde(self.modo, &self.documento)
+    }
+
     /// Qué tiene el foco.
     #[must_use]
     pub fn enfocado(&self) -> Option<IdFoco> {
@@ -134,8 +169,12 @@ impl Panel {
     #[must_use]
     pub fn vista(&self) -> Vista {
         let peticion = self.escrituras.peticion();
+        let configuracion = self.configuracion();
         Vista::desde(Entrada {
             documento: &self.documento,
+            modo: self.modo,
+            pantalla: self.pantalla,
+            configuracion: &configuracion,
             enfocado: self.foco.actual(),
             peticion: peticion.as_ref(),
             tema: self.tema,
@@ -144,21 +183,32 @@ impl Panel {
         })
     }
 
-    /// La pantalla como texto, sin abrir ventana. Sirve para comprobar el binario de verdad en CI
-    /// y para quien use un lector de pantalla de terminal.
+    /// Las pantallas como texto, sin abrir ventana: la del estado y después la de la
+    /// configuración. Sirve para comprobar el binario de verdad en CI y para quien use un lector
+    /// de pantalla de terminal.
+    ///
+    /// No toca el motor ni la GPU: solo compone los textos que ya están decididos en
+    /// [`campus_ui_state`], así que contesta igual en un servidor sin pantalla.
     #[must_use]
     pub fn resumen(&self) -> String {
-        let mut texto = self.vista().texto_completo();
-        if let Some(aviso) = &self.aviso_fijo {
-            texto.push('\n');
-            texto.push_str(aviso);
-        }
-        texto
+        let principal = self.vista().texto_completo();
+        let configuracion = self.configuracion().texto_completo();
+        format!("{principal}\n\n{configuracion}")
     }
 
     /// Ejecuta una orden del contrato, como si se hubiera pulsado su botón.
+    ///
+    /// En modo cerrado no hay ninguna orden que ejecutar y se dice: la ventana no puede pedir
+    /// entrar en el Campus cuando no tiene con qué.
     pub fn ordenar(&mut self, orden: &str) {
         self.aviso = None;
+        if !self.modo.admite_sesion() {
+            self.fallo = Some(Fallo::propio(&format!(
+                "En modo cerrado no hay motor de acceso, así que «{orden}» no se puede cumplir. No \
+                 se ha abierto nada y no se ha guardado nada."
+            )));
+            return;
+        }
         match self.motor.ordenar(orden) {
             Ok(documento) => {
                 self.documento = documento;
@@ -255,8 +305,14 @@ impl Panel {
             )
         });
         if cancelar {
-            self.aviso = None;
-            self.fallo = None;
+            // Escape cierra lo de arriba, no la ventana: primero la pantalla de configuración,
+            // después el aviso o el fallo.
+            if self.pantalla == Pantalla::Configuracion {
+                self.pantalla = Pantalla::Principal;
+            } else {
+                self.aviso = None;
+                self.fallo = None;
+            }
         }
         if activar && let Some(id) = self.foco.actual() {
             self.activar(vista, id);
@@ -270,6 +326,15 @@ impl Panel {
         };
         let clave = boton.clave.clone();
         match boton.rol {
+            // Navegar no es una orden del contrato: no se le pide nada al motor.
+            RolBoton::Navegacion => {
+                self.pantalla = match id {
+                    IdFoco::Configuracion => Pantalla::Configuracion,
+                    _ => Pantalla::Principal,
+                };
+                self.fallo = None;
+                self.aviso = None;
+            }
             RolBoton::Tema => self.cambiar_tema(),
             RolBoton::Aprobar => self.decidir(Veredicto::Aprobar),
             RolBoton::Rechazar => self.decidir(Veredicto::Rechazar),
@@ -287,11 +352,35 @@ impl Panel {
                 .auto_shrink([false, false])
                 .show(ui, |ui| {
                     ui.label(RichText::new(&vista.titulo).size(24.0).color(texto));
+                    // El modo va antes que cualquier oferta: es la verdad del binario.
+                    let tinta_modo = if vista.modo.es_demostracion() {
+                        pintura::a_egui(paleta.color(Rol::Aviso))
+                    } else {
+                        suave
+                    };
+                    ui.label(
+                        RichText::new(&vista.modo_etiqueta)
+                            .size(13.0)
+                            .color(tinta_modo)
+                            .strong(),
+                    );
+                    ui.label(RichText::new(&vista.modo_detalle).size(12.0).color(suave));
+                    if vista.pantalla == Pantalla::Configuracion {
+                        pintura::separador(ui, paleta);
+                        for bloque in &vista.configuracion.bloques {
+                            ui.label(RichText::new(bloque.titulo).size(15.0).color(texto));
+                            for parrafo in &bloque.parrafos {
+                                ui.label(RichText::new(*parrafo).size(12.0).color(suave));
+                            }
+                            ui.add_space(6.0);
+                        }
+                        self.fallo(ui, vista);
+                        ui.add_space(12.0);
+                        pintado.botones(ui, vista, paleta);
+                        return;
+                    }
                     if !vista.explicacion.is_empty() {
                         ui.label(RichText::new(&vista.explicacion).size(14.0).color(suave));
-                    }
-                    if let Some(aviso) = &self.aviso_fijo {
-                        ui.label(RichText::new(aviso).size(12.0).color(suave).italics());
                     }
                     pintura::separador(ui, paleta);
                     self.conexiones(ui, vista);
@@ -336,15 +425,7 @@ impl Panel {
                                 .color(suave),
                         );
                     }
-                    ui.add_space(12.0);
-                    for boton in &vista.botones {
-                        let respuesta = pintura::boton(ui, boton, paleta);
-                        if respuesta.clicked() {
-                            pintado.pulsado = Some(boton.id);
-                        }
-                        pintado.respuestas.push((boton.id, respuesta));
-                        ui.add_space(4.0);
-                    }
+                    pintado.botones(ui, vista, paleta);
                 });
         });
         pintado
@@ -448,7 +529,8 @@ impl Panel {
     /// Mientras hay un intento en marcha se pregunta al motor y se pide un repintado con calma.
     /// En reposo no se pide nada: la ventana parada no gasta CPU.
     fn avanzar_si_ocupado(&mut self, ui: &Ui) {
-        if !self.documento.campus.en_marcha() {
+        // Sin motor de acceso no hay nada que preguntar: el modo cerrado no gasta ni un fotograma.
+        if !self.modo.admite_sesion() || !self.documento.campus.en_marcha() {
             return;
         }
         if let Ok(documento) = self.motor.consultar() {
@@ -464,4 +546,20 @@ impl Panel {
 struct Pintado {
     pulsado: Option<IdFoco>,
     respuestas: Vec<(IdFoco, egui::Response)>,
+}
+
+impl Pintado {
+    /// Pinta los botones de la vista en su orden y apunta lo que se pulse. Es el mismo recorrido en
+    /// las dos pantallas: una lista, un orden y ninguna excepción.
+    fn botones(&mut self, ui: &mut Ui, vista: &Vista, paleta: campus_ui_state::Paleta) {
+        ui.add_space(12.0);
+        for boton in &vista.botones {
+            let respuesta = pintura::boton(ui, boton, paleta);
+            if respuesta.clicked() {
+                self.pulsado = Some(boton.id);
+            }
+            self.respuestas.push((boton.id, respuesta));
+            ui.add_space(4.0);
+        }
+    }
 }

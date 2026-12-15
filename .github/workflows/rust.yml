@@ -10,7 +10,8 @@
 #                  pila TLS del sistema (openssl, native-tls): el binario sigue siendo portátil.
 #   artefactos — un binario por sistema y arquitectura, con su sha256, sin publicar nada.
 #   interfaz   — la ventana nativa se prueba sin abrirla y contesta por `--resumen` en los tres
-#                sistemas; es lo que demuestra que el binario de escritorio arranca de verdad.
+#                sistemas, en modo cerrado y en modo de demostración; es lo que demuestra que el
+#                binario de escritorio arranca de verdad y que no ofrece lo que no puede cumplir.
 #   cerrado    — sin `CAMPUS_USC_RS_FIXTURES`, el binario no contesta datos: falla cerrado. Es el
 #                modo de producción y por eso se comprueba en los tres sistemas, no en uno.
 #
@@ -188,12 +189,39 @@ jobs:
       - name: Pruebas de la ventana, sin abrir ventana
         run: cargo test --locked -p campus-ui-state -p campus-ui-desktop
 
-      - name: El binario de escritorio contesta sin ventana
+      - name: El binario de escritorio contesta sin ventana y en modo cerrado
         run: |
           salida=$(cargo run --locked --release -p campus-ui-desktop -- --resumen)
           printf '%s\n' "$salida"
+          # Las dos conexiones, siempre, con su estado: es lo que la ventana tiene que enseñar.
           printf '%s\n' "$salida" | grep -q "Campus Virtual: Sin conexión"
           printf '%s\n' "$salida" | grep -q "Correo de la USC: No configurado"
+          # El modo por defecto es el cerrado, y lo dice antes que nada más.
+          printf '%s\n' "$salida" | grep -q "Modo cerrado"
+          # La configuración de la credencial se explica sin pedir sesión.
+          printf '%s\n' "$salida" | grep -q "Dónde se pega el token"
+          printf '%s\n' "$salida" | grep -q "Cómo se borra"
+          # Y en cerrado no se ofrece entrar en el Campus: ni de título ni de botón.
+          if printf '%s\n' "$salida" | grep -q "Entrar en el Campus"; then
+            echo "en modo cerrado la ventana no puede ofrecer entrar en el Campus" >&2
+            exit 1
+          fi
+
+      - name: El modo de demostración se anuncia como demostración
+        run: |
+          salida=$(cargo run --locked --release -p campus-ui-desktop -- --modo fixtures --resumen)
+          printf '%s\n' "$salida" | grep -q "Entrar en el Campus"
+          printf '%s\n' "$salida" | grep -q "Modo de demostración"
+          printf '%s\n' "$salida" | grep -q "los datos son inventados"
+
+      - name: Un modo que se contradice no arranca
+        run: |
+          # El modo cerrado no habla con ningún motor: si se le da uno, tiene que fallar y decirlo.
+          if cargo run --locked --release -p campus-ui-desktop -- \
+               --modo cerrado --motor motor-que-no-existe --resumen; then
+            echo "el modo cerrado no puede aceptar un motor" >&2
+            exit 1
+          fi
 
   # Un solo trabajo extra que confirma que el workspace se puede compilar con el mínimo declarado
   # y que el ledger sigue teniendo las 100 herramientas del oráculo.
