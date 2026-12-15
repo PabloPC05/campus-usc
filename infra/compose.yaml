@@ -1,0 +1,66 @@
+# Entorno local sintético: el MCP remoto en su contenedor y un proveedor USC inventado.
+#
+# No hay secretos en este archivo ni valores por defecto utilizables: los dos que hacen falta
+# se piden al entorno y el contenedor no arranca sin ellos. Nada de esto se despliega; escucha
+# solo en loopback y sirve datos ficticios.
+#
+#   export MCP_AUTH_TOKEN="$(python -c 'import secrets;print(secrets.token_urlsafe(32))')"
+#   export MCP_USC_STATE_SECRET="$(python -c 'import secrets;print(secrets.token_urlsafe(32))')"
+#   docker compose -f infra/compose.yaml up --build
+#
+# El proveedor simulado no sustituye al Campus: sirve tres páginas inventadas para que el
+# entorno tenga algo que leer sin salir a internet.
+
+services:
+  mcp:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+    image: mcp-usc-remoto-local
+    environment:
+      # Sin valor por defecto a propósito (`:?`): es un error arrancar sin token.
+      MCP_AUTH_TOKEN: ${MCP_AUTH_TOKEN:?define un token de 32 caracteres o más}
+      MCP_USC_STATE_SECRET: ${MCP_USC_STATE_SECRET:?define un secreto de estado}
+      # Solo lectura: las confirmaciones de un solo uso no sobreviven a un reinicio.
+      MCP_USC_ALLOW_WRITES: "false"
+      # Los datos públicos del entorno local son los del proveedor simulado.
+      USC_CACHE_DIR: /tmp/cache
+    ports:
+      - "127.0.0.1:8000:8000"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/healthz',timeout=4).read()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    depends_on:
+      simulador:
+        condition: service_healthy
+
+  simulador:
+    image: python:3.13-slim
+    working_dir: /app
+    command: ["python", "-m", "infra.simulador.moodle_falso", "--host", "0.0.0.0", "--puerto", "8081"]
+    volumes:
+      - ..:/app:ro
+    environment:
+      PYTHONPATH: /app
+      PYTHONDONTWRITEBYTECODE: "1"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8081/salud',timeout=4).read()"]
+      interval: 15s
+      timeout: 5s
+      retries: 3

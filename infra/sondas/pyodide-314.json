@@ -1,0 +1,84 @@
+{
+ "imports": {
+  "campus_usc_core": {
+   "ok": true
+  },
+  "campus_usc_core.public_web": {
+   "ok": true
+  },
+  "campus_usc_core.exam_catalog": {
+   "ok": true
+  },
+  "campus_usc_core.class_timetables": {
+   "ok": true
+  },
+  "campus_usc_core.degree_catalog": {
+   "ok": true
+  },
+  "campus_usc_core.study_plans": {
+   "ok": true
+  },
+  "campus_usc_core.credentials": {
+   "ok": true
+  },
+  "campus_usc_core.service": {
+   "ok": true
+  },
+  "campus_usc_core.campus": {
+   "ok": true
+  },
+  "campus_usc_core.session_auth": {
+   "ok": true
+  },
+  "campus_usc_core.system_browser": {
+   "ok": true
+  },
+  "mcp.server.fastmcp": {
+   "ok": true
+  },
+  "mcp_usc.server": {
+   "ok": true
+  },
+  "mcp_usc.http_app": {
+   "ok": true
+  }
+ },
+ "runtime": {
+  "create_app": {
+   "ok": true,
+   "type": "ProtectedMCPApp"
+  },
+  "httpx_version": "0.28.1",
+  "egress": {
+   "ok": false,
+   "error": "AttributeError: XMLHttpRequest",
+   "where": [
+    "             ^^^^^^^^^^^^^^^^^",
+    "AttributeError: XMLHttpRequest"
+   ]
+  },
+  "threading": {
+   "ok": false,
+   "error": "RuntimeError: can't start new thread"
+  },
+  "subprocess": {
+   "ok": false,
+   "error": "OSError: [Errno 138] emscripten does not support processes."
+  },
+  "file_write": {
+   "ok": true
+  },
+  "asgi": {
+   "ok": true,
+   "health": 200,
+   "unauthenticated": 401,
+   "tools_list": 200,
+   "tools": 50,
+   "bytes_health": 135,
+   "bytes_tools_list": 27396
+  }
+ },
+ "_sonda": "infra/sondas/sonda_pyodide.mjs",
+ "_consultado": "2026-12-15",
+ "_nota": "Pyodide 3.14 como aproximación al runtime WASM de Workers: mismo modelo sin sockets, sin hilos y sin procesos. No es el runtime de Cloudflare."
+}

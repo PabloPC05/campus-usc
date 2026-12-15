@@ -53,8 +53,8 @@ jobs:
 
       - name: Lint
         run: |
-          "$PY" -m ruff check core/src mcp/src mcp/tests src tests modulos instalar.py ci benchmarks
-          "$PY" -m ruff format --check core/src mcp/src mcp/tests src tests modulos instalar.py ci benchmarks
+          "$PY" -m ruff check core/src mcp/src mcp/tests src tests modulos instalar.py ci benchmarks infra
+          "$PY" -m ruff format --check core/src mcp/src mcp/tests src tests modulos instalar.py ci benchmarks infra
 
       # The four pieces are published together: one version in all four, and exact pins between
       # them (`campus-usc-core==0.11.0`). A branch or the zip of a commit is an error.
