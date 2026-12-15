@@ -281,3 +281,49 @@ fn la_orden_manifest_imprime_solo_las_cuatro_herramientas() {
     );
     assert_eq!(manifiesto["server"]["source"], "synthetic");
 }
+
+#[test]
+fn negotiate_la_version_con_los_clientes_que_hay() {
+    // Las tres revisiones con las que hablan los clientes actuales se aceptan tal cual; una más
+    // nueva se contesta con la más alta que el SDK sabe hablar, que es lo que pide el protocolo.
+    for version in ["2024-11-05", "2025-03-26", "2025-06-18"] {
+        let mut cliente = Cliente::arrancar();
+        let saludo = cliente.peticion(
+            1,
+            "initialize",
+            &json!({
+                "protocolVersion": version,
+                "capabilities": {},
+                "clientInfo": {"name": "prueba-version", "version": "0"},
+            }),
+        );
+        assert_eq!(
+            saludo["result"]["protocolVersion"], version,
+            "el servidor tiene que aceptar {version} tal cual"
+        );
+        cliente.cerrar_entrada();
+        assert!(cliente.esperar_salida(Duration::from_secs(10)).success());
+    }
+
+    let mut cliente = Cliente::arrancar();
+    let saludo = cliente.peticion(
+        1,
+        "initialize",
+        &json!({
+            "protocolVersion": "2099-01-01",
+            "capabilities": {},
+            "clientInfo": {"name": "prueba-version", "version": "0"},
+        }),
+    );
+    let negociada = saludo["result"]["protocolVersion"]
+        .as_str()
+        .expect("hay versión negociada");
+    assert_ne!(
+        negociada, "2099-01-01",
+        "no se puede aceptar una revisión que no existe"
+    );
+    let listado = cliente.peticion(2, "tools/list", &json!({}));
+    assert_eq!(listado["result"]["tools"].as_array().map(Vec::len), Some(4));
+    cliente.cerrar_entrada();
+    assert!(cliente.esperar_salida(Duration::from_secs(10)).success());
+}

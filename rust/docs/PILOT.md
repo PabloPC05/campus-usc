@@ -67,8 +67,9 @@ El piloto merece la pena si, y solo si:
    contra 36 casos generados por el oráculo, y `crates/campus-core/tests/micro_paridad.rs` contra
    los dorados de las piezas sueltas (HTML, horas de Madrid, claves, números, saneado).
 2. **Protocolo correcto por stdio**: saludo, `tools/list`, `tools/call`, stdout limpio y salida
-   ordenada al cerrar la entrada. Lo comprueban las seis pruebas de `crates/campus-cli/tests/stdio.rs`
-   contra el binario compilado.
+   ordenada al cerrar la entrada. Lo comprueban las siete pruebas de `crates/campus-cli/tests/stdio.rs`
+   contra el binario compilado, incluida la negociación de versión con las tres revisiones del
+   protocolo con las que hablan los clientes actuales.
 3. **Coste medido**: arranque, latencia, memoria y tamaño, comparados con el Python.
    Ver `docs/BENCHMARKS.md`: 2,29 ms frente a 257 ms de arranque, 4 MiB frente a 91 MiB de memoria.
 4. **Riesgo acotado**: `#![forbid(unsafe_code)]` en los cinco crates, dependencias fijadas y
