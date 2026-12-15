@@ -18,6 +18,10 @@ Los pasos completos están en `assets/INSTALACION.md`. Resumen: copia esta carpe
 `~/.agents/plugins/marketplace.json`, reinicia ChatGPT Desktop, y en la pestaña **Plugins**
 instala **Campus USC** con el botón **+**.
 
+Un solo paquete sirve en macOS arm64 y x64, Windows x64 y ARM64, y Linux x86_64 y ARM64
+(`plataformas.json` es la tabla): no lleva ningún intérprete dentro, usa el Python 3.11+ que ya
+tenga la máquina. En Linux la app de escritorio está en preview.
+
 Qué no es: no está publicado en el directorio de plugins, no se instala con doble clic y no
 funciona en la web de ChatGPT. El acceso al Campus es el flujo oficial del proyecto
 (`campus login`), en tu navegador: este paquete nunca pide tu contraseña ni lee tus cookies.

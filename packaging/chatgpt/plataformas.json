@@ -1,0 +1,88 @@
+{
+  "schema": 1,
+  "que_es": "La tabla de destinos del motor MCP local. La comparten los paquetes de escritorio de este repositorio: el de ChatGPT (aquí) y el de Claude (packaging/claude). Una sola lista de sistemas, arquitecturas, intérpretes y runners, para que no haya dos versiones de la misma verdad.",
+  "motor": {
+    "transporte": "stdio",
+    "entrada": "runtime/arranque.py",
+    "intérprete": ["python3"],
+    "intérprete_windows": ["py", "-3"],
+    "requisito": "Python 3.11 o superior, en el PATH del usuario",
+    "runtime_vendorizado": false,
+    "por_que_sin_runtime": "El arranque es solo biblioteca estándar, así que un único artefacto de 36 KB sirve en las seis combinaciones y se prueba en las seis. Empaquetar un intérprete son ~23 MB por destino: lo hace el paquete de Claude, que lo necesita porque su cliente no puede suponer que haya Python."
+  },
+  "destinos": [
+    {
+      "id": "macos-arm64",
+      "platform": "darwin",
+      "machine": "arm64",
+      "sistema": "macOS 13 o superior (Apple Silicon)",
+      "mcp": "mcp.json",
+      "ci": "macos-latest"
+    },
+    {
+      "id": "macos-x64",
+      "platform": "darwin",
+      "machine": "x86_64",
+      "sistema": "macOS 13 o superior (Intel)",
+      "mcp": "mcp.json",
+      "ci": "macos-15-intel"
+    },
+    {
+      "id": "windows-x64",
+      "platform": "win32",
+      "machine": "x86_64",
+      "sistema": "Windows 10 o superior (x64)",
+      "mcp": "mcp.windows.json",
+      "ci": "windows-latest"
+    },
+    {
+      "id": "windows-arm64",
+      "platform": "win32",
+      "machine": "arm64",
+      "sistema": "Windows 11 ARM64",
+      "mcp": "mcp.windows.json",
+      "ci": "windows-11-arm"
+    },
+    {
+      "id": "linux-x64",
+      "platform": "linux",
+      "machine": "x86_64",
+      "sistema": "Linux con Python 3.11 o superior",
+      "mcp": "mcp.json",
+      "ci": "ubuntu-latest"
+    },
+    {
+      "id": "linux-arm64",
+      "platform": "linux",
+      "machine": "arm64",
+      "sistema": "Linux ARM64 con Python 3.11 o superior",
+      "mcp": "mcp.json",
+      "ci": "ubuntu-24.04-arm"
+    }
+  ],
+  "clientes": [
+    {
+      "id": "chatgpt-desktop",
+      "sistemas": ["macOS", "Windows", "Linux (preview)"],
+      "fuente": "https://learn.chatgpt.com/docs/app",
+      "fuente_linux": "https://learn.chatgpt.com/docs/linux/linux-app",
+      "fuente_plugins": "https://developers.openai.com/codex/plugins",
+      "limites_documentados": [
+        "El escritorio de Linux está en preview: Ubuntu 24.04 y 26.04 LTS, Debian 13, Fedora 43 y 44, Arch actualizado. Otras distribuciones pueden funcionar, pero no están soportadas.",
+        "Cada distribución soportada tiene paquetes x64 y ARM64; la app se llama `chatgpt`.",
+        "Computer Use no está en el preview de Linux; la propia página dice que llegará.",
+        "Wayland nativo es experimental; en sesión Wayland se usa XWayland si está.",
+        "Los plugins «Desktop only» se instalan desde la app de escritorio y solo se pueden mencionar en hilos que corren en local.",
+        "Publicar en el directorio universal exige ser partner aprobado de OpenAI y pasar revisión; publicar en un espacio de trabajo exige ser admin de ese espacio."
+      ]
+    },
+    {
+      "id": "claude-desktop",
+      "sistemas": ["los que declare packaging/claude"],
+      "fuente": "packaging/claude/targets.py de este repositorio",
+      "limites_documentados": [
+        "Se empaqueta aparte, con un intérprete vendorizado por destino; esta tabla no duplica su matriz, solo comparte sistemas, arquitecturas e intérprete del motor."
+      ]
+    }
+  ]
+}

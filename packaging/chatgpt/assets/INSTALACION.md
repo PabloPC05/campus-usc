@@ -8,7 +8,8 @@ Campus y el acceso, y se explica en el paso 5.
 
 | hace falta | por qué |
 |---|---|
-| macOS o Windows con la app **ChatGPT Desktop** | el paquete ejecuta un programa local; en la web no funciona |
+| la app **ChatGPT Desktop** | el paquete ejecuta un programa local; en la web no funciona |
+| macOS 13+, Windows 10+ o el **Linux en preview** (Ubuntu 24.04/26.04 LTS, Debian 13, Fedora 43/44, Arch actualizado; x64 y ARM64) | es lo que la app soporta hoy, según su propia página de Linux |
 | Python 3.11 o superior | es el intérprete que arranca el servidor del paquete |
 | el motor del proyecto instalado (`campus-usc`) | el paquete no trae datos: reenvía las herramientas del motor |
 | la carpeta `campus-usc` del paquete | la que contiene `plugin.json` y `mcp.json` |
@@ -19,6 +20,8 @@ Si falta el motor, el paquete se instala igual y lo dice al preguntarle; no fing
 
 - **macOS**: en el Finder, `Mayús + Comando + .` (punto). Vuelve a pulsarlo al terminar.
 - **Windows**: en el Explorador, pestaña **Vista** → **Elementos ocultos**.
+- **Linux**: en el gestor de ficheros, `Ctrl + H`. La app se abre con `chatgpt` o desde el menú de
+  aplicaciones; si no la tienes, su página oficial tiene el `.deb`, el `.rpm` y el script de Arch.
 
 ## 2. Copiar el paquete
 
@@ -27,6 +30,8 @@ Si falta el motor, el paquete se instala igual y lo dice al preguntarle; no fing
   tampoco existe `.codex`, créala igual). Arrastra dentro la carpeta `campus-usc`.
 - **Windows**: en la barra de direcciones del Explorador escribe `%USERPROFILE%\.codex\plugins` y
   pulsa **Entrar**. Copia ahí la carpeta `campus-usc`.
+- **Linux**: en el gestor de ficheros pulsa `Ctrl + L` y escribe `~/.codex/plugins`, o `~` y luego
+  entra en `.codex/plugins` (crea las carpetas que falten). Copia ahí la carpeta `campus-usc`.
 
 Debe quedar así:
 

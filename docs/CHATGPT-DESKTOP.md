@@ -18,7 +18,8 @@ verificado**. Vive sobre `stabilize/core-integration` (#34, `d2c5867`), no sobre
 | `packaging/chatgpt/assets/marketplace-personal.json` | catálogo listo para copiar como `~/.agents/plugins/marketplace.json` |
 | `packaging/chatgpt/validar.py` | 29 comprobaciones sobre el paquete |
 | `packaging/chatgpt/empaquetar.py` | ZIP determinista (dos builds, los mismos bytes) |
-| `packaging/chatgpt/pruebas/` | 55 pruebas `unittest`: 50 sintéticas + 5 contra el motor real |
+| `packaging/chatgpt/plataformas.json` | la tabla de destinos: 3 sistemas × 2 arquitecturas, con el intérprete de cada uno. Es lo que se comparte con el paquete de Claude |
+| `packaging/chatgpt/pruebas/` | 65 pruebas `unittest`: 60 sintéticas + 5 contra el motor real |
 
 ## Lo que el runtime es y lo que no
 
@@ -39,6 +40,55 @@ error estructurado (`motor_no_disponible`) en vez de una traza.
 El runtime no abre sockets, no importa nada fuera de la biblioteca estándar y no lee
 credenciales: el acceso es el flujo oficial del motor, en el navegador del estudiante.
 
+## Plataformas: el motor no es el cliente
+
+Son dos cosas distintas y conviene no mezclarlas:
+
+- **El motor MCP** (`mcp.json` + `runtime/`, y detrás `mcp-usc`) habla **stdio estándar**. No sabe
+  ni le importa qué aplicación lo lanza: en las seis combinaciones se comporta igual.
+- **El cliente** es la aplicación propietaria: su soporte, sus planes y sus límites son suyos y
+  cambian sin avisarnos. Aquí se documentan, no se suponen.
+
+La tabla es `packaging/chatgpt/plataformas.json`, y el validador la cruza con `mcp.json` (si
+alguien cambia un intérprete en un sitio y no en el otro, sale en rojo):
+
+| destino | sistema | intérprete | `mcp` | CI |
+|---|---|---|---|---|
+| `macos-arm64` | macOS 13+ (Apple Silicon) | `python3` | `mcp.json` | `macos-latest` |
+| `macos-x64` | macOS 13+ (Intel) | `python3` | `mcp.json` | `macos-15-intel` |
+| `windows-x64` | Windows 10+ | `py -3` | `mcp.windows.json` | `windows-latest` |
+| `windows-arm64` | Windows 11 ARM64 | `py -3` | `mcp.windows.json` | `windows-11-arm` |
+| `linux-x64` | Linux con Python 3.11+ | `python3` | `mcp.json` | `ubuntu-latest` |
+| `linux-arm64` | Linux ARM64 con Python 3.11+ | `python3` | `mcp.json` | `ubuntu-24.04-arm` |
+
+**Un solo artefacto para los seis.** Los dos `mcp.json` son el mismo ZIP: no hay un bundle por
+arquitectura, porque el runtime es solo biblioteca estándar y usa el intérprete que la máquina ya
+tiene. El paquete de Claude, en `packaging/claude`, elige lo contrario —un intérprete vendorizado
+por destino, ~23 MB cada uno— porque su cliente no puede suponer que haya Python. Las dos
+decisiones son correctas para clientes distintos; lo que se comparte es esta tabla: sistemas,
+arquitecturas e intérprete del motor.
+
+Windows ARM64 no es una suposición: `windows-11-arm` está en la matriz, y `py -3` lanza el Python
+ARM64 que instale el usuario. Lo que **no** está verificado es que una app real lo cargue; ver la
+tabla de abajo.
+
+### Lo que el cliente ChatGPT soporta hoy, según su documentación
+
+- **macOS y Windows**: la app de escritorio, con la pestaña Plugins.
+- **Linux**: sí existe, **en preview**. Distribuciones soportadas: Ubuntu 24.04 y 26.04 LTS,
+  Debian 13, Fedora 43 y 44, y Arch actualizado; **cada una con paquetes x64 y ARM64**, y la app
+  se llama `chatgpt`. Otras distribuciones pueden funcionar, pero no están soportadas.
+- Límites que la propia página de Linux dice: **Computer Use no está** en el preview, y Wayland
+  nativo es experimental (usa XWayland si está).
+- **Plugins**: las páginas de plugins dicen que los «Desktop only» se instalan desde la app de
+  escritorio y solo se pueden mencionar en hilos locales. **Ninguna página que hayamos leído
+  enseña a instalar un plugin en el Linux preview**, así que aquí no se promete: el motor
+  funcionará en Linux con cualquier cliente que hable MCP por stdio, pero que la app de ChatGPT en
+  Linux liste este paquete **no está comprobado**.
+- **Planes y publicación**: publicar en el directorio universal exige ser **partner aprobado** de
+  OpenAI y pasar revisión; publicar en un espacio de trabajo exige ser **admin** de ese espacio;
+  las cuentas personales no publican en el directorio universal. Nada de esto se ha intentado.
+
 ## Instalación privada, paso a paso
 
 Los pasos completos están en [`packaging/chatgpt/assets/INSTALACION.md`](../packaging/chatgpt/assets/INSTALACION.md)
@@ -46,7 +96,8 @@ y son los que devuelve `campus_plugin_instrucciones`. Resumen de lo que la docum
 OpenAI describe para un catálogo local:
 
 1. La carpeta del paquete se copia a `~/.codex/plugins/campus-usc/` (macOS:
-   `Mayús+Comando+G`; Windows: `%USERPROFILE%\.codex\plugins`).
+   `Mayús+Comando+G`; Windows: `%USERPROFILE%\.codex\plugins`; Linux: `Ctrl+L` en el gestor de
+   ficheros).
 2. El catálogo personal va en `~/.agents/plugins/marketplace.json`, con
    `source.path` = `./.codex/plugins/campus-usc`.
 3. Se reinicia ChatGPT Desktop.
@@ -102,15 +153,16 @@ y `--verificar` falla si algo se pasa de los umbrales:
 
 | qué | valor medido | cómo |
 |---|---|---|
-| tamaño | **11 ficheros, 35 357 B** en el árbol, **36 613 B** en el ZIP | `medir.py` |
+| tamaño | **12 ficheros, 40 177 B** en el árbol, **41 541 B** en el ZIP | `medir.py` |
 | latencia de `initialize` | **0,069 s** sin motor · **0,044 s** con motor de juguete · **0,246 s** con el motor real arrancándolo | `medir.py` |
 | procesos | **1** hijo en reposo (el motor), ninguno al arrancar | `medir.py` + `test_eficiencia.py` |
 | memoria | proxy **18,3 MiB**, motor falso 15,2 MiB, **motor real 75,6 MiB** | `ps` |
 | CPU en reposo | **0,000 s en 3 s** | `ps` dos veces |
 | red en reposo | **0 sockets** en proxy y motor | `lsof -a -p` |
 
-Medido en macOS (CPython 3.15, Apple Silicon). En Windows la CI da el tamaño y la latencia; las
-columnas de proceso dicen `null` donde no hay `ps`/`lsof`, en vez de inventar un cero.
+Medido en macOS (CPython 3.15, Apple Silicon). En las otras cinco combinaciones la CI mide tamaño
+y latencia; las columnas de proceso dicen `null` donde no hay `ps`/`lsof` (Windows), en vez de
+inventar un cero.
 
 ### Qué se quita para abaratarlo
 
@@ -132,7 +184,7 @@ columnas de proceso dicen `null` donde no hay `ps`/`lsof`, en vez de inventar un
   línea más rara en `mcp.json`; descartado con el número delante.
 - Quitar `pathlib` y `dataclasses` del proxy: **0,75 MiB menos** de 18,3 MiB (4 %). Descartado por
   legibilidad; `subprocess`, `threading` y `queue` (2,1 MiB) sí se quedan, porque son el diseño.
-- Comprimir el ZIP: **20 KB menos** y perder el sha256 estable entre sistemas. El ZIP es de 36 KB.
+- Comprimir el ZIP: **~25 KB menos** y perder el sha256 estable entre sistemas. El ZIP es de 41 KB.
 
 ### El coste que no es de este paquete
 
@@ -148,12 +200,13 @@ el camino por defecto, y por eso el paquete que se valida sigue siendo el del pr
 
 | afirmación | estado |
 |---|---|
-| el paquete valida (29 comprobaciones) en macOS | **verificado** aquí |
+| el paquete valida (35 comprobaciones, incluidas las de `plataformas.json`) | **verificado** aquí |
 | el ZIP es reproducible byte a byte | **verificado** aquí (`--verificar`) |
 | 50 pruebas de protocolo con motor falso, sin red | **verificado** aquí |
 | 5 pruebas de paridad contra el motor real del árbol (102 herramientas) | **verificado** aquí, en macOS |
-| lo mismo en Windows y en macOS en CI | workflow propio; **se ve en la PR** |
+| los seis destinos (macOS arm64/x64, Windows x64/ARM64, Linux x86_64/ARM64) en CI | workflow propio; **se ve en la PR** |
 | que ChatGPT Desktop cargue el paquete y muestre las 102 herramientas | **no verificado**: no se ha instalado en ninguna cuenta ni app real |
+| que la app de ChatGPT **en Linux** (preview) liste e instale plugins | **no verificado, y no lo dice su documentación**: el motor sí funciona en Linux por stdio, pero el cliente es otra cosa |
 | que el catálogo personal (`~/.agents/plugins/marketplace.json`) funcione en la app | **documentado, no verificado**: la app no se ha tocado |
 | que `mcp.windows.json` sea lo que la app lance en Windows | **documentado, no verificado**: el manifiesto canónico es uno; la variante es un recambio manual |
 | que el acceso funcione contra la USC | **no probado**: sin cuenta real, por indicación expresa |
@@ -189,7 +242,8 @@ Sin `CAMPUS_USC_MOTOR`, las cinco pruebas de paridad se saltan con el motivo esc
   empaqueta un intérprete porque eso sería un binario por plataforma que no se puede construir ni
   verificar aquí.
 - **Dos `mcp.json`.** El esquema admite un `command` por servidor; `python3` no existe en Windows y
-  `py -3` no existe en macOS. Se mantiene el canónico y una variante que solo cambia `command` y
+  `py -3` no existe en macOS ni en Linux. Linux usa el canónico, sin variante propia: `python3` es
+  el nombre del intérprete en todas las distribuciones soportadas, sea x64 o ARM64. Se mantiene el canónico y una variante que solo cambia `command` y
   `args` (el validador exige que sea exactamente eso, y que el último argumento sea el mismo).
 - **Sin `extensions.com.openai.auth`.** La autenticación de un servidor local no se declara en el
   manifiesto: la documentación exime a los servidores desktop-only de los requisitos de OAuth de

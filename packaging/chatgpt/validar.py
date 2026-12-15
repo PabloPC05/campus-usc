@@ -543,6 +543,111 @@ def revisar_catalogo(paquete: Path) -> list[Resultado]:
     ]
 
 
+def revisar_plataformas(paquete: Path) -> list[Resultado]:
+    """La tabla de destinos tiene que ser cierta, no una lista de deseos.
+
+    Se cruza con `mcp.json` y `mcp.windows.json`: si alguien cambia un intérprete en un sitio y
+    no en el otro, aquí se ve. Y exige las dos arquitecturas en los tres sistemas, porque Linux
+    no es un extra opcional.
+    """
+
+    tabla, fallo = _leer_json(paquete / "plataformas.json")
+    if tabla is None:
+        return [Resultado("plataformas.presente", False, fallo)]
+
+    motor = tabla.get("motor") or {}
+    destinos = tabla.get("destinos") or []
+    resultados: list[Resultado] = [
+        Resultado("plataformas.presente", True, f"{len(destinos)} destinos"),
+        Resultado(
+            "plataformas.transporte",
+            motor.get("transporte") == "stdio",
+            f"motor.transporte={motor.get('transporte')!r} (stdio estándar, sin servidor remoto)",
+        ),
+    ]
+
+    sistemas = {destino.get("platform") for destino in destinos}
+    maquinas = {destino.get("platform"): set() for destino in destinos}
+    for destino in destinos:
+        maquinas[destino.get("platform")].add(destino.get("machine"))
+    faltan = {
+        plataforma: sorted({"x86_64", "arm64"} - (maquinas.get(plataforma) or set()))
+        for plataforma in ("darwin", "win32", "linux")
+    }
+    faltan = {plataforma: lista for plataforma, lista in faltan.items() if lista}
+    resultados.append(
+        Resultado(
+            "plataformas.cobertura",
+            sistemas == {"darwin", "win32", "linux"} and not faltan,
+            f"sistemas={sorted(sistemas)}; sin cubrir={faltan}"
+            if faltan
+            else "3 sistemas × 2 arquitecturas",
+        )
+    )
+
+    problemas: list[str] = []
+    entrada_esperada = PLACEHOLDER + "/" + str(motor.get("entrada", ""))
+    for destino in destinos:
+        nombre = destino.get("id", "?")
+        mcp, error = _leer_json(paquete / str(destino.get("mcp", "")))
+        if mcp is None:
+            problemas.append(f"{nombre}: {error}")
+            continue
+        try:
+            servidor = next(iter(mcp["mcpServers"].values()))
+        except (KeyError, AttributeError, StopIteration):
+            problemas.append(f"{nombre}: mcp sin servidores")
+            continue
+        if servidor.get("type") != "stdio":
+            problemas.append(f"{nombre}: type={servidor.get('type')!r}")
+        if (servidor.get("args") or [""])[-1] != entrada_esperada:
+            problemas.append(f"{nombre}: args no acaban en {entrada_esperada}")
+        clave = "intérprete_windows" if destino.get("platform") == "win32" else "intérprete"
+        esperado = list(motor.get(clave) or [])
+        en_mcp = [servidor.get("command"), *(servidor.get("args") or [])[:-1]]
+        if esperado != en_mcp:
+            problemas.append(
+                f"{nombre}: {clave}={esperado} no es lo que lanza su mcp.json ({en_mcp})"
+            )
+        if not destino.get("ci"):
+            problemas.append(f"{nombre}: sin runner de CI")
+    resultados.append(
+        Resultado(
+            "plataformas.coherente",
+            not problemas,
+            "; ".join(problemas) if problemas else "cada destino coincide con su mcp.json",
+        )
+    )
+
+    vendorizado = bool(motor.get("runtime_vendorizado"))
+    hay_runtime = (paquete / "python").is_dir() or (paquete / "runtime" / "python").is_dir()
+    resultados.append(
+        Resultado(
+            "plataformas.sin_runtime_vendorizado",
+            not vendorizado and not hay_runtime,
+            "un solo artefacto para los seis destinos"
+            if not vendorizado and not hay_runtime
+            else "el paquete dice o lleva un intérprete vendorizado",
+        )
+    )
+
+    clientes = {cliente.get("id") for cliente in tabla.get("clientes") or []}
+    linux_documentado = any(
+        any("Linux" in str(s) for s in cliente.get("sistemas") or [])
+        for cliente in tabla.get("clientes") or []
+        if cliente.get("id") == "chatgpt-desktop"
+    )
+    resultados.append(
+        Resultado(
+            "plataformas.clientes",
+            {"chatgpt-desktop"} <= clientes and linux_documentado,
+            f"clientes={sorted(c for c in clientes if c)}; "
+            f"Linux documentado en el cliente={linux_documentado}",
+        )
+    )
+    return resultados
+
+
 def revisar(paquete: Path) -> list[Resultado]:
     version_esperada = _version_del_repositorio(paquete)
     return [
@@ -555,6 +660,7 @@ def revisar(paquete: Path) -> list[Resultado]:
         *revisar_secretos_y_mutables(paquete),
         *revisar_instrucciones(paquete),
         *revisar_catalogo(paquete),
+        *revisar_plataformas(paquete),
     ]
 
 

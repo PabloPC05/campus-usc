@@ -1,6 +1,6 @@
 ---
 name: configuracion
-description: Guía al estudiante para instalar el paquete Campus USC en ChatGPT Desktop (macOS o Windows), comprobar que el motor local responde y abrir la sesión del Campus por el flujo oficial. Úsala al instalar el plugin, al configurarlo por primera vez o cuando el motor local no responda.
+description: Guía al estudiante para instalar el paquete Campus USC en ChatGPT Desktop (macOS, Windows o el Linux en preview), comprobar que el motor local responde y abrir la sesión del Campus por el flujo oficial. Úsala al instalar el plugin, al configurarlo por primera vez o cuando el motor local no responda.
 ---
 
 # Configuración de Campus USC en ChatGPT Desktop
@@ -62,6 +62,10 @@ herramienta, el motor no está disponible: vuelve al paso 1.
 ## Lo que no se debe decir
 
 - Que funciona en ChatGPT web o en hilos en la nube: ejecuta un programa local, así que no.
+- Que el Linux está soportado igual que macOS y Windows: la app está **en preview** y su página
+  lista las distribuciones (Ubuntu 24.04/26.04 LTS, Debian 13, Fedora 43/44, Arch). Que los
+  plugins funcionen ahí no está documentado en ninguna página que hayamos leído: si el estudiante
+  está en Linux, dilo como *sin comprobar*, no como avería suya.
 - Que está publicado en el directorio público de plugins: la publicación de servidores MCP
   locales está limitada a partners aprobados de OpenAI, y este paquete no lo está.
 - Que se instala con doble clic: no hay instalador gráfico; son los pasos del catálogo.
