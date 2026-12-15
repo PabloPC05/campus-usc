@@ -32,7 +32,7 @@ from typing import Any
 RAIZ = Path(__file__).resolve().parents[2]
 REPOSITORIO = RAIZ.parent
 DESTINO = RAIZ / "fixtures"
-AHORA = 1_765_000_000  # 2025-12-15T10:26:40Z, dentro del curso académico 2025-26
+AHORA = 1_765_000_000  # 2025-12-06T05:46:40Z (06:46:40 en Madrid), dentro del curso 2025-26
 IMPLEMENTADAS = ("simulate_grade", "list_courses", "list_pending_work", "get_my_grades")
 
 
