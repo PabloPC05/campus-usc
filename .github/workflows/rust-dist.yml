@@ -292,8 +292,26 @@ jobs:
           # Los nombres son deterministas, pero se leen aquí una vez y se pasan por `GITHUB_ENV`: en
           # la carpeta acaban también el árbol desplegado y el informe de la verificación, y ningún
           # paso posterior tiene que adivinar cuál de los `.json` es el manifiesto.
-          manifiesto=$(ls rust/target/artefactos/*.json)
-          archivo=$(ls rust/target/artefactos/*.tar rust/target/artefactos/*.zip 2>/dev/null | head -1)
+          #
+          # Nada de `ls` con dos patrones: en Linux sólo hay `.tar` y en Windows sólo `.zip`, así que
+          # el patrón que no casa hace que `ls` salga distinto de cero y, con `bash -e -o pipefail`,
+          # la asignación mata el paso entero —así falló `linux-arm64` en el primer run real—.
+          # `nullglob` deja el patrón sin casar en nada y lo que falte se dice con un mensaje.
+          shopt -s nullglob
+          manifiestos=(rust/target/artefactos/*.json)
+          archivos=(rust/target/artefactos/*.tar rust/target/artefactos/*.zip)
+          [ "${#manifiestos[@]}" -eq 1 ] || {
+            echo "se esperaba un manifiesto en rust/target/artefactos y hay ${#manifiestos[@]}" >&2
+            ls -l rust/target/artefactos >&2
+            exit 1
+          }
+          [ "${#archivos[@]}" -eq 1 ] || {
+            echo "se esperaba un archivo (.tar o .zip) en rust/target/artefactos y hay ${#archivos[@]}" >&2
+            ls -l rust/target/artefactos >&2
+            exit 1
+          }
+          manifiesto=${manifiestos[0]}
+          archivo=${archivos[0]}
           echo "MANIFIESTO=$(pwd)/$manifiesto" >> "$GITHUB_ENV"
           echo "ARCHIVO=$(pwd)/$archivo" >> "$GITHUB_ENV"
 
@@ -333,7 +351,13 @@ jobs:
       - name: Las dos líneas de SHA256SUMS, con shasum (macOS y Linux)
         if: runner.os != 'Windows'
         run: |
-          carpeta=$(find rust/target/extraido -maxdepth 1 -mindepth 1 -type d | head -1)
+          # Sin `| head -1`: con `pipefail`, un segundo resultado de `find` mataría el paso con 141.
+          carpeta=$(find rust/target/extraido -maxdepth 1 -mindepth 1 -type d -print -quit || true)
+          [ -n "$carpeta" ] || {
+            echo "no hay carpeta desplegada en rust/target/extraido" >&2
+            ls -l rust/target/extraido >&2
+            exit 1
+          }
           cd "$carpeta"
           lineas=$(wc -l < SHA256SUMS | tr -d ' ')
           [ "$lineas" = "2" ] || {
@@ -402,14 +426,26 @@ jobs:
       # dejar el paquete y el manifiesto a un solo nivel de distancia o el verificador no los verá.
       - name: Verificar el artefacto descomprimido
         run: |
-          carpeta=$(find rust/target/extraido -maxdepth 1 -mindepth 1 -type d | head -1)
+          # Sin `| head -1`: con `pipefail`, un segundo resultado de `find` mataría el paso con 141.
+          carpeta=$(find rust/target/extraido -maxdepth 1 -mindepth 1 -type d -print -quit || true)
+          [ -n "$carpeta" ] || {
+            echo "no hay carpeta desplegada en rust/target/extraido" >&2
+            ls -l rust/target/extraido >&2
+            exit 1
+          }
           "$DIST" verificar --directorio "$carpeta" --limite 30
 
       # El mismo informe, en JSON, para publicarlo junto al artefacto: quien lo lea no tiene que
       # rebuscar en el registro del trabajo.
       - name: El informe de la verificación, en JSON
         run: |
-          carpeta=$(find rust/target/extraido -maxdepth 1 -mindepth 1 -type d | head -1)
+          # Sin `| head -1`: con `pipefail`, un segundo resultado de `find` mataría el paso con 141.
+          carpeta=$(find rust/target/extraido -maxdepth 1 -mindepth 1 -type d -print -quit || true)
+          [ -n "$carpeta" ] || {
+            echo "no hay carpeta desplegada en rust/target/extraido" >&2
+            ls -l rust/target/extraido >&2
+            exit 1
+          }
           informe="rust/target/artefactos/verificacion-${{ matrix.destino }}.json"
           "$DIST" verificar --directorio "$carpeta" --limite 30 --json > "$informe"
           jq -r '"\(.destino): ok \(.ok), \(.comprobaciones | length) comprobaciones y \(.fallos) fallos; herramientas anunciadas \(.herramientas_anunciadas // "?") de \(.inventario.herramientas // "?") del inventario"' "$informe"
@@ -419,7 +455,13 @@ jobs:
       - name: La ventana contesta sin pantalla (macOS y Linux)
         if: runner.os != 'Windows'
         run: |
-          carpeta=$(find rust/target/extraido -maxdepth 1 -mindepth 1 -type d | head -1)
+          # Sin `| head -1`: con `pipefail`, un segundo resultado de `find` mataría el paso con 141.
+          carpeta=$(find rust/target/extraido -maxdepth 1 -mindepth 1 -type d -print -quit || true)
+          [ -n "$carpeta" ] || {
+            echo "no hay carpeta desplegada en rust/target/extraido" >&2
+            ls -l rust/target/extraido >&2
+            exit 1
+          }
           ui="$carpeta/bin/campus-usc-ui"
           version=$(env -u DISPLAY -u WAYLAND_DISPLAY "$ui" --version)
           echo "ventana --version: $version"
@@ -462,7 +504,13 @@ jobs:
       # binario no usa la red»: si la usara, la conexión fallaría y la prueba también.
       - name: La verificación stdio pasa con la red cerrada
         run: |
-          carpeta=$(find rust/target/extraido -maxdepth 1 -mindepth 1 -type d | head -1)
+          # Sin `| head -1`: con `pipefail`, un segundo resultado de `find` mataría el paso con 141.
+          carpeta=$(find rust/target/extraido -maxdepth 1 -mindepth 1 -type d -print -quit || true)
+          [ -n "$carpeta" ] || {
+            echo "no hay carpeta desplegada en rust/target/extraido" >&2
+            ls -l rust/target/extraido >&2
+            exit 1
+          }
           cat > rust/target/stdio-peticiones.jsonl <<'JSON'
           {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"rust-dist","version":"0"}}}
           {"jsonrpc":"2.0","method":"notifications/initialized"}
@@ -474,7 +522,9 @@ jobs:
           NO_PROXY= no_proxy= \
             "$carpeta/bin/campus-usc-mcp" \
             < rust/target/stdio-peticiones.jsonl > rust/target/stdio-respuestas.jsonl
-          respuestas=$(grep -c . rust/target/stdio-respuestas.jsonl)
+          # `grep -c` sale con 1 cuando la cuenta es cero, y con `-e` eso mataría el paso antes de
+          # que dijera nada: el «|| true» deja que el mensaje de abajo sea el que hable.
+          respuestas=$(grep -c . rust/target/stdio-respuestas.jsonl || true)
           [ "$respuestas" = "2" ] || {
             echo "la conversación tuvo $respuestas respuestas y se esperaban 2" >&2
             cat rust/target/stdio-respuestas.jsonl >&2
@@ -491,7 +541,13 @@ jobs:
       - name: Instalador, arranque y desinstalación de los dos (macOS y Linux)
         if: runner.os != 'Windows'
         run: |
-          carpeta=$(find rust/target/extraido -maxdepth 1 -mindepth 1 -type d | head -1)
+          # Sin `| head -1`: con `pipefail`, un segundo resultado de `find` mataría el paso con 141.
+          carpeta=$(find rust/target/extraido -maxdepth 1 -mindepth 1 -type d -print -quit || true)
+          [ -n "$carpeta" ] || {
+            echo "no hay carpeta desplegada en rust/target/extraido" >&2
+            ls -l rust/target/extraido >&2
+            exit 1
+          }
           raiz=rust/target/instalado
           version=$(jq -r .version "$carpeta/artefacto.json")
           # Una versión vecina, escrita a mano: la desinstalación no puede llevarse nada que no sea suyo.
