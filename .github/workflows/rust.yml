@@ -149,8 +149,10 @@ jobs:
 
       - name: El binario de escritorio contesta sin ventana
         run: |
-          cargo run --locked --release -p campus-ui-desktop -- --resumen | head -20
-          cargo run --locked --release -p campus-ui-desktop -- --resumen | grep -q "Campus Virtual: Sin conexión"
+          salida=$(cargo run --locked --release -p campus-ui-desktop -- --resumen)
+          printf '%s\n' "$salida"
+          printf '%s\n' "$salida" | grep -q "Campus Virtual: Sin conexión"
+          printf '%s\n' "$salida" | grep -q "Correo de la USC: No configurado"
 
   # Un solo trabajo extra que confirma que el workspace se puede compilar con el mínimo declarado
   # y que el ledger sigue teniendo las 100 herramientas del oráculo.

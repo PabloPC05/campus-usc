@@ -184,13 +184,10 @@ impl Proceso {
             .map_err(|error| Fallo::propio(&format!("No se pudo arrancar el motor: {error}")))?;
         let linea = format!("{orden}\n");
         if let Some(entrada) = hijo.stdin.as_mut() {
-            if entrada.write_all(linea.as_bytes()).is_err() {
-                let _ = hijo.kill();
-                let _ = hijo.wait();
-                return Err(Fallo::propio(
-                    "El motor cerró la entrada antes de leer la orden.",
-                ));
-            }
+            // Si el motor ya cerró la entrada no se abandona aquí: puede haber contestado antes
+            // de cerrarla, y la respuesta está en el tubo de salida. Se escribe lo que se pueda y
+            // se lee de todas formas; si no hay respuesta, se dirá eso y no otra cosa.
+            let _ = entrada.write_all(linea.as_bytes());
             let _ = entrada.flush();
         }
         let salida = hijo
@@ -320,13 +317,49 @@ mod tests {
         assert!(interpretar(r#"{"type":"desconocido"}"#).is_none());
     }
 
+    /// Un programa que termina sin escribir nada: la peor respuesta posible del motor. Se usa el
+    /// intérprete de cada sistema para que la prueba diga lo mismo en los tres.
+    #[cfg(unix)]
+    fn programa_mudo() -> (PathBuf, Vec<String>) {
+        (
+            PathBuf::from("/bin/sh"),
+            vec!["-c".to_owned(), "exit 0".to_owned()],
+        )
+    }
+
+    /// Lo mismo en Windows, con su intérprete de órdenes.
+    #[cfg(windows)]
+    fn programa_mudo() -> (PathBuf, Vec<String>) {
+        let interprete = std::env::var("COMSPEC").unwrap_or_else(|_| "cmd.exe".to_owned());
+        (
+            PathBuf::from(interprete),
+            vec!["/C".to_owned(), "exit 0".to_owned()],
+        )
+    }
+
     #[test]
     fn un_motor_que_no_contesta_da_un_fallo_y_no_deja_proceso() {
-        // `true` termina en cuanto se ejecuta y no escribe nada: es el peor motor posible.
-        let mut motor = Proceso::nuevo(PathBuf::from("/usr/bin/true"));
+        let (programa, argumentos) = programa_mudo();
+        let mut motor = Proceso::nuevo(programa).con_argumentos(argumentos);
         let fallo = motor.consultar().expect_err("no hay respuesta");
         assert_eq!(fallo.codigo, "interfaz");
-        assert!(fallo.explicacion.contains("sin dar el estado"));
+        assert!(
+            fallo.explicacion.contains("sin dar el estado"),
+            "{}",
+            fallo.explicacion
+        );
+    }
+
+    #[test]
+    fn un_motor_que_no_se_puede_arrancar_lo_dice_y_no_inventa_un_estado() {
+        let mut motor = Proceso::nuevo(PathBuf::from("motor-que-no-existe-en-ningun-sistema"));
+        let fallo = motor.consultar().expect_err("no se puede arrancar");
+        assert_eq!(fallo.codigo, "interfaz");
+        assert!(
+            fallo.explicacion.contains("No se pudo arrancar el motor"),
+            "{}",
+            fallo.explicacion
+        );
     }
 
     #[test]
