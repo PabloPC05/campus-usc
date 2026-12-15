@@ -13,14 +13,21 @@ ni acceder a su cuenta.**
 | Usar el llavero del sistema | no hay `keyring`, ni acceso a Keychain/Credential Manager/Secret Service |
 | Guardar credenciales | no hay fichero de configuración, ni `.env`, ni caché en disco |
 | Saltarse MFA | no hay flujo de autenticación: el transporte ni siquiera tiene forma de pedir un token |
-| Abrir navegador o ventana | no hay toolkit gráfico en el árbol |
+| Abrir navegador o ventana | solo `campus-usc-ui` abre una ventana, y **solo cuando una persona ejecuta ese binario**: ningún otro crate depende de un toolkit, el servidor MCP no lo arrastra y no se abre al listar herramientas |
 | Arrancar un daemon o un servidor de red | `serve` vive mientras viva stdin; no hay `bind`, ni hilos de fondo, ni temporizadores |
 | Tocar correo real | no hay cliente de correo ni de mensajería |
 
 Verificación estructural, no promesa: el perfil release del workspace fija `panic = "abort"` y
-`strip = "symbols"`, y las dependencias directas del binario son `rmcp`, `tokio`, `serde_json`,
+`strip = "symbols"`, y las dependencias directas del binario MCP son `rmcp`, `tokio`, `serde_json`,
 `rust_decimal`, `unicode-normalization`, `caseless` y `thiserror`. La CI falla si ese árbol gana
 `reqwest`, `hyper`, `openssl`, `native-tls` o `rustls`, y no hay ninguna otra ruta de red.
+
+Matiz de la ventana (`campus-ui-desktop`, sin efecto en el servidor MCP): sus dependencias directas
+son `campus-ui-state`, `serde_json` y `eframe` (egui + `winit` + `glow` + `accesskit`). Con eso
+entran un toolkit y una ventana, **no** un cliente HTTP, ni un llavero, ni un lector de cookies, ni
+un flujo de autenticación: la ventana no puede pedir nada a la USC por su cuenta, solo pedirle
+órdenes a un programa por `stdin` y pintar lo que le contesten. La CI sigue comprobando el árbol
+entero, así que esa frontera también es estructural.
 
 Matiz que conviene decir entero: `tokio` compila su módulo `net` porque el SDK lo usa para reabrir
 las tuberías de stdin/stdout en Linux; compilar ese módulo no abre nada. El servidor no llama a
@@ -61,6 +68,21 @@ Los cinco crates lo llevan. Las dependencias no: `tokio`, `rmcp` y `serde` tiene
   cliente tiene que poder enseñar el mensaje.
 - Un nombre de herramienta desconocido no se inventa: `Unknown tool: <nombre>`.
 - Ningún mensaje incluye rutas del sistema, nombres de usuario ni variables de entorno.
+
+## Qué garantiza la ventana nativa
+
+- **No guarda secretos.** No tiene ningún campo para un token, una cookie o una contraseña; en el
+  estado, `credential` es la *ubicación* del secreto y no su valor. Una prueba comprueba que un
+  documento que traiga un secreto no lo propaga a la pantalla.
+- **No escribe.** Lo que se envía por defecto es `SoloLectura`: no hay peticiones de aprobación y
+  cualquier decisión se rechaza. El diálogo de aprobación existe y se prueba con dobles, pero
+  detrás no hay nada hasta que llegue `campus-writes`.
+- **No abre nada sola.** Es un binario aparte, no lo lanza el servidor MCP, no se abre al listar
+  herramientas y no deja procesos hijos: la prueba lo comprueba antes y después de cerrar.
+- **No hereda el navegador de nadie.** No lee perfiles ni almacenes de cookies: no tiene código
+  para eso.
+- **Lo que pinta no lleva secretos.** Una prueba recorre el texto de la pantalla y falla si
+  aparece `MoodleSession`, `wstoken`, `password`, `cookie` o una ruta del sistema.
 
 ## Qué revisar antes de aprobar la fase 2
 

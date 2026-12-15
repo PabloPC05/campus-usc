@@ -1,0 +1,19 @@
+[package]
+name = "tauri-probe"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Sonda mínima de Tauri 2 para medir arranque, memoria y tamaño con WebView del sistema"
+
+# Sonda de evaluación: workspace propio para no reclamar miembros del piloto.
+[workspace]
+
+[build-dependencies]
+tauri-build = { version = "=2.8.1", features = [] }
+
+[dependencies]
+tauri = { version = "=2.13.1", features = [] }
+
+[[bin]]
+name = "tauri-probe"
+path = "src/main.rs"

@@ -1,0 +1,44 @@
+{
+  "title": "Entrar en el Campus",
+  "state": "no_browser",
+  "explanation": "La contraseña y el aviso del móvil se escriben en la web oficial de la USC, nunca aquí. Al terminar, la sesión queda en el llavero de este equipo.",
+  "primary": {
+    "action": "install_browser",
+    "text": "Descargar el navegador de acceso"
+  },
+  "secondary": [],
+  "notices": [
+    "No hay ningún navegador instalado, así que la ventana de acceso no puede abrirse. El navegador de acceso ocupa unos 160 MB y se usa solo para entrar."
+  ],
+  "methods": [
+    "browser_window",
+    "silent_renewal"
+  ],
+  "session": {
+    "present": false,
+    "credential": "none",
+    "generation": {}
+  },
+  "writes": {
+    "enabled": false
+  },
+  "campus_state": "disconnected",
+  "connections": [
+    {
+      "id": "campus",
+      "title": "Campus Virtual",
+      "state": "disconnected",
+      "value": "Sin conexión",
+      "detail": "Todavía no hay ninguna sesión guardada en este equipo.",
+      "external": false
+    },
+    {
+      "id": "email",
+      "title": "Correo de la USC",
+      "state": "unavailable",
+      "value": "No configurado (opcional)",
+      "detail": "El correo de la USC se conecta desde tu asistente de correo, con su propio consentimiento. Esta ventana nunca pide ni guarda esa contraseña.",
+      "external": true
+    }
+  ]
+}
