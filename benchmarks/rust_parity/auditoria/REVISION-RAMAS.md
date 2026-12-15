@@ -64,7 +64,24 @@ Por orden de gravedad, no de esfuerzo:
   (`@usc.es`, tokens, `MoodleSession`, DNI) y no aparecen, pero un nombre suelto no se detecta
   con `grep`. Todos los fixtures revisados se declaran sintéticos en su propio texto.
 
-## 4. Lo que cambia en esta auditoría a partir de esto
+## 4. `integration/rust-base`: dos arreglos en paralelo que no dicen lo mismo
+
+Mientras se escribía esta rama apareció `origin/integration/rust-base` (integración de #48, #49 y
+#45, con la producción cerrada por defecto). Toca los mismos dos huecos que esta auditoría, y en
+dos puntos **no coincide**, así que hay que elegir uno de los dos caminos antes de fusionar:
+
+| Tema | Esta rama (`rust/validation-audit`) | `integration/rust-base` | Qué hay que decidir |
+| --- | --- | --- | --- |
+| Empaquetado de `content` | **un bloque por elemento**, medido contra `FastMCP.call_tool`; dorados regenerados con `bloques` y `estructurado` | `ffb0c0e` conserva `texto` en un solo bloque con el array («sigue siendo el valor sin envolver, que es lo que guardan los dorados») | el oráculo manda un bloque por elemento (medido, §4bis de `AUDITORIA.md`): los dorados de #43 eran el defecto, no la referencia. Si se queda el bloque único, la diferencia sigue y quien lea `content[0].text` obtiene un array donde el oráculo da el primer curso |
+| Estado de sesión | `Credencial::{Valida,Ausente,Rechazada}` en el transporte, leída de `USC_MOODLE_TOKEN`; distingue «no hay sesión» de «la credencial no vale» | `9fe3850` pone el modo cerrado por defecto con `CAMPUS_USC_RS_FIXTURES` como opt-in y un `SinCredencial` que contesta `SinSesion` | los dos fallan cerrados por defecto (bien), pero con **dos variables distintas** y con estados distintos. El arnés de esta auditoría da al piloto el mismo estado que al oráculo con `USC_MOODLE_TOKEN`; contra el binario de la integración, los casos con token válido fallarían cerrados y el caso `token-invalido` no tendría equivalente. Hay que mapear una variable a la otra (o unificar) antes de volver a medir |
+| Texto de error de credencial | `TransporteError::CredencialInvalida` con el texto del oráculo | no existe: solo `SinSesion` | sin ese estado, la fase 2 no puede distinguir «caducó» de «vacío», que es justo el hueco que la primera pasada marcó como grave |
+
+Los números de esta rama son contra el piloto de #43 (`4a1d2cd`). Contra la integración **no se
+ha medido nada**: la rama se estaba escribiendo durante esta revisión y medir un blanco móvil no
+es un dato. Cuando el integrador decida los tres puntos de la tabla, la prueba diferencial se
+vuelve a correr contra el binario integrado, y entonces sí se podrá hablar de equivalencia.
+
+## 5. Lo que cambia en esta auditoría a partir de esto
 
 Dos frases de `AUDITORIA.md` están ancladas a `4a1d2cd` y esta revisión lo confirma con nombres y
 ficheros: «sin red» y «la única lectura de entorno es `CAMPUS_USC_RS_AHORA`». Con #45, #47 o #52
