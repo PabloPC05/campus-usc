@@ -25,7 +25,7 @@ from typing import Any
 from . import store
 
 SILENT_RETRY = 600  # seconds after a failed silent renewal before trying it again
-_MARK = "login"  # cache entry with the last failed silent renewal (no secrets)
+_MARK = "login"  # machine state (this computer), not Campus data: no secrets
 
 INTRO = (
     "",
@@ -75,13 +75,28 @@ def session_saved() -> bool:
         return False
 
 
-ENGINE_ZIP = "https://github.com/PabloPC05/campus-usc/archive/refs/heads/main.zip"
-NO_BROWSER = (
-    "No encuentro Chrome, Edge, Brave ni Chromium para la ventana de entrar. Puedes instalar "
-    "uno de ellos, entrar con tu navegador pegando la sesión (campus entrar pegar) o añadir "
-    "el navegador incluido (unos 160 MB): "
-    f'uv tool install --reinstall "campus-usc[navegador] @ {ENGINE_ZIP}"'
-)
+def _navegador_line() -> str:
+    """The line that adds the bundled browser, with the version installed here, not a branch."""
+
+    from . import __version__
+    from . import artefactos as publicado
+
+    return publicado.linea(publicado.argv("uv", __version__, ["navegador"]))
+
+
+def no_browser() -> str:
+    """Why there is no sign-in window, with the command that adds the bundled browser.
+
+    Built when it is said, not when this module is imported: the command names the installed
+    version and asks for the data folder, and a Tab (which imports every screen) has no reason
+    to touch the filesystem to render a message nobody asked for.
+    """
+
+    return (
+        "No encuentro Chrome, Edge, Brave ni Chromium para la ventana de entrar. Puedes instalar "
+        "uno de ellos, entrar con tu navegador pegando la sesión (campus entrar pegar) o añadir "
+        "el navegador incluido (unos 160 MB): " + _navegador_line()
+    )
 
 
 def bundled_browser() -> bool:
@@ -136,10 +151,12 @@ def remembers_someone(settings: Any | None = None) -> bool:
 
 
 def _recently_failed() -> bool:
-    cached = store.read(_MARK)
-    if not cached or not isinstance(cached[0], dict):
+    # About this computer's login attempts (not about an account), so it lives outside the
+    # per-account cache: it must work before anybody has been identified.
+    state = store.read_state(_MARK)
+    if not isinstance(state, dict):
         return False
-    return time.time() - float(cached[0].get("silent_failed_at") or 0) < SILENT_RETRY
+    return time.time() - float(state.get("silent_failed_at") or 0) < SILENT_RETRY
 
 
 def silent(settings: Any | None = None) -> bool:
@@ -153,7 +170,7 @@ def silent(settings: Any | None = None) -> bool:
         renewed = asyncio.run(renew_session_silently(settings or _settings()))
     except (CampusError, TimeoutError, OSError):
         renewed = False
-    store.write(_MARK, {} if renewed else {"silent_failed_at": time.time()})
+    store.write_state(_MARK, {} if renewed else {"silent_failed_at": time.time()})
     return renewed
 
 
@@ -193,7 +210,7 @@ def from_safari(settings: Any | None = None) -> bool:
     except (CampusError, TimeoutError, OSError) as exc:
         _say(f"  No pude entrar con la sesión de Safari: {exc}")
         return False
-    store.write(_MARK, {})
+    store.write_state(_MARK, {})
     _say("  Sesión renovada con la de Safari.")
     return True
 
@@ -219,7 +236,7 @@ def window(settings: Any | None = None, minutes: int = 15) -> None:
         _say("  Preparando el navegador para entrar (solo la primera vez; tarda un minuto)…")
         install_login_browser()
         asyncio.run(interactive_login(settings, minutes * 60))
-    store.write(_MARK, {})
+    store.write_state(_MARK, {})
 
 
 def ensure(*, interactive: bool, minutes: int = 15) -> bool:

@@ -19,5 +19,5 @@ logs/
 browser-profile/
 *.token
 
-# The engine comes from a moving archive URL: each install resolves it afresh.
+# No lock file: `constraints.txt` is the pinned set that CI installs and the release publishes.
 uv.lock

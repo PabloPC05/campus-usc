@@ -63,15 +63,59 @@ def add_max(parser: argparse.ArgumentParser, default: int | None, what: str) -> 
     )
 
 
+def emit_json(
+    args: argparse.Namespace,
+    payload: Any,
+    results: dict[str, sources.Result] | None = None,
+    *,
+    lean: bool | frozenset[str] = False,
+    ok: bool | None = None,
+    extra: dict[str, Any] | None = None,
+) -> None:
+    """Print one JSON answer: the same envelope for every command, errors included.
+
+    ``results`` are the sources the answer came from (their age and errors travel in
+    ``meta``); commands that answer about a write pass ``ok`` instead.
+    """
+
+    if not plano.wants_meta(args):
+        plano.printable(payload, args, lean)
+        return
+    meta = (
+        sources.metadata(results, strict=bool(getattr(args, "fresco", False)))
+        if results is not None
+        else sources.write_metadata(
+            ok=True if ok is None else ok,
+            strict=bool(getattr(args, "fresco", False)),
+            extra=extra,
+        )
+    )
+    plano.printable(plano.envelope(plano.leaned(payload, args, lean), meta), args, False)
+
+
+def emit_error(args: argparse.Namespace, message: str) -> None:
+    """The same envelope for a failure: a program gets an answer, not an empty stdout."""
+
+    meta = sources.write_metadata(ok=False, strict=bool(getattr(args, "fresco", False)))
+    meta["error"] = plano.clean(message)
+    plano.printable(plano.envelope(None, meta), args, False)
+
+
 def plain_problems(results: dict[str, sources.Result]) -> list[str]:
     """What went wrong, one plain line each (for stderr in ``--plano``)."""
 
     lines = []
     if any(r.login_needed for r in results.values()):
         lines.append("! sesión caducada o sin entrar: ejecuta `campus entrar`")
+    identity = sources.identity_note(results)
+    if identity:
+        lines.append(f"! {plano.clean(identity)}")
     for result in results.values():
         if result.error and not result.login_needed:
             lines.append(f"! {result.key.split('/')[0]}: {plano.clean(result.error)}")
+        note = sources.truncation_note(result)
+        if note:
+            lines.append(f"! {result.key.split('/')[0]}: {plano.clean(note)}")
     return lines
 
 
@@ -105,7 +149,7 @@ def show(
             if json_payload
             else (main[keys[0]].data if len(keys) == 1 else {k: r.data for k, r in main.items()})
         )
-        plano.printable(payload, args, lean)
+        emit_json(args, payload, main, lean=lean)
         return 0 if all(r.ok for r in main.values()) else 1
     if as_plain:
         if plain is None:
@@ -134,8 +178,22 @@ def show(
     return 0
 
 
+LAST_ERROR: str | None = None
+
+
+def reset_error() -> None:
+    """Forget the last failure (one run per process, and between tests)."""
+
+    global LAST_ERROR
+    LAST_ERROR = None
+
+
 def fail(message: str) -> int:
+    """Say what went wrong on stderr, and remember it for the ``--json`` answer."""
+
+    global LAST_ERROR
     from ..style import RED, WHITE, paint
 
+    LAST_ERROR = message
     sys.stderr.write(paint(" ! ", WHITE, RED, bold=True) + " " + message + "\n")
     return 1

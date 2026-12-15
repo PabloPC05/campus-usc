@@ -10,25 +10,49 @@ puede ejecutar a mano: `uv run instalar.py`. Solo usa la biblioteca estándar.
     --si                  no preguntes: lo recomendado para este ordenador
     --horarios / --sin-horarios
     --navegador / --sin-navegador
+    --version 0.11.0      instala (o vuelve a) esa versión publicada
+    --desarrollo          instala lo último de main: no hay release de por medio
     --simular             enseña el plan y no instala nada
+
+De dónde se instala: de la última versión **publicada**, con los cuatro wheels de su release y
+los hashes de su manifiesto (``artefactos.json``). Los ficheros se descargan a una carpeta
+temporal, se comprueba su sha256 antes de instalar nada y `uv` no busca en ningún índice: las
+cuatro piezas salen de esos wheels y las de fuera, fijadas en ``constraints.txt``. Mientras el
+repositorio no tenga ninguna release, el canal es el de desarrollo (``main``), y se dice.
 """
 
 from __future__ import annotations
 
 import argparse
 import contextlib
+import hashlib
+import json
 import os
 import platform
+import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import textwrap
+import urllib.error
+import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
 
-REPO_ZIP = "https://github.com/PabloPC05/campus-usc/archive/refs/heads/main.zip"
+REPO = "PabloPC05/campus-usc"
+API = f"https://api.github.com/repos/{REPO}/releases"
+ARTEFACTOS = "artefactos.json"
+CHECKSUMS = "SHA256SUMS"
+CONSTRAINTS = "constraints.txt"
+ESQUEMA = 1
+# El único sitio donde se nombra el zip de una rama: el canal de desarrollo, mientras no haya
+# ninguna versión publicada. Una versión se instala desde sus wheels, nunca desde aquí.
+CANAL_DESARROLLO = f"https://github.com/{REPO}/archive/refs/heads/main.zip"
 CORE_MB = 40
 BROWSER_MB = 160
+_SHA256 = re.compile(r"[0-9a-f]{64}\Z")
+_TAG = re.compile(r"v[0-9][A-Za-z0-9.+-]*\Z")
 
 # --- what this computer has -----------------------------------------------------------------
 
@@ -106,6 +130,7 @@ def look() -> Machine:
 class Plan:
     horarios: bool
     navegador: bool
+    version: str | None = None  # una versión publicada; None: lo último de main
 
     def extras(self) -> list[str]:
         return [
@@ -113,9 +138,11 @@ class Plan:
         ]
 
     def target(self) -> str:
+        """Lo que se le pide a uv: una versión exacta, o el zip de main (desarrollo)."""
+
         extras = self.extras()
         name = f"campus-usc[{','.join(extras)}]" if extras else "campus-usc"
-        return f"{name} @ {REPO_ZIP}"
+        return f"{name}=={self.version}" if self.version else f"{name} @ {CANAL_DESARROLLO}"
 
     def size_mb(self) -> int:
         return CORE_MB + (BROWSER_MB if self.navegador else 0)
@@ -207,7 +234,14 @@ def heading(title: str, size: str) -> str:
 
 
 def install_line(plan: Plan) -> str:
-    return f'uv tool install --reinstall "{plan.target()}"'
+    """La línea equivalente, para copiar a mano si algo falla."""
+
+    if plan.version is None:
+        return " ".join(f'"{item}"' if " " in item else item for item in argv("uv", plan))
+    return (
+        "uv tool install --reinstall --no-config --constraint constraints.txt "
+        f'--find-links <carpeta con los wheels de {plan.version}> "{plan.target()}"'
+    )
 
 
 def parts(machine: Machine) -> list[str]:
@@ -237,9 +271,15 @@ def summary(plan: Plan) -> list[str]:
     if plan.navegador:
         chosen.append("el navegador incluido")
     seconds = "10–30 s" if plan.navegador else "unos 10 s"
+    origin = (
+        f"la versión {plan.version} publicada, con los hashes de su manifiesto"
+        if plan.version
+        else "lo último de main (canal de desarrollo: todavía no hay ninguna versión publicada)"
+    )
     return [
         "",
         "  " + bold("Se instalará: ") + ", ".join(chosen),
+        f"  Desde {origin}.",
         f"  Ocupará unos {plan.size_mb()} MB y tardará {seconds}.",
         "",
     ]
@@ -274,23 +314,285 @@ def _utf8_output() -> None:
                 stream.reconfigure(encoding="utf-8", errors="replace")
 
 
+# --- de dónde se instala ----------------------------------------------------------------------
+
+
+class SinRed(RuntimeError):
+    """No se pudo hablar con GitHub: no hay forma de saber qué versiones hay publicadas."""
+
+
+class ArtefactoAlterado(RuntimeError):
+    """Un fichero descargado no coincide con el sha256 que dice su versión."""
+
+
+@dataclass(frozen=True)
+class Publicada:
+    """Una versión publicada: su etiqueta, su commit y los sha256 de su manifiesto."""
+
+    version: str
+    tag: str
+    commit: str
+    paquetes: dict[str, dict]
+    ficheros: dict[str, str]
+
+    def wheel(self, paquete: str) -> str:
+        name = (self.paquetes.get(paquete) or {}).get("wheel")
+        if not name:
+            raise ArtefactoAlterado(f"la versión {self.version} no publica el wheel de {paquete}")
+        return str(name)
+
+    def requeridos(self, plan: Plan) -> list[str]:
+        """Los ficheros que hay que descargar para este plan; los cuatro salen de aquí."""
+
+        names = [self.wheel("campus-usc"), self.wheel("campus-usc-core")]
+        if plan.horarios:
+            names.append(self.wheel("campus-usc-horarios"))
+        names.append(CONSTRAINTS)
+        return names
+
+
+def carpeta_artefactos(version: str) -> Path:
+    """Where the verified files of ``version`` are kept.
+
+    The same rule as ``campus_usc.artefactos.base()``, repeated here because this script runs
+    *before* anything is installed and cannot import the package; ``tests/test_instalador.py``
+    compares the two so they cannot drift apart.
+    """
+
+    if root := os.environ.get("CAMPUS_ARTEFACTOS"):
+        return Path(root) / "artefactos" / version
+    if os.name == "nt":
+        local = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
+        base = Path(local) / "campus-usc"
+    elif sys.platform == "darwin":
+        base = Path.home() / "Library" / "Application Support" / "campus-usc"
+    else:
+        share = os.environ.get("XDG_DATA_HOME") or (Path.home() / ".local" / "share")
+        base = Path(share) / "campus-usc"
+    return base / "artefactos" / version
+
+
+def guardar(version: Publicada, ficheros: list[Path]) -> Path:
+    """Keep the verified files: `campus modulos` and a rollback use them without the network."""
+
+    destino = carpeta_artefactos(version.version)
+    with contextlib.suppress(OSError):
+        destino.mkdir(parents=True, exist_ok=True)
+        for path in ficheros:
+            shutil.copy2(path, destino / path.name)
+    return destino
+
+
+def _orden(tag: str) -> tuple[int, ...]:
+    """«v0.11.0» → (0, 11, 0); lo que no sea un número cuenta como 0, para no romper el orden."""
+
+    numbers = re.findall(r"\d+", tag)
+    return tuple(int(number) for number in numbers[:4]) or (0,)
+
+
+def pedir(url: str) -> bytes:
+    request = urllib.request.Request(
+        url, headers={"Accept": "application/vnd.github+json", "User-Agent": "campus-usc-instalar"}
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:  # noqa: S310 - https, nuestro repo
+            return response.read()
+    except (urllib.error.URLError, OSError) as error:
+        raise SinRed(f"{url}: {error}") from error
+
+
+def _asset(url: object) -> str:
+    """Solo se descarga de la página de releases de este repositorio."""
+
+    text = str(url or "")
+    prefix = f"https://github.com/{REPO}/releases/download/"
+    if not text.startswith(prefix):
+        raise ArtefactoAlterado(
+            f"la release manda descargar de «{text}», que no es este repositorio"
+        )
+    return text
+
+
+def desde_manifiesto(manifiesto: object, tag: str) -> Publicada:
+    """La versión, a partir del ``artefactos.json`` que publicó su release.
+
+    Se comprueba antes de instalar nada: el esquema, que el manifiesto y la etiqueta sean la misma
+    versión, y que cada fichero traiga un sha256 con forma de sha256. Un manifiesto incompleto no
+    es una versión: es una release a la que le falta lo que hay que comprobar.
+    """
+
+    if not isinstance(manifiesto, dict) or manifiesto.get("esquema") != ESQUEMA:
+        raise ArtefactoAlterado(f"el {ARTEFACTOS} de {tag} no tiene el esquema {ESQUEMA}")
+    ficheros = manifiesto.get("ficheros")
+    if not isinstance(ficheros, dict) or not ficheros:
+        raise ArtefactoAlterado(f"el {ARTEFACTOS} de {tag} no dice los ficheros y sus sha256")
+    for name, value in ficheros.items():
+        if not isinstance(name, str) or not isinstance(value, str) or not _SHA256.match(value):
+            raise ArtefactoAlterado(
+                f"el {ARTEFACTOS} de {tag} tiene un sha256 inválido en «{name}»"
+            )
+    if manifiesto.get("version") != tag[1:]:
+        raise ArtefactoAlterado(
+            f"la etiqueta {tag} y su manifiesto ({manifiesto.get('version')}) no son la misma "
+            "versión"
+        )
+    paquetes = manifiesto.get("paquetes")
+    return Publicada(
+        version=str(manifiesto["version"]),
+        tag=tag,
+        commit=str(manifiesto.get("commit") or ""),
+        paquetes=paquetes if isinstance(paquetes, dict) else {},
+        ficheros=ficheros,
+    )
+
+
+def publicada(version: str | None = None) -> Publicada | None:
+    """La versión estable más alta publicada (o la pedida); ``None`` si no hay ninguna."""
+
+    releases = json.loads(pedir(f"{API}?per_page=30").decode("utf-8"))
+    if not isinstance(releases, list):
+        raise ArtefactoAlterado("GitHub no devolvió una lista de versiones")
+    candidates = [
+        release
+        for release in releases
+        if isinstance(release, dict)
+        and not release.get("draft")
+        and not release.get("prerelease")
+        and _TAG.match(str(release.get("tag_name") or ""))
+    ]
+    if version is not None:
+        wanted = version if version.startswith("v") else f"v{version}"
+        candidates = [release for release in candidates if release.get("tag_name") == wanted]
+    if not candidates:
+        return None
+    release = max(candidates, key=lambda item: _orden(str(item["tag_name"])))
+    tag = str(release["tag_name"])
+    asset = next(
+        (item for item in release.get("assets") or [] if item.get("name") == ARTEFACTOS), None
+    )
+    if asset is None:
+        # Sin manifiesto no se sabe qué bytes son suyos: no se puede verificar, no se instala.
+        raise ArtefactoAlterado(f"la versión {tag} no publica {ARTEFACTOS}: no hay qué comprobar")
+    return desde_manifiesto(json.loads(pedir(_asset(asset.get("browser_download_url")))), tag)
+
+
+def descargar(version: Publicada, nombres: list[str], carpeta: Path) -> list[Path]:
+    """Descarga a ``carpeta`` y comprueba el sha256 aquí: uv no lo hace con ficheros locales."""
+
+    carpeta.mkdir(parents=True, exist_ok=True)
+    descargados: list[Path] = []
+    for name in nombres:
+        expected = version.ficheros.get(name)
+        if not isinstance(expected, str) or not _SHA256.match(expected):
+            raise ArtefactoAlterado(f"{name} no está en el manifiesto de {version.version}")
+        data = pedir(f"https://github.com/{REPO}/releases/download/{version.tag}/{name}")
+        real = hashlib.sha256(data).hexdigest()
+        if real != expected:
+            raise ArtefactoAlterado(
+                f"{name}: el manifiesto dice {expected[:16]} y los bytes dan {real[:16]}"
+            )
+        path = carpeta / name
+        path.write_bytes(data)
+        descargados.append(path)
+    return descargados
+
+
+def argv(uv: str, plan: Plan, carpeta: Path | None = None) -> list[str]:
+    """El argv de uv: versión exacta con los wheels de su release, o el canal de desarrollo.
+
+    ``--no-config`` para que un ``uv.toml`` del directorio actual no meta índices a escondidas;
+    ``--constraint`` y ``--find-links`` para que las cuatro piezas salgan de esta carpeta y las de
+    fuera de las versiones probadas. Los extras pedidos viajan en el requisito, así que se
+    conservan tal cual.
+    """
+
+    if plan.version is None:
+        core = "campus-usc-core[browser-auth]" if plan.navegador else "campus-usc-core"
+        args = [
+            uv,
+            "tool",
+            "install",
+            "--reinstall",
+            "--no-config",
+            "--quiet",
+            plan.target(),
+            "--with",
+            f"{core} @ {CANAL_DESARROLLO}#subdirectory=core",
+        ]
+        if plan.horarios:
+            args += [
+                "--with",
+                f"campus-usc-horarios @ {CANAL_DESARROLLO}#subdirectory=modulos/horarios",
+            ]
+        return args
+    folder = carpeta or Path("<carpeta temporal>")
+    return [
+        uv,
+        "tool",
+        "install",
+        "--reinstall",
+        "--no-config",
+        "--quiet",
+        "--constraint",
+        str(folder / CONSTRAINTS),
+        "--find-links",
+        str(folder),
+        plan.target(),
+    ]
+
+
+def resolver(version: str | None, *, desarrollo: bool = False) -> Publicada | None:
+    """Qué versión publicada se instala, o ``None`` para el canal de desarrollo."""
+
+    if desarrollo:
+        print(
+            muted("  (canal de desarrollo: se instala lo último de main, no una versión publicada)")
+        )
+        return None
+    try:
+        found = publicada(version)
+    except (SinRed, ArtefactoAlterado) as error:
+        print(muted(f"  (No puedo consultar las versiones publicadas: {error})"))
+        if version is not None:
+            raise SystemExit(
+                1
+            ) from error  # pidió una versión concreta: sin red no se sabe si existe
+        return None
+    if found is None and version is not None:
+        print(f"  No hay ninguna versión publicada {version}.")
+        raise SystemExit(1)
+    if found is None:
+        print(muted("  (Todavía no hay ninguna versión publicada: canal de desarrollo, main.)"))
+    return found
+
+
 # --- installing --------------------------------------------------------------------------------
 
 
-def install(plan: Plan) -> int:
+def install(plan: Plan, version: Publicada | None = None) -> int:
     uv = shutil.which("uv")
     if uv is None:
         print("  No encuentro uv. Instálalo primero: https://docs.astral.sh/uv/")
         return 1
     seconds = "10–30 s" if plan.navegador else "unos 10 s"
     print(bold("  Instalando…") + muted(f"  ({seconds})"), flush=True)
-    done = subprocess.run(
-        [uv, "tool", "install", "--reinstall", "--quiet", plan.target()], check=False
-    )
-    if done.returncode != 0:
-        print("  No se pudo instalar. Prueba de nuevo, o escribe esto a mano:")
-        print(f"  {install_line(plan)}")
-        return done.returncode
+    with tempfile.TemporaryDirectory() as folder:
+        carpeta: Path | None = None
+        if version is not None:
+            carpeta = Path(folder) / "artefactos"
+            print(muted(f"  Descargando los ficheros de {version.version} y sus sha256…"))
+            try:
+                descargados = descargar(version, version.requeridos(plan), carpeta)
+            except (SinRed, ArtefactoAlterado) as error:
+                print(f"  No se instaló nada: {error}")
+                return 1
+            quedan = guardar(version, descargados)
+            print(muted(f"  Los ficheros verificados quedan en {quedan}"))
+        done = subprocess.run(argv(uv, plan, carpeta), check=False)
+        if done.returncode != 0:
+            print("  No se pudo instalar. Prueba de nuevo, o escribe esto a mano:")
+            print(f"  {install_line(plan)}")
+            return done.returncode
     subprocess.run([uv, "tool", "update-shell"], capture_output=True, check=False)
     return 0
 
@@ -312,6 +614,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--sin-horarios", dest="horarios", action="store_false")
     parser.add_argument("--navegador", dest="navegador", action="store_true", default=None)
     parser.add_argument("--sin-navegador", dest="navegador", action="store_false")
+    parser.add_argument("--version", default=None, help="La versión publicada (0.11.0)")
+    parser.add_argument(
+        "--desarrollo", action="store_true", help="Lo último de main, sin versión publicada"
+    )
     parser.add_argument("--simular", action="store_true", help="Enseña el plan sin instalar")
     options = parser.parse_args(argv)
     _utf8_output()
@@ -324,6 +630,9 @@ def main(argv: list[str] | None = None) -> int:
         print(muted("  (Sin terminal para preguntar: instalo lo recomendado y no abro el login.)"))
     print("\n".join(describe(machine) + parts(machine)))
     plan = choose(machine, options)
+    # Which published version (if any) is installed; `--version` also goes back to an older one.
+    version = resolver(options.version, desarrollo=options.desarrollo)
+    plan.version = version.version if version else None
     print("\n".join(summary(plan)))
     if options.simular:
         print(muted(f"  Por dentro: {install_line(plan)}"))
@@ -332,7 +641,7 @@ def main(argv: list[str] | None = None) -> int:
     if not options.si and not ask("¿Instalo?", True):
         print("  No se ha instalado nada.")
         return 0
-    code = install(plan)
+    code = install(plan, version)
     if code:
         return code
     print("")

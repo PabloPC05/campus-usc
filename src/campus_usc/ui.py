@@ -38,6 +38,17 @@ from .style import (
 
 CAMPUS_URL = "https://cv.usc.es"
 
+
+def is_campus_url(value: str) -> bool:
+    """A Campus link, and only a Campus link: the one policy for anything read from the cache.
+
+    Screens print these links and a calendar exports them, so a cached URL must never smuggle
+    another host or scheme into what the user opens next.
+    """
+
+    return value.startswith((CAMPUS_URL + "/", "http://cv.usc.es/"))
+
+
 # Galician, as the Campus prints dates («martes, 17 de novembro»).
 WEEKDAYS = ("luns", "martes", "mércores", "xoves", "venres", "sábado", "domingo")
 WEEKDAYS_SHORT = ("lun", "mar", "mér", "xov", "ven", "sáb", "dom")
@@ -332,17 +343,28 @@ def status_line(results: dict[str, Any], started: float | None = None) -> str:
             + bold(how)
             + (" (mostrando lo último guardado)" if ages else "")
         )
+    from .sources import identity_note, truncation_note
+
+    note_identity = identity_note(results)
+    if note_identity:
+        problems.append(paint(" ! ", WHITE, AMBER, bold=True) + f" {note_identity}")
     for result in results.values():
+        label = result.key.split("/")[0]
         if result.error and not result.login_needed:
-            label = result.key.split("/")[0]
             problems.append(paint(" ! ", WHITE, AMBER, bold=True) + f" {label}: {result.error}")
+        note = truncation_note(result)
+        if note:
+            problems.append(paint(" ! ", WHITE, AMBER, bold=True) + f" {label}: {note}")
     return "\n".join(filter(None, [*problems, line]))
 
 
 def out(lines: Iterable[str] | str) -> None:
+    from . import output
+
     text = lines if isinstance(lines, str) else "\n".join(lines)
     try:
         sys.stdout.write(text + "\n")
         sys.stdout.flush()
+        output.mark()
     except BrokenPipeError:  # `campus | head`
         pass
