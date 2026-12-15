@@ -8,7 +8,7 @@ ni acceder a su cuenta.**
 
 | Prohibido | Cómo se garantiza |
 | --- | --- |
-| Hablar con la USC | no hay `reqwest`, ni `hyper`, ni `tokio/net` en el árbol de dependencias; `cargo tree` lo muestra |
+| Hablar con la USC por su cuenta | desde la fase 2 el crate tiene transporte HTTP, pero el binario arranca con el sintético y **no hay ninguna fuente de credencial**: sin sesión autorizada, toda lectura privada devuelve el error del oráculo |
 | Leer cookies del navegador | no hay lector de perfiles ni de almacenes de cookies |
 | Usar el llavero del sistema | no hay `keyring`, ni acceso a Keychain/Credential Manager/Secret Service |
 | Guardar credenciales | no hay fichero de configuración, ni `.env`, ni caché en disco |
@@ -19,8 +19,11 @@ ni acceder a su cuenta.**
 
 Verificación estructural, no promesa: el perfil release del workspace fija `panic = "abort"` y
 `strip = "symbols"`, y las dependencias directas del binario son `rmcp`, `tokio`, `serde_json`,
-`rust_decimal`, `unicode-normalization`, `caseless` y `thiserror`. La CI falla si ese árbol gana
-`reqwest`, `hyper`, `openssl`, `native-tls` o `rustls`, y no hay ninguna otra ruta de red.
+`rust_decimal`, `unicode-normalization`, `caseless`, `thiserror` y `reqwest` con `rustls`. La CI
+exige que `reqwest`, `rustls` y `webpki-roots` estén en el árbol **y falla si aparece** `openssl`,
+`openssl-sys`, `native-tls`, `hyper-tls`, `schannel` o `security-framework`: TLS con las raíces
+dentro del binario y sin la pila del sistema, que es lo que mantiene «cero infraestructura» en
+macOS, Windows y Linux.
 
 Matiz que conviene decir entero: `tokio` compila su módulo `net` porque el SDK lo usa para reabrir
 las tuberías de stdin/stdout en Linux; compilar ese módulo no abre nada. El servidor no llama a
@@ -51,8 +54,13 @@ Los cinco crates lo llevan. Las dependencias no: `tokio`, `rmcp` y `serde` tiene
   `unicode-normalization`, `caseless`, `thiserror`). `serde` llega como dependencia de `serde_json`.
 - `serde_json` con `preserve_order` es deliberado: el orden de las claves es parte del contrato con
   el oráculo, no un detalle de presentación.
-- Sin `chrono` (la base de datos de husos horarios se sustituye por la regla europea con ventana
-  declarada) y sin `reqwest` (no hay red en el piloto).
+- Sin `chrono`: la base de datos de husos horarios se sustituye por la regla europea con ventana
+  declarada, y esa regla tiene dorados del oráculo **al segundo** en los cambios de hora de 2024,
+  2025 y 2026. Hasta la fase 3 esa regla estaba mal: restaba el índice del día como si el domingo
+  fuera 0, y el cambio de hora caía hasta seis días antes. Ver `docs/PARITY-LEDGER.md`.
+- `reqwest` entra en la fase 2 con `default-features = false` y `rustls-tls-webpki-roots`: sin
+  `native-tls` (OpenSSL del sistema), sin `json` (se parsea con `serde_json`) y sin `gzip` ni
+  `http2`, que el Campus no usa y son decodificadores de más que auditar.
 
 ## Manejo de errores
 
@@ -61,6 +69,38 @@ Los cinco crates lo llevan. Las dependencias no: `tokio`, `rmcp` y `serde` tiene
   cliente tiene que poder enseñar el mensaje.
 - Un nombre de herramienta desconocido no se inventa: `Unknown tool: <nombre>`.
 - Ningún mensaje incluye rutas del sistema, nombres de usuario ni variables de entorno.
+
+## El modo de validación: qué se puede leer y qué no
+
+La fase 3 añade la única pieza de este árbol que decide **si** una lectura real está autorizada:
+`campus_core::alcance` y la guarda de `campus_protocol::alcance`, que se aplica en el registro antes
+de tocar el transporte.
+
+- **La lista la escribe una persona.** Cada entrada lleva el `course_id` y el curso académico a mano.
+  La clasificación **no se deduce de los datos**: el código no llama a `core_course_get_courses` ni a
+  `core_enrol_get_users_courses` para averiguar qué cursos hay, y una prueba con un transporte espía
+  lo comprueba (el espía no recibe ni una llamada cuando se rechaza una lectura).
+- **El curso que está en marcha no se puede declarar.** La autorización fija
+  `curso_maximo_autorizado`, y una entrada por encima de ese tope —`2026/2027` mientras el tope es
+  `2025/2026`— hace que **el fichero entero** se rechace al cargarlo. Un identificador que no esté
+  en la lista no se consulta ni para comprobar si existe.
+- **Sin curso declarado, no hay lectura.** En modo validación, cualquier herramienta que no esté en
+  `SIN_CURSO` (las diez que no dependen de ninguna asignatura) se rechaza si sus argumentos no traen
+  el identificador de un curso declarado. Eso deja fuera, a propósito, `list_courses`,
+  `list_pending_work`, `get_my_grades` sin curso y `search_campus_content`: leerían la matrícula que
+  está en marcha.
+- **Sin verificación, se aborta.** Si una lectura devuelve el curso académico observado y no coincide
+  con el declarado, o no se puede leer, la lectura se para. Lo observado confirma; nunca decide.
+- **En modo sintético (`alcance: None`) nada de esto interviene**: las pruebas del piloto y el
+  binario contra fixtures se comportan como antes.
+
+Lo que el modo de validación **no** autoriza, y no es una lista de intenciones sino de operaciones:
+escribir nada, iniciar ningún intento de evaluación, entregar, marcar actividades, publicar en foros,
+tocar el calendario, enviar correo, leer cursos del curso académico en marcha ni abrir accesos
+remotos. Cada operación con efecto real exige, además de la lista, una aprobación humana
+independiente por acción, con el destinatario, la actividad, el curso y el contenido exactos
+mostrados antes. `docs/VALIDACION.md` tiene el procedimiento que el agente de validación tiene que
+seguir y lo que tiene que devolver.
 
 ## Qué revisar antes de aprobar la fase 2
 

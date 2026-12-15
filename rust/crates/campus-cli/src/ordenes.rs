@@ -25,6 +25,9 @@ Uso:
                                 ejecuta una herramienta y escribe su respuesta
                                 (`--humano` la pinta como texto de terminal)
   campus-mcp-rs doctor          dice con qué transporte y qué reloj arranca
+  campus-mcp-rs doctor --alcance <fichero>
+                                comprueba una autorización de validación y la resume,
+                                sin leer nada y sin hablar con nadie
   campus-mcp-rs --help          esta ayuda
 
 Variables de entorno:
@@ -47,7 +50,7 @@ pub(crate) fn ejecutar(argumentos: &[String]) -> ExitCode {
         }
         Some("manifest") => manifiesto(),
         Some("call") => llamar(&argumentos[1..]),
-        Some("doctor") => doctor(),
+        Some("doctor") => doctor(&argumentos[1..]),
         Some(otra) => {
             eprintln!("orden desconocida: {otra}\n\n{AYUDA}");
             ExitCode::from(64)
@@ -168,7 +171,18 @@ fn bloques(nombre: &str, valor: &Value) -> Vec<campus_ui::Bloque> {
     }
 }
 
-fn doctor() -> ExitCode {
+fn doctor(resto: &[String]) -> ExitCode {
+    let ruta_alcance = match resto {
+        [] => None,
+        [bandera, ruta] if bandera == "--alcance" => Some(ruta.as_str()),
+        [otra, ..] => {
+            eprintln!("orden desconocida para doctor: {otra}\n\n{AYUDA}");
+            return ExitCode::from(64);
+        }
+    };
+    if let Some(ruta) = ruta_alcance {
+        return resumir_alcance(ruta);
+    }
     let transporte = Sintetico::nuevo();
     let identidad = transporte.identidad();
     let mut lineas = vec![
@@ -189,5 +203,50 @@ fn doctor() -> ExitCode {
     for linea in lineas {
         println!("{linea}");
     }
+    ExitCode::SUCCESS
+}
+
+/// Lee una autorización de alcance y dice lo que abre, sin abrir nada.
+///
+/// Esto existe porque el modo de validación se aprueba leyendo el fichero que lo autoriza: si el
+/// tope está mal o se coló el curso que está en marcha, se ve aquí y no dentro de una lectura.
+fn resumir_alcance(ruta: &str) -> ExitCode {
+    let texto = match std::fs::read_to_string(ruta) {
+        Ok(texto) => texto,
+        Err(error) => {
+            eprintln!("no se pudo leer {ruta}: {error}");
+            return ExitCode::from(66);
+        }
+    };
+    let alcance = match campus_core::alcance::Alcance::desde_json(&texto) {
+        Ok(alcance) => alcance,
+        // 78 es EX_CONFIG: el fichero se ha leído y no vale.
+        Err(error) => {
+            eprintln!("la autorización no vale: {error}");
+            return ExitCode::from(78);
+        }
+    };
+    println!("transporte: sintético (esta orden no lee nada ni habla con nadie)");
+    match alcance.maximo_autorizado() {
+        Some(maximo) => println!("curso académico máximo autorizado: {maximo}"),
+        None => println!("curso académico máximo autorizado: (ninguno)"),
+    }
+    let declaraciones: Vec<String> = alcance
+        .declaraciones()
+        .map(|declaracion| {
+            format!(
+                "  - curso {} · {} · {}",
+                declaracion.course_id, declaracion.curso_academico, declaracion.etiqueta
+            )
+        })
+        .collect();
+    println!("cursos declarados: {}", declaraciones.len());
+    for linea in declaraciones {
+        println!("{linea}");
+    }
+    println!(
+        "lecturas sin curso declarado: rechazadas ({} herramientas no dependen de una asignatura)",
+        campus_protocol::alcance::SIN_CURSO.len()
+    );
     ExitCode::SUCCESS
 }
