@@ -269,9 +269,21 @@ def test_the_counter_is_read_inside_the_lock_not_before_it(monkeypatch):
             order.append("read")
         return real_read(force=force)
 
+    holding = threading.Event()
+
     def other_process() -> None:
-        handle = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        # This writer has to win the race for the lock, but the process doing the bump
+        # may reach it first: then the file already exists and we keep retrying until it
+        # lets go, instead of dying with FileExistsError and leaving the test without a
+        # competing writer (which is how this test used to fail at random).
+        while True:
+            try:
+                handle = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+                break
+            except FileExistsError:
+                time.sleep(0.001)
         try:
+            holding.set()
             time.sleep(0.05)  # holds it while this process keeps retrying
             payload = json.loads(path.read_text(encoding="utf-8"))
             payload["epoch"] = 41
@@ -288,6 +300,9 @@ def test_the_counter_is_read_inside_the_lock_not_before_it(monkeypatch):
     session_state.reset_cache()
     writer = threading.Thread(target=other_process)
     writer.start()
+    # No bump until the other writer really holds the lock: the ordering this test is
+    # about is then the only possible one, not a race against the scheduler.
+    assert holding.wait(5), "the competing writer never took the lock"
     updated = session_state.bump("session_ended")
     writer.join(5)
 
