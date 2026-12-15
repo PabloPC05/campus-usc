@@ -345,9 +345,35 @@ jobs:
           }
           Write-Host "las dos líneas de SHA256SUMS cuadran con Get-FileHash"
 
+      # El `.mcpb` va al lado del archivo, no dentro, y `verificar` lo busca ahí: comprobarlo aquí, con
+      # su nombre, hace que un paquete que falte se lea como lo que es en vez de salir como una
+      # comprobación del verificador. Se mira después de descomprimir a propósito: así también se
+      # comprueba que nada lo ha movido de sitio.
+      - name: El paquete de cliente está al lado del archivo
+        run: |
+          mcpb="${ARCHIVO%.*}.mcpb"
+          echo "paquete de cliente: $(basename "$mcpb")"
+          test -f "$mcpb" || {
+            echo "falta el paquete de cliente $mcpb: lo escribe el propio empaquetado y verificar no pasa sin él" >&2
+            ls -l "$(dirname "$ARCHIVO")" >&2
+            exit 1
+          }
+          test -f "$mcpb.sha256" || {
+            echo "falta la suma del paquete, $(basename "$mcpb").sha256" >&2
+            ls -l "$(dirname "$ARCHIVO")" >&2
+            exit 1
+          }
+
       # El dorado y el inventario del oráculo son los que `campus-dist` trae por defecto: aquí no se
       # pasan ni `--fixtures` ni `--inventario`, para que la comprobación sea la de serie y no una
       # receta de este fichero.
+      #
+      # No se mueve nada de sitio, y no es un detalle: el verificador busca el `<base>.json` y el
+      # `<base>.mcpb` al lado de la carpeta desplegada y, si no están, en las carpetas hermanas de su
+      # padre. Aquí la carpeta desplegada es `rust/target/extraido/<base>` y el archivo, su `.json` y
+      # su `.mcpb` siguen en `rust/target/artefactos`, las dos a un nivel de `rust/target`: ese es
+      # justo el caso que el verificador cubre. Si alguien cambia la carpeta de extracción, tiene que
+      # dejar el paquete y el manifiesto a un solo nivel de distancia o el verificador no los verá.
       - name: Verificar el artefacto descomprimido
         run: |
           carpeta=$(find rust/target/extraido -maxdepth 1 -mindepth 1 -type d | head -1)
@@ -552,9 +578,12 @@ jobs:
                  (.componentes[] | "  \(.rol)  \(.archivo)  \(.bytes) bytes  \(.arquitectura)  \(.sha256)"),
                  "  herramientas: \(.herramientas | length)"' "$MANIFIESTO"
 
-      # El `.mcpb` es el paquete de cliente que añade otro trabajo: el patrón está puesto desde ya, y
-      # no es obligatorio mientras no exista (con `if-no-files-found: error` en una lista, basta con
-      # que aparezca cualquiera de los ficheros).
+      # El `.mcpb` y su `.sha256` no son un extra: los escribe `campus-dist empaquetar` al lado del
+      # archivo, y `verificar` falla si el paquete no está. Aquí no hay ningún «si existe»: `*.sha256`
+      # cubre `<base>.mcpb.sha256` y `*.mcpb` cubre el paquete. Lo que `upload-artifact` no sabe hacer
+      # es exigir un fichero concreto de la lista —sólo se queja si no coincide **ninguno**—, así que
+      # la exigencia de verdad está antes, en el paso «El paquete de cliente está al lado del
+      # archivo», que falla diciendo qué falta.
       - name: Publicar el artefacto de la ejecución (sin publicar nada fuera)
         uses: actions/upload-artifact@v4
         with:

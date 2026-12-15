@@ -199,8 +199,10 @@ fn bloque_comprobar(datos: &Datos) -> String {
 /// La nota honesta sobre el cliente para este destino: documentado o no, y con su motivo.
 fn nota_de_cliente(destino: Destino) -> String {
     if destino.cliente_documentado {
+        // La nota de cada destino ya acaba en punto: añadir otro daba «…documentan Windows x64..» en
+        // el LEEME de los tres destinos documentados.
         format!(
-            "Sobre el cliente: {}. Aun así, este artefacto no se ha probado contra un cliente real.",
+            "Sobre el cliente: {} Aun así, este artefacto no se ha probado contra un cliente real.",
             destino.nota
         )
     } else {
@@ -365,8 +367,11 @@ mod tests {
             "el límite de ChatGPT se dice"
         );
         let windows = leeme(&para_windows());
-        assert!(windows.contains("bin\\campus-usc-mcp.exe"), "{windows}");
-        assert!(windows.contains("bin\\campus-usc-ui.exe"), "{windows}");
+        // Dentro del artefacto las rutas son POSIX en los seis destinos —`bin/` con `/` es la ruta de
+        // `SHA256SUMS`, del manifiesto y de la entrada del ZIP—, también en Windows: el LEEME lo dice
+        // como es y no como lo escribiría el Explorador.
+        assert!(windows.contains("bin/campus-usc-mcp.exe"), "{windows}");
+        assert!(windows.contains("bin/campus-usc-ui.exe"), "{windows}");
     }
 
     // El LEEME de cliente es el único sitio donde un lector puede enterarse de qué documentos hay,

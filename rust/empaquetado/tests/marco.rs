@@ -109,6 +109,10 @@ fn dorados() -> PathBuf {
 }
 
 /// La forma del informe `--json`: lo que un script lee sin mirar el texto.
+///
+/// El aviso de clippy sugiere `assert_ne!(as_slice(), [])`; en una prueba se lee mejor `is_empty`,
+/// que es justo lo que se está afirmando.
+#[allow(clippy::assert_is_empty)]
 fn comprobar_forma_json(corrida: &Salida, empaquetado: &serde_json::Value) {
     assert!(
         corrida.estado,
@@ -1330,6 +1334,11 @@ fn zip_de_prueba(entradas: &[(&str, u32, &[u8])]) -> Vec<u8> {
 }
 
 /// Los documentos de cliente tienen que estar, decir lo que dicen y no declarar lo que no hay.
+///
+/// Una prueba que recorre los tres documentos y el paquete, con una afirmación por cosa que se
+/// declara; partirla en trozos empaquetaría y descomprimiría cuatro veces el mismo artefacto.
+#[allow(clippy::too_many_lines)]
+#[allow(clippy::assert_is_empty)]
 #[test]
 fn el_artefacto_trae_los_documentos_de_cliente_y_el_mcpb_al_lado() {
     let Some(artefacto) = Artefacto::nuevo("cliente-documentos") else {

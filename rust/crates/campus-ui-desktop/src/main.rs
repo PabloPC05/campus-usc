@@ -84,6 +84,10 @@ Uso: campus-usc-ui [opciones]
   --version            imprime «campus-usc-ui <versión del workspace>» y sale sin abrir ventana
   -h, --ayuda          esta ayuda";
 
+// Cuatro banderas de línea de órdenes (`--resumen`, `--demostracion`, `--ayuda`, `--version`), que son
+// independientes entre sí: convertirlas en enumeraciones inventaría exclusiones que la interfaz no
+// tiene. La compuerta del piloto es `clippy -D warnings`, y este aviso es de estilo, no de corrección.
+#[allow(clippy::struct_excessive_bools)]
 struct Opciones {
     motor: Option<PathBuf>,
     argumentos_motor: Vec<String>,

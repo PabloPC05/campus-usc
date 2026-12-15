@@ -11,7 +11,7 @@
 use std::io::Read;
 use std::path::Path;
 use std::process::{Child, Command, ExitStatus, Stdio};
-use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
+use std::sync::mpsc::{self, Receiver};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -122,10 +122,9 @@ fn leer(mut flujo: impl Read + Send + 'static) -> Receiver<String> {
 
 /// Lo que el hilo lector haya mandado dentro del margen; vacío si no llegó.
 fn recoger(receptor: &Receiver<String>, margen: Duration) -> String {
-    match receptor.recv_timeout(margen) {
-        Ok(texto) => texto,
-        Err(RecvTimeoutError::Timeout | RecvTimeoutError::Disconnected) => String::new(),
-    }
+    // Tanto el plazo agotado como el hilo que se fue sin mandar nada valen lo mismo aquí: no hay
+    // texto que devolver, y `String::default()` es exactamente eso.
+    receptor.recv_timeout(margen).unwrap_or_default()
 }
 
 /// Espera al hijo con límite; si se pasa, lo mata.

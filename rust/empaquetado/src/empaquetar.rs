@@ -196,7 +196,24 @@ pub(crate) fn ejecutar(peticion: &Peticion) -> Result<Empaquetado, String> {
     ];
     // Y los cuatro documentos de cliente, al final y en su orden: `cliente/mcp.json`,
     // `cliente/plugin.json`, `cliente/manifest.json` y `cliente/LEEME-cliente.md`.
-    entradas.extend(documentos.entradas());
+    //
+    // Van dentro de la carpeta del artefacto como todo lo demás: `cliente::entradas()` devuelve
+    // rutas relativas al paquete cliente (`cliente/mcp.json`), así que el prefijo lo pone quien
+    // escribe el archivo. Sin él salían en la raíz del `.tar` —una segunda carpeta al descomprimir—
+    // y el despliegue los dejaba al lado del artefacto, no dentro; el verificador los buscaba dentro
+    // y los cuatro fallaban.
+    let del_cliente = documentos.entradas();
+    let nombres_cliente: Vec<String> = del_cliente
+        .iter()
+        .map(|entrada| format!("{base}/{}", entrada.nombre))
+        .collect();
+    for (indice, entrada) in del_cliente.iter().enumerate() {
+        entradas.push(Entrada {
+            nombre: &nombres_cliente[indice],
+            modo: entrada.modo,
+            contenido: entrada.contenido,
+        });
+    }
 
     let paquete = match peticion.destino.formato {
         Formato::Tar => tar::escribir(&entradas, peticion.epoch),

@@ -302,7 +302,7 @@ mod tests {
     #[test]
     fn un_archivo_sin_entradas_se_lee_vacio() {
         let vacio = crate::zip::escribir(&[], 1_765_000_000).expect("zip vacío");
-        assert!(leer(&vacio).expect("se lee").is_empty());
+        assert_eq!(leer(&vacio).expect("se lee"), Vec::<Entrada>::new());
     }
 
     // Sin compresión declarada no hay nada que descomprimir: se dice antes de leer bytes que no se

@@ -1290,6 +1290,12 @@ fn revisar_manifest_mcpb(
 }
 
 /// El paquete `.mcpb`: se abre, y lo que lleva dentro es lo que el artefacto declara.
+///
+/// Se abre, se mira su manifiesto y se compara su binario con el componente `mcp-cli`.
+///
+/// Son cuatro pasos encadenados —nombre, apertura, manifiesto y hash— y partirlos en funciones
+/// dejaría cuatro firmas para el mismo informe; la longitud la paga el detalle de los mensajes.
+#[allow(clippy::too_many_lines)]
 fn revisar_paquete(
     directorio: &Path,
     documento: &Value,
@@ -1447,7 +1453,7 @@ fn buscar_al_lado(directorio: &Path, nombre: &str) -> Option<PathBuf> {
     }
     let mut hermanas: Vec<PathBuf> = std::fs::read_dir(padre.parent()?)
         .ok()?
-        .filter_map(|entrada| entrada.ok())
+        .filter_map(std::result::Result::ok)
         .map(|entrada| entrada.path().join(nombre))
         .filter(|ruta| ruta.is_file())
         .collect();
@@ -1511,6 +1517,11 @@ fn recorrer(valor: &Value, visitar: &mut impl FnMut(&str, &Value)) {
 }
 
 /// Las entradas que un paquete de cliente no debería llevar nunca.
+///
+/// El nombre ya viene en minúsculas de la línea de arriba, así que comparar con `.pyc` y `.ds_store`
+/// **es** una comparación sin mayúsculas: el aviso de clippy mira el literal y no ve el
+/// `to_lowercase`.
+#[allow(clippy::case_sensitive_file_extension_comparisons)]
 fn es_basura(nombre: &str) -> bool {
     let minusculas = nombre.to_lowercase();
     if minusculas.contains("__pycache__")
