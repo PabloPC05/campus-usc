@@ -188,3 +188,59 @@ jobs:
           ! REMOTE_ALLOW_ENGINE=1 "$PY" -m campus_usc_remote --check
           ! USC_MOODLE_SESSION=x "$PY" -m campus_usc_remote --check
           ! REMOTE_RESOURCE_URL=http://remoto.invalid/mcp "$PY" -m campus_usc_remote --check
+
+  paquete-remoto:
+    name: Paquete de ejemplo y canal Claude contra el gateway único
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Install uv and Python
+        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          python-version: "3.14"
+
+      - name: Install the gateway and its test dependencies
+        run: |
+          unset USC_MOODLE_SESSION USC_MOODLE_TOKEN USC_MOODLE_TOKEN_FILE USC_CREDENTIALS_FILE
+          uv venv
+          uv pip install -c constraints.txt -e ./core
+          uv pip install -c constraints.txt "mcp>=1.29,<2"
+          uv pip install -c constraints.txt --no-deps -e ./remote
+          uv pip install -c constraints.txt pytest pytest-asyncio httpx ruff
+          echo "PY=$(pwd)/.venv/bin/python" >> "$GITHUB_ENV"
+
+      - name: Lint the package tooling
+        run: |
+          "$PY" -m ruff check remote/e2e remote/validar_paquete.py remote/empaquetar_paquete.py
+          "$PY" -m ruff format --check remote/e2e remote/validar_paquete.py remote/empaquetar_paquete.py
+
+      # Neither package may describe a gateway other than the one in remote/manifiestos/, and
+      # neither may carry `auth.type: none`, an approval tool, a credential parameter, real
+      # Campus domains or its own copy of the synthetic data.
+      - name: Validate the example package and the Claude channel
+        run: |
+          "$PY" remote/validar_paquete.py remote/paquete-demo
+          "$PY" remote/validar_paquete.py remote/claude
+
+      - name: The ZIP is reproducible
+        run: |
+          "$PY" remote/empaquetar_paquete.py remote/paquete-demo --salida /tmp/a.zip
+          "$PY" remote/empaquetar_paquete.py remote/paquete-demo --salida /tmp/b.zip
+          test "$(sha256sum /tmp/a.zip | cut -d' ' -f1)" = "$(sha256sum /tmp/b.zip | cut -d' ' -f1)"
+
+      # The end-to-end test raises the gateway **from the manifest the package declares** and
+      # then drives it with the official SDK client: if the package and the server drift apart,
+      # this fails. In process, without a socket and without a single real datum.
+      - name: End-to-end with the official MCP client, from the package manifest
+        run: |
+          "$PY" -m pytest remote/e2e
