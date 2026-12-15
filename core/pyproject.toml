@@ -30,6 +30,10 @@ dependencies = [
 browser-auth = ["playwright>=1.55,<2"]
 dev = ["pytest>=8.4,<9", "pytest-asyncio>=1.1,<2", "respx>=0.22,<1", "ruff>=0.12,<1"]
 
+[project.scripts]
+# The window both desktop packagings launch; docs/ONBOARDING-ESCRITORIO.md is its contract.
+campus-usc-acceso = "campus_usc_core.onboarding.__main__:main"
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/campus_usc_core"]
 
