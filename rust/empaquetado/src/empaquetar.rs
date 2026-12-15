@@ -1,12 +1,13 @@
-//! Empaquetar: de un binario compilado a un archivo reproducible con su manifiesto y su hash.
+//! Empaquetar: de dos binarios compilados a un archivo reproducible con su manifiesto y su hash.
 //!
-//! Lo que se empaqueta es lo que se ha medido: los bytes del binario se leen una vez, se hashean y
-//! se escriben en el archivo desde memoria. No hay una segunda lectura entre el hash y el archivo
-//! que pueda discrepar.
+//! Lo que se empaqueta es lo que se ha medido: los bytes de cada binario se leen una vez, se
+//! hashean y se escriben en el archivo desde memoria. No hay una segunda lectura entre el hash y el
+//! archivo que pueda discrepar.
 //!
 //! Todo lo que entra en el archivo es determinista: fecha fija por `--epoch`, orden fijo de
 //! ficheros, sin uid ni gid, y el JSON con las claves en el orden en que se insertan
-//! (`preserve_order`). Dos ejecuciones con el mismo binario y la misma fecha dan el mismo sha256.
+//! (`preserve_order`). Dos ejecuciones con los mismos binarios y la misma fecha dan el mismo
+//! sha256.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -14,21 +15,23 @@ use std::process::Command;
 use serde_json::{Value, json};
 
 use crate::archivo::Entrada;
-use crate::destinos::{Destino, Formato};
+use crate::destinos::{self, Destino, Formato};
 use crate::hash::{hex, sha256};
-use crate::manifiesto::{self, Datos};
+use crate::manifiesto::{self, Componente, Datos, MODO_EJECUTABLE, ROL_MCP, ROL_UI};
 use crate::{binario, plantillas, tar, zip};
 
 /// Lo que hay que empaquetar y con qué fecha.
 #[derive(Debug)]
 pub(crate) struct Peticion {
-    /// El binario compilado para el destino.
-    pub binario: PathBuf,
+    /// El binario del MCP y su CLI, compilado para el destino.
+    pub mcp: PathBuf,
+    /// El binario de la ventana, compilado para el mismo destino.
+    pub ui: PathBuf,
     /// A qué destino va.
     pub destino: Destino,
     /// Dónde se dejan el archivo, su `.sha256` y su manifiesto externo.
     pub salida: PathBuf,
-    /// La versión. Si no se dice, se le pregunta al binario.
+    /// La versión. Si no se dice, se le pregunta al binario del MCP.
     pub version: Option<String>,
     /// La fecha de las cabeceras y de los ficheros de texto.
     pub epoch: u64,
@@ -40,6 +43,21 @@ pub(crate) struct Peticion {
     pub rustc: String,
 }
 
+/// Lo que ha salido, componente a componente.
+#[derive(Debug)]
+pub(crate) struct Resumen {
+    /// El nombre del componente.
+    pub nombre: &'static str,
+    /// Su ruta relativa dentro del artefacto.
+    pub archivo: String,
+    /// Su rol.
+    pub rol: &'static str,
+    /// Su sha256.
+    pub sha256: String,
+    /// Su tamaño.
+    pub bytes: u64,
+}
+
 /// Lo que ha salido.
 #[derive(Debug)]
 pub(crate) struct Empaquetado {
@@ -49,65 +67,76 @@ pub(crate) struct Empaquetado {
     pub carpeta: PathBuf,
     /// El manifiesto externo, ya escrito.
     pub manifiesto: Value,
-    /// El sha256 del binario.
-    pub sha256_binario: String,
+    /// Los dos componentes, el principal primero.
+    pub componentes: Vec<Resumen>,
     /// El sha256 del archivo.
     pub sha256_archivo: String,
-    /// Los bytes del binario.
-    pub bytes: u64,
     /// La versión empaquetada.
     pub version: String,
 }
 
-/// Empaqueta el binario para el destino.
+impl Empaquetado {
+    /// El componente principal, que es el que describe el nivel de artefacto.
+    fn principal(&self) -> &Resumen {
+        // Siempre hay dos y el primero es el principal: lo construye `ejecutar`.
+        &self.componentes[0]
+    }
+}
+
+/// Empaqueta los dos binarios para el destino.
 ///
 /// # Errors
 ///
-/// Si el binario no se puede leer o ejecutar, si no contesta `--version` o `manifest`, o si no se
-/// puede escribir en la salida.
-// El orden importa —leer el binario, preguntarle su versión y sus herramientas, hashear, escribir el
-// archivo y los tres ficheros de al lado— y se lee mejor seguido que repartido en ayudantes.
+/// Si un componente no se puede leer, no es un ejecutable de este destino o no contesta
+/// `--version` y `manifest` (el del MCP), o si no se puede escribir en la salida. Los dos
+/// componentes se miran **antes** de escribir nada: un artefacto a medias no se deja.
+// El orden importa —leer y validar los dos ficheros, preguntarle al MCP su versión y sus
+// herramientas, hashear, escribir el archivo y los ficheros de al lado— y se lee mejor seguido que
+// repartido en ayudantes.
 #[allow(clippy::too_many_lines)]
 pub(crate) fn ejecutar(peticion: &Peticion) -> Result<Empaquetado, String> {
-    if !peticion.binario.is_file() {
-        return Err(format!(
-            "no existe el binario {}: compílalo antes de empaquetar",
-            peticion.binario.display()
-        ));
-    }
-    let bytes = std::fs::read(&peticion.binario)
-        .map_err(|error| format!("no se pudo leer {}: {error}", peticion.binario.display()))?;
-    if bytes.is_empty() {
-        return Err(format!("{} está vacío", peticion.binario.display()));
-    }
+    let bytes_mcp = leer_componente(&peticion.mcp, "el binario del MCP")?;
+    let bytes_ui = leer_componente(&peticion.ui, "el binario de la ventana")?;
 
-    // Antes de nada, que el fichero sea el ejecutable del destino: sin esto, un Mach-O puede salir
+    // Antes de nada, que cada fichero sea el ejecutable del destino: sin esto, un Mach-O puede salir
     // dentro de un artefacto que dice `windows-x64` y el manifiesto afirmaría un triple falso.
-    let descripcion = binario::describir(&bytes)?;
-    let arquitectura = binario::comprobar(&descripcion, peticion.destino)?;
+    let arquitectura_mcp = validar(&bytes_mcp, peticion.destino, "el MCP", &peticion.mcp)?;
+    let arquitectura_ui = validar(&bytes_ui, peticion.destino, "la ventana", &peticion.ui)?;
 
     let version = match &peticion.version {
         Some(version) => version.clone(),
-        None => version_del_binario(&peticion.binario)?,
+        None => version_del_binario(&peticion.mcp)?,
     };
-    let herramientas = herramientas_del_binario(&peticion.binario)?;
-    let sha256_binario = hex(&sha256(&bytes));
+    // Las herramientas se le preguntan al servidor, que es el único que las tiene.
+    let herramientas = herramientas_del_binario(&peticion.mcp)?;
+
     let datos = Datos {
         destino: peticion.destino,
         version: version.clone(),
-        sha256: sha256_binario.clone(),
-        bytes: bytes.len() as u64,
         epoch: peticion.epoch,
         rustc: peticion.rustc.clone(),
         firma: peticion.firma.clone(),
         notarizacion: peticion.notarizacion.clone(),
         herramientas,
-        arquitectura,
+        mcp: componente(
+            peticion.destino,
+            destinos::NOMBRE_MCP,
+            ROL_MCP,
+            &bytes_mcp,
+            arquitectura_mcp,
+        ),
+        ui: componente(
+            peticion.destino,
+            destinos::NOMBRE_UI,
+            ROL_UI,
+            &bytes_ui,
+            arquitectura_ui,
+        ),
     };
 
     let base = peticion.destino.base(&version);
-    let ejecutable = peticion.destino.ejecutable();
-    let nombre_binario = format!("{base}/{ejecutable}");
+    let nombre_mcp = format!("{base}/{}", datos.mcp.archivo);
+    let nombre_ui = format!("{base}/{}", datos.ui.archivo);
     let nombre_leeme = format!("{base}/LEEME.md");
     let nombre_manifiesto = format!("{base}/artefacto.json");
     let nombre_sumas = format!("{base}/SHA256SUMS");
@@ -116,15 +145,21 @@ pub(crate) fn ejecutar(peticion: &Peticion) -> Result<Empaquetado, String> {
     let dentro = datos.dentro();
     let texto_manifiesto = serde_json::to_string_pretty(&dentro)
         .map_err(|error| format!("no se pudo escribir el manifiesto: {error}"))?;
-    let texto_sumas = manifiesto::suma(&ejecutable, &sha256_binario);
+    let texto_sumas = datos.sumas();
     let texto_leeme = plantillas::leeme(&datos);
     let texto_instalador = plantillas::instalador(&datos);
 
+    // Orden fijo: primero los dos componentes, en el orden del manifiesto, y después los textos.
     let entradas = vec![
         Entrada {
-            nombre: &nombre_binario,
-            modo: 0o755,
-            contenido: &bytes,
+            nombre: &nombre_mcp,
+            modo: MODO_EJECUTABLE,
+            contenido: &bytes_mcp,
+        },
+        Entrada {
+            nombre: &nombre_ui,
+            modo: MODO_EJECUTABLE,
+            contenido: &bytes_ui,
         },
         Entrada {
             nombre: &nombre_leeme,
@@ -143,7 +178,7 @@ pub(crate) fn ejecutar(peticion: &Peticion) -> Result<Empaquetado, String> {
         },
         Entrada {
             nombre: &nombre_instalador,
-            modo: 0o755,
+            modo: MODO_EJECUTABLE,
             contenido: texto_instalador.as_bytes(),
         },
     ];
@@ -187,15 +222,78 @@ pub(crate) fn ejecutar(peticion: &Peticion) -> Result<Empaquetado, String> {
     std::fs::write(&ruta_externo, &texto_externo)
         .map_err(|error| format!("no se pudo escribir {}: {error}", ruta_externo.display()))?;
 
+    let componentes = vec![resumen(&datos.mcp), resumen(&datos.ui)];
     Ok(Empaquetado {
         archivo,
         carpeta,
         manifiesto: externo,
-        sha256_binario,
+        componentes,
         sha256_archivo,
-        bytes: bytes.len() as u64,
         version,
     })
+}
+
+/// El resumen de un componente para el informe.
+fn resumen(componente: &Componente) -> Resumen {
+    Resumen {
+        nombre: componente.nombre,
+        archivo: componente.archivo.clone(),
+        rol: componente.rol,
+        sha256: componente.sha256.clone(),
+        bytes: componente.bytes,
+    }
+}
+
+/// Arma el componente con lo medido de sus bytes.
+fn componente(
+    destino: Destino,
+    nombre: &'static str,
+    rol: &'static str,
+    bytes: &[u8],
+    arquitectura: String,
+) -> Componente {
+    Componente {
+        nombre,
+        archivo: destino.ruta_componente(nombre),
+        rol,
+        sha256: hex(&sha256(bytes)),
+        bytes: bytes.len() as u64,
+        arquitectura,
+        modo: MODO_EJECUTABLE,
+    }
+}
+
+/// Lee un componente entero, o dice qué falta.
+fn leer_componente(ruta: &Path, etiqueta: &str) -> Result<Vec<u8>, String> {
+    if !ruta.is_file() {
+        return Err(format!(
+            "no existe {etiqueta} {}: compílalo antes de empaquetar",
+            ruta.display()
+        ));
+    }
+    let bytes = std::fs::read(ruta)
+        .map_err(|error| format!("no se pudo leer {etiqueta} {}: {error}", ruta.display()))?;
+    if bytes.is_empty() {
+        return Err(format!("{etiqueta} {} está vacío", ruta.display()));
+    }
+    Ok(bytes)
+}
+
+/// Comprueba que el fichero es un ejecutable del destino y devuelve qué es.
+///
+/// El error dice lo que el fichero es (`Mach-O (macOS) arm64`, `ELF (Linux) x86_64`…) y lo que el
+/// destino esperaba, con la ruta del componente delante: quien lo lea sabe qué fichero pasó y qué
+/// había que pasar.
+fn validar(
+    bytes: &[u8],
+    destino: Destino,
+    componente: &str,
+    ruta: &Path,
+) -> Result<String, String> {
+    let descripcion = binario::describir(bytes)
+        .map_err(|error| format!("{componente} ({}): {error}", ruta.display()))?;
+    binario::comprobar(&descripcion, destino)
+        .map_err(|error| format!("{componente} ({}): {error}", ruta.display()))
 }
 
 /// Deja en disco lo mismo que va dentro del archivo, con sus permisos.
@@ -325,21 +423,28 @@ pub(crate) fn informe_texto(empaquetado: &Empaquetado) -> String {
         format!("empaquetado: {}", archivo_name(&empaquetado.archivo)),
         format!("destino: {destino} ({triple})"),
         format!("versión: {}", empaquetado.version),
-        format!("bytes del binario: {}", empaquetado.bytes),
-        format!("sha256 del binario: {}", empaquetado.sha256_binario),
-        format!("sha256 del archivo: {}", empaquetado.sha256_archivo),
-        format!(
-            "firma: {}",
-            empaquetado.manifiesto["firma"].as_str().unwrap_or("?")
-        ),
-        format!(
-            "notarización: {}",
-            empaquetado.manifiesto["notarizacion"]
-                .as_str()
-                .unwrap_or("?")
-        ),
-        format!("carpeta: {}", empaquetado.carpeta.display()),
     ];
+    for componente in &empaquetado.componentes {
+        lineas.push(format!(
+            "componente {} ({}): {} bytes, sha256 {}",
+            componente.rol, componente.archivo, componente.bytes, componente.sha256
+        ));
+    }
+    lineas.push(format!(
+        "sha256 del archivo: {}",
+        empaquetado.sha256_archivo
+    ));
+    lineas.push(format!(
+        "firma: {}",
+        empaquetado.manifiesto["firma"].as_str().unwrap_or("?")
+    ));
+    lineas.push(format!(
+        "notarización: {}",
+        empaquetado.manifiesto["notarizacion"]
+            .as_str()
+            .unwrap_or("?")
+    ));
+    lineas.push(format!("carpeta: {}", empaquetado.carpeta.display()));
     if let Some(herramientas) = empaquetado.manifiesto["herramientas"].as_array() {
         lineas.push(format!("herramientas: {}", herramientas.len()));
     }
@@ -347,15 +452,26 @@ pub(crate) fn informe_texto(empaquetado: &Empaquetado) -> String {
 }
 
 /// El manifiesto como JSON compacto, para encadenar en un script.
+///
+/// `sha256` y `bytes` son los del componente principal, que es lo que leen los scripts que ya
+/// existían; los dos componentes van en `componentes`.
 #[must_use]
 pub(crate) fn informe_json(empaquetado: &Empaquetado) -> Value {
+    let principal = empaquetado.principal();
     json!({
         "archivo": archivo_name(&empaquetado.archivo),
         "carpeta": empaquetado.carpeta.display().to_string(),
         "version": empaquetado.version,
-        "sha256": empaquetado.sha256_binario,
+        "sha256": principal.sha256,
+        "bytes": principal.bytes,
         "sha256_archivo": empaquetado.sha256_archivo,
-        "bytes": empaquetado.bytes,
+        "componentes": empaquetado.componentes.iter().map(|componente| json!({
+            "nombre": componente.nombre,
+            "archivo": componente.archivo,
+            "rol": componente.rol,
+            "sha256": componente.sha256,
+            "bytes": componente.bytes,
+        })).collect::<Vec<Value>>(),
         "manifiesto": empaquetado.manifiesto,
     })
 }
@@ -369,7 +485,8 @@ mod tests {
     fn sin_binario_no_se_empaqueta_nada() {
         let destino = buscar("macos-arm64").expect("destino");
         let peticion = Peticion {
-            binario: PathBuf::from("/no/existe/campus-mcp-rs"),
+            mcp: PathBuf::from("/no/existe/campus-usc-mcp"),
+            ui: PathBuf::from("/no/existe/campus-usc-ui"),
             destino,
             salida: std::env::temp_dir().join("campus-dist-prueba-vacia"),
             version: None,

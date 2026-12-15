@@ -1,36 +1,37 @@
 #!/bin/sh
-# Instalador local del servidor MCP nativo del Campus USC — destino {{DESTINO}}.
+# Instalador local de los dos binarios nativos del Campus USC — destino {{DESTINO}}.
 #
-# Qué hace: comprueba el sha256 del binario que viaja en este artefacto, lo copia a una carpeta
-# privada de tu cuenta y escribe un recibo para poder desinstalarlo entero después.
+# Qué hace: comprueba el sha256 de los dos binarios que viajan en este artefacto —contra SHA256SUMS
+# y contra el que declara el artefacto—, los copia a una carpeta privada de tu cuenta y escribe un
+# recibo para poder desinstalarlos enteros después.
 #
 # Qué no hace, a propósito: no toca la configuración de ningún cliente, no añade nada al PATH, no
-# pide permisos de administrador y no descarga nada de la red.
+# pide permisos de administrador, no abre ninguna ventana y no descarga nada de la red.
 #
-#   ./instalar.sh                     instala
+#   ./instalar.sh                     instala los dos binarios
 #   ./instalar.sh --raiz DIR          instala en otra carpeta
-#   ./instalar.sh --desinstalar       quita lo que instaló
+#   ./instalar.sh --desinstalar       quita lo que instaló el recibo
 set -eu
 
-NOMBRE="{{NOMBRE}}"
+PRODUCTO="{{PRODUCTO}}"
 VERSION="{{VERSION}}"
 DESTINO="{{DESTINO}}"
-BINARIO="{{BINARIO}}"
-SHA256_ESPERADO="{{SHA256}}"
+COMPONENTES="{{MCP_RUTA}} {{UI_RUTA}}"
 
 AQUI=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-RAIZ=${XDG_DATA_HOME:-$HOME/.local/share}/campus-usc-mcp
+RAIZ=${XDG_DATA_HOME:-$HOME/.local/share}/$PRODUCTO
 DESINSTALAR=0
 
 ayuda() {
     cat <<FIN
-Instalador del servidor MCP nativo del Campus USC ($NOMBRE $VERSION, destino $DESTINO).
+Instalador de los dos binarios nativos del Campus USC ($PRODUCTO $VERSION, destino $DESTINO).
 
-  --raiz DIR        instala en DIR (por defecto: \${XDG_DATA_HOME:-~/.local/share}/campus-usc-mcp)
+  --raiz DIR        instala en DIR (por defecto: \${XDG_DATA_HOME:-~/.local/share}/$PRODUCTO)
   --desinstalar     quita exactamente lo que instaló el recibo
   -h, --ayuda       esto
 
-No escribe configuración de ningún cliente y no modifica nada fuera de la carpeta que elijas.
+Deja el servidor MCP y la ventana en DIR/$VERSION/$DESTINO/bin/ y no escribe configuración de
+ningún cliente, no toca el PATH, no abre ninguna ventana y no modifica nada fuera de esa carpeta.
 FIN
 }
 
@@ -75,7 +76,7 @@ fi
 CARPETA="$RAIZ/$VERSION/$DESTINO"
 RECIBO="$CARPETA/recibo.txt"
 
-if [ "$DESINSTALAR" -eq 1 ]; then
+desinstalar() {
     if [ ! -f "$RECIBO" ]; then
         echo "no hay nada instalado de $VERSION-$DESTINO en $RAIZ" >&2
         exit 1
@@ -93,10 +94,15 @@ if [ "$DESINSTALAR" -eq 1 ]; then
     done <"$RECIBO"
     rm -f -- "$RECIBO"
     # Solo se quitan las carpetas si quedan vacías: otra versión al lado se queda.
+    rmdir -- "$CARPETA/bin" 2>/dev/null || true
     rmdir -- "$CARPETA" 2>/dev/null || true
     rmdir -- "$RAIZ/$VERSION" 2>/dev/null || true
     rmdir -- "$RAIZ" 2>/dev/null || true
     echo "desinstalado: $VERSION-$DESTINO de $RAIZ"
+}
+
+if [ "$DESINSTALAR" -eq 1 ]; then
+    desinstalar
     exit 0
 fi
 
@@ -110,36 +116,84 @@ suma_de() {
     fi
 }
 
-REAL=$(suma_de "$AQUI/$BINARIO") || {
-    echo "no hay shasum ni sha256sum en este sistema: no se puede comprobar el binario" >&2
-    exit 1
+# El hash que el propio artefacto declara para cada componente.
+hash_embebido() {
+    case "$1" in
+        "{{MCP_RUTA}}") printf '%s' "{{MCP_SHA256}}" ;;
+        "{{UI_RUTA}}") printf '%s' "{{UI_SHA256}}" ;;
+        *) return 1 ;;
+    esac
 }
-if [ "$REAL" != "$SHA256_ESPERADO" ]; then
-    echo "el sha256 de $BINARIO no coincide con el que declara el artefacto: no se instala nada" >&2
-    echo "  esperado: $SHA256_ESPERADO" >&2
-    echo "  real:     $REAL" >&2
+
+# El hash que declara SHA256SUMS para esa ruta, leído desde la raíz del artefacto.
+hash_declarado() {
+    buscada=$1
+    while IFS= read -r linea || [ -n "$linea" ]; do
+        declarada=${linea%% *}
+        cual=${linea##* }
+        if [ "$cual" = "$buscada" ]; then
+            printf '%s' "$declarada"
+            return 0
+        fi
+    done <"$AQUI/SHA256SUMS"
+    return 1
+}
+
+if [ ! -f "$AQUI/SHA256SUMS" ]; then
+    echo "falta $AQUI/SHA256SUMS: este paquete no está completo" >&2
     exit 1
 fi
 
-mkdir -p "$CARPETA"
-cp -p "$AQUI/$BINARIO" "$CARPETA/$BINARIO"
-chmod 755 "$CARPETA/$BINARIO"
-cp -p "$AQUI/artefacto.json" "$CARPETA/artefacto.json"
-cp -p "$AQUI/LEEME.md" "$CARPETA/LEEME.md"
+# Los dos se comprueban antes de copiar ninguno: o se instala el par entero o no se instala nada.
+for componente in $COMPONENTES; do
+    if [ ! -f "$AQUI/$componente" ]; then
+        echo "falta $componente: este paquete no está completo" >&2
+        exit 1
+    fi
+    esperado=$(hash_embebido "$componente") || {
+        echo "el artefacto no declara el sha256 de $componente" >&2
+        exit 1
+    }
+    declarado=$(hash_declarado "$componente") || {
+        echo "SHA256SUMS no menciona $componente" >&2
+        exit 1
+    }
+    real=$(suma_de "$AQUI/$componente") || {
+        echo "no hay shasum ni sha256sum en este sistema: no se puede comprobar $componente" >&2
+        exit 1
+    }
+    if [ "$real" != "$declarado" ] || [ "$real" != "$esperado" ]; then
+        echo "el sha256 de $componente no coincide con el que declara el artefacto: no se instala nada" >&2
+        echo "  declarado en el artefacto:  $esperado" >&2
+        echo "  declarado en SHA256SUMS:    $declarado" >&2
+        echo "  real:                       $real" >&2
+        exit 1
+    fi
+done
+
+mkdir -p "$CARPETA/bin"
+for componente in $COMPONENTES; do
+    cp -p "$AQUI/$componente" "$CARPETA/$componente"
+    chmod 755 "$CARPETA/$componente"
+done
 {
-    printf '%s\n' "$CARPETA/$BINARIO"
-    printf '%s\n' "$CARPETA/artefacto.json"
-    printf '%s\n' "$CARPETA/LEEME.md"
+    for componente in $COMPONENTES; do
+        printf '%s\n' "$CARPETA/$componente"
+    done
 } >"$RECIBO"
 
+echo "Instalado en $CARPETA/bin:"
+for componente in $COMPONENTES; do
+    echo "  $componente"
+done
+echo "sha256 comprobados: los dos, contra SHA256SUMS y contra artefacto.json"
+echo
+echo "Para desinstalarlos enteros: $AQUI/instalar.sh --desinstalar"
+echo "(no se ha tocado la configuración de ningún cliente y no se ha abierto ninguna ventana)"
+echo
 cat <<FIN
-Instalado: $CARPETA/$BINARIO
-sha256 comprobado: $SHA256_ESPERADO
-
-Para desinstalarlo entero: $AQUI/instalar.sh --desinstalar
-(no se ha tocado la configuración de ningún cliente)
-
-Ese binario habla MCP por stdio y anuncia {{CUANTAS}} herramientas de solo lectura sobre un Campus
-sintético: sin sesión, sin credenciales y sin red. Para conectarlo a un cliente hay que declararlo
-en la configuración de ese cliente; el LEEME de $CARPETA explica qué está comprobado y qué no.
+El servidor habla MCP por stdio y anuncia {{CUANTAS}} herramientas de solo lectura sobre un Campus
+sintético: sin sesión, sin credenciales y sin red. La ventana es un programa aparte y solo se abre
+cuando la lanza una persona. Para conectar el servidor a un cliente hay que declararlo en la
+configuración de ese cliente; el LEEME de $CARPETA explica qué está comprobado y qué no.
 FIN

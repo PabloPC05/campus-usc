@@ -1,11 +1,11 @@
-//! `campus-dist`: empaquetado reproducible del binario MCP del Campus USC y verificación del
+//! `campus-dist`: empaquetado reproducible de los binarios del Campus USC y verificación del
 //! contrato que ya cumplen las pruebas del piloto.
 //!
 //! Órdenes:
 //!
 //! ```text
 //! campus-dist destinos [--json]
-//! campus-dist empaquetar --binario RUTA --destino ID [--salida DIR] [--version V] [--epoch S]
+//! campus-dist empaquetar --mcp RUTA --ui RUTA --destino ID [--salida DIR] [--version V] [--epoch S]
 //!                        [--firma ESTADO] [--notarizacion ESTADO] [--rustc TEXTO] [--json]
 //! campus-dist verificar [--directorio DIR] [--fixtures RUTA] [--limite SEGUNDOS] [--json]
 //! campus-dist enchufe --destino ID [--binario RUTA]
@@ -39,18 +39,21 @@ use serde_json::{Value, json};
 use crate::destinos::{DESTINOS, Destino};
 
 const AYUDA: &str = "\
-campus-dist — empaquetado reproducible y verificación del binario MCP del Campus USC
+campus-dist — empaquetado reproducible y verificación de los binarios del Campus USC
 
 Uso:
   campus-dist destinos [--json]                 los seis destinos, su triple y su runner
-  campus-dist empaquetar --binario RUTA --destino ID [opciones]
+  campus-dist empaquetar --mcp RUTA --ui RUTA --destino ID [opciones]
                                                 escribe el archivo, su sha256 y su manifiesto
+      --mcp RUTA            el binario del MCP y su CLI (rol mcp-cli)
+      --binario RUTA        alias de --mcp, por compatibilidad con la primera versión
+      --ui RUTA             el binario de la ventana (rol ui); obligatorio: el artefacto lleva los dos
       --salida DIR          dónde dejarlos (por defecto ./dist)
-      --version V           versión; si falta, se le pregunta al binario
+      --version V           versión; si falta, se le pregunta al binario del MCP
       --epoch SEGUNDOS      fecha de las cabeceras (por defecto SOURCE_DATE_EPOCH, o 1980-01-01)
       --firma ESTADO        sin_firmar | ad_hoc | desarrollador_id | notarizado
       --notarizacion EST    no | si
-      --rustc TEXTO         la versión de rustc que compiló el binario
+      --rustc TEXTO         la versión de rustc que compiló los binarios
   campus-dist verificar [--directorio DIR] [--fixtures RUTA] [--limite SEGUNDOS] [--json]
                                                 comprueba un artefacto desplegado: manifiesto,
                                                 hash, permisos y contrato stdio
@@ -137,13 +140,28 @@ fn orden_destinos(argumentos: &[String]) {
 
 fn orden_empaquetar(argumentos: &[String]) -> Result<(), (u8, String)> {
     let destino = destino_pedido(argumentos)?;
-    let binario = opcion(argumentos, "--binario")
+    // `--binario` sigue valiendo por `--mcp`: es el nombre que tenía la única entrada de la primera
+    // versión y hay flujos que lo usan. El artefacto lleva los dos binarios igualmente.
+    let mcp = opcion(argumentos, "--mcp")
+        .or_else(|| opcion(argumentos, "--binario"))
         .map(PathBuf::from)
         .ok_or_else(|| {
             (
                 64,
-                "falta --binario RUTA: el binario compilado que se empaqueta".to_owned(),
+                "falta --mcp RUTA: el binario del MCP y su CLI que se empaqueta (--binario es su \
+                 alias)"
+                    .to_owned(),
             )
+        })?;
+    let ui = opcion(argumentos, "--ui")
+        .map(PathBuf::from)
+        .ok_or_else(|| {
+            (
+            64,
+            "falta --ui RUTA: el binario de la ventana de acceso y configuración. El artefacto \
+             lleva los dos componentes (--mcp y --ui) y no se empaqueta con uno solo"
+                .to_owned(),
+        )
         })?;
     let salida =
         opcion(argumentos, "--salida").map_or_else(|| PathBuf::from("dist"), PathBuf::from);
@@ -154,7 +172,8 @@ fn orden_empaquetar(argumentos: &[String]) -> Result<(), (u8, String)> {
         None => epoch_por_defecto(),
     };
     let peticion = empaquetar::Peticion {
-        binario,
+        mcp,
+        ui,
         destino,
         salida,
         version: opcion(argumentos, "--version"),
@@ -348,6 +367,55 @@ mod tests {
         );
         for orden in ["destinos", "empaquetar", "verificar", "enchufe"] {
             assert!(AYUDA.contains(orden), "la ayuda no menciona {orden}");
+        }
+    }
+
+    #[test]
+    fn la_ayuda_declara_los_dos_componentes_y_el_alias() {
+        assert!(AYUDA.contains("--mcp RUTA"), "la ayuda no menciona --mcp");
+        assert!(AYUDA.contains("--ui RUTA"), "la ayuda no menciona --ui");
+        assert!(
+            AYUDA.contains("alias de --mcp"),
+            "la ayuda tiene que decir que --binario es un alias"
+        );
+        assert!(AYUDA.contains("mcp-cli"));
+        assert!(AYUDA.contains("rol ui"));
+    }
+
+    #[test]
+    fn sin_ui_es_un_error_de_uso() {
+        let argumentos: Vec<String> = [
+            "--mcp",
+            "/no/existe/campus-usc-mcp",
+            "--destino",
+            "macos-arm64",
+        ]
+        .iter()
+        .map(|texto| (*texto).to_owned())
+        .collect();
+        match orden_empaquetar(&argumentos) {
+            Err((64, mensaje)) => assert!(mensaje.contains("--ui"), "{mensaje}"),
+            otro => panic!("se esperaba un error de uso: {otro:?}"),
+        }
+    }
+
+    #[test]
+    fn sin_mcp_se_dice_que_es_lo_que_falta() {
+        let argumentos: Vec<String> = [
+            "--ui",
+            "/no/existe/campus-usc-ui",
+            "--destino",
+            "macos-arm64",
+        ]
+        .iter()
+        .map(|texto| (*texto).to_owned())
+        .collect();
+        match orden_empaquetar(&argumentos) {
+            Err((64, mensaje)) => {
+                assert!(mensaje.contains("--mcp"), "{mensaje}");
+                assert!(mensaje.contains("--binario"), "y su alias: {mensaje}");
+            }
+            otro => panic!("se esperaba un error de uso: {otro:?}"),
         }
     }
 }
