@@ -84,7 +84,7 @@ implementada, copiada del oráculo con `exclude_none`. Es lo que se anuncia.
 3. Para cada caso del dorado, el texto de Rust es idéntico byte a byte al del oráculo.
 4. stdout solo lleva mensajes JSON-RPC; ni avisos, ni banners, ni trazas.
 5. Cerrar la entrada termina el proceso con código 0, tanto tras el saludo como antes de él.
-6. En reposo no hay CPU, ni sockets, ni procesos hijos.
+6. En reposo no hay CPU, ni conexiones, ni procesos hijos.
 
 ## Reglas que el piloto espera del arnés
 

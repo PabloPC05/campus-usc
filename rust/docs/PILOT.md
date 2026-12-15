@@ -23,7 +23,8 @@ con su prioridad y su crate destino.
 Tampoco hay:
 
 - autenticación real: ni inicio de sesión en el navegador, ni token REST, ni llavero, ni cookies;
-- red: ni `reqwest`, ni sockets, ni DNS. El transporte es un fixture compilado dentro del binario;
+- red: ni `reqwest`, ni `hyper`, ni cliente HTTP de ninguna clase, ni DNS. El transporte es un
+  fixture compilado dentro del binario;
 - escrituras: ni mensajes, ni entregas, ni cuestionarios, ni finalizaciones;
 - interfaz gráfica: hay modelos de vista en `campus-ui` y nada que pinte todavía.
 

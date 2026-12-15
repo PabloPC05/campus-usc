@@ -18,9 +18,14 @@ ni acceder a su cuenta.**
 | Tocar correo real | no hay cliente de correo ni de mensajería |
 
 Verificación estructural, no promesa: el perfil release del workspace fija `panic = "abort"` y
-`strip = "symbols"`, y el árbol de dependencias normales del binario es `rmcp`, `tokio`, `serde_json`,
-`rust_decimal`, `unicode-normalization`, `caseless` y `thiserror`. Ninguno abre un socket por sí
-solo. La CI comprueba que ese árbol no gane `reqwest`, `hyper` o `openssl`.
+`strip = "symbols"`, y las dependencias directas del binario son `rmcp`, `tokio`, `serde_json`,
+`rust_decimal`, `unicode-normalization`, `caseless` y `thiserror`. La CI falla si ese árbol gana
+`reqwest`, `hyper`, `openssl`, `native-tls` o `rustls`, y no hay ninguna otra ruta de red.
+
+Matiz que conviene decir entero: `tokio` compila su módulo `net` porque el SDK lo usa para reabrir
+las tuberías de stdin/stdout en Linux; compilar ese módulo no abre nada. El servidor no llama a
+ninguna función de red ni crea ninguna tarea que lo haga, y un binario en reposo no tiene sockets
+ni CPU (lo mide `tools/bench/medir.py`, que lee `cputime` en una ventana de 3 s).
 
 ## Lo que hay dentro del binario
 

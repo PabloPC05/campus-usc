@@ -29,7 +29,7 @@ el mismo Campus sintético. Los números crudos salen del script; esta página l
 - **Memoria**: `ps -o rss=` a los 1,5 s de estar vivo y tras haber contestado. En Linux y macOS
   `ps` da KiB; en Windows el script no mide memoria y lo dice (`rss_kb: null`).
 - **CPU en reposo**: diferencia de `ps -o cputime=` en una ventana de 3 s sin peticiones. Cero
-  en los dos: ninguno tiene hilos de fondo, temporizadores ni sockets abiertos.
+  en los dos: ninguno tiene hilos de fondo, temporizadores ni conexiones abiertas.
 - **Tamaño**: el binario release, con `lto = "thin"`, `codegen-units = 1`, `panic = "abort"` y
   `strip = "symbols"`. Sin esos ajustes el fichero ronda los 4 MiB.
 
