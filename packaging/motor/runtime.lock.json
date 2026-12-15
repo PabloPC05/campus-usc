@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "what": "El intérprete de Python que viaja dentro del paquete, para que quien lo instale no tenga que instalar Python.",
+  "provider": "astral-sh/python-build-standalone",
+  "provider_url": "https://github.com/astral-sh/python-build-standalone",
+  "release": "20261211",
+  "python": "3.12.16",
+  "flavour": "install_only_stripped",
+  "glibc_note": "Los binarios linux-* de esta release enlazan contra una glibc mínima que publica python-build-standalone; ver packaging/motor/README.md. No se promete compatibilidad con distribuciones anteriores a esa base hasta probarlo.",
+  "how_to_update": [
+    "1. Elige la release: https://github.com/astral-sh/python-build-standalone/releases",
+    "2. Abre su SHA256SUMS y copia el sha256 del asset install_only_stripped de cada triplete.",
+    "3. Cambia release, python y los objetos de runtimes a mano: una actualización del intérprete",
+    "   es una decisión revisable, no una tarea automática.",
+    "4. Ejecuta `python3 packaging/motor/build.py --list`, después las pruebas, y por último",
+    "   `python3 packaging/motor/build.py check-runtime` para revalidar cada sha256.",
+    "Los sha256 de este fichero se comprobaron contra el SHA256SUMS de la release 20261211."
+  ],
+  "runtimes": {
+    "aarch64-apple-darwin": {
+      "asset": "cpython-3.12.16+20261211-aarch64-apple-darwin-install_only_stripped.tar.gz",
+      "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261211/cpython-3.12.16+20261211-aarch64-apple-darwin-install_only_stripped.tar.gz",
+      "sha256": "3bd0bed8be496ce15ab7cd4e6d0426a43d72c238c3e101a618f078b8204ce937",
+      "size": 22738866
+    },
+    "x86_64-apple-darwin": {
+      "asset": "cpython-3.12.16+20261211-x86_64-apple-darwin-install_only_stripped.tar.gz",
+      "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261211/cpython-3.12.16+20261211-x86_64-apple-darwin-install_only_stripped.tar.gz",
+      "sha256": "d09ad35535460dab4e0138ff7773c6d28694efa012898b5ae82d278e9d6f157d",
+      "size": 22282734
+    },
+    "x86_64-pc-windows-msvc": {
+      "asset": "cpython-3.12.16+20261211-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261211/cpython-3.12.16+20261211-x86_64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "sha256": "7e10570ab4d0c7b21560f86ddf8b2214f4192a9ec4428c57b8250adab68755cd",
+      "size": 22405108
+    },
+    "aarch64-pc-windows-msvc": {
+      "asset": "cpython-3.12.16+20261211-aarch64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261211/cpython-3.12.16+20261211-aarch64-pc-windows-msvc-install_only_stripped.tar.gz",
+      "sha256": "57f85c827b81a001f5ee2776d1f828b025003e9f80f2949f5def18d3da8b1e00",
+      "size": 21426293
+    },
+    "x86_64-unknown-linux-gnu": {
+      "asset": "cpython-3.12.16+20261211-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz",
+      "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261211/cpython-3.12.16+20261211-x86_64-unknown-linux-gnu-install_only_stripped.tar.gz",
+      "sha256": "cd332a11067f6b347839bc5f88a350b0bc00437a1e1db7629d66e03a7d4fba56",
+      "size": 31012386
+    },
+    "aarch64-unknown-linux-gnu": {
+      "asset": "cpython-3.12.16+20261211-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz",
+      "url": "https://github.com/astral-sh/python-build-standalone/releases/download/20261211/cpython-3.12.16+20261211-aarch64-unknown-linux-gnu-install_only_stripped.tar.gz",
+      "sha256": "f6ef16a71467610f47734e0621aaf4e7d3ea14e8000ca62999e43a02e25065a0",
+      "size": 27191235
+    }
+  }
+}

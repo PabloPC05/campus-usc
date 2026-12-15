@@ -1,0 +1,324 @@
+name: Empaquetado Claude Desktop (.mcpb)
+
+# Este flujo es del empaquetado, no del proyecto entero: no toca los otros workflows y solo se
+# dispara cuando cambia algo de `packaging/`. Construye en CI limpia, sin Python instalado por
+# el usuario: el intérprete viaja dentro del paquete.
+#
+# Los SHAs de checkout y setup-uv son los mismos que ya usa ci.yml; no se inventan. Las acciones
+# de caché y artefactos van por etiqueta y convendría fijarlas a SHA como el resto.
+
+on:
+  push:
+    paths:
+      - "packaging/**"
+      - ".github/workflows/claude-mcpb.yml"
+  pull_request:
+    paths:
+      - "packaging/**"
+      - ".github/workflows/claude-mcpb.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mcpb-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  MCPB_CLI: "@anthropic-ai/mcpb@2.1.2"
+
+jobs:
+  # 1. El contrato, sin red y en segundos. Si esto falla, lo demás no importa.
+  contrato:
+    name: Contrato del manifiesto y del verificador
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          python-version: "3.14"
+      # Mismo patrón que ci.yml: un venv con la combinación fijada y el intérprete en $PY.
+      - name: Preparar el entorno del empaquetado
+        run: |
+          uv venv
+          uv pip install -c constraints.txt pytest ruff
+          PY="$(pwd)/.venv/bin/python"
+          echo "PY=$PY" >> "$GITHUB_ENV"
+      - name: Lint del empaquetado
+        run: |
+          "$PY" -m ruff check packaging
+          "$PY" -m ruff format --check packaging
+      - name: Pruebas del contrato
+        run: |
+          "$PY" -m pytest packaging/tests -q
+
+  # 2. El paquete tiene que aceptar un binario nativo sin Python dentro. Se prueba con un stub
+  #    que habla MCP: si esto pasa, el día que exista el binario de verdad el empaquetado no
+  #    hay que tocarlo. No se descarga ningún intérprete, así que tarda segundos.
+  binario-sin-python:
+    name: El manifiesto acepta un binario sin Python
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          python-version: "3.14"
+      - name: Fabricar un ejecutable de prueba que hable MCP
+        run: |
+          mkdir -p /tmp/stub
+          cat > /tmp/stub/campus-usc-mcp <<'SH'
+          #!/bin/sh
+          while IFS= read -r line; do
+            case "$line" in
+              *'"initialize"'*) printf '%s\n' '{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{}},"serverInfo":{"name":"stub","version":"0"}}}' ;;
+              *'"tools/list"'*) printf '%s\n' '{"jsonrpc":"2.0","id":2,"result":{"tools":[{"name":"auth_status"}]}}' ;;
+              *'"resources/list"'*) printf '%s\n' '{"jsonrpc":"2.0","id":3,"result":{"resources":[]}}' ;;
+              *'"prompts/list"'*) printf '%s\n' '{"jsonrpc":"2.0","id":4,"result":{"prompts":[]}}' ;;
+            esac
+          done
+          SH
+          chmod +x /tmp/stub/campus-usc-mcp
+      - name: Construir el .mcpb de tipo binary y validarlo con el validador oficial
+        run: |
+          python3 packaging/claude/build.py build \
+            --target linux-x64 --runtime native --executable /tmp/stub/campus-usc-mcp \
+            --out dist-native --mcpb-cli "$MCPB_CLI"
+      - name: Comprobar que no queda ni rastro de Python en el contrato
+        run: |
+          python3 - <<'PY'
+          import glob, json, zipfile
+
+          bundle = glob.glob("dist-native/*.mcpb")[0]
+          with zipfile.ZipFile(bundle) as archive:
+              document = json.loads(archive.read("manifest.json"))
+          server = document["server"]
+          assert server["type"] == "binary", server
+          assert server["mcp_config"]["env"] == {}, server["mcp_config"]
+          assert "server/bin/campus-usc-mcp" == server["entry_point"], server
+          assert "PYTHON" not in json.dumps(document).upper(), "un binario no habla de Python"
+          print("binario sin Python: contrato correcto")
+          PY
+      - name: Hablar MCP con el paquete extraído
+        run: |
+          python3 packaging/claude/verify.py --bundle "$(ls dist-native/*.mcpb)" --run
+
+  # 3. Los paquetes de verdad, para cada destino, desde una sola máquina: uv resuelve las
+  #    dependencias del sistema que se le pide, así que no hace falta un runner por SO.
+  paquetes:
+    name: Motor y .mcpb (${{ matrix.target }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: [contrato]
+    strategy:
+      fail-fast: false
+      matrix:
+        # Linux x86_64 y ARM64 son objetivo de distribución del motor, no un extra.
+        # darwin-x64 no está: `cryptography` no publica rueda para macOS Intel (ni la última
+        # versión), así que el paquete de Python no se puede resolver con `--require-hashes`.
+        # El destino sigue en la lista de `targets.py` marcado como bloqueado, con el motivo,
+        # y la vía que cubre Intel es el binario nativo.
+        target: [darwin-arm64, win32-x64, linux-x64, linux-arm64]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          python-version: "3.14"
+      - name: Caché del intérprete fijado
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/campus-usc-motor
+          key: motor-${{ hashFiles('packaging/motor/runtime.lock.json') }}-${{ matrix.target }}
+      - name: Construir el motor portable
+        run: |
+          python3 packaging/motor/build.py build \
+            --target ${{ matrix.target }} --out dist --cache ~/.cache/campus-usc-motor
+      - name: Construir y validar el .mcpb
+        run: |
+          python3 packaging/claude/build.py build \
+            --target ${{ matrix.target }} --out dist --cache ~/.cache/campus-usc-motor \
+            --mcpb-cli "$MCPB_CLI"
+      - name: Comprobar hashes, permisos y limpieza de cada paquete
+        run: |
+          for bundle in dist/*.mcpb; do
+            python3 packaging/claude/verify.py --bundle "$bundle"
+          done
+      - name: Resumen de tamaños
+        run: |
+          ls -l dist
+          python3 - <<'PY'
+          import glob
+          import json
+
+          def show(entry):
+              print(f"{entry['file']}  {entry['mib']} MiB")
+
+          for report in sorted(glob.glob("dist/*.json")):
+              data = json.load(open(report, encoding="utf-8"))
+              if "bundle" in data:
+                  print(
+                      f"{data['bundle']['file']}  {data['bundle']['mib']} MiB  "
+                      f"tipo {data['manifest']['server_type']}  verificado={data['verified']}"
+                  )
+              elif "artifact" in data:
+                  show(data["artifact"])
+              else:
+                  for item in data.get("targets", []):
+                      show(item["artifact"])
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mcpb-${{ matrix.target }}
+          # El motor sale como .tar.gz en macOS/Linux y como .zip en Windows: si falta una de
+          # las dos, la instalación limpia de ese sistema se queda sin nada que extraer.
+          path: |
+            dist/*.mcpb
+            dist/*.tar.gz
+            dist/*.zip
+            dist/*.json
+          retention-days: 7
+
+  # 4. Instalación limpia de verdad: se descomprime el artefacto de cada sistema en su runner
+  #    nativo y se le habla MCP con un entorno hostil (PYTHONHOME basura). Si el paquete no
+  #    fuera autocontenido, no arrancaría.
+  #
+  #    El Python del runner se usa solo para orquestar la prueba; el servidor arranca con el
+  #    intérprete que lleva dentro. Y se arranca por el **lanzador**, que es lo que se entrega:
+  #    en Windows es un .cmd (no se puede ejecutar con `sh`) y el artefacto es un ZIP, no un
+  #    tar.gz; de ahí que este paso no dé por hecho ni el formato ni el shell.
+  instalacion-limpia:
+    name: Instalación limpia (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    needs: [paquetes]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            target: darwin-arm64
+          - os: windows-latest
+            target: win32-x64
+          - os: ubuntu-latest
+            target: linux-x64
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      # Aquí NO se instala uv a propósito: este trabajo no construye nada, solo descomprime el
+      # artefacto y le habla MCP con el intérprete que trae dentro. Además, `setup-uv` intenta
+      # guardar su caché al terminar y, si nunca se usó, el post-paso falla con «Cache path …
+      # does not exist on disk», que es exactamente lo que pasó.
+      - uses: actions/download-artifact@v4
+        with:
+          name: mcpb-${{ matrix.target }}
+          path: artefactos
+      - name: Localizar el Python que orquesta la prueba
+        shell: bash
+        run: |
+          # `python3` no siempre existe en Windows; `py` es el lanzador que sí está.
+          PY="$(command -v python3 || command -v python || command -v py)"
+          echo "PY=$PY" >> "$GITHUB_ENV"
+          "$PY" --version
+      - name: Extraer en una carpeta vacía
+        shell: bash
+        run: |
+          mkdir -p limpio
+          echo "--- lo descargado ---"
+          ls -la artefactos
+          if ! ls artefactos/*.zip >/dev/null 2>&1 && ! ls artefactos/*.tar.gz >/dev/null 2>&1; then
+            echo "no hay ningún artefacto del motor (.zip ni .tar.gz) en artefactos/" >&2
+            exit 1
+          fi
+          if ls artefactos/*.zip >/dev/null 2>&1; then
+            # Windows: el artefacto es un ZIP. Se extrae con zipfile para no depender de unzip.
+            echo "extrayendo ZIP"
+            "$PY" - <<'PY'
+          import glob
+          import zipfile
+
+          for archive in sorted(glob.glob("artefactos/*.zip")):
+              print(f"  {archive}")
+              with zipfile.ZipFile(archive) as bundle:
+                  bundle.extractall("limpio")
+          PY
+          else
+            for archive in artefactos/*.tar.gz; do
+              echo "extrayendo $archive"
+              tar -xzf "$archive" -C limpio
+            done
+          fi
+          ls -la limpio
+          ls -la limpio/server
+      - name: Arrancar el lanzador con entorno hostil y hablar MCP
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          "$PY" - <<'PY'
+          import pathlib
+          import sys
+
+          sys.path.insert(0, "packaging/motor")
+
+          import protocol
+
+          root = pathlib.Path("limpio").resolve()
+          server = root / "server"
+          if (server / "run.sh").is_file():
+              launcher = server / "run.sh"
+              command, args = "sh", [str(launcher)]
+          elif (server / "run.cmd").is_file():
+              launcher = server / "run.cmd"
+              # Un .cmd no se ejecuta con CreateProcess: hace falta cmd.exe /c.
+              command, args = "cmd", ["/c", str(launcher)]
+          else:
+              raise SystemExit(f"no hay lanzador en {server}: {sorted(p.name for p in server.iterdir())}")
+
+          text = launcher.read_text(encoding="utf-8", errors="replace")
+          assert "PYTHONHOME" in text, f"{launcher.name} no fija PYTHONHOME"
+          print(f"lanzador: {launcher.name} (fija PYTHONHOME)")
+
+          # Se resuelve el intérprete que nombra el propio lanzador y se comprueba que existe.
+          # Esto es lo que cazó un `server\\server\\python\\python.exe` sin necesidad de
+          # ejecutarlo: si la ruta está mal, el paquete no arranca en esa máquina y nadie se
+          # entera hasta que un alumno lo prueba.
+          import re
+
+          pattern = r'"%DIR%([^"]+\.exe)"' if launcher.suffix == ".cmd" else r'exec "\$DIR/([^"]+)"'
+          match = re.search(pattern, text)
+          assert match, f"{launcher.name} no nombra un intérprete: {text!r}"
+          # El .cmd usa separador de Windows; se normaliza para que la comprobación valga en
+          # cualquier máquina, incluida la que solo extrae el artefacto de otro sistema.
+          interpreter = server / match.group(1).replace("\\", "/")
+          assert interpreter.is_file(), (
+              f"{launcher.name} apunta a algo que no existe: {interpreter}"
+          )
+          print(f"intérprete: {interpreter.relative_to(root)}")
+
+          manifest = {"server": {"mcp_config": {"command": command, "args": args, "env": {}}}}
+          probe = protocol.run_probe(
+              root,
+              manifest,
+              timeout=180.0,
+              idle_seconds=2.0,
+              extra_env={"PYTHONHOME": "/basura", "PYTHONPATH": "/basura"},
+          )
+          print(f"protocolo: {probe.protocol_version}")
+          print(f"herramientas: {len(probe.tools)}")
+          print(f"stdout limpio: {probe.clean}")
+          print(f"tiempos: {probe.timings}")
+          if probe.metrics:
+              print(f"proceso: {probe.metrics}")
+          assert probe.clean, f"ruido en stdout: {probe.non_protocol_lines[:3]}"
+          assert len(probe.tools) > 0, "tools/list volvió vacío"
+          assert probe.metrics.get("idle_cpu_seconds") in (0.0, None), "el servidor no está quieto"
+          print("instalación limpia: el paquete arranca solo, con un entorno hostil")
+          PY
