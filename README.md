@@ -17,6 +17,7 @@ campus entrar             # entra en el Campus (la primera vez lo hace solo)
 campus entregas           # tus próximas entregas, numeradas: «campus entregar 3 practica.pdf»
 campus pendientes         # todo lo que vence pronto; «campus pendientes atrasadas» con lo atrasado
 campus calendario         # el mes, con tus entregas marcadas
+campus calendario --ics   # el calendario en un .ics, para tu agenda o tu móvil
 campus cursos             # «Os meus cursos» en tarjetas, con su alias para los demás comandos
 campus curso ia           # la página de la asignatura; «campus curso ia 2» solo la sección 2
 campus materiales ia      # sus archivos y carpetas, numerados
@@ -144,6 +145,26 @@ campus examenes           # fechas oficiales, con cuenta atrás
 Con el módulo instalado, el Taboleiro enseña también las clases de hoy y los próximos exámenes,
 el calendario marca los exámenes y `campus actualizar` los pone al día. `campus modulos` dice qué
 módulos hay y la línea exacta para añadirlos o quitarlos.
+
+### El calendario en un fichero (.ics)
+
+`campus calendario --ics` escribe lo de esa pantalla como calendario para tu agenda o tu móvil:
+entregas, y clases y exámenes oficiales si tienes el módulo `horarios`. Por la salida estándar
+solo sale el fichero, así que se puede redirigir sin ruido:
+
+```sh
+campus calendario --ics > campus.ics                      # los próximos 60 días
+campus calendario --ics --desde 2026-09-01 --hasta 2027-01-31 --salida ~/campus.ics
+campus calendario --ics --solo entregas                   # sin el módulo: solo el Campus
+campus calendario --ics --solo horario --solo examenes    # solo clases y exámenes
+```
+
+Es un `.ics` normal (RFC 5545): horas en UTC con `Europe/Madrid` como zona, día completo cuando
+la fecha no trae hora, tildes y comas escapadas, líneas plegadas a 75 octetos y un identificador
+estable por evento (reimportar actualiza, no duplica). No sobrescribe un fichero existente sin
+`--forzar`; las entregas alcanzan unos 60 días y el horario se lee semana a semana (26 como
+máximo). Si falta el módulo o una fuente falla, no escribe nada y lo explica por stderr. No es
+CalDAV ni se suscribe: es un fichero que importas tú.
 
 ## Instalación
 
