@@ -1,0 +1,217 @@
+{
+  "schema_version": 1,
+  "nota": [
+    "Tareas sintéticas: ni un nombre, un id ni una asignatura reales. Cada una declara la",
+    "secuencia de herramientas explícitas que la resuelve, que es lo que permite comprobar dos",
+    "cosas sin llamar a ningún modelo: que la variante modular llega a las mismas herramientas y",
+    "que la superficie se puede distinguir por sus nombres y descripciones. No miden si un LLM",
+    "acierta: miden si el texto de la superficie da para acertar."
+  ],
+  "tareas": [
+    {
+      "id": "sesion",
+      "enunciado": "¿Tengo sesión iniciada en el Campus?",
+      "pasos": ["auth_status"]
+    },
+    {
+      "id": "alcance",
+      "enunciado": "¿Qué es este servidor y qué no puedo hacer con él?",
+      "pasos": ["describe_mcp_usc"]
+    },
+    {
+      "id": "asignaturas",
+      "enunciado": "Dame la lista de mis asignaturas de este curso.",
+      "pasos": ["list_courses"]
+    },
+    {
+      "id": "companeros",
+      "enunciado": "¿Quién más está matriculado en Redes de Computadores?",
+      "pasos": ["list_course_participants"]
+    },
+    {
+      "id": "grupos",
+      "enunciado": "¿En qué grupo de laboratorio estoy en Cálculo?",
+      "pasos": ["list_my_groups"]
+    },
+    {
+      "id": "temario",
+      "enunciado": "Enséñame las secciones y los materiales del tema 3 de Bases de Datos.",
+      "pasos": ["list_course_contents"]
+    },
+    {
+      "id": "materiales",
+      "enunciado": "Lista los materiales descargables de la asignatura de Estadística.",
+      "pasos": ["list_course_resources"]
+    },
+    {
+      "id": "leer-material",
+      "enunciado": "Lee el enunciado de la práctica 1 que está en materiales.",
+      "pasos": ["read_course_resource"]
+    },
+    {
+      "id": "pendientes",
+      "enunciado": "¿Qué entregas tengo pendientes esta semana?",
+      "pasos": ["list_pending_work"]
+    },
+    {
+      "id": "proximos",
+      "enunciado": "¿Qué eventos del Campus tengo en los próximos días?",
+      "pasos": ["list_upcoming_events"]
+    },
+    {
+      "id": "detalle-trabajo",
+      "enunciado": "Ábreme el detalle de la tarea pendiente con id 1234.",
+      "pasos": ["get_work_item"]
+    },
+    {
+      "id": "tareas-curso",
+      "enunciado": "¿Qué tareas hay en la asignatura de Física?",
+      "pasos": ["list_assignments"]
+    },
+    {
+      "id": "estado-entrega",
+      "enunciado": "¿He entregado ya la práctica 2 y qué ficheros envié?",
+      "pasos": ["get_submission_status"]
+    },
+    {
+      "id": "reabrir",
+      "enunciado": "¿Puedo reabrir la entrega de la práctica 2 para cambiarla?",
+      "pasos": ["check_submission_reopen"]
+    },
+    {
+      "id": "entregar",
+      "enunciado": "Entrega la práctica 2 con el fichero informe.pdf que te paso.",
+      "pasos": ["preview_submit_assignment", "submit_assignment"]
+    },
+    {
+      "id": "mensaje",
+      "enunciado": "Manda un mensaje a Berta diciendo que llego diez minutos tarde.",
+      "pasos": ["search_message_contacts", "preview_message", "send_message"]
+    },
+    {
+      "id": "leer-mensajes",
+      "enunciado": "¿Qué mensajes sin leer tengo?",
+      "pasos": ["list_conversations", "list_messages"]
+    },
+    {
+      "id": "responder-foro",
+      "enunciado": "Responde en el hilo del foro de dudas que la fecha es el viernes.",
+      "pasos": ["preview_reply_forum_post", "reply_forum_post"]
+    },
+    {
+      "id": "notas",
+      "enunciado": "¿Cuánto saqué en Redes de Computadores?",
+      "pasos": ["get_my_grades"]
+    },
+    {
+      "id": "completar",
+      "enunciado": "Marca como completado el tema 2 que ya he leído.",
+      "pasos": [
+        "preview_update_activity_completion_status_manually",
+        "update_activity_completion_status_manually"
+      ]
+    },
+    {
+      "id": "simular",
+      "enunciado": "Si saco un 8 en el examen final, ¿qué media me queda en la asignatura?",
+      "pasos": ["simulate_grade"]
+    },
+    {
+      "id": "cambios",
+      "enunciado": "¿Qué ha cambiado en el Campus desde la última vez que miré?",
+      "pasos": ["list_campus_changes"]
+    },
+    {
+      "id": "buscar",
+      "enunciado": "Busca «práctica» en los materiales de todas mis asignaturas.",
+      "pasos": ["search_campus_content"]
+    },
+    {
+      "id": "ics",
+      "enunciado": "Expórtame el calendario del Campus como fichero ICS.",
+      "pasos": ["export_calendar_ics"]
+    },
+    {
+      "id": "evento-personal",
+      "enunciado": "Créame un evento personal el viernes a las 9 para repasar el examen.",
+      "pasos": ["preview_create_personal_calendar_event", "create_personal_calendar_event"]
+    },
+    {
+      "id": "horario-grado",
+      "enunciado": "¿Qué horario tiene el grupo A de tercero del grado en Informática?",
+      "pasos": ["get_degree_class_timetable"]
+    },
+    {
+      "id": "mi-horario",
+      "enunciado": "Enséñame mi horario de este cuatrimestre con todas mis asignaturas.",
+      "pasos": ["get_my_subjects_timetable"]
+    },
+    {
+      "id": "examenes-oficiales",
+      "enunciado": "¿Cuándo es el examen oficial de mi asignatura de Cálculo?",
+      "pasos": ["get_my_official_exam_schedule"],
+      "ambigua_esperada": true,
+      "rivales": ["search_exam_dates", "get_official_exam_dates"]
+    },
+    {
+      "id": "empezar-cuestionario",
+      "enunciado": "Empieza el cuestionario 7 de la asignatura de Historia.",
+      "pasos": ["preview_start_quiz", "start_quiz"]
+    },
+    {
+      "id": "descargar",
+      "enunciado": "Descarga todos los materiales del curso de Redes a mi carpeta.",
+      "pasos": ["preview_download_course_files", "download_course_files"]
+    },
+    {
+      "id": "notificaciones",
+      "enunciado": "¿Tengo notificaciones sin leer del Campus?",
+      "pasos": ["list_notifications"]
+    },
+    {
+      "id": "anuncios",
+      "enunciado": "¿Qué anuncios ha publicado el profesor de Física?",
+      "pasos": ["list_announcements"]
+    },
+    {
+      "id": "insignias",
+      "enunciado": "¿Qué insignias he conseguido?",
+      "pasos": ["list_my_badges"]
+    },
+    {
+      "id": "avance",
+      "enunciado": "¿Qué porcentaje de la asignatura de Redes llevo completado?",
+      "pasos": ["get_my_completion"]
+    },
+    {
+      "id": "cuestionarios",
+      "enunciado": "¿Qué cuestionarios tengo abiertos en Historia?",
+      "pasos": ["list_quizzes"]
+    },
+    {
+      "id": "intentos",
+      "enunciado": "¿Cuántos intentos llevo en el cuestionario 7 y cuál es mi mejor nota?",
+      "pasos": ["list_quiz_attempts", "get_quiz_best_grade"]
+    },
+    {
+      "id": "consultas",
+      "enunciado": "Responde que sí a la consulta de elección sobre el turno de laboratorio.",
+      "pasos": ["preview_submit_choice_response", "submit_choice_response"]
+    },
+    {
+      "id": "insignia-foro",
+      "enunciado": "Abre un hilo nuevo en el foro de la asignatura para presentarme.",
+      "pasos": ["preview_create_forum_discussion", "create_forum_discussion"]
+    },
+    {
+      "id": "grados",
+      "enunciado": "¿Qué grados de la USC se pueden consultar aquí?",
+      "pasos": ["list_usc_degrees"]
+    },
+    {
+      "id": "codigos",
+      "enunciado": "¿A qué código de asignatura corresponde «Cálculo I»?",
+      "pasos": ["locate_usc_subject_codes"]
+    }
+  ]
+}

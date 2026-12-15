@@ -1,0 +1,312 @@
+{
+  "schema_version": 1,
+  "nota": [
+    "Hipótesis de trabajo, no un objetivo: la misma capacidad del MCP agrupada en nueve módulos",
+    "con veinticinco operaciones. Cada operación declara las herramientas explícitas que resuelve,",
+    "así que la paridad se comprueba, no se promete: la unión de todas las listas tiene que ser",
+    "exactamente la superficie del servidor, sin sobrantes ni repetidas. Los identificadores",
+    "`modulo.operacion` son estables: son la clave con la que un cliente recuerda una operación, y",
+    "renombrarlos es romperlo. Los parámetros no se repiten aquí: se derivan del esquema real de la",
+    "herramienta de destino, que ya es la única verdad sobre qué es obligatorio."
+  ],
+  "modulos": [
+    {
+      "id": "sesion",
+      "resumen": "Quién soy, si hay sesión y la pasarela genérica del alumno.",
+      "operaciones": [
+        {
+          "id": "estado",
+          "resumen": "Qué es este servidor, qué no hace y si hay sesión privada ahora mismo.",
+          "efecto": "lectura",
+          "herramientas": ["describe_mcp_usc", "auth_status"]
+        },
+        {
+          "id": "perfil",
+          "resumen": "Mi nombre, mi id de Moodle y mis preferencias guardadas.",
+          "efecto": "lectura",
+          "herramientas": ["get_my_profile", "get_my_preferences"]
+        },
+        {
+          "id": "alumno",
+          "resumen": "Pasarela genérica del alumno: catálogo de funciones y lectura por nombre.",
+          "efecto": "lectura",
+          "herramientas": ["list_student_capabilities", "call_student_read"]
+        },
+        {
+          "id": "alumno_accion",
+          "resumen": "Pasarela genérica del alumno para escribir, con su vista previa obligatoria.",
+          "efecto": "escritura",
+          "herramientas": ["preview_student_action", "execute_student_action"]
+        }
+      ]
+    },
+    {
+      "id": "cursos",
+      "resumen": "Asignaturas, lo que hay dentro, quién está y los ficheros del curso.",
+      "operaciones": [
+        {
+          "id": "listar",
+          "resumen": "Mis asignaturas, con id, nombre corto y curso académico.",
+          "efecto": "lectura",
+          "herramientas": ["list_courses"]
+        },
+        {
+          "id": "contenido",
+          "resumen": "Secciones, materiales y el texto de un material concreto de una asignatura.",
+          "efecto": "lectura",
+          "herramientas": ["list_course_contents", "list_course_resources", "read_course_resource"]
+        },
+        {
+          "id": "personas",
+          "resumen": "Compañeros de una asignatura y mis grupos dentro de ella.",
+          "efecto": "lectura",
+          "herramientas": ["list_course_participants", "list_my_groups"]
+        },
+        {
+          "id": "archivos",
+          "resumen": "Mis ficheros privados y los materiales de un curso: ver la vista previa y descargar.",
+          "efecto": "lectura_con_efecto",
+          "herramientas": [
+            "get_private_files_info",
+            "preview_download_course_files",
+            "download_course_files"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "trabajo",
+      "resumen": "Lo que tengo pendiente, su detalle y las entregas de tareas.",
+      "operaciones": [
+        {
+          "id": "pendientes",
+          "resumen": "Trabajo pendiente, próximos eventos y el calendario del Campus.",
+          "efecto": "lectura",
+          "herramientas": ["list_pending_work", "list_upcoming_events", "list_calendar_events"]
+        },
+        {
+          "id": "detalle",
+          "resumen": "Un trabajo pendiente concreto y las tareas de una asignatura.",
+          "efecto": "lectura",
+          "herramientas": ["get_work_item", "list_assignments"]
+        },
+        {
+          "id": "entrega",
+          "resumen": "Estado de mi entrega, si se puede reabrir y la inspección de lo ya enviado.",
+          "efecto": "lectura_con_efecto",
+          "herramientas": [
+            "get_submission_status",
+            "check_submission_reopen",
+            "preview_inspect_submission_status",
+            "inspect_submission_status"
+          ]
+        },
+        {
+          "id": "entregar",
+          "resumen": "Todo lo que cambia una entrega: guardar, reemplazar, borrar, enviar y retirar.",
+          "efecto": "escritura",
+          "herramientas": [
+            "preview_save_online_submission",
+            "save_online_submission",
+            "preview_replace_submission_files",
+            "replace_submission_files",
+            "preview_delete_submission_files",
+            "delete_submission_files",
+            "preview_submit_assignment",
+            "submit_assignment",
+            "preview_remove_submission",
+            "remove_submission"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "notas",
+      "resumen": "Calificaciones, avance del curso, insignias y simulación de la media.",
+      "operaciones": [
+        {
+          "id": "resumen",
+          "resumen": "Mis calificaciones por asignatura y mis insignias.",
+          "efecto": "lectura",
+          "herramientas": ["get_my_grades", "list_my_badges"]
+        },
+        {
+          "id": "avance",
+          "resumen": "Mi avance en una asignatura, y marcar un elemento o el curso como completado.",
+          "efecto": "escritura",
+          "herramientas": [
+            "get_my_completion",
+            "preview_update_activity_completion_status_manually",
+            "update_activity_completion_status_manually",
+            "preview_mark_course_self_completed",
+            "mark_course_self_completed"
+          ]
+        },
+        {
+          "id": "simular",
+          "resumen": "Media ponderada con mis pesos y notas, sin leer el Campus.",
+          "efecto": "lectura",
+          "herramientas": ["simulate_grade"]
+        }
+      ]
+    },
+    {
+      "id": "comunicacion",
+      "resumen": "Avisos, mensajes, foros y respuestas de elección.",
+      "operaciones": [
+        {
+          "id": "avisos",
+          "resumen": "Notificaciones y anuncios de las asignaturas.",
+          "efecto": "lectura",
+          "herramientas": ["list_notifications", "list_announcements"]
+        },
+        {
+          "id": "mensajes",
+          "resumen": "Conversaciones, mensajes sueltos, contactos, y enviar un mensaje con su vista previa.",
+          "efecto": "escritura",
+          "herramientas": [
+            "list_conversations",
+            "list_messages",
+            "list_conversation_messages",
+            "search_message_contacts",
+            "preview_message",
+            "send_message"
+          ]
+        },
+        {
+          "id": "foros",
+          "resumen": "Foros, hilos y respuestas: leer, inspeccionar, abrir un hilo y responder.",
+          "efecto": "escritura",
+          "herramientas": [
+            "list_forums",
+            "list_forum_discussions",
+            "list_discussion_posts",
+            "preview_inspect_discussion_posts",
+            "inspect_discussion_posts",
+            "preview_create_forum_discussion",
+            "create_forum_discussion",
+            "preview_reply_forum_post",
+            "reply_forum_post"
+          ]
+        },
+        {
+          "id": "eleccion",
+          "resumen": "Responder o cancelar una consulta de elección, con su vista previa.",
+          "efecto": "escritura",
+          "herramientas": [
+            "preview_submit_choice_response",
+            "submit_choice_response",
+            "preview_cancel_choice_response",
+            "cancel_choice_response"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "estudio",
+      "resumen": "Cuestionarios: listarlos, consultar intentos y hacer un intento.",
+      "operaciones": [
+        {
+          "id": "cuestionarios",
+          "resumen": "Cuestionarios de mis asignaturas, sus intentos, una página y el resumen de un intento.",
+          "efecto": "lectura",
+          "herramientas": [
+            "list_quizzes",
+            "list_quiz_attempts",
+            "get_quiz_attempt_page",
+            "get_quiz_attempt_summary",
+            "get_quiz_attempt_review",
+            "get_quiz_best_grade"
+          ]
+        },
+        {
+          "id": "examen",
+          "resumen": "Hacer un intento: inspeccionar, empezar, guardar respuestas y terminar, con vista previa.",
+          "efecto": "escritura",
+          "herramientas": [
+            "preview_inspect_quiz_attempt",
+            "inspect_quiz_attempt",
+            "preview_start_quiz",
+            "start_quiz",
+            "preview_save_quiz_answers",
+            "save_quiz_answers",
+            "preview_finish_quiz",
+            "finish_quiz"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "planes",
+      "resumen": "Horarios y exámenes oficiales de los grados de la USC, y los míos.",
+      "operaciones": [
+        {
+          "id": "horarios",
+          "resumen": "Grados, planes, horarios de un grupo, los míos y los códigos de asignatura.",
+          "efecto": "lectura",
+          "herramientas": [
+            "list_usc_degrees",
+            "list_degree_timetables",
+            "get_degree_class_timetable",
+            "get_my_class_timetable",
+            "get_my_subjects_timetable",
+            "locate_usc_subject_codes"
+          ]
+        },
+        {
+          "id": "examenes",
+          "resumen": "Fuentes y fechas de exámenes oficiales, grados, asignaturas y mi calendario.",
+          "efecto": "lectura",
+          "herramientas": [
+            "list_exam_sources",
+            "search_exam_dates",
+            "list_official_exam_degrees",
+            "list_official_exam_subjects",
+            "get_official_exam_dates",
+            "get_my_official_exam_schedule"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "agenda",
+      "resumen": "Mi calendario personal, el ICS y qué cambió en el Campus desde la última instantánea.",
+      "operaciones": [
+        {
+          "id": "calendario",
+          "resumen": "Crear y borrar eventos personales, y exportar el calendario en texto ICS.",
+          "efecto": "escritura",
+          "herramientas": [
+            "preview_create_personal_calendar_event",
+            "create_personal_calendar_event",
+            "preview_delete_personal_calendar_event",
+            "delete_personal_calendar_event",
+            "export_calendar_ics"
+          ]
+        },
+        {
+          "id": "cambios",
+          "resumen": "Qué cambió desde la última instantánea de esta cuenta, y guardar una instantánea nueva.",
+          "efecto": "lectura_con_efecto",
+          "herramientas": [
+            "list_campus_changes",
+            "preview_save_campus_snapshot",
+            "save_campus_snapshot"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "buscar",
+      "resumen": "Buscar un texto en los materiales y actividades de mis asignaturas.",
+      "operaciones": [
+        {
+          "id": "contenido",
+          "resumen": "Búsqueda normalizada en el Campus, por tipo de elemento, con enlaces y paginación.",
+          "efecto": "lectura",
+          "herramientas": ["search_campus_content"]
+        }
+      ]
+    }
+  ]
+}
