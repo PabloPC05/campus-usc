@@ -44,6 +44,7 @@ from .inventory import (
     ApprovalRequired,
     Conflict,
     Forbidden,
+    IdempotencyConflict,
     PayloadInvalid,
     Revoked,
     TicketInvalid,
@@ -453,7 +454,7 @@ class WriteService:
         if row is None:
             if transaction.count(IDEMPOTENCY) >= MAX_IDEMPOTENCY_ROWS:
                 # Never evict: an `unknown` row that disappears is a write that can happen twice.
-                raise Conflict(
+                raise IdempotencyConflict(
                     "el almacén de idempotencia está lleno: no se acepta una escritura nueva"
                 )
             transaction.put(
@@ -464,7 +465,9 @@ class WriteService:
             )
             return Reservation("new")
         if row.get("digest") != digest:
-            raise Conflict(
+            # The digest covers the attachments too, so "same key, other files" lands here
+            # instead of replaying a write nobody approved.
+            raise IdempotencyConflict(
                 "esta idempotency_key ya se usó para otra escritura: usa una clave nueva"
             )
         state = str(row.get("state", "in_flight"))

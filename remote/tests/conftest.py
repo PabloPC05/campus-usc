@@ -328,6 +328,7 @@ _CODE_STATUS = {
     "confirmation_invalid": 409,
     "confirmation_revoked": 410,
     "resource_conflict": 409,
+    "idempotency_key_reused": 409,
     "writes_not_available": 503,
     "real_writes_disabled": 503,
 }
@@ -419,6 +420,127 @@ async def call_tool(
             error=code,
         )
     return ToolReply(status_code=200, body=dict(result.structuredContent or {}))
+
+
+WRITE_SCOPES = f"{READ_SCOPE} campus.escritura"
+TICKET_SECRET = "clave-de-prueba-con-mas-de-treinta-y-dos-caracteres"
+
+
+@pytest.fixture
+def writable_config() -> RemoteConfig:
+    return RemoteConfig(
+        issuer_url=ISSUER,
+        resource_url=RESOURCE,
+        scopes=(READ_SCOPE, "campus.escritura"),
+        allow_simulated_identities=True,
+        writes_enabled=True,
+        ticket_secret=TICKET_SECRET,
+        approval_ttl=120,
+    ).validated()
+
+
+@pytest_asyncio.fixture
+async def writes_client(clock, store, state, writable_config) -> AsyncIterator[httpx.AsyncClient]:
+    """A client over an app that does write, with the same in-process SDK path."""
+
+    application = create_app(
+        config=writable_config,
+        store=store,
+        state=state,
+        clock=clock,
+        register_log_filter=False,
+        check_environment=False,
+    )
+    transport = httpx.ASGITransport(app=application)
+    async with httpx.AsyncClient(
+        transport=transport, base_url=ISSUER, follow_redirects=False
+    ) as http:
+        http.app = application  # type: ignore[attr-defined]
+        yield http
+
+
+async def write_token(client: httpx.AsyncClient, subject: str = ALFA) -> str:
+    tokens = await tokens_for(client, subject=subject, scope=WRITE_SCOPES)
+    return tokens["access_token"]
+
+
+def csrf_of(page: str) -> str:
+    """The CSRF mark the approval form carries, read from the page a person would see."""
+
+    import re
+
+    match = re.search(r'name="csrf" value="([^"]+)"', page)
+    assert match, "la página de aprobación no trae marca CSRF"
+    return match.group(1)
+
+
+async def human_login(client: httpx.AsyncClient, subject: str = ALFA) -> str:
+    """Open a browser session for one fictional student and return its CSRF mark."""
+
+    response = await client.post("/humano/entrar", data={"principal": subject_of(subject)})
+    assert response.status_code == 303, response.text
+    assert SESSION_COOKIE_NAME in response.cookies or client.cookies.get(SESSION_COOKIE_NAME)
+    page = await client.get("/humano/aprobar")
+    assert page.status_code == 200, page.text
+    return csrf_of(page.text)
+
+
+async def approve(
+    client: httpx.AsyncClient,
+    *,
+    ticket_id: str,
+    summary_digest: str,
+    csrf: str,
+    decision: str = "aprobar",
+) -> httpx.Response:
+    return await client.post(
+        "/humano/aprobar",
+        data={
+            "csrf": csrf,
+            "ticket_id": ticket_id,
+            "summary_digest": summary_digest,
+            "decision": decision,
+        },
+    )
+
+
+async def preview(
+    client: httpx.AsyncClient,
+    token: str,
+    action: str,
+    payload: dict[str, Any],
+    attachments: list[dict[str, Any]] | None = None,
+) -> dict[str, Any]:
+    arguments: dict[str, Any] = {"action": action, "payload": payload}
+    if attachments is not None:
+        arguments["attachments"] = attachments
+    reply = await call_tool(client, token, "preview_escritura", arguments)
+    assert reply.status_code == 200, reply.text
+    return dict(reply.body or {})
+
+
+async def execute(
+    client: httpx.AsyncClient,
+    token: str,
+    *,
+    action: str,
+    payload: dict[str, Any],
+    confirmation_token: str,
+    idempotency_key: str,
+    attachments: list[dict[str, Any]] | None = None,
+) -> ToolReply:
+    arguments: dict[str, Any] = {
+        "action": action,
+        "payload": payload,
+        "confirmation_token": confirmation_token,
+        "idempotency_key": idempotency_key,
+    }
+    if attachments is not None:
+        arguments["attachments"] = attachments
+    return await call_tool(client, token, "escribir", arguments)
+
+
+SESSION_COOKIE_NAME = "campus_sesion_humana"
 
 
 async def list_tools(client: httpx.AsyncClient, token: str) -> list[str]:

@@ -123,7 +123,13 @@ class PreviewRegistry:
             transaction.put(
                 PREVIEWS,
                 preview.ticket_id,
-                {**asdict(preview), "summary": dict(preview.summary)},
+                {
+                    **asdict(preview),
+                    # Stored explicitly: `principal_key` is a property, so `asdict` does not
+                    # include it, and every listing filters by it.
+                    "principal_key": preview.principal_key,
+                    "summary": dict(preview.summary),
+                },
                 expires_at=preview.expires_at,
             )
 
@@ -321,6 +327,7 @@ class ApprovalRegistry:
 def _preview_of(row: Mapping[str, object]) -> Preview:
     values = dict(row)
     summary = values.pop("summary", {})
+    values.pop("principal_key", None)
     return Preview(**{**values, "summary": summary})  # type: ignore[arg-type]
 
 

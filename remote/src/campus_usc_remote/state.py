@@ -215,6 +215,9 @@ class InMemoryStateStore:
         self._lock = threading.RLock()
         self._buckets: dict[str, dict[str, _Row]] = {}
         self._depth = 0
+        # The working copy of the current transaction, so a nested block reads and writes the
+        # same view as its caller instead of the committed one.
+        self._working: dict[str, dict[str, _Row]] | None = None
 
     def now(self) -> float:
         return self._clock()
@@ -224,19 +227,25 @@ class InMemoryStateStore:
         with self._lock:
             outermost = self._depth == 0
             # The outermost transaction works on a copy: rollback is "drop the copy", and no
-            # reader sees a partially applied change.
-            working = _clone(self._buckets) if outermost else self._buckets
+            # reader sees a partially applied change. A nested block shares the copy.
+            if outermost:
+                self._working = _clone(self._buckets)
+            working = self._working if self._working is not None else _clone(self._buckets)
             self._depth += 1
             transaction = _MemoryTransaction(self, working, self._depth)
             try:
                 yield transaction
             except BaseException:
                 if outermost:
+                    # Drop the copy: the committed state is untouched, and a nested block's
+                    # writes go with it.
+                    self._working = None
                     self._buckets = _clone(self._buckets)
                 raise
             else:
                 if outermost:
                     self._buckets = working
+                    self._working = None
             finally:
                 self._depth -= 1
                 transaction.close()
@@ -375,6 +384,7 @@ class SqliteStateStore:
         self._clock = clock
         self._path = str(path)
         self._lock = threading.RLock()
+        self._depth = 0
         self._connection = sqlite3.connect(
             self._path, timeout=timeout, isolation_level=None, check_same_thread=False
         )
@@ -392,19 +402,25 @@ class SqliteStateStore:
     @contextmanager
     def transaction(self) -> Iterator[_SqliteTransaction]:
         with self._lock:
-            try:
-                self._connection.execute("BEGIN IMMEDIATE")
-            except sqlite3.Error as exc:
-                raise TransactionConflict("otra escritura tiene el almacén ocupado") from exc
+            outermost = self._depth == 0
+            if outermost:
+                try:
+                    self._connection.execute("BEGIN IMMEDIATE")
+                except sqlite3.Error as exc:
+                    raise TransactionConflict("otra escritura tiene el almacén ocupado") from exc
+            self._depth += 1
             transaction = _SqliteTransaction(self, self._connection)
             try:
                 yield transaction
             except BaseException:
-                self._connection.execute("ROLLBACK")
+                if outermost:
+                    self._connection.execute("ROLLBACK")
                 raise
             else:
-                self._connection.execute("COMMIT")
+                if outermost:
+                    self._connection.execute("COMMIT")
             finally:
+                self._depth -= 1
                 transaction.close()
 
     def sweep(self) -> int:
@@ -437,8 +453,15 @@ def open_state(location: str, *, clock: Callable[[], float] = time.time) -> Stat
 
     if location in {"memory://", "memoria://", ""}:
         return InMemoryStateStore(clock=clock)
-    if location.startswith(("sqlite:///", "sqlite://")):
-        path = location.split("://", 1)[1].lstrip("/")
+    if location.startswith("sqlite://"):
+        rest = location[len("sqlite://") :]
+        if rest.startswith("//"):
+            # `sqlite:////ruta/absoluta`: the fourth slash is the root, not padding.
+            path = rest[1:]
+        elif rest.startswith("/"):
+            path = rest[1:]
+        else:
+            raise StateError("sqlite:// exige sqlite:///ruta")
         if not path or path == ":memory:":
             raise StateError("sqlite:/// exige una ruta de fichero")
         return SqliteStateStore(path, clock=clock)

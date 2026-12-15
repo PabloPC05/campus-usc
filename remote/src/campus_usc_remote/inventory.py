@@ -75,6 +75,13 @@ class Conflict(WriteError):
     http_status = 409
 
 
+class IdempotencyConflict(Conflict):
+    """The same key was reused for a different write. The caller's retry logic is the bug."""
+
+    code = "idempotency_key_reused"
+    http_status = 409
+
+
 class ApprovalRequired(WriteError):
     code = "approval_required"
     http_status = 409
@@ -290,6 +297,7 @@ __all__ = [
     "Conflict",
     "Field",
     "Forbidden",
+    "IdempotencyConflict",
     "PayloadInvalid",
     "Revoked",
     "TicketInvalid",

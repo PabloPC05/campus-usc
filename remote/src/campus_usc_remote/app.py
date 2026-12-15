@@ -512,7 +512,10 @@ def create_app(
                 or "<p>No hay nada pendiente.</p>"
             )
             + approvals_html
+            # The session's CSRF mark is on every page, not only next to a form: a page that
+            # carries no mark cannot be used, and saying so once is clearer than per form.
             + '<form method="post" action="/humano/salir">'
+            f'<input type="hidden" name="csrf" value="{html.escape(who.csrf)}">'
             '<button type="submit">Salir</button></form>'
         )
         return _page("Aprobar escrituras", body)

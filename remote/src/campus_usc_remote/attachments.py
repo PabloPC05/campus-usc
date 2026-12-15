@@ -83,9 +83,12 @@ def validate_attachments(
 
     if attachments is None:
         return ()
+    files = tuple(attachments)
+    if not files:
+        # An empty set is "no attachments", not "attachments on an action that forbids them".
+        return ()
     if not allowed:
         raise PayloadInvalid("esta acción no admite adjuntos")
-    files = tuple(attachments)
     if len(files) > MAX_FILES:
         raise PayloadInvalid(f"como mucho {MAX_FILES} adjuntos por entrega")
     if sum(item.size for item in files) > MAX_TOTAL_BYTES:
