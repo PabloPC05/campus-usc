@@ -258,6 +258,30 @@ def test_writing_never_leaves_a_temporary_behind():
 # --- nothing secret is written anywhere ----------------------------------------------
 
 
+def test_every_folder_and_file_of_the_cache_belongs_to_its_owner():
+    """Lo que se guarda es de quien lo pidió: 0700 las carpetas, 0600 los ficheros.
+
+    Se comprueba la carpeta raíz, la de la cuenta y todo lo que hay dentro (respuestas, el
+    registro de identidad, el contador de identidad de ``_state.json`` y el cerrojo de
+    refresco), porque un 0644 en cualquiera de ellos deja las notas del siguiente que use el
+    ordenador a la vista. La espera del login ya no vive en esta caché: desde #20 es estado de
+    la máquina, junto a la generación de sesión.
+    """
+
+    if os.name == "nt":  # there are no POSIX modes to check
+        pytest.skip("Windows no tiene permisos POSIX")
+    store.learn_identity(101)  # also leaves the identity counter in _state.json
+    assert store.write("notas", {"total": "9,0"}) is True
+    assert store.claim_refresh("cursos") is True
+
+    assert store.cache_dir().stat().st_mode & 0o777 == 0o700
+    assert store.account_dir().stat().st_mode & 0o777 == 0o700
+    written = [path for path in store.cache_dir().rglob("*") if not path.is_dir()]
+    assert written, "no se escribió nada: la prueba no probaría nada"
+    for path in written:
+        assert path.stat().st_mode & 0o777 == 0o600, path
+
+
 def test_no_secret_reaches_the_files_this_program_writes(monkeypatch):
     """Identity, locks and the session counter hold no credential, not even a digest."""
 

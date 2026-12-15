@@ -343,9 +343,15 @@ def test_the_history_belongs_to_one_account():
 
 
 def test_the_history_is_not_written_into_another_accounts_folder(monkeypatch):
-    """La cuenta se verificó hace un momento; el «store» dice otra cosa ahora."""
+    """La cuenta la decide la operación congelada, no la que el llamador crea recordar.
 
-    monkeypatch.setattr(changes, "scope", lambda: "u2")
+    Se congeló para «u2» (otra cuenta entró en el ordenador) y la pantalla venía de «u1»: la
+    instantánea no se escribe en ninguna de las dos carpetas.
+    """
+
+    session = store.operation().session
+    other = store.Operation(scope="u2", credentials="", epoch=1, session=session)
+    monkeypatch.setattr(store, "operation", lambda: other)
     assert changes.remember(_snapshot(1_700_000_000), "u1") == 0
     assert changes.history("u2") == []
 

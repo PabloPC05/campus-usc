@@ -44,6 +44,17 @@ KEY = "cambios/historial"
 # --- this account's history -----------------------------------------------------------
 
 
+def _snapshots(payload: Any, account: str, keep: int) -> list[dict[str, Any]]:
+    """The usable snapshots of ``payload`` when they are ``account``'s; ``[]`` otherwise."""
+
+    if not isinstance(payload, dict) or payload.get("v") != FORMAT:
+        return []
+    if payload.get("cuenta") != account:  # another person's answers are never read
+        return []
+    snapped = [item for item in payload.get("instantaneas") or [] if usable(item)]
+    return snapped[-keep:]
+
+
 def history(scope: str, *, keep: int = RETENCION) -> list[dict[str, Any]]:
     """The snapshots kept for that account, oldest first."""
 
@@ -52,38 +63,37 @@ def history(scope: str, *, keep: int = RETENCION) -> list[dict[str, Any]]:
     cached = store.read(KEY)
     if cached is None:
         return []
-    payload = cached[0]
-    if not isinstance(payload, dict) or payload.get("v") != FORMAT:
-        return []
-    if payload.get("cuenta") != scope:  # another person's answers are never read
-        return []
-    snapped = [item for item in payload.get("instantaneas") or [] if usable(item)]
-    return snapped[-keep:]
+    return _snapshots(cached[0], scope, keep)
 
 
 def remember(snapshot: dict[str, Any], account: str, *, keep: int = RETENCION) -> int:
     """Keep ``snapshot`` as the newest of that account's history; returns how many are kept.
 
     ``0`` means nothing was written (no account, the account moved under us, or the store
-    refused it), which is what the screen reads to decide whether it says «gardado». Nothing is
-    stored without an account, and nothing is stored for an account the store no longer agrees
-    with *now*: the scope was checked a moment ago, but a login, a logout or a new credential can
-    happen in between. A pass that changed nothing replaces the previous snapshot instead of
-    piling up copies; the rule itself is
-    :func:`campus_usc_core.campus_changes.remembered`, shared with the MCP server's own store.
+    refused it), which is what the screen reads to decide whether to say «gardado».
+
+    The account, the credential digest, the identity counter and the session generation are
+    frozen here —**before anything is read**— into one :class:`store.Operation`, and that same
+    decision is what the history is read with (:func:`store.read_for`) and what the write is
+    checked against. Freezing it later is the leak: reading the history as whoever is logged in
+    now and freezing the operation at the moment of writing means the write is checked against
+    the account that arrived in between, passes, and leaves one student's snapshot in the next
+    one's folder. A log-in, a log-out or a swapped credential lands between the two reads and
+    :func:`store.publish` has the last word: nothing is kept, and nothing is recreated after a
+    log-out. A run that changed nothing replaces the previous snapshot instead of piling up.
     """
 
     if not account:
         return 0
-    current = scope()
-    if current and current != account:  # the account moved under us: write nothing
+    frozen = store.operation()
+    if frozen is None or frozen.scope != account:  # nobody, or not who we were told
         return 0
-    kept = remembered(history(account, keep=keep), snapshot, keep=keep)
-    # `store.write` would drop the answer silently if the account, the credential or the session
-    # changed; `publish` with the operation frozen above says whether it was really kept.
-    stored = store.publish(
-        store.operation(), KEY, {"v": FORMAT, "cuenta": account, "instantaneas": kept}
-    )
+    cached = store.read_for(frozen, KEY)
+    kept = _snapshots(cached[0], account, keep) if cached is not None else []
+    kept = remembered(kept, snapshot, keep=keep)
+    # `publish` re-checks the frozen operation: if the account, the credential or the session
+    # moved since, nothing is written and the screen is told so.
+    stored = store.publish(frozen, KEY, {"v": FORMAT, "cuenta": account, "instantaneas": kept})
     return len(kept) if stored else 0
 
 
