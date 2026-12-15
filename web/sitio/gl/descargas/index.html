@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="gl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Descargas: aínda non hai ningunha versión publicada · campus-usc</title>
+<meta name="description" content="Non hai ficheiros que descargar. Como se publicará unha versión cando a haxa, que se construirá desde a etiqueta e como se comprobará.">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../iconos/apple-touch-icon.png">
+<meta name="theme-color" content="#0f6b62">
+<link rel="manifest" href="../../manifest.json">
+<link rel="stylesheet" href="../../estilos/estilo.css">
+</head>
+<body>
+<a class="salto" href="#contenido">Ir ao contido</a>
+
+<header class="cabecera">
+  <div class="envoltorio cabecera__interior">
+    <a class="marca" href="../../gl/index.html">
+      <img src="../../favicon.svg" alt="" width="24" height="24">
+      campus-usc <span>non oficial</span>
+    </a>
+    <nav class="navegacion" aria-label="Principal">
+      <ul>
+        <li><a href="../../gl/index.html">Inicio</a></li>
+        <li><a href="../../gl/conectar/">Conectar</a></li>
+        <li><a href="../../gl/permisos/">Permisos</a></li>
+        <li><a href="../../gl/demo/">Demo</a></li>
+        <li><a href="../../gl/movil/">No móbil</a></li>
+        <li><a href="../../gl/claude/">Claude</a></li>
+        <li><a href="../../gl/chatgpt/">ChatGPT</a></li>
+        <li><a href="../../gl/ordenador/">Ordenador</a></li>
+        <li><a href="../../gl/cli/">CLI</a></li>
+      </ul>
+    </nav>
+    <nav class="idioma" aria-label="Idioma">
+      <a href="../../descargas/" lang="es" hreflang="es">ES<span class="oculto-visual"> Castelán</span></a>
+      <a href="../../gl/descargas/" aria-current="true" lang="gl" hreflang="gl">GL<span class="oculto-visual"> Galego</span></a>
+    </nav>
+  </div>
+</header>
+
+<main id="contenido" class="envoltorio">
+<h1>Descargas</h1>
+  <p class="entradilla">Non hai ningunha versión publicada. Esta páxina non ten botóns de descarga
+    porque non hai nada detrás: inventalos sería o máis fácil e o máis deshonesto.</p>
+
+  <div class="aviso">
+    <p><strong>Sen publicar.</strong> O rexistro de cambios marca a primeira versión como «sen
+      publicar». Non existe ningunha etiqueta de versión no repositorio e, polo tanto, ningún
+      ficheiro que descargar.</p>
+  </div>
+
+  <h2>Por que esta páxina non che dá un <code>curl | sh</code></h2>
+  <p>Porque hoxe non hai ningunha versión publicada: no repositorio non existe ningunha etiqueta
+    <code>v*</code> nin ningunha release. Un comando que se executa a cegas ten que estar fixado a
+    algo que non se mova, e aquí non hai nada a que fixalo.</p>
+  <p>Ademais, o bootstrap actual do repositorio le o instalador da rama <code>main</code>, que se
+    move. Por iso ningún comando da forma <code>curl … | sh</code> é verificable de extremo a extremo:
+    o que executa hoxe non ten por que ser o que se execute mañá. Esta páxina non ofrece ningún.</p>
+
+  <h2>A vía que si se pode fixar: desde o código</h2>
+  <p>É o que hai hoxe, e é verificable porque o commit elíxeo ti. Necesitas
+    <a href="https://docs.astral.sh/uv/">uv</a> e <code>git</code>:</p>
+  <pre><code>git clone https://github.com/PabloPC05/campus-usc
+cd campus-usc
+git checkout &lt;commit&gt;
+uv sync
+uv run campus --help</code></pre>
+  <p>Cambia <code>&lt;commit&gt;</code> polo sha concreto que queiras usar. Un commit non se move:
+    se alguén che dá un sha, podes comprobar que a árbore que baixas é exactamente esa. No móbil non
+    hai nada que instalar: úsase a <a href="../movil/">guía desde Safari</a>.</p>
+
+  <h2>Que aparecerá aquí cando exista unha etiqueta <code>v*</code></h2>
+  <p><strong>Isto é unha descrición, non unha oferta de hoxe.</strong> Serve para que saibas que
+    forma terá un comando no que si se poida confiar.</p>
+  <p>O deseño de distribución do proxecto fixa unha versión a tres cousas: unha
+    <strong>etiqueta</strong> <code>v&lt;versión&gt;</code>, un <strong>commit</strong> e un conxunto
+    de <strong>ficheiros co seu sha256</strong>. Ningunha rama no camiño, porque unha rama móvese.
+    Cunha etiqueta publicada, o instalador fixado terá esta forma:</p>
+  <pre><code>curl -LsSf https://github.com/PabloPC05/campus-usc/releases/download/&lt;etiqueta&gt;/instalar.sh | sh</code></pre>
+  <p>A plantilla vai chea ao construír a release, e o bootstrap le o instalador de
+    <code>refs/tags/&lt;etiqueta&gt;</code> —unha etiqueta non se move— e <strong>comproba o seu
+    sha256 antes de executar unha soa liña súa</strong>. Se os bytes non coinciden, négase e non
+    executa nada. A release publicará ademais o manifesto de artefactos e un ficheiro de sumas, para
+    que poidas comprobar pola túa conta que o que baixas é o que se publicou.</p>
+  <p>Hoxe nada deso existe: non hai etiqueta, non hai release e non hai ficheiros con sumas, así que
+    esta páxina non liga ningún nin escribe un número de versión.</p>
+  <p>Mentres tanto, <code>campus upgrade</code> xa se nega a actualizar desde unha rama: sen versión
+    publicada non instala nada e dícho. Podes comprobalo con
+    <code>campus upgrade --comprobar</code>.</p>
+
+  <h2>As ligazóns que si existen</h2>
+  <ul>
+    <li><a href="https://github.com/PabloPC05/campus-usc">O repositorio</a>, co código e a licenza
+      MIT.</li>
+    <li><a href="https://github.com/PabloPC05/campus-usc/releases">A páxina de versións do
+      repositorio</a>, que hoxe está baleira.</li>
+    <li><a href="https://github.com/PabloPC05/campus-usc/issues">As incidencias</a>, para contar
+      que falla.</li>
+  </ul>
+  <p>Ningunha outra dirección de descarga é do proxecto. Se alguén ofrece un ficheiro de
+    <code>campus-usc</code> desde outro sitio, non vén de aquí.</p>
+</main>
+
+<footer class="pie">
+  <div class="envoltorio">
+    <ul>
+      <li><a href="../../gl/descargas/">Descargas</a></li>
+      <li><a href="../../gl/faq/">FAQ</a></li>
+      <li><a href="../../gl/privacidade/">Privacidade</a></li>
+      <li><a href="../../gl/accesibilidade/">Accesibilidade</a></li>
+      <li><a href="../../gl/beta/">Beta voluntaria</a></li>
+      <li><a href="../../gl/app/">App sen conexión</a></li>
+      <li><a href="https://github.com/PabloPC05/campus-usc">Repositorio</a></li>
+      <li><a href="https://github.com/PabloPC05/campus-usc/issues">Incidencias</a></li>
+    </ul>
+    <p>Proxecto non oficial, feito por un estudante. Non está vencellado á Universidade de Santiago de Compostela nin conta co seu aval. «Campus Virtual» e «USC» nómbranse só para dicir de que web fala. Licenza MIT.</p>
+    <p>Estas páxinas non usan cookies, analítica nin recursos externos.</p>
+  </div>
+</footer>
+<script src="../../pwa.js" data-sw="../../sw.js" defer></script>
+</body>
+</html>

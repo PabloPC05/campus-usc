@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "synthetic": true,
+  "canal": "claude",
+  "contrato": "../manifiestos/connector.json",
+  "$comment": "Vista del canal Claude sobre el contrato UNICO de ../manifiestos/connector.json. Este fichero no repite catalogo, scopes ni precios: los hereda del contrato y una prueba comprueba que coinciden (remote/e2e/test_paquetes.py). Aqui solo va lo que es propio del canal: el callback de Claude, los rangos de salida y los enlaces a su documentacion. Si algo de esto y el contrato se separan, el validador falla.",
+  "name": "Campus USC remoto (canal Claude, ejemplo sintetico)",
+  "description": "Conector MCP remoto de EJEMPLO para el canal Claude: un unico servidor Streamable HTTP con OAuth del conector, identidad sintetica y datos ficticios. No accede al Campus, ni a usc.gal, ni a ninguna cuenta. Sirve para verificar el alta en Claude y el flujo OAuth antes de decidir cualquier despliegue real.",
+  "transport": "streamable-http",
+  "mcp_path": "/mcp",
+  "mcp_url": "https://gateway.example.invalid/mcp",
+  "local_url": "http://127.0.0.1:9080/mcp",
+  "public_url": null,
+  "requested_scopes": ["campus.lectura"],
+  "auth": {
+    "type": "oauth_dcr",
+    "issuer": "https://gateway.example.invalid",
+    "protected_resource_metadata": "https://gateway.example.invalid/.well-known/oauth-protected-resource/mcp",
+    "authorization_server_metadata": "https://gateway.example.invalid/.well-known/oauth-authorization-server",
+    "registration_endpoint": "https://gateway.example.invalid/register",
+    "authorization_endpoint": "https://gateway.example.invalid/authorize",
+    "token_endpoint": "https://gateway.example.invalid/token",
+    "revocation_endpoint": "https://gateway.example.invalid/revoke",
+    "pkce": "S256",
+    "client_type": "public",
+    "resource_parameter_required": true,
+    "claude_callback": "https://claude.ai/api/mcp/auth_callback",
+    "claude_code_callback": "loopback http://localhost y http://127.0.0.1, cualquier puerto",
+    "refresh_tokens": "rotacion en cada uso; familia revocada si se reutiliza"
+  },
+  "limits": {
+    "https_port": 443,
+    "public_internet": true,
+    "anthropic_outbound_ranges": ["160.79.104.0/21", "153.61.208.0/20"],
+    "notes": "Claude conecta desde su nube, no desde el dispositivo: el servidor tiene que ser alcanzable por HTTPS en el 443 desde esas direcciones. Eso es un requisito del canal, no una capacidad demostrada de este repositorio: nada esta desplegado."
+  },
+  "not_promised": [
+    "Que la conexion funcione en todos los planes de Claude: el alta depende del plan, la cuenta y las condiciones del proveedor, y no se ha probado ninguno.",
+    "Que exista publicacion publica: este repositorio no ha enviado nada a ningun directorio.",
+    "Que el modo `engine` exista: el gateway lo rechaza al arrancar y no forma parte de este paquete."
+  ],
+  "links": {
+    "custom_connectors": "https://support.claude.com/en/articles/11175166-get-started-with-custom-connectors-using-remote-mcp",
+    "authentication": "https://claude.com/docs/connectors/building/authentication.md",
+    "add_unlisted": "https://claude.com/docs/connectors/custom/add-unlisted.md",
+    "submission": "https://claude.com/docs/connectors/building/submission.md",
+    "ip_addresses": "https://platform.claude.com/docs/en/api/ip-addresses"
+  },
+  "notes": [
+    "Ninguna URL de este fichero esta publicada: example.invalid es el dominio reservado para documentacion.",
+    "No contiene secretos, cookies, tokens ni datos de estudiantes.",
+    "El consentimiento no es automatico: la pagina /consent del gateway pide un principal y la aprobacion de escrituras ocurre en /humano/aprobar, con cookie, y el token del conector recibe 400 ahi."
+  ]
+}

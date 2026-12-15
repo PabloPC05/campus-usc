@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="gl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dous permisos e aprobación no navegador · campus-usc</title>
+<meta name="description" content="Os dous permisos do acceso remoto, as sete ferramentas coa súa confirmación, por que se aproba no navegador e non no chat, e como se revoga o acceso.">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../iconos/apple-touch-icon.png">
+<meta name="theme-color" content="#0f6b62">
+<link rel="manifest" href="../../manifest.json">
+<link rel="stylesheet" href="../../estilos/estilo.css">
+</head>
+<body>
+<a class="salto" href="#contenido">Ir ao contido</a>
+
+<header class="cabecera">
+  <div class="envoltorio cabecera__interior">
+    <a class="marca" href="../../gl/index.html">
+      <img src="../../favicon.svg" alt="" width="24" height="24">
+      campus-usc <span>non oficial</span>
+    </a>
+    <nav class="navegacion" aria-label="Principal">
+      <ul>
+        <li><a href="../../gl/index.html">Inicio</a></li>
+        <li><a href="../../gl/conectar/">Conectar</a></li>
+        <li><a href="../../gl/permisos/" aria-current="page">Permisos</a></li>
+        <li><a href="../../gl/demo/">Demo</a></li>
+        <li><a href="../../gl/movil/">No móbil</a></li>
+        <li><a href="../../gl/claude/">Claude</a></li>
+        <li><a href="../../gl/chatgpt/">ChatGPT</a></li>
+        <li><a href="../../gl/ordenador/">Ordenador</a></li>
+        <li><a href="../../gl/cli/">CLI</a></li>
+      </ul>
+    </nav>
+    <nav class="idioma" aria-label="Idioma">
+      <a href="../../permisos/" lang="es" hreflang="es">ES<span class="oculto-visual"> Castelán</span></a>
+      <a href="../../gl/permisos/" aria-current="true" lang="gl" hreflang="gl">GL<span class="oculto-visual"> Galego</span></a>
+    </nav>
+  </div>
+</header>
+
+<main id="contenido" class="envoltorio">
+<h1>Permisos e confirmación</h1>
+  <p class="entradilla">Dous permisos, sete ferramentas e unha regra: se algo escribe no teu Campus,
+    apruébalo ti, e apruébalo no navegador. Non hai conector que o execute hoxe.</p>
+
+  <div class="aviso">
+    <p><strong>A aprobación ocorre fóra do chat.</strong> O asistente pode describir unha escritura
+      e pedir que se aplique, pero non pode aprobala: aprobar non é unha ferramenta. Se un conector
+      che promete «pídeo e listo», está a mentir.</p>
+  </div>
+
+  <h2>Os dous permisos</h2>
+  <p>Son os dous do gateway, e non hai máis. Só <code>campus.lectura</code> vén activado ao
+    autorizar; <code>campus.escritura</code> actívao ti, aparte, e revógase aparte.</p>
+
+  <div class="tabla-desplazable" role="region" aria-label="Permisos do acceso remoto" tabindex="0">
+    <table>
+      <caption>Que deixa facer cada permiso e se pide confirmación</caption>
+      <thead>
+        <tr>
+          <th scope="col">Permiso</th>
+          <th scope="col">Que deixa facer</th>
+          <th scope="col">Confirmación</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row"><code>campus.lectura</code><br>Ler o teu Campus</th>
+          <td>Identidade do token, materias, contido dun curso e novidades.</td>
+          <td>Ningunha</td>
+        </tr>
+        <tr>
+          <th scope="row"><code>campus.escritura</code><br>Escribir no teu Campus</th>
+          <td>Describir unha escritura, aplicala se unha persoa a aprobou e cancelar unha
+            confirmación propia.</td>
+          <td>A túa aprobación no navegador, sempre</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>Os permisos <code>campus.leer</code>, <code>campus.entregar</code>,
+    <code>campus.retirar</code>, <code>campus.mensaxes</code> e <code>campus.marcar</code> eran
+    unha proposta anterior que o gateway non recolle. Non existen.</p>
+
+  <h2>As sete ferramentas</h2>
+  <p>Son as sete que expón o servidor, con estes nomes e ningún outro. Cinco len e dúas escriben.</p>
+
+  <div class="tabla-desplazable" role="region" aria-label="Ferramentas e a súa confirmación" tabindex="0">
+    <table>
+      <caption>Cada ferramenta, o seu permiso e se ten volta atrás</caption>
+      <thead>
+        <tr>
+          <th scope="col">Ferramenta</th>
+          <th scope="col">Permiso</th>
+          <th scope="col">Confirmación</th>
+          <th scope="col">¿Volta atrás?</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><th scope="row"><code>whoami</code> · Identidade do token</th><td>Lectura</td><td>Non</td><td>—</td></tr>
+        <tr><th scope="row"><code>cursos</code> · Materias</th><td>Lectura</td><td>Non</td><td>—</td></tr>
+        <tr><th scope="row"><code>contenido</code> · Contido dun curso</th><td>Lectura</td><td>Non</td><td>—</td></tr>
+        <tr><th scope="row"><code>novedades</code> · Eventos</th><td>Lectura</td><td>Non</td><td>—</td></tr>
+        <tr><th scope="row"><code>preview_escritura</code> · Describir unha escritura</th><td>Lectura</td><td>Non: describe, non escribe</td><td>—</td></tr>
+        <tr><th scope="row"><code>escribir</code> · Aplicar unha escritura aprobada</th><td>Escritura</td><td>A túa aprobación no navegador</td><td><strong>Non</strong></td></tr>
+        <tr><th scope="row"><code>cancelar_escritura</code> · Cancelar unha confirmación propia</th><td>Escritura</td><td>A túa aprobación no navegador</td><td>Si, retira un ticket sen usar</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Como se aproba unha escritura</h2>
+  <p>O asistente non pode escribir pola súa conta, e tampouco pode aprobar. O percorrido é este, e
+    non hai outro:</p>
+  <ol>
+    <li>O asistente chama a <code>preview_escritura</code> e amósache a vista previa. Non escribe
+      nada.</li>
+    <li>A aprobación dáslla <strong>no navegador</strong>, na superficie humana do servidor. Esa
+      páxina non acepta o token do conector: a un bearer respóndelle cun erro.</li>
+    <li>Só entón <code>escribir</code> aplica o cambio, con ese ticket e con ningún outro.</li>
+  </ol>
+  <p>A vista previa amosa, sempre, os mesmos campos:</p>
+  <ul>
+    <li>a operación, a materia e a tarefa ou o destinatario;</li>
+    <li>o ficheiro ou o texto exacto que se vai enviar;</li>
+    <li>o efecto, e se ten volta atrás.</li>
+  </ul>
+  <p>A aprobación deixa un <strong>ticket dun só uso</strong>:</p>
+  <ul>
+    <li>vale 300 segundos e só para esa operación;</li>
+    <li>está ligado ao contido exacto: se cambia un byte, non vale;</li>
+    <li>só pode haber un activo por operación;</li>
+    <li>inválidase ao usarse, ao caducar, ao cambiar os permisos ou ao revogar o acceso;</li>
+    <li>non se lle amosa ao modelo.</li>
+  </ul>
+  <p>Sen ticket non se executa nada, e se a vista previa non se pode amosar, tampouco. As lecturas
+    non piden confirmación, pero quedan no rexistro. <code>cancelar_escritura</code> retira un
+    ticket que aínda non usaches: serve para arrepentirte antes, non para desfacer despois.</p>
+
+  <h2 id="revogar">Revogar o acceso</h2>
+  <p>Revógase desde os axustes do conector, desde o propio asistente ou desde o rexistro da conta, e
+    pódese revogar todo ou un permiso concreto.</p>
+  <ul>
+    <li>O acceso desde o asistente remata no acto.</li>
+    <li>Bórranse os tickets de confirmación pendentes.</li>
+    <li>Invalídanse os tokens do conector e a familia de refresco.</li>
+    <li>O teu rexistro local consérvase e podes exportalo.</li>
+  </ul>
+  <p><strong>O que non desfai:</strong> o que xa ocorreu no Campus. Unha escritura aplicada segue
+    aí; revogar pecha a porta, non rebobina.</p>
+
+  <h2>O rexistro, no teu dispositivo</h2>
+  <p>Cada operación queda apuntada co seu permiso, a data, o ticket usado e o resultado. Gárdase 90
+    días, pódese exportar e non se envía ao mantedor do proxecto.</p>
+
+  <h2>Un servidor, un nodo</h2>
+  <ul>
+    <li>Un único servidor MCP, por Streamable HTTP en <code>/mcp</code>, cun emisor OAuth e unha
+      audiencia.</li>
+    <li>Un só nodo: o estado vive en memoria ou en SQLite. Non hai multiinstancia nin coordinación
+      entre máquinas.</li>
+    <li>Non existe un modo «engine» que dea acceso ao motor real con identidade sintética: o seu
+      interruptor recóllese ao arrincar.</li>
+    <li>Un tope de operacións por hora, para que un erro non se converta en cen, e ante un exceso de
+      peticións, espera crecente. Nunca reintentos silenciosos sobre algo que escribe.</li>
+  </ul>
+
+  <div class="aviso">
+    <p><strong>O acceso real ao Campus segue bloqueado.</strong> Non hai un mecanismo autorizado
+      para que un terceiro lea o teu Campus no teu nome, e esta web non o substitúe por datos
+      públicos. O que hai son datos ficticios e pantallas de demostración.</p>
+  </div>
+
+  <p>O detalle técnico está no repositorio, en <code>docs/remoto/contrato.md</code> e a súa versión
+    lexible por máquina, que é unha vista derivada do manifesto do gateway. As pantallas, en
+    <a href="../../gl/demo/">a demostración</a>.</p>
+</main>
+
+<footer class="pie">
+  <div class="envoltorio">
+    <ul>
+      <li><a href="../../gl/descargas/">Descargas</a></li>
+      <li><a href="../../gl/faq/">FAQ</a></li>
+      <li><a href="../../gl/privacidade/">Privacidade</a></li>
+      <li><a href="../../gl/accesibilidade/">Accesibilidade</a></li>
+      <li><a href="../../gl/beta/">Beta voluntaria</a></li>
+      <li><a href="../../gl/app/">App sen conexión</a></li>
+      <li><a href="https://github.com/PabloPC05/campus-usc">Repositorio</a></li>
+      <li><a href="https://github.com/PabloPC05/campus-usc/issues">Incidencias</a></li>
+    </ul>
+    <p>Proxecto non oficial, feito por un estudante. Non está vencellado á Universidade de Santiago de Compostela nin conta co seu aval. «Campus Virtual» e «USC» nómbranse só para dicir de que web fala. Licenza MIT.</p>
+    <p>Estas páxinas non usan cookies, analítica nin recursos externos.</p>
+  </div>
+</footer>
+<script src="../../pwa.js" data-sw="../../sw.js" defer></script>
+</body>
+</html>

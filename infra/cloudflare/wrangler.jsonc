@@ -1,0 +1,33 @@
+// Configuración de Workers para el gateway remoto: **NO VALIDADA**.
+//
+// No se ha ejecutado `pywrangler dev` ni `wrangler deploy`, no hay cuenta de Cloudflare, y no
+// hay ninguna medición de que `campus_usc_remote` importe o responda en el runtime de Workers.
+// Este archivo está aquí para que la configuración sea reproducible en local el día que se
+// valide, no para afirmar que funciona. Ver INFRA_REMOTO.md §3 y §10.
+//
+// No hay `routes` ni `custom_domains`: nada de exponer esto hasta que haya revisión de
+// seguridad, autorización de la USC y una medición real.
+//
+//   cd infra/cloudflare && uv run pywrangler dev   # pendiente: sin red y sin runtime aquí
+//
+// Secretos: ninguno. Si algún día se activan escrituras, el secreto de tickets y las frases
+// humanas tendrán que venir de la plataforma; **cómo, está pendiente** y no se escribe aquí.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "campus-usc-remoto",
+  "main": "worker.py",
+  "compatibility_date": "2026-12-15",
+  "compatibility_flags": ["python_workers"],
+  "observability": {
+    "enabled": true
+  },
+  "vars": {
+    // El gateway exige emisor y audiencia con el mismo origen; `.invalid` es un marcador
+    // reservado (RFC 2606), no un host real.
+    "REMOTE_ISSUER_URL": "https://gateway.invalid",
+    "REMOTE_RESOURCE_URL": "https://gateway.invalid/mcp",
+    "REMOTE_WRITES_ENABLED": "false",
+    "REMOTE_ALLOW_SIMULATED_IDENTITIES": "false",
+    "REMOTE_STATE_URL": "memory://"
+  }
+}

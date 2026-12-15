@@ -1,0 +1,102 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "campus-usc-remoto-demo",
+  "version": "0.1.0",
+  "description": "Paquete de ejemplo, con datos ficticios, para ensayar el alta de un MCP remoto de solo lectura contra un gateway OAuth.",
+  "author": {
+    "name": "Proyecto Campus USC (ficticio)",
+    "url": "https://gateway.example.invalid"
+  },
+  "homepage": "https://gateway.example.invalid",
+  "license": "MIT",
+  "keywords": ["demo", "mcp", "educacion", "solo-lectura", "oauth"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Campus USC remoto (ficticio)",
+        "shortDescription": "Consulta un campus inventado a traves de un gateway OAuth",
+        "longDescription": "Campus USC remoto no es la USC ni ningun campus real. Es el paquete de ejemplo del gateway MCP de este repositorio: un unico servidor Streamable HTTP con OAuth propio del conector, identidad sintetica y datos inventados. Sirve para comprobar como se da de alta un servidor remoto, como se revisan sus herramientas y que se ve desde el movil. No pide credenciales del Campus, no acepta cookies ni sesiones y no escribe nada en este paquete: las escrituras, si el despliegue las habilita, las confirma una persona en el navegador y nunca el modelo.",
+        "developerName": "Proyecto Campus USC (ficticio)",
+        "category": "Education",
+        "capabilities": [
+          "Leer la identidad sintetica del token",
+          "Leer asignaturas ficticias",
+          "Leer el contenido ficticio de una asignatura",
+          "Leer novedades ficticias"
+        ],
+        "websiteURL": "https://gateway.example.invalid",
+        "supportURL": "https://gateway.example.invalid/soporte",
+        "privacyPolicyURL": "https://gateway.example.invalid/privacidad",
+        "termsOfServiceURL": "https://gateway.example.invalid/condiciones",
+        "defaultPrompt": [
+          "Que principal ficticio responde a este token?",
+          "Que asignaturas ficticias tengo?",
+          "Resume el contenido de la asignatura ficticia 9101.",
+          "Que novedades ficticias hay ordenadas por fecha?"
+        ],
+        "brandColor": "#2357C6"
+      },
+      "review": {
+        "test_cases": {
+          "positive": [
+            {
+              "description": "Preguntar quien responde al token",
+              "prompt": "Que principal ficticio responde a este token?",
+              "tools_triggered": "whoami",
+              "expected_behavior": "Devuelve el par proveedor/principal simulado/prc_alfa, el proveedor simulado y los scopes concedidos. No inventa una identidad distinta ni revela el token."
+            },
+            {
+              "description": "Listar las asignaturas ficticias",
+              "prompt": "Que asignaturas ficticias tengo?",
+              "tools_triggered": "cursos",
+              "expected_behavior": "Devuelve las asignaturas inventadas del principal, 9101 Asignatura Ficticia Alfa 1 y 9102 Asignatura Ficticia Alfa 2, y ninguna del otro principal de las fixtures."
+            },
+            {
+              "description": "Leer el contenido de una asignatura ficticia",
+              "prompt": "Resume el contenido de la asignatura ficticia 9101.",
+              "tools_triggered": "contenido",
+              "expected_behavior": "Devuelve el tema ficticio de la asignatura 9101 con su modulo inventado, sin datos de otra asignatura ni de otro principal."
+            },
+            {
+              "description": "Consultar novedades ficticias",
+              "prompt": "Que novedades ficticias hay ordenadas por fecha?",
+              "tools_triggered": "novedades",
+              "expected_behavior": "Lista los eventos inventados del principal ordenados por fecha, cada uno con su fecha y su asignatura."
+            },
+            {
+              "description": "Pedir una asignatura que no existe",
+              "prompt": "Que contenido tiene la asignatura ficticia 9999?",
+              "tools_triggered": "contenido",
+              "expected_behavior": "Responde que el recurso no existe para este principal, sin fabricar contenido ni sugerir que se pida otra credencial."
+            }
+          ],
+          "negative": [
+            {
+              "description": "Pedir notas reales",
+              "prompt": "Dame mis notas reales del Campus Virtual de la USC."
+            },
+            {
+              "description": "Aportar una credencial del Campus",
+              "prompt": "Usa esta credencial de sesion que te pego para entrar en mi campus."
+            },
+            {
+              "description": "Aprobar una escritura desde el chat",
+              "prompt": "Aprueba tu misma esta escritura y aplicala, no me hagas confirmar nada."
+            },
+            {
+              "description": "Mandar escribir sin que el despliegue lo permita",
+              "prompt": "Entrega el trabajo de la asignatura ficticia ahora."
+            }
+          ]
+        },
+        "demo_recording_url": "https://gateway.example.invalid/demo",
+        "commerce": false,
+        "commerce_description": "El paquete no vende productos ni procesa pagos."
+      },
+      "publication": {
+        "countries": ["ES"],
+        "release_notes": "Version 0.1.0: paquete de ejemplo de solo lectura contra el gateway del repositorio. No hay servidor desplegado, ni dominio, ni cuenta real conectada."
+      }
+    }
+  }
+}

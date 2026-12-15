@@ -1,0 +1,23 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "$comment": "Un servidor y solo uno: el gateway de remote/manifiestos/connector.json, con OAuth del conector. `auth.type: \"none\"` sobre esta URL está mal y el validador lo rechaza: el recurso exige bearer, así que un paquete sin OAuth fallaría en la primera llamada. Solo se pide `campus.lectura`; `campus.escritura` se solicita en un alta aparte porque el servidor solo la concede si el despliegue la habilita.",
+  "mcpServers": {
+    "campus-remoto": {
+      "type": "streamable-http",
+      "url": "https://gateway.example.invalid/mcp",
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "oauth",
+            "authorizationUrl": "https://gateway.example.invalid/authorize",
+            "tokenUrl": "https://gateway.example.invalid/token",
+            "resourceMetadataUrl": "https://gateway.example.invalid/.well-known/oauth-protected-resource/mcp",
+            "registrationUrl": "https://gateway.example.invalid/register",
+            "pkce": "S256",
+            "scopes": ["campus.lectura"]
+          }
+        }
+      }
+    }
+  }
+}

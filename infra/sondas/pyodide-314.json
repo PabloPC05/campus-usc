@@ -1,0 +1,95 @@
+{
+ "alcance": {
+  "que_se_medio": "El servidor `mcp_usc.http_app` del PR #27 (create_app, /healthz, 401 sin token y tools/list) dentro de Pyodide 3.14, y el motor `campus_usc_core`.",
+  "que_no_demuestra": [
+   "NO mide el gateway del PR #35 (`campus_usc_remote`): en ese árbol `mcp_usc.http_app` ya no es el servidor que se sirve, y el gateway trae piezas que esta sonda no cargó (el middleware OAuth del SDK `mcp`, `sqlite3` como almacén de estado, pydantic).",
+   "NO es el runtime de Cloudflare: Pyodide y Workers comparten el modelo (CPython sobre WebAssembly, sin sockets ni hilos), no el producto.",
+   "NO demuestra compatibilidad de Workers: para eso hace falta `pywrangler dev` o `wrangler deploy` y una cuenta, y no se ha hecho.",
+   "NO mide el flujo OAuth, la superficie humana ni el estado persistente, que es donde el gateway de #35 se apoya de verdad."
+  ],
+  "como_reproducirlo": "node infra/sondas/sonda_pyodide.mjs <ruta del checkout>, con pyodide instalado en un directorio temporal (descarga paquetes; no necesita cuenta).",
+  "re_ejecutada": "no: esta sesión no descargó Pyodide. Las cifras son las de la medición original del 2026-12-15 y se conservan como registro, no como validación de hoy."
+ },
+ "imports": {
+  "campus_usc_core": {
+   "ok": true
+  },
+  "campus_usc_core.public_web": {
+   "ok": true
+  },
+  "campus_usc_core.exam_catalog": {
+   "ok": true
+  },
+  "campus_usc_core.class_timetables": {
+   "ok": true
+  },
+  "campus_usc_core.degree_catalog": {
+   "ok": true
+  },
+  "campus_usc_core.study_plans": {
+   "ok": true
+  },
+  "campus_usc_core.credentials": {
+   "ok": true
+  },
+  "campus_usc_core.service": {
+   "ok": true
+  },
+  "campus_usc_core.campus": {
+   "ok": true
+  },
+  "campus_usc_core.session_auth": {
+   "ok": true
+  },
+  "campus_usc_core.system_browser": {
+   "ok": true
+  },
+  "mcp.server.fastmcp": {
+   "ok": true
+  },
+  "mcp_usc.server": {
+   "ok": true
+  },
+  "mcp_usc.http_app": {
+   "ok": true
+  }
+ },
+ "runtime": {
+  "create_app": {
+   "ok": true,
+   "type": "ProtectedMCPApp"
+  },
+  "httpx_version": "0.28.1",
+  "egress": {
+   "ok": false,
+   "error": "AttributeError: XMLHttpRequest",
+   "where": [
+    "             ^^^^^^^^^^^^^^^^^",
+    "AttributeError: XMLHttpRequest"
+   ]
+  },
+  "threading": {
+   "ok": false,
+   "error": "RuntimeError: can't start new thread"
+  },
+  "subprocess": {
+   "ok": false,
+   "error": "OSError: [Errno 138] emscripten does not support processes."
+  },
+  "file_write": {
+   "ok": true
+  },
+  "asgi": {
+   "ok": true,
+   "health": 200,
+   "unauthenticated": 401,
+   "tools_list": 200,
+   "tools": 50,
+   "bytes_health": 135,
+   "bytes_tools_list": 27396
+  }
+ },
+ "_sonda": "infra/sondas/sonda_pyodide.mjs",
+ "_consultado": "2026-12-15",
+ "_nota": "Pyodide 3.14 como aproximación al runtime WASM: mismo modelo sin sockets, sin hilos y sin procesos. No es el runtime de Cloudflare, y lo medido es el servidor del PR #27, no el gateway del PR #35."
+}
