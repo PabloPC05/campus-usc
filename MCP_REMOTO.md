@@ -10,6 +10,22 @@ Datos consultados el **15-12-2026**, solo documentación oficial (los enlaces va
 afirmación). Lo que no estaba documentado aparece como **no confirmado**, y lo que este
 trabajo no ha podido probar, en «Lo que no se ha probado».
 
+### Coordinación con las fases 2 y de móvil
+
+Este estudio no diseña el login ni la app: eso vive en otros dos documentos y aquí solo se
+**consume su contrato**, sin duplicarlo.
+
+- **Fase 2 ([PR #20](https://github.com/PabloPC05/campus-usc/pull/20))**: la escalera de
+  entrada es `campus_usc_core.auth_flow` — `capabilities()`, `log_in()`, `renew()`,
+  `import_cookie()`, `log_out()`, con `LoginResult` sin secretos. Los métodos que ya existen
+  son `browser_window`, `silent_renewal`, `safari_session`, `moodle_http_session` y
+  `moodle_webservice`. **Este trabajo no necesita ningún método nuevo**; cuando la fase 7 hable
+  de «token personal de Moodle», ya está en el contrato como `moodle_webservice`.
+- **Acceso móvil ([PR #21](https://github.com/PabloPC05/campus-usc/pull/21), `ACCESO-MOVIL.md`)**:
+  allí se diseñan la app nativa, la PWA y el puente en la red de casa; aquí solo se decide qué
+  puede hacer un **servidor que no es del alumno**. La conclusión compartida es la misma: nada
+  de centralizar sesiones y nada de exportar cookies a un servidor.
+
 ## Veredicto en una tabla
 
 | Canal | Qué datos ve | ¿Funciona en iPhone/iPad hoy? | Coste mensual | Estado |
@@ -19,7 +35,7 @@ trabajo no ha podido probar, en «Lo que no se ha probado».
 | **PWA** de presentación y consulta pública | Lo público, y los ficheros que el alumno guarde en el dispositivo | **Sí**, como web app en la pantalla de inicio | 0 (Pages/Workers) | Fase 5 |
 | **Puente local** (`mcp-usc` en el ordenador) | Todo su Campus | No: exige un ordenador encendido | 0 | Ya existe; canal secundario |
 | **Servicio remoto multiusuario con sesión Moodle** | Todo su Campus, desde cualquier sitio | Técnicamente sí; **legítimamente no** | 10–45 USD y subiendo | **Bloqueado** (ver abajo) |
-| **Cliente local iOS** (extensión de Safari o app) | Todo su Campus, en el dispositivo | Posible, no en este presupuesto | 99 USD/año solo para distribuir | Aparcado |
+| **Cliente local iOS** (extensión de Safari o app) | Todo su Campus, en el dispositivo | Posible; es la respuesta a medio plazo de `ACCESO-MOVIL.md` | 99 USD/año solo para distribuir | Fase 2/móvil; aquí no se toca |
 
 El bloqueador no es técnico ni de coste: **la única credencial que existe para el Campus es la
 cookie de sesión del navegador**, que solo se obtiene con una persona delante (MFA) y que no
@@ -61,9 +77,11 @@ No es «¿dónde lo alojamos?» sino **«¿de dónde salen las credenciales en c
 
 ## 3. Opción A — puente local, con credenciales en el dispositivo
 
-Lo que ya existe: `mcp-usc` en el ordenador, `mcp-usc login` con navegador aislado, `serve
---transport http` con `Authorization: Bearer` y credenciales por petición
-(`x-usc-moodle-session`), sin escribir nada en disco (`http_app.py`).
+Lo que ya existe: `mcp-usc` en el ordenador, el login aislado de
+[`auth_flow`](https://github.com/PabloPC05/campus-usc/pull/20) (`log_in()` con
+`LoginOptions(safari=False)` por defecto), `serve --transport http` con `Authorization: Bearer`
+y credenciales por petición (`x-usc-moodle-session`), sin escribir nada en disco
+(`http_app.py`).
 
 - **Lo que aporta**: es la única forma de que un asistente vea el Campus privado sin que nadie
   custodie la sesión. El modelo de amenaza es el mejor posible.
@@ -81,6 +99,12 @@ Lo que ya existe: `mcp-usc` en el ordenador, `mcp-usc login` con navegador aisla
     `Authorization: Bearer` tal cual (la doc habla de cabecera configurable, sin listar nombres).
     Comprobarlo requiere una cuenta real: queda como prueba pendiente, no como supuesto.
 
+> **Límite escrito, no habilitado.** `x-usc-moodle-session` es para un servidor que corre en el
+> **propio equipo del estudiante**. En cualquier despliegue que no sea suyo, esa cabecera *es*
+> exportar la cookie al servidor, y por eso la fase 7 no la usa como base sin revisión de
+> seguridad y autorización expresa. El túnel de arriba solo es legítimo porque el servidor sigue
+> siendo el del alumno: si alguien propone «lo mismo, pero alojado», ya es la opción B.
+
 ## 4. Opción B — servicio remoto multiusuario con sesión Moodle
 
 ### Qué haría falta
@@ -89,6 +113,28 @@ Lo que ya existe: `mcp-usc` en el ordenador, `mcp-usc login` con navegador aisla
    (Browser Run / contenedor con Chromium), con MFA y sin que nosotros veamos la contraseña.
 2. Guardar la cookie resultante, cifrada, por alumno, con revocación y caducidad.
 3. Servir el MCP con identidad por usuario y aislamiento estricto entre ellos.
+
+### Ni la renovación silenciosa salva a B
+
+La tentación es pensar que «solo hace falta que entren una vez». El contrato de la fase 2 dice
+exactamente lo contrario, y conviene verlo en el código:
+
+- `capabilities()` en un servidor sin pantalla devuelve `window: false` con
+  `window_unavailable: "no_screen"` (o `"no_browser"` si no hay Chrome/Edge ni el navegador
+  empaquetado), y `log_in()` **lanza `LoginUnavailable("no_screen")`** salvo que se pida
+  `headless=True`.
+- `headless` no es una puerta trasera: solo funciona **mientras el perfil del navegador recuerde
+  la cuenta**. Sin ventana no hay nadie para escribir la contraseña ni aceptar el MFA.
+- `renew()` es el único paso que puede correr sin nadie delante: no abre ventana, no pregunta al
+  navegador personal y devuelve `None` cuando Microsoft quiere una persona. Y funciona porque
+  `profile_remembers` es un **directorio de perfil en disco que contiene la sesión**.
+- `import_cookie()` no mejora nada: es la misma custodia por otra puerta.
+
+Traducido a un servidor: haría falta un navegador instalado (Chrome/Edge en la imagen o el
+`playwright` del extra, ~160 MB), una pantalla virtual para la primera entrada de cada alumno, y
+un directorio de perfil **por alumno** que es, en la práctica, la cookie de ese alumno en nuestro
+disco. Eso es lo que la hoja de ruta y `ACCESO-MOVIL.md` descartan, y por eso B no se implementa:
+no por falta de tiempo, sino porque el único camino que existe pasa por guardar sesiones ajenas.
 
 ### Lo que sí está construido y probado aquí
 
@@ -118,6 +164,14 @@ sistema de recogida de sesiones ajenas, y el roadmap lo prohíbe. Además:
 
 Modelo: 3 altas/renovaciones por alumno y mes, 3 minutos de navegador por alta, más un
 contenedor para perfiles y cola.
+
+El «3 minutos» es generoso a propósito: un alta real necesita la ventana oficial con MFA, y el
+login de la fase 2 usa el **Chrome/Edge ya instalado por CDP** (sin Playwright) o el navegador
+empaquetado; en un servidor eso añade una imagen con navegador y una pantalla virtual para la
+primera entrada de cada persona. La renovación sin ventana (`renew()`) solo evita la persona
+mientras el perfil recuerde la cuenta, y ese perfil es la sesión en nuestro disco. Los números
+de abajo son, por tanto, un **suelo**: no cuentan el tiempo de soporte de «no me entra» ni el
+trabajo de cifrar y custodiar los perfiles.
 
 | Estudiantes | Horas de navegador/mes | Browser Run | + Workers Paid | Total sin contenedor | Con contenedor 4 GiB 24/7 |
 |---:|---:|---:|---:|---:|---:|
@@ -185,22 +239,22 @@ hacer, y hay que decirlo en la propia web:
 Aun así es la mejor pieza para el iPad: se instala en dos toques, no pide cuenta y explica en
 castellano y gallego qué se puede y qué no.
 
-### C4. Cliente local iOS (extensión de Safari o app), aparcado
+### C4. Cliente local iOS (extensión de Safari o app): no es cosa de esta fase
 
-Técnicamente posible: una extensión de Safari puede inyectarse en `cv.usc.es` con permiso
-explícito del usuario y su API `cookies` está soportada
-([Apple](https://developer.apple.com/documentation/safariservices/adjusting-website-access-permissions),
-[compatibilidad](https://developer.apple.com/documentation/safariservices/assessing-your-safari-web-extension-s-browser-compatibility)).
-Pero:
+Quien decide esto es [`ACCESO-MOVIL.md`](https://github.com/PabloPC05/campus-usc/pull/21), que
+recomienda una app nativa con login aislado como respuesta a medio plazo para «sin ordenador» de
+verdad. Aquí solo se anota lo que la fase 7 tiene que saber:
 
-- Distribuirla exige **Apple Developer Program: 99 USD/año**
+- No sustituye a C1: la app nativa habla de **su** sesión en **su** dispositivo; el MCP remoto
+  que aquí se propone sigue siendo el canal para los asistentes, sin sesión ninguna.
+- Técnicamente posible: una extensión de Safari puede inyectarse en `cv.usc.es` con permiso
+  explícito del usuario y su API `cookies` está soportada
+  ([Apple](https://developer.apple.com/documentation/safariservices/adjusting-website-access-permissions),
+  [compatibilidad](https://developer.apple.com/documentation/safariservices/assessing-your-safari-web-extension-s-browser-compatibility)).
+- Coste fuera del presupuesto de esta fase: **Apple Developer Program, 99 USD/año**
   ([programas](https://developer.apple.com/programs/)), más revisión de App Store.
-- Sigue necesitando a la persona delante y no puede alimentar a Claude ni a ChatGPT por sí
-  sola: acabaría siendo un botón de «compartir con el asistente», que es C2 con más trabajo.
-- Con el presupuesto de 0–5 EUR/mes y sin validación previa de la beta, no se empieza.
-
-Se reevalúa solo si la beta demuestra que C1+C2 no bastan y hay una app nativa que justifique
-el coste anual.
+- Sigue necesitando a la persona delante y no alimenta por sí sola a Claude ni a ChatGPT:
+  acabaría siendo un botón de «compartir con el asistente», que es C2 con más trabajo.
 
 ## 6. Cómo se ve desde un iPad, paso a paso
 
@@ -328,6 +382,8 @@ reescribir el motor sin necesidad.
 
 - Ningún cliente real (Claude, ChatGPT) ha hablado con este servidor: no hay cuenta ni
   despliegue. Los flujos de alta y los tiempos del apartado 6 son documentación, no medición.
+- Lo que este documento afirma de `auth_flow` (`capabilities()`, `log_in()`, `renew()`) está
+  **leído en el código de #20**, no ejecutado: esa rama no está en la base de este PR.
 - No se ha probado Pyodide ni Durable Objects: las cifras de CPU en Workers son una estimación
   con factor 4.
 - No hay prueba de que el conector de Claude en modo «API key» pueda enviar `Authorization`.
@@ -348,8 +404,19 @@ reescribir el motor sin necesidad.
    móvil. Pedir una API o un servicio web es compatible con todo lo anterior y no compromete
    nada; no hacerlo deja el proyecto en datos públicos para siempre.
 
+**Lo que no hace falta pedirle a la fase 2.** Ningún método de login nuevo: `moodle_webservice`
+ya está en `auth_flow`, y lo que falta no es contrato sino que la USC exponga el servicio web. El
+prototipo de este PR no entra en Moodle, así que no toca la escalera: usa credenciales
+sintéticas y lo dice en su docstring. Si algún día la fase 7 necesitara algo, sería un método
+más en el contrato, nunca una escalera paralela.
+
 ## Dependencias y estado
 
+- **Fase 7 y fases 2/móvil.** La vía móvil (C1, C2, C3) **no depende** de #20 ni de #21: son
+  datos públicos y ficheros del alumno, sin sesión. La vía privada sí depende de las dos, y las
+  dos la dejan bloqueada, cada una por su lado: #20 porque `log_in()` necesita persona y
+  pantalla, y `renew()` necesita un perfil con la sesión en disco; #21 porque en móvil no hay
+  forma legítima de sacar la cookie del dispositivo. Los dos documentos se citan, no se repiten.
 - Base de desarrollo: HEAD de integración anterior (**PR #13**), que está incorporando #12 y
   #14. Cuando #13 avance, esta rama necesita **rebase**; los ficheros que añade son nuevos
   (`MCP_REMOTO.md`, `mcp/src/mcp_usc/remote_prototype.py`, `mcp/src/mcp_usc/public_deployment.py`
