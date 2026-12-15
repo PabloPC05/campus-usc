@@ -1,0 +1,283 @@
+{
+  "herramientas": [
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Comprueba un módulo propio con finalización manual; no cambia su estado.",
+      "inputSchema": {
+        "properties": {
+          "cmid": {
+            "title": "Cmid",
+            "type": "integer"
+          },
+          "completed": {
+            "title": "Completed",
+            "type": "boolean"
+          },
+          "course_id": {
+            "title": "Course Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "course_id",
+          "cmid",
+          "completed"
+        ],
+        "title": "preview_update_activity_completion_status_manuallyArguments",
+        "type": "object"
+      },
+      "name": "preview_update_activity_completion_status_manually"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Marca o desmarca la finalización manual del módulo propio confirmado.",
+      "inputSchema": {
+        "properties": {
+          "cmid": {
+            "title": "Cmid",
+            "type": "integer"
+          },
+          "completed": {
+            "title": "Completed",
+            "type": "boolean"
+          },
+          "confirmation_token": {
+            "title": "Confirmation Token",
+            "type": "string"
+          },
+          "course_id": {
+            "title": "Course Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "course_id",
+          "cmid",
+          "completed",
+          "confirmation_token"
+        ],
+        "title": "update_activity_completion_status_manuallyArguments",
+        "type": "object"
+      },
+      "name": "update_activity_completion_status_manually"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Comprueba si Moodle permite auto-completar el curso; no cambia el progreso.",
+      "inputSchema": {
+        "properties": {
+          "course_id": {
+            "title": "Course Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "course_id"
+        ],
+        "title": "preview_mark_course_self_completedArguments",
+        "type": "object"
+      },
+      "name": "preview_mark_course_self_completed"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Marca como completado el curso propio confirmado por Moodle y el usuario.",
+      "inputSchema": {
+        "properties": {
+          "confirmation_token": {
+            "title": "Confirmation Token",
+            "type": "string"
+          },
+          "course_id": {
+            "title": "Course Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "course_id",
+          "confirmation_token"
+        ],
+        "title": "mark_course_self_completedArguments",
+        "type": "object"
+      },
+      "name": "mark_course_self_completed"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Previsualiza un evento personal; no crea ni modifica nada en Moodle.",
+      "inputSchema": {
+        "properties": {
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "duration": {
+            "default": 0,
+            "title": "Duration",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "repeats": {
+            "default": 0,
+            "title": "Repeats",
+            "type": "integer"
+          },
+          "timestart": {
+            "title": "Timestart",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "timestart"
+        ],
+        "title": "preview_create_personal_calendar_eventArguments",
+        "type": "object"
+      },
+      "name": "preview_create_personal_calendar_event"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Crea el evento personal exacto confirmado mediante una vista previa reciente.",
+      "inputSchema": {
+        "properties": {
+          "confirmation_token": {
+            "title": "Confirmation Token",
+            "type": "string"
+          },
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "duration": {
+            "default": 0,
+            "title": "Duration",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "repeats": {
+            "default": 0,
+            "title": "Repeats",
+            "type": "integer"
+          },
+          "timestart": {
+            "title": "Timestart",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "timestart",
+          "confirmation_token"
+        ],
+        "title": "create_personal_calendar_eventArguments",
+        "type": "object"
+      },
+      "name": "create_personal_calendar_event"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Verifica propietario y alcance antes de borrar un evento personal; no lo borra.",
+      "inputSchema": {
+        "properties": {
+          "event_id": {
+            "title": "Event Id",
+            "type": "integer"
+          },
+          "scope": {
+            "default": "single",
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id"
+        ],
+        "title": "preview_delete_personal_calendar_eventArguments",
+        "type": "object"
+      },
+      "name": "preview_delete_personal_calendar_event"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Borra solo el evento personal o serie exactos aprobados en la vista previa.",
+      "inputSchema": {
+        "properties": {
+          "confirmation_token": {
+            "title": "Confirmation Token",
+            "type": "string"
+          },
+          "event_id": {
+            "title": "Event Id",
+            "type": "integer"
+          },
+          "scope": {
+            "default": "single",
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "confirmation_token"
+        ],
+        "title": "delete_personal_calendar_eventArguments",
+        "type": "object"
+      },
+      "name": "delete_personal_calendar_event"
+    }
+  ],
+  "origen": {
+    "inventario": "origin/rust/parity-harness benchmarks/rust_parity/datos/inventario_python34.json (PR #44)",
+    "nota": "Copia literal de las 8 entradas de tools/list de este lote. Si el oraculo cambia una firma, esta copia hay que regenerarla, no retocarla a mano.",
+    "oraculo": "servidor Python campus-usc, #34 d2c58673ff52d3220eea55080fd35714eb9e3cab"
+  }
+}

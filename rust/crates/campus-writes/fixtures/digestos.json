@@ -1,0 +1,94 @@
+{
+  "casos": [
+    {
+      "accion": "contextual.create_personal_calendar_event",
+      "nombre": "nombres",
+      "payload": {
+        "context": {
+          "allowed": true,
+          "course_id": 0
+        },
+        "request": {
+          "description": "",
+          "duration": 0,
+          "name": "Repaso ficticio",
+          "repeats": 0,
+          "timestart": 1760000000
+        }
+      },
+      "sha256": "2621db6a43f493e6419d8699894d3c286e939975bebf76829dc94572bef0dc8c"
+    },
+    {
+      "accion": "contextual.update_activity_completion_status_manually",
+      "nombre": "anidado",
+      "payload": {
+        "authenticated_user_id": 4242,
+        "parameters": {
+          "context": {
+            "current_state": 0,
+            "module_name": "Tarea <b>ficticia</b>"
+          },
+          "request": {
+            "cmid": 9001,
+            "completed": true,
+            "course_id": 101
+          }
+        }
+      },
+      "sha256": "2465808d8d82095ae5a3744329d65f3749ecbd31739e0068e21170147460ebbd"
+    },
+    {
+      "accion": "contextual.mark_course_self_completed",
+      "nombre": "unicode",
+      "payload": {
+        "context": {
+          "current_user_full_name": "Ada Núñez-Sixto 李"
+        },
+        "request": {
+          "course_id": 101
+        }
+      },
+      "sha256": "e011ce0dc480a0da931a1404cebb1e925fee7e042e052185bbd03e2c5c842bcd"
+    },
+    {
+      "accion": "contextual.delete_personal_calendar_event",
+      "nombre": "booleanos_y_nulos",
+      "payload": {
+        "context": {
+          "content_is_untrusted": true,
+          "repeat_id": null,
+          "warnings": []
+        },
+        "request": {
+          "event_id": 7001,
+          "scope": "series"
+        }
+      },
+      "sha256": "3193cbeb13d5b22c021fecab39f46e0e037a15ebe23ed422ba8706c2fcb55a2e"
+    },
+    {
+      "accion": "contextual.create_personal_calendar_event",
+      "nombre": "listas",
+      "payload": {
+        "request": {
+          "events": [
+            {
+              "eventid": 1,
+              "repeat": false
+            },
+            {
+              "eventid": 2,
+              "repeat": true
+            }
+          ]
+        }
+      },
+      "sha256": "a9b8eae9b71e7ecf6eeee7cf31defafe77a975bfe1d82454517b242ba8b60917"
+    }
+  ],
+  "origen": {
+    "limitacion": "Solo tipos enteros, texto, booleanos, nulos, listas y objetos. Los flotantes y los caracteres de control quedan fuera de la comparacion; ver docs/SAFE-WRITES.md.",
+    "nota": "Digestos calculados por el oraculo para comprobar que la serializacion canonica de Rust (claves ordenadas, separadores sin espacios, UTF-8 sin escapar) es la misma. Los tokens de Rust nunca cruzan al Python: esto mide la regla, no un token.",
+    "oraculo": "#34 d2c58673ff52d3220eea55080fd35714eb9e3cab, campus_usc_core.confirmations._payload_digest"
+  }
+}
