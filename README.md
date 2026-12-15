@@ -84,6 +84,36 @@ Medido con la caché al día en `campus entregas` (16 entregas):
 | `--json` antes | 16 405 |
 | `--json` ahora | 5 383 |
 
+### Descargar materiales: simulación, novedades y carpetas
+
+```sh
+campus descargar redes --simular          # qué se bajaría, sin escribir ni abrir nada
+campus descargar redes --solo-nuevos      # solo lo que no está ya en el manifiesto
+campus descargar redes --actualizados     # y lo que cambió en el Campus desde la última vez
+campus descargar redes --destino ~/clase  # otra carpeta (--carpeta sigue valiendo)
+campus descargar redes --sin-secciones    # todo suelto, sin una carpeta por sección
+campus descargar redes --plano --si       # una línea por archivo, para programas
+```
+
+Cada archivo va a `<carpeta>/<sección>/<archivo>`, junto a un manifiesto
+(`.mcp-usc-descargas.json`) que apunta el id del material, su nombre, tamaño, fecha y, cuando se
+puede, su SHA-256. Con eso sabe qué es nuevo (`nuevo`), qué sigue igual (`ya estaba`), qué desapareció
+de la carpeta (`faltaba`) y qué has tocado tú (`modificado`): lo modificado no se sobrescribe sin
+`--forzar`. Al terminar cuenta los descargados, los que ya estaban, los que dejó sin tocar y los
+fallidos, y `--plano` da una línea por archivo (`descargado`, `ya estaba`, `sin tocar`, `fallido`,
+`en el plan`).
+
+Cada archivo se escribe al lado con otro nombre y se mueve a su sitio al terminar, así que una
+descarga cortada no deja medio archivo; nunca escribe fuera de la carpeta elegida ni a través de un
+enlace simbólico, y como mucho van cuatro descargas directas a la vez (las actividades que hay que
+abrir, de una en una). `--todos` es solo la forma explícita de pedir «todo el curso», que es lo de
+siempre cuando no pones números.
+
+Limitaciones: con la sesión de alumno el Campus solo dice el nombre y el tamaño del archivo al abrir
+su actividad, así que `--simular` anuncia la actividad (el nombre real se conoce al descargarla) y
+`--actualizados` no ve cambios de tamaño por esa vía, solo por enlace directo. El manifiesto es de
+esa carpeta: si mueves o renombras los archivos a mano, la próxima descarga los baja otra vez.
+
 ### Módulo opcional: horario y exámenes
 
 El horario de clases y las fechas oficiales de examen no son del Campus: son páginas públicas de
@@ -270,7 +300,8 @@ página web, y entonces `campus` hace lo mismo que harías tú en el navegador:
 - Leer un aviso o un debate (`campus avisos 2`, `campus foros redes 1 4`) lo abre, así que
   Moodle marca sus mensajes como leídos, como en la web.
 - `descargar` abre cada material nuevo, así que queda registrado como visto. Pregunta antes
-  (o `--si`) y no vuelve a abrir lo ya descargado.
+  (o `--si`) y no vuelve a abrir lo ya descargado; con `--simular` no abre nada. Nunca sobrescribe
+  un archivo que hayas editado: lo deja listado como «sin tocar» hasta que uses `--forzar`.
 
 Y estos cambian cosas, siempre preguntando antes (o con `--si` si no hay terminal):
 

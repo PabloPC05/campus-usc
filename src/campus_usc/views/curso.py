@@ -4,6 +4,8 @@
 * ``materiales`` only the files and folders, with the numbers ``descargar aed 3 5`` takes;
 * ``descargar``  downloads them, keeping the confirmation of ``mcp-usc descargar``:
   with a session Moodle records that each new material was opened, so we ask first;
+  ``--simular`` only shows the plan, ``--solo-nuevos``/``--actualizados`` follow the
+  folder's manifest, and ``--destino``/``--sin-secciones`` choose where files land;
 * ``abrir``      opens the course or a Campus page in the browser.
 
 Only the standard library and ``campus_usc`` are imported at module level: the
@@ -21,7 +23,7 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Any
 
-from .. import sources, store
+from .. import plano, sources, store
 from ..auth import SessionExpired, run_with_session
 from ..courses import CourseNotFound, course_year, current, find
 from ..style import (
@@ -590,8 +592,38 @@ def progress_bar(done: int, total: int, color: str, cells: int = 12) -> str:
 _OUTCOMES = {
     "descargado": ("✓", GREEN, "descargado"),
     "ya estaba": ("●", GRAY, "ya estaba"),
+    "omitido": ("·", AMBER, "sin tocar"),
     "error": ("✗", RED, "error"),
 }
+
+# Why a file was downloaded or left alone, in words (the engine sends the short code).
+_DOWNLOAD_REASONS = {
+    "nuevo": ("nuevo", "nuevos"),
+    "faltaba": ("faltaba en la carpeta", "faltaban en la carpeta"),
+    "actualizado": ("actualizado", "actualizados"),
+    "forzado": ("forzado", "forzados"),
+}
+_SKIPPED_REASONS = {
+    "modificado": (
+        "modificado por ti desde la última descarga (--forzar lo reemplaza)",
+        "modificados por ti desde la última descarga (--forzar los reemplaza)",
+    ),
+    "nueva versión": (
+        "con una versión nueva en el Campus (--actualizados)",
+        "con una versión nueva en el Campus (--actualizados)",
+    ),
+    "en el manifiesto": (
+        "en el manifiesto pero sin el archivo (--solo-nuevos)",
+        "en el manifiesto pero sin el archivo (--solo-nuevos)",
+    ),
+}
+
+
+def reason_label(reason: str, count: int = 1) -> str:
+    pair = _SKIPPED_REASONS.get(reason) or _DOWNLOAD_REASONS.get(reason)
+    if pair is None:
+        return reason
+    return pair[0] if count == 1 else pair[1]
 
 
 def progress_line(
@@ -621,10 +653,18 @@ async def _download(course: dict[str, Any], args: argparse.Namespace) -> int:
     from campus_usc_core.campus import AuthenticationRequired, CampusError
 
     json_mode = bool(args.json)
-    say = (lambda text: sys.stderr.write(text + "\n")) if json_mode else out
+    plain_mode = not json_mode and plano.wanted(args)
+    human = not json_mode and not plain_mode
     cells = term_width()
     color = course_color(course["id"])
     title = course_title(course.get("full_name"))
+
+    def say(text: str) -> None:
+        if human:
+            out(text)
+        elif json_mode:  # the header still helps a person reading stderr; stdout stays data
+            sys.stderr.write(text + "\n")
+
     service = _new_service()
     try:
         plan = await service.course_download_plan(course["id"], args.module_ids or None)
@@ -648,7 +688,14 @@ async def _download(course: dict[str, Any], args: argparse.Namespace) -> int:
         say("")
         say(empty("Non hai materiais descargables."))
         return 0
-    if plan["records_views"] and not args.si:
+    if args.simular:
+        say("")
+        say(
+            paint(" · ", WHITE, BLUE, bold=True)
+            + " Simulación: solo se enseña qué se bajaría. No se escribe nada en la carpeta "
+            "ni se abre ninguna actividad en el Campus."
+        )
+    elif plan["records_views"] and not args.si:
         say("")
         say(
             paint(" ! ", WHITE, AMBER, bold=True)
@@ -661,7 +708,7 @@ async def _download(course: dict[str, Any], args: argparse.Namespace) -> int:
             say("No se ha descargado nada.")
             return 0
     say("")
-    live = not json_mode and sys.stdout.isatty()
+    live = human and sys.stdout.isatty()
     state = {"done": 0}
 
     def upcoming() -> None:
@@ -672,17 +719,25 @@ async def _download(course: dict[str, Any], args: argparse.Namespace) -> int:
 
     def progress(item: Any, outcome: str) -> None:
         state["done"] += 1
-        if json_mode:
+        if not human:
             return
         if live:
             sys.stdout.write("\x1b[K")
         out(progress_line(item, outcome, state["done"], total, color, cells))
         upcoming()
 
-    upcoming()
+    if human:
+        upcoming()
     try:
         result = await service.download_course_files_now(
-            plan, folder=folder, force=args.forzar, progress=progress
+            plan,
+            folder=folder,
+            force=args.forzar,
+            progress=progress,
+            only_new=args.solo_nuevos,
+            updates=args.actualizados,
+            dry_run=args.simular,
+            by_section=not args.sin_secciones,
         )
     except AuthenticationRequired:
         return fail("La sesión del Campus caducó: escribe `campus entrar`.")
@@ -690,23 +745,69 @@ async def _download(course: dict[str, Any], args: argparse.Namespace) -> int:
         return fail(str(exc))
     if live:
         sys.stdout.write("\x1b[K")
-    if json_mode:
-        print(json.dumps(result, ensure_ascii=False, indent=2, default=str))
-        return 1 if result.get("failed") else 0
     failed = result.get("failed") or []
-    say("")
-    say(
-        "  "
-        + paint(f"✓ {len(result.get('downloaded') or [])} descargados", GREEN, bold=True)
-        + "   "
-        + muted(f"● {len(result.get('already_downloaded') or [])} ya estaban")
-        + "   "
-        + (paint(f"✗ {len(failed)} fallidos", RED, bold=True) if failed else muted("✗ 0 fallidos"))
-    )
+    downloaded = result.get("downloaded") or []
+    already = result.get("already_downloaded") or []
+    planned = result.get("planned") or []
+    skipped = result.get("skipped") or []
+    if json_mode:
+        plano.printable(result, args)
+        return 1 if failed else 0
+    if plain_mode:
+        rows = [plano.row("en el plan", item.get("reason"), *_plain_name(item)) for item in planned]
+        rows += [
+            plano.row("descargado", item.get("reason"), *_plain_name(item)) for item in downloaded
+        ]
+        rows += [plano.row("ya estaba", "", *_plain_name(item)) for item in already]
+        rows += [plano.row("sin tocar", item.get("reason"), *_plain_name(item)) for item in skipped]
+        rows += [plano.row("fallido", item.get("error"), *_plain_name(item)) for item in failed]
+        out([plano.UNTRUSTED, *rows])
+        if args.simular:
+            sys.stderr.write(f"! simulación: {len(planned)} de {total} se bajarían\n")
+        return 1 if failed else 0
+    if args.simular:
+        for entry in planned:
+            say(
+                paint("  · ", AMBER)
+                + muted(reason_label(str(entry.get("reason")), 1).ljust(24))
+                + truncate(clean_text(entry.get("path") or entry.get("name")), cells - 30)
+            )
+        say("")
+        say(
+            "  "
+            + paint(f"· Se bajarían {len(planned)} de {total}", BLUE, bold=True)
+            + muted(f"   {len(already)} ya estaban   {len(skipped)} sin tocar")
+        )
+    else:
+        say("")
+        say(
+            "  "
+            + paint(f"✓ {len(downloaded)} descargados", GREEN, bold=True)
+            + "   "
+            + muted(f"● {len(already)} ya estaban")
+            + ("   " + paint(f"· {len(skipped)} sin tocar", AMBER, bold=True) if skipped else "")
+            + "   "
+            + (
+                paint(f"✗ {len(failed)} fallidos", RED, bold=True)
+                if failed
+                else muted("✗ 0 fallidos")
+            )
+        )
+    for reason, count in Counter(str(entry.get("reason")) for entry in skipped).most_common():
+        say(
+            paint("  · ", AMBER)
+            + muted(truncate(f"{count} {reason_label(reason, count)}", cells - 4))
+        )
     for failure in failed:
         say(paint("  ✗ ", RED) + truncate(f"{failure['name']}: {failure['error']}", cells - 4))
     say("  " + muted("Carpeta ") + _folder_link(result.get("folder") or folder))
     return 1 if failed else 0
+
+
+def _plain_name(entry: dict[str, Any]) -> tuple[str, str]:
+    """The two plain columns of one file: its name and where it lands (or would land)."""
+
+    return clean_text(entry.get("name")), str(entry.get("path") or "")
 
 
 def _material_ids(course: dict[str, Any], numbers: list[int]) -> list[int] | int:
@@ -738,6 +839,12 @@ def run_descargar(args: argparse.Namespace) -> int:
     if course is None:
         return 1
     wanted = list(args.numeros or []) + list(args.solo or [])
+    if args.todos and wanted:
+        return fail("O todos los materiales o una lista de números, no las dos cosas.")
+    if args.solo_nuevos and args.actualizados:
+        return fail("--solo-nuevos y --actualizados se excluyen: elige uno.")
+    if args.forzar and (args.solo_nuevos or args.actualizados):
+        return fail("--forzar baja todo otra vez: no lo mezcles con --solo-nuevos/--actualizados.")
     ids = _material_ids(course, wanted) if wanted else []
     if isinstance(ids, int):
         return ids
@@ -759,9 +866,39 @@ def configure_descargar(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "numeros", nargs="*", type=int, metavar="NÚMERO", help="Solo estos materiales (sus números)"
     )
-    parser.add_argument("--carpeta", help="Carpeta de destino de esta asignatura")
+    parser.add_argument(
+        "--carpeta",
+        "--destino",
+        dest="carpeta",
+        help="Carpeta de destino (por defecto, la de tus descargas)",
+    )
     # the old spelling, still accepted: campus descargar aed --solo 3 5
     parser.add_argument("--solo", type=int, nargs="+", help=argparse.SUPPRESS)
+    parser.add_argument(
+        "--todos",
+        action="store_true",
+        help="Todos los materiales (lo de siempre cuando no pones números)",
+    )
+    parser.add_argument(
+        "--solo-nuevos",
+        action="store_true",
+        help="Solo lo que no está ya en el manifiesto de la carpeta",
+    )
+    parser.add_argument(
+        "--actualizados",
+        action="store_true",
+        help="También lo que cambió en el Campus desde la última descarga",
+    )
+    parser.add_argument(
+        "--simular",
+        action="store_true",
+        help="Enseña qué se bajaría, sin escribir nada ni abrir actividades",
+    )
+    parser.add_argument(
+        "--sin-secciones",
+        action="store_true",
+        help="Todo directamente en la carpeta, sin una subcarpeta por sección",
+    )
     parser.add_argument("--forzar", action="store_true", help="Vuelve a bajar lo ya descargado")
     parser.add_argument("--si", action="store_true", help="No preguntes antes de descargar")
 

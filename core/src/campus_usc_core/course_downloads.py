@@ -8,15 +8,27 @@ Two transports, one result:
   activity is opened, which records the view exactly like clicking it on the web, so
   callers must ask the user first.
 
-Files land in ``<root>/<course>/<section>/<file>``. A small manifest per course keeps
-track of what was already downloaded, so repeating a download only fetches new items.
+Files land in ``<root>/<course>/<section>/<file>`` (or directly in ``<root>/<course>``
+when the caller asks for no sections). A small manifest per course keeps track of what
+was already downloaded — where it went and, when the bytes are known, their size, the
+moment they were written and their SHA-256 — so repeating a download only fetches what is
+new, notices files the student edited, and never overwrites one of those without an
+explicit ``force``.
+
+Nothing here writes outside the chosen folder, follows a symlink out of it, or keeps two
+downloads in flight beyond :data:`MAX_PARALLEL_DOWNLOADS`; each file is written to a
+temporary neighbour and moved into place, so an interrupted download leaves no half file.
 """
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
+import hashlib
 import json
 import os
 import re
+import tempfile
 import unicodedata
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -30,7 +42,10 @@ from .domain import MADRID
 from .session_course_state import fetch_session_course_states, session_course_resources
 
 MANIFEST_NAME = ".mcp-usc-descargas.json"
+MANIFEST_VERSION = 2
 MAX_FILE_BYTES = 100 * 1024 * 1024
+# Direct links can go in parallel, but never more than this: the Campus is not ours to load.
+MAX_PARALLEL_DOWNLOADS = 4
 _SESSION_DOWNLOADABLE = frozenset({"resource", "folder"})
 _UNSAFE = re.compile(r'[\x00-\x1f\x7f<>:"/\\|?*]')
 _COURSE_SUFFIX = re.compile(r"\s*\[(?:G\d{7}[A-Z]?|\d{4}/\d{4})\]", re.IGNORECASE)
@@ -147,20 +162,126 @@ async def list_download_items(
     return items, skipped
 
 
+# --- the manifest ---------------------------------------------------------------------
+
+
 def _load_manifest(folder: Path) -> dict[str, Any]:
+    """The course's manifest; an old or broken one just means «nothing downloaded yet»."""
+
+    default: dict[str, Any] = {"version": MANIFEST_VERSION, "items": {}}
     try:
         data = json.loads((folder / MANIFEST_NAME).read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return {"version": 1, "items": {}}
+        return default
     if not isinstance(data, dict) or not isinstance(data.get("items"), dict):
-        return {"version": 1, "items": {}}
+        return default
+    data.setdefault("version", MANIFEST_VERSION)
     return data
 
 
 def _save_manifest(folder: Path, manifest: dict[str, Any]) -> None:
+    manifest["version"] = MANIFEST_VERSION
     temporary = folder / f"{MANIFEST_NAME}.tmp"
     temporary.write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
     os.replace(temporary, folder / MANIFEST_NAME)
+
+
+def _digest(content: bytes) -> str:
+    return hashlib.sha256(content).hexdigest()
+
+
+def _file_digest(path: Path) -> str | None:
+    try:
+        with path.open("rb") as stream:
+            return hashlib.file_digest(stream, "sha256").hexdigest()
+    except (OSError, ValueError):
+        return None
+
+
+def local_state(folder: Path, entry: Any) -> str:
+    """What the manifest says versus what is on disk: ``missing``, ``present`` or ``modified``.
+
+    ``present`` means the file is still the one we wrote (same size, same SHA-256 when the
+    manifest records one; older manifests only know the size). ``modified`` covers a file
+    the student changed or replaced, and a symlink where our file used to be: those are
+    never overwritten without ``force``.
+    """
+
+    if not isinstance(entry, dict) or not entry.get("path"):
+        return "missing"
+    path = folder / str(entry["path"])
+    try:
+        if path.is_symlink():
+            return "modified"
+        if not path.is_file():
+            return "missing"
+        size = path.stat().st_size
+    except OSError:
+        return "missing"
+    recorded = entry.get("size")
+    if isinstance(recorded, int) and recorded != size:
+        return "modified"
+    digest = entry.get("sha256")
+    if isinstance(digest, str) and digest:
+        return "present" if _file_digest(path) == digest else "modified"
+    return "present"
+
+
+def _changed_remotely(item: DownloadItem, entry: Any) -> bool:
+    """Whether Moodle now declares another size than the one we saved (token transport)."""
+
+    if not isinstance(entry, dict):
+        return False
+    recorded = entry.get("source_size")
+    return isinstance(item.size, int) and isinstance(recorded, int) and item.size != recorded
+
+
+@dataclass(frozen=True, slots=True)
+class _Step:
+    """What to do with one item, before touching anything."""
+
+    item: DownloadItem
+    action: str  # "download" | "skip"
+    reason: str
+
+
+def plan_item(
+    item: DownloadItem,
+    entry: Any,
+    folder: Path,
+    *,
+    force: bool = False,
+    only_new: bool = False,
+    updates: bool = False,
+) -> _Step:
+    """The decision for one item: download it or leave it, and why.
+
+    The reason is a short code the callers put into words: ``nuevo``, ``faltaba`` (the
+    manifest had it but the file is gone), ``actualizado`` (Moodle declares another size),
+    ``forzado``, ``ya estaba``, ``modificado`` (the student edited it), ``nueva versión``
+    (there is an update and ``updates`` was not asked for) and ``en el manifiesto`` (with
+    ``only_new``, a known file that is no longer on disk is not fetched again).
+    """
+
+    if force:
+        return _Step(item, "download", "forzado" if entry else "nuevo")
+    state = local_state(folder, entry) if entry else "new"
+    if state == "new":
+        return _Step(item, "download", "nuevo")
+    if state == "missing":
+        if only_new:
+            return _Step(item, "skip", "en el manifiesto")
+        return _Step(item, "download", "faltaba")
+    if state == "modified":
+        return _Step(item, "skip", "modificado")
+    if _changed_remotely(item, entry):
+        if updates:
+            return _Step(item, "download", "actualizado")
+        return _Step(item, "skip", "nueva versión")
+    return _Step(item, "skip", "ya estaba")
+
+
+# --- where the file goes --------------------------------------------------------------
 
 
 def _unique_path(directory: Path, file_name: str, taken: set[Path]) -> Path:
@@ -169,7 +290,7 @@ def _unique_path(directory: Path, file_name: str, taken: set[Path]) -> Path:
         stem, suffix = file_name, ""
     candidate = directory / file_name
     counter = 2
-    while candidate in taken or candidate.exists():
+    while candidate in taken or candidate.exists() or candidate.is_symlink():
         numbered = f"{stem} ({counter})"
         candidate = directory / (f"{numbered}.{suffix}" if suffix else numbered)
         counter += 1
@@ -179,9 +300,70 @@ def _unique_path(directory: Path, file_name: str, taken: set[Path]) -> Path:
 def _inside(root: Path, path: Path) -> bool:
     try:
         path.resolve().relative_to(root.resolve())
-    except ValueError:
+    except (OSError, ValueError):
         return False
     return True
+
+
+def _replacement(folder: Path, entry: Any) -> Path | None:
+    """The path this item already has in the folder, if it is safe to write it again."""
+
+    if not isinstance(entry, dict) or not entry.get("path"):
+        return None
+    candidate = folder / str(entry["path"])
+    if candidate.is_symlink() or not _inside(folder, candidate):
+        return None
+    return candidate
+
+
+def _section_folder(section_name: str, position: int) -> str:
+    return f"{position:02d} " + safe_component(section_name, fallback="Sen sección", limit=80)
+
+
+def _directory_for(
+    folder: Path,
+    item: DownloadItem,
+    sections: dict[str, str],
+    *,
+    by_section: bool,
+) -> Path:
+    if not by_section:
+        return folder
+    directory = folder / sections.get(item.section_name, "01 Sen sección")
+    for part in [segment for segment in item.subfolder.split("/") if segment]:
+        directory = directory / safe_component(part, fallback="carpeta", limit=80)
+    return directory
+
+
+def _prepare(directory: Path, folder: Path) -> bool:
+    """Create the target folder and confirm it is still inside the root (no symlink escape)."""
+
+    try:
+        directory.mkdir(parents=True, exist_ok=True)
+    except OSError:
+        return False
+    return _inside(folder, directory)
+
+
+def _write_atomic(target: Path, content: bytes) -> None:
+    """Write beside the target and move it into place: never a half file under its name."""
+
+    handle, temporary = tempfile.mkstemp(
+        dir=str(target.parent), prefix=f".{target.name[:40]}.", suffix=".descargando"
+    )
+    try:
+        with os.fdopen(handle, "wb") as stream:
+            stream.write(content)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, target)
+    except BaseException:
+        with contextlib.suppress(OSError):
+            os.unlink(temporary)
+        raise
+
+
+# --- downloading ----------------------------------------------------------------------
 
 
 async def download_items(
@@ -191,78 +373,192 @@ async def download_items(
     *,
     force: bool = False,
     progress: Callable[[DownloadItem, str], None] | None = None,
+    only_new: bool = False,
+    updates: bool = False,
+    dry_run: bool = False,
+    by_section: bool = True,
+    section_order: Sequence[str] | None = None,
+    max_parallel: int = MAX_PARALLEL_DOWNLOADS,
 ) -> dict[str, Any]:
-    """Download ``items`` into ``folder`` and report what happened to each one."""
+    """Download ``items`` into ``folder`` and report what happened to each one.
 
-    folder.mkdir(parents=True, exist_ok=True)
+    ``only_new`` downloads just the items the manifest does not know. ``updates`` adds the
+    ones whose size Moodle now declares different. A file the student edited stays as it
+    is unless ``force`` says otherwise. ``dry_run`` only says what would happen: it creates
+    no folder and writes no manifest. With ``by_section`` off every file goes straight into
+    ``folder``; with ``section_order`` the section folders keep the numbering of the whole
+    course even when only a few of its files are asked for.
+    """
+
+    folder = Path(folder)
     manifest = _load_manifest(folder)
     known: dict[str, Any] = manifest["items"]
-    sections: dict[str, str] = {}
-    taken: set[Path] = set()
-    downloaded: list[dict[str, Any]] = []
-    already: list[dict[str, Any]] = []
-    failed: list[dict[str, Any]] = []
-    for item in items:
-        entry = known.get(item.key)
-        if entry and not force and (folder / str(entry.get("path", ""))).is_file():
-            already.append({**item.public_dict(), "path": entry["path"]})
-            if progress:
-                progress(item, "ya estaba")
-            continue
-        section = sections.setdefault(
-            item.section_name,
-            f"{len(sections) + 1:02d} "
-            + safe_component(item.section_name, fallback="Sen sección", limit=80),
+    steps = [
+        plan_item(
+            item, known.get(item.key), folder, force=force, only_new=only_new, updates=updates
         )
-        directory = folder / section
-        for part in [segment for segment in item.subfolder.split("/") if segment]:
-            directory = directory / safe_component(part, fallback="carpeta", limit=80)
+        for item in items
+    ]
+    sections: dict[str, str] = {}
+    if by_section:
+        names = [*(section_order or ()), *(step.item.section_name for step in steps)]
+        for name in names:
+            if name not in sections:
+                sections[name] = _section_folder(name, len(sections) + 1)
+
+    results: dict[int, tuple[str, dict[str, Any]]] = {}
+    taken: set[Path] = set()
+
+    def record(index: int, kind: str, payload: dict[str, Any]) -> None:
+        results[index] = (kind, payload)
+
+    def skip(index: int, item: DownloadItem, reason: str) -> None:
+        entry = known.get(item.key)
+        record(
+            index,
+            "skip",
+            {
+                **item.public_dict(),
+                "path": entry.get("path") if isinstance(entry, dict) else None,
+                "reason": reason,
+            },
+        )
+        if progress:
+            progress(item, "ya estaba" if reason == "ya estaba" else "omitido")
+
+    def fail(index: int, item: DownloadItem, error: str) -> None:
+        record(index, "failed", {**item.public_dict(), "error": error[:300]})
+        if progress:
+            progress(item, "error")
+
+    def save(index: int, item: DownloadItem, target: Path, content: bytes, reason: str) -> None:
+        if target.is_symlink():
+            fail(index, item, "No se escribe a través de un enlace simbólico")
+            return
+        if not _prepare(target.parent, folder):
+            fail(index, item, "Ruta de destino no permitida")
+            return
         try:
-            if item.url is not None:
-                content, _, _ = await gateway.fetch_file(item.url, MAX_FILE_BYTES)
-                file_name = item.file_name or item.name
-            else:
-                content, _, _, file_name = await gateway.open_activity_file(
-                    item.module_id, item.module_type, MAX_FILE_BYTES
-                )
-        except (CampusError, ValueError) as exc:
-            failed.append({**item.public_dict(), "error": str(exc)[:300]})
-            if progress:
-                progress(item, "error")
-            continue
-        directory.mkdir(parents=True, exist_ok=True)
-        target = _unique_path(directory, safe_component(file_name, fallback="archivo"), taken)
-        if not _inside(folder, target):
-            failed.append({**item.public_dict(), "error": "Ruta de destino no permitida"})
-            continue
-        temporary = target.with_name(f".{target.name}.descargando")
-        temporary.write_bytes(content)
-        os.replace(temporary, target)
-        taken.add(target)
+            _write_atomic(target, content)
+        except OSError as error:
+            fail(index, item, f"No se pudo escribir {target.name}: {error}")
+            return
         relative = target.relative_to(folder).as_posix()
-        known[item.key] = {
+        entry: dict[str, Any] = {
             "path": relative,
+            "name": target.name,
             "size": len(content),
+            "sha256": _digest(content),
             "downloaded_at": datetime.now(MADRID).isoformat(timespec="seconds"),
         }
+        if item.size is not None:
+            entry["source_size"] = item.size
+        with contextlib.suppress(OSError):
+            entry["written_at"] = target.stat().st_mtime
+        known[item.key] = entry
         _save_manifest(folder, manifest)
-        downloaded.append({**item.public_dict(), "path": relative, "bytes": len(content)})
+        record(
+            index,
+            "downloaded",
+            {**item.public_dict(), "path": relative, "bytes": len(content), "reason": reason},
+        )
         if progress:
             progress(item, "descargado")
+
+    # The plan first: with nothing written, `dry_run` is exactly this list.
+    pending: list[tuple[int, _Step, Path | None]] = []
+    for index, step in enumerate(steps):
+        if step.action == "skip":
+            skip(index, step.item, step.reason)
+            continue
+        target = None
+        if dry_run or step.item.url is not None:
+            existing = _replacement(folder, known.get(step.item.key))
+            if existing is not None and existing not in taken:
+                target = existing
+            else:
+                name = step.item.file_name or step.item.name
+                directory = _directory_for(folder, step.item, sections, by_section=by_section)
+                target = _unique_path(directory, safe_component(name, fallback="archivo"), taken)
+            taken.add(target)
+        pending.append((index, step, target))
+
+    if dry_run:
+        for index, step, target in pending:
+            record(
+                index,
+                "planned",
+                {
+                    **step.item.public_dict(),
+                    "path": target.relative_to(folder).as_posix() if target else None,
+                    "reason": step.reason,
+                },
+            )
+    else:
+        folder.mkdir(parents=True, exist_ok=True)
+        semaphore = asyncio.Semaphore(max(1, int(max_parallel)))
+
+        async def fetch_direct(index: int, step: _Step, target: Path | None) -> None:
+            assert target is not None
+            async with semaphore:
+                try:
+                    content, _, _ = await gateway.fetch_file(str(step.item.url), MAX_FILE_BYTES)
+                except (CampusError, ValueError) as error:
+                    fail(index, step.item, str(error))
+                    return
+            save(index, step.item, target, content, step.reason)
+
+        async def fetch_session(index: int, step: _Step) -> None:
+            try:
+                content, _, _, file_name = await gateway.open_activity_file(
+                    step.item.module_id, step.item.module_type, MAX_FILE_BYTES
+                )
+            except (CampusError, ValueError) as error:
+                fail(index, step.item, str(error))
+                return
+            existing = _replacement(folder, known.get(step.item.key))
+            if existing is not None and existing not in taken:
+                target = existing
+            else:
+                directory = _directory_for(folder, step.item, sections, by_section=by_section)
+                target = _unique_path(
+                    directory, safe_component(file_name, fallback="archivo"), taken
+                )
+            taken.add(target)
+            save(index, step.item, target, content, step.reason)
+
+        direct = [(index, step, target) for index, step, target in pending if step.item.url]
+        session = [(index, step) for index, step, target in pending if not step.item.url]
+        # Session items are opened one at a time: each one records a view in the Campus.
+        for index, step in session:
+            await fetch_session(index, step)
+        await asyncio.gather(*(fetch_direct(index, step, target) for index, step, target in direct))
+
+    def collect(kind: str) -> list[dict[str, Any]]:
+        return [payload for _, (key, payload) in sorted(results.items()) if key == kind]
+
     return {
         "folder": str(folder),
-        "downloaded": downloaded,
-        "already_downloaded": already,
-        "failed": failed,
+        "dry_run": dry_run,
+        "downloaded": collect("downloaded"),
+        "planned": collect("planned"),
+        "already_downloaded": [
+            item for item in collect("skip") if item.get("reason") == "ya estaba"
+        ],
+        "skipped": [item for item in collect("skip") if item.get("reason") != "ya estaba"],
+        "failed": collect("failed"),
         "content_is_untrusted": True,
     }
 
 
 __all__ = [
     "MANIFEST_NAME",
+    "MAX_PARALLEL_DOWNLOADS",
     "DownloadItem",
     "course_folder_name",
     "download_items",
     "list_download_items",
+    "local_state",
+    "plan_item",
     "safe_component",
 ]

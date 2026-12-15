@@ -2133,7 +2133,8 @@ class UscService:
             raise ValueError("course_id debe ser un entero positivo")
         gateway = self._campus()
         session = _session_form_client(gateway) is not None
-        items, skipped = await list_download_items(gateway, course_id, session=session)
+        everything, skipped = await list_download_items(gateway, course_id, session=session)
+        items = list(everything)
         if module_ids:
             wanted = set(module_ids)
             items = [item for item in items if item.module_id in wanted]
@@ -2143,6 +2144,9 @@ class UscService:
                     "Estos module_ids no son archivos ni carpetas descargables de la materia: "
                     + ", ".join(str(value) for value in sorted(missing))
                 )
+        # The numbering of the section folders comes from the whole course, so asking for one
+        # file does not open a second «01 Prácticas» beside the «03 Prácticas» of a full run.
+        section_order = list(dict.fromkeys(item.section_name for item in everything))
         courses = [
             normalise_course(course) for course in await gateway.list_courses(include_archived=True)
         ]
@@ -2157,6 +2161,7 @@ class UscService:
             "course_name": course_name,
             "items": items,
             "skipped": skipped,
+            "section_order": section_order,
             "records_views": session,
             "folder": root / course_folder_name(course_name, course_id),
         }
@@ -2216,8 +2221,17 @@ class UscService:
         folder: Path | None = None,
         force: bool = False,
         progress: Any = None,
+        only_new: bool = False,
+        updates: bool = False,
+        dry_run: bool = False,
+        by_section: bool = True,
     ) -> dict[str, Any]:
-        """Run a download plan. The CLI calls this after its own explicit prompt."""
+        """Run a download plan. The CLI calls this after its own explicit prompt.
+
+        ``only_new``, ``updates``, ``dry_run`` and ``by_section`` are the CLI's
+        ``--solo-nuevos``, ``--actualizados``, ``--simular`` and ``--sin-secciones``; their
+        defaults keep the MCP flow (preview, confirmation, download) exactly as it was.
+        """
 
         result = await download_items(
             plan["gateway"],
@@ -2225,6 +2239,11 @@ class UscService:
             folder or plan["folder"],
             force=force,
             progress=progress,
+            only_new=only_new,
+            updates=updates,
+            dry_run=dry_run,
+            by_section=by_section,
+            section_order=plan.get("section_order") or (),
         )
         return {
             "course_id": plan["course_id"],
