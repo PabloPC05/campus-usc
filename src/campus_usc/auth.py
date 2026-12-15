@@ -19,7 +19,6 @@ retried for ten minutes, so an expired account never keeps a browser busy.
 
 from __future__ import annotations
 
-import asyncio
 from typing import Any
 
 SILENT_RETRY = 600  # seconds after a failed silent renewal before trying it again
@@ -194,10 +193,13 @@ def ensure(*, interactive: bool, minutes: int = 15, safari: bool | None = None) 
     ``CAMPUS_SESION_SAFARI``. It is never asked without one of the two.
     """
 
+    import asyncio
     import os
 
     from campus_usc_core import auth_flow
 
+    # `asyncio` is imported here and not at the top: on Windows it drags `_overlapped`, and a
+    # Tab (which imports every screen, and every screen imports this module) must stay light.
     if os.environ.get("CAMPUS_NO_LOGIN"):
         return False  # CAMPUS_NO_LOGIN=1: nothing may open a browser (tests, scripts)
     terminal = _Terminal(interactive)
