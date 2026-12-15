@@ -1,7 +1,12 @@
-# The real thing, on real Windows, Mac and Linux: the one-line install a student pastes, then
-# every browser on the machine opened like `campus entrar` (no window, no account) to check it
-# reaches the USC's Microsoft sign-in. Each push to main, and every Monday in case the USC
-# changes something.
+# The real thing, on real Windows, Mac and Linux: the one-line install, then every browser on the
+# machine opened like `campus entrar` (no window, no account) to check it reaches the USC's
+# Microsoft sign-in. Each push to main, and every Monday in case the USC changes something.
+#
+# What is installed matters as much as whether it installs. The student path is a release asset:
+# `…/releases/download/v<versión>/instalar.sh`, an immutable URL whose file is pinned to that tag
+# and to the sha256 of the `instalar.py` it runs. Nothing here reads `main` for the stable path.
+# When this version has no release yet there is nothing to pin to, so the job says so and tests
+# the development channel *explicitly* (`--desarrollo`), which is also the only way a user gets it.
 name: Instalador real
 
 on:
@@ -22,19 +27,71 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Esperar a que GitHub sirva esta versión
+      - name: Esperar a que GitHub sirva este commit
         shell: bash
-        run: python3 ci/esperar_publicacion.py || python ci/esperar_publicacion.py
+        run: |
+          python_exe=python3
+          command -v python3 >/dev/null 2>&1 || python_exe=python
+          "$python_exe" ci/esperar_publicacion.py
+
+      # The tag is derived, not written twice: the four pieces declare one version. `gh release
+      # view` answers one question only — is there an immutable URL to install from today.
+      - name: ¿Hay una versión publicada a la que fijarse?
+        id: canal
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python_exe=python3
+          command -v python3 >/dev/null 2>&1 || python_exe=python
+          version="$("$python_exe" ci/distribucion.py version --quiet)"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if gh release view "v$version" >/dev/null 2>&1; then
+            echo "fijada=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "fijada=false" >> "$GITHUB_OUTPUT"
+            echo "No hay release v$version: se prueba el canal de desarrollo, que se pide con --desarrollo."
+          fi
 
       - name: Instalar como un alumno (Windows, PowerShell)
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && steps.canal.outputs.fijada == 'true'
         shell: powershell
-        run: powershell -ExecutionPolicy ByPass -c "irm https://raw.githubusercontent.com/PabloPC05/campus-usc/main/instalar.ps1 | iex"
+        run: |
+          $url = "https://github.com/PabloPC05/campus-usc/releases/download/v${{ steps.canal.outputs.version }}/instalar.ps1"
+          powershell -ExecutionPolicy ByPass -c "irm $url | iex"
 
       - name: Instalar como un alumno (Mac y Linux, Terminal)
-        if: runner.os != 'Windows'
+        if: runner.os != 'Windows' && steps.canal.outputs.fijada == 'true'
         shell: bash
-        run: curl -LsSf https://raw.githubusercontent.com/PabloPC05/campus-usc/main/instalar.sh | sh
+        run: |
+          url="https://github.com/PabloPC05/campus-usc/releases/download/v${{ steps.canal.outputs.version }}/instalar.sh"
+          curl -LsSf "$url" | sh -s -- --si
+
+      # No release for this version: the only honest thing left is the channel that moves, asked
+      # for by name. On Windows a pipe into `iex` cannot take arguments, so the block is created
+      # and given them — the same line the bootstrap's own error message prints.
+      - name: Canal de desarrollo (Windows, a sabiendas)
+        if: runner.os == 'Windows' && steps.canal.outputs.fijada != 'true'
+        shell: pwsh
+        run: |
+          $texto = Get-Content -Raw ./instalar.ps1
+          & ([scriptblock]::Create($texto)) --desarrollo --si
+
+      - name: Canal de desarrollo (Mac y Linux, a sabiendas)
+        if: runner.os != 'Windows' && steps.canal.outputs.fijada != 'true'
+        shell: bash
+        run: sh ./instalar.sh --desarrollo --si
+
+      - name: La copia del repositorio no instala sin que se le diga qué
+        shell: bash
+        run: |
+          # Sin versión y sin --desarrollo tiene que negarse, y sin tocar la red (si instalase
+          # algo, el resto de la prueba dejaría de significar lo que dice).
+          if sh ./instalar.sh > salida.txt 2>&1; then
+            echo "debería haberse negado a instalar"; cat salida.txt; exit 1
+          fi
+          cat salida.txt
+          grep -q "no está fijado" salida.txt
 
       - name: campus en el PATH, como en una terminal nueva
         shell: bash

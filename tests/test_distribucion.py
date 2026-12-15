@@ -156,6 +156,16 @@ def test_a_complete_release_verifies(tmp_path):
     assert len(manifiesto["ficheros"]) == 9  # 4 wheels + 4 sdists + constraints
 
 
+def test_la_release_con_sus_notas_se_verifica(tmp_path):
+    """Las notas se publican y se firman con los hashes, pero no son un fichero que se instale."""
+
+    tree, dist, _ = _release(tmp_path)
+    manifiesto = distribucion.manifiesto(tree, dist, ref="v0.11.0", commit=COMMIT)
+    distribucion.escribir_notas(manifiesto, dist)
+    distribucion.escribir_checksums(dist)
+    assert distribucion.verificar(dist) == []
+
+
 def test_the_manifest_is_the_same_twice(tmp_path):
     tree, dist, manifiesto = _release(tmp_path)
     again = distribucion.manifiesto(tree, dist, ref="v0.11.0", commit=COMMIT)
