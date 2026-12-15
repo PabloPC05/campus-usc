@@ -27,6 +27,7 @@ Three properties, each with a test:
 from __future__ import annotations
 
 import hashlib
+import hmac
 import secrets
 import time
 from collections.abc import Callable, Mapping
@@ -46,10 +47,13 @@ FAILURE_WINDOW = 15 * 60
 # waits at most a minute, while guessing has to keep spending requests forever.
 MAX_BACKOFF = 60
 BACKOFF_BASE = 2
-# Failures are keyed by whatever principal the form names, so an unauthenticated caller can
-# create rows. The ceiling keeps that from being a memory leak; once it is full, new keys are
-# not tracked (the login is still refused, it just is not counted).
+# Failures are keyed by principal, but the form names the principal and nothing is authenticated
+# yet. So a name that is not configured is counted in **one shared bucket**: an attacker cannot
+# create rows without limit, and cannot push a real principal's counter out of the way either —
+# with a per-name row the ceiling used to be reachable, and filling it switched counting off,
+# which is a lockout of the throttle rather than a throttle. The ceiling stays as a belt.
 MAX_FAILURE_KEYS = 256
+OTHERS = "\x00otros"
 
 
 class AuthenticationRefused(Exception):
@@ -57,7 +61,20 @@ class AuthenticationRefused(Exception):
 
 
 def digest(value: str) -> str:
+    """Hash for opaque tokens (a cookie), where a salted guess is not the question."""
+
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
+
+
+def credential_digest(value: str, pepper: bytes) -> str:
+    """What is stored about a passphrase: the phrase, keyed, never the phrase alone.
+
+    A plain ``sha256`` of a human phrase is guessable offline from a copy of the state file —
+    which is the very file this package says survives a restart. Keying it with the deployment's
+    secret means a dump of the store is not a dump of the phrases.
+    """
+
+    return hmac.new(pepper, value.encode("utf-8"), hashlib.sha256).hexdigest()
 
 
 @dataclass(frozen=True, slots=True)
@@ -77,6 +94,7 @@ class HumanSessions:
         state: StateStore,
         *,
         passwords: Mapping[str, str] | None = None,
+        pepper: bytes | str = b"",
         clock: Callable[[], float] = time.time,
         ttl_seconds: int = SESSION_TTL,
         max_failures: int = MAX_FAILURES,
@@ -90,9 +108,20 @@ class HumanSessions:
         self._max_failures = max_failures
         self._failure_window = failure_window
         self._max_backoff = MAX_BACKOFF
-        # Only digests are kept: this object can be repr'd in a traceback without leaking a
-        # passphrase, and the plaintext never leaves the configuration object.
-        self._passwords = {key: digest(value) for key, value in (passwords or {}).items() if value}
+        # Only keyed digests are kept: this object can be repr'd in a traceback without leaking a
+        # passphrase, and a copy of the state does not allow guessing one offline.
+        self._pepper = pepper.encode("utf-8") if isinstance(pepper, str) else bytes(pepper)
+        if passwords and not self._pepper:
+            raise ValueError(
+                "la superficie humana necesita un secreto (pepper): sin él los digests de las "
+                "frases se adivinan offline desde una copia del estado"
+            )
+        self._passwords = {
+            key: self._credential(value) for key, value in (passwords or {}).items() if value
+        }
+
+    def _credential(self, value: str) -> str:
+        return credential_digest(value, self._pepper)
 
     @property
     def configured(self) -> bool:
@@ -129,10 +158,10 @@ class HumanSessions:
                 # the failure, or the throttle would never fill.
                 raise AuthenticationRefused("demasiados intentos")
             expected = self._passwords.get(principal_key)
-            given = digest(passphrase or "")
+            given = self._credential(passphrase or "")
             # Constant-time even when the principal is unknown: compare against a digest of the
             # same shape so the timing does not answer "does this principal exist?".
-            reference = expected or digest(secrets.token_hex(32))
+            reference = expected or self._credential(secrets.token_hex(32))
             matched = secrets.compare_digest(reference, given)
             if expected is None or not matched:
                 self._record_failure(transaction, principal_key)
@@ -226,6 +255,11 @@ class HumanSessions:
             return False
         return secrets.compare_digest(session.csrf, token)
 
+    def _failure_key(self, principal_key: str) -> str:
+        """The counter a name belongs to: its own if it can approve, one shared bucket if not."""
+
+        return principal_key if principal_key in self._passwords else OTHERS
+
     def _lock_remaining(self, transaction: Transaction, principal_key: str) -> float:
         """Seconds the surface is still paused for this principal. Zero means "try now".
 
@@ -235,7 +269,7 @@ class HumanSessions:
         owner only ever waits a minute.
         """
 
-        row = transaction.get(FAILURES, principal_key)
+        row = transaction.get(FAILURES, self._failure_key(principal_key))
         if row is None:
             return 0.0
         count = int(row.get("count", 0))
@@ -246,17 +280,21 @@ class HumanSessions:
         return max(0.0, last + delay - self._clock())
 
     def _record_failure(self, transaction: Transaction, principal_key: str) -> None:
-        row = transaction.get(FAILURES, principal_key)
+        """Count a failure. **Always**: a counter that can be switched off is not a throttle.
+
+        The bucket is bounded by construction (one per configured principal, plus one shared for
+        every other name), so there is no early return here that a caller could provoke by
+        filling the store.
+        """
+
+        identifier = self._failure_key(principal_key)
+        row = transaction.get(FAILURES, identifier)
         if row is None and transaction.count(FAILURES) >= MAX_FAILURE_KEYS:
-            # Bounded, because the key comes from an unauthenticated form: no new row, and the
-            # refusal above still happens either way.
             transaction.sweep_expired()
-            if transaction.count(FAILURES) >= MAX_FAILURE_KEYS:
-                return
         count = int((row or {}).get("count", 0)) + 1
         transaction.put(
             FAILURES,
-            principal_key,
+            identifier,
             {"count": count, "at": self._clock()},
             expires_at=self._clock() + self._failure_window,
         )
@@ -269,6 +307,7 @@ __all__ = [
     "SESSION_TTL",
     "AuthenticationRefused",
     "HumanSession",
+    "credential_digest",
     "HumanSessions",
     "digest",
 ]

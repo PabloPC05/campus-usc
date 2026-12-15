@@ -33,6 +33,7 @@ import hashlib
 import json
 import time
 from collections.abc import Callable, Mapping, Sequence
+from contextlib import suppress
 from dataclasses import dataclass
 from types import MappingProxyType
 from typing import Any, Literal
@@ -58,6 +59,7 @@ from .inventory import (
     payload_digest,
     validate_payload,
 )
+from .provider import RESOURCES
 from .state import StateStore, Transaction
 from .tickets import TicketAuthority, TicketClaims
 
@@ -282,7 +284,9 @@ class WriteService:
         self._check_binding(action, clean, files, resource, claims)
         digest = self._request_digest(action, clean, files, resource)
 
-        if self._transactional_provider:
+        # Re-checked here and not only at construction: a provider whose wiring changes after
+        # the service was built must not keep the original promise.
+        if self._transactional_provider and _shares_state(self._provider, self._state):
             return self._execute_atomically(
                 principal=principal,
                 action=action,
@@ -365,6 +369,7 @@ class WriteService:
                 attachments=files,
                 expected_version=claims.resource_version,
             )
+            self._verify_mutation(transaction, principal, resource, result)
             self.approvals.consume(transaction, claims)
             self.previews.drop(transaction, claims.ticket_id)
             detail = self._detail(principal, action, resource, result, request_id, idempotency_key)
@@ -473,6 +478,32 @@ class WriteService:
                 idempotency_key=idempotency_key,
             )
         return detail | {"replayed": False}
+
+    def _verify_mutation(
+        self,
+        transaction: Transaction,
+        principal: Principal,
+        resource: str,
+        result: Any,
+    ) -> None:
+        """Check that the provider mutated **this** store, as it declared it would.
+
+        A provider that declares this state store and writes somewhere else is the residual case
+        a declaration cannot catch, so it is caught here: the version the provider reports must
+        be the version this transaction sees. If it is not, nothing of ours commits and the caller
+        is told the write was not applied.
+        """
+
+        claimed = getattr(result, "version", None)
+        if claimed is None:
+            return
+        row = transaction.get(_resource_bucket(self._provider), resource)
+        seen = None if row is None else int(row.get("version", 0))
+        if seen != int(claimed):
+            raise Unavailable(
+                "el proveedor no escribió en el almacén que declaró: "
+                "la escritura no se da por hecha"
+            )
 
     def _require_consent(
         self,
@@ -735,16 +766,21 @@ class WriteService:
         claims: TicketClaims,
         idempotency_key: str,
     ) -> dict[str, Any]:
-        self._audit(
-            request_id,
-            principal,
-            action,
-            resource,
-            "outcome_unknown",
-            reason="do_not_retry",
-            ticket_id=claims.ticket_id,
-            idempotency_key=idempotency_key,
-        )
+        # The trail may be what failed us in the first place. The client still gets the one answer
+        # that matters here — do not retry — because a 503 would invite the retry that `unknown`
+        # exists to prevent. Nothing of the provider is logged from here: the row is precisely
+        # what the trail could not write.
+        with suppress(Unavailable):
+            self._audit(
+                request_id,
+                principal,
+                action,
+                resource,
+                "outcome_unknown",
+                reason="do_not_retry",
+                ticket_id=claims.ticket_id,
+                idempotency_key=idempotency_key,
+            )
         return {
             "applied": False,
             "outcome": "unknown",
@@ -803,6 +839,12 @@ class WriteService:
             idempotency_key=idempotency_key,
             detail=detail,
         )
+
+
+def _resource_bucket(provider: Any) -> str:
+    """The bucket a provider keeps its resource versions in; used to verify its own claim."""
+
+    return str(getattr(provider, "resources_bucket", RESOURCES))
 
 
 def _shares_state(provider: Any, state: StateStore) -> bool:

@@ -51,6 +51,11 @@ su interruptor se rechaza en el arranque (ver «Lo que se rechaza»).
    nada — incluido el caso de que el registro de auditoría esté lleno, que rechaza la escritura con
    `writes_not_available` en vez de aplicar algo que nadie podrá rastrear.
 
+La frase se guarda como HMAC con el `ticket_secret` del despliegue, no como un `sha256` suelto: el
+estado es un fichero que sobrevive a reinicios, y de él no se pueden adivinar las frases de nadie.
+Los fallos de intento se cuentan en un cubo compartido para los nombres que no pueden aprobar, así
+que llenar el almacén de nombres inventados no apaga el contador.
+
 ### Los dos modos de escritura, sin prometer de más
 
 La atomicidad del punto 4 no es un valor por defecto: es lo que el proveedor **declara**. El
@@ -65,7 +70,10 @@ que conviene leer juntas:
 - volver a aprobar con **clave nueva** sí vuelve a aplicar, porque es una escritura nueva: por eso
   el reintento correcto es *no* reintentar;
 - `transactional_provider=True` sobre un proveedor que no demuestra compartir el almacén es un
-  `ValueError` en la construcción, no una promesa silenciosa.
+  `ValueError` en la construcción, no una promesa silenciosa;
+- la declaración se **revisa en cada escritura** y, dentro de la transacción, se comprueba que la
+  versión que el proveedor dice haber escrito es la que este almacén ve: un proveedor que declara
+  el almacén y escribe en otro no se da por bueno.
 
 No hay ninguna herramienta, argumento ni ruta accesible al modelo que pueda aprobar: la
 aprobación sólo la escribe un formulario con una cookie que se abrió probando una frase. Esa es
@@ -89,7 +97,7 @@ encontró la revisión independiente y está cerrado con las pruebas de
 ## Pruebas
 
 ```bash
-.venv/bin/python -m pytest remote/tests          # 232 pruebas
+.venv/bin/python -m pytest remote/tests          # 238 pruebas
 .venv/bin/python -m ruff check remote/src remote/tests
 .venv/bin/python -m ruff format --check remote/src remote/tests
 ```

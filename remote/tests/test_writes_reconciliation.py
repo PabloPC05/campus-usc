@@ -411,3 +411,41 @@ def test_an_idempotency_ceiling_is_per_principal(state, clock, monkeypatch) -> N
     with pytest.raises(IdempotencyConflict):
         write(alfa, THREAD, "clave-alfa-0002")
     assert write(beta, beta_resource, "clave-beta-0001")["applied"] is True
+
+
+class BreaksWhenCalled(SimulatedWrites):
+    """Shares the store (so it starts atomic) and fails when it is asked to write."""
+
+    def apply(self, *_: Any, **__: Any) -> Any:
+        raise RuntimeError("el proveedor se cayó")
+
+
+def test_the_declaration_is_rechecked_when_writing_not_only_at_construction(state, clock) -> None:
+    """A wiring change after the service is built must not keep the atomic promise.
+
+    The mode is a property of the provider *now*, not of what it said when the service was
+    constructed: otherwise re-pointing a provider at another store would silently turn the
+    transaction into a claim again.
+    """
+
+    provider = BreaksWhenCalled(state, clock=clock)
+    service = _service(state, clock, provider, transactional=True)
+    principal = _principal()
+    preview = service.preview(principal, "foro.responder", POST)
+    service.approvals.approve(
+        principal_key=principal.key,
+        ticket_id=preview["preview_id"],
+        shown_digest=preview["summary_digest"],
+        previews=service.previews,
+    )
+    # The wiring changes now: from here on it is a provider that lives elsewhere.
+    provider.state_store = None
+    answer = service.execute(
+        principal,
+        "foro.responder",
+        POST,
+        confirmation_token=preview["confirmation_token"],
+        idempotency_key="clave-cableado-0001",
+    )
+    assert answer["outcome"] == "unknown"
+    assert answer["do_not_retry"] is True

@@ -157,7 +157,7 @@ el cuerpo: este documento es el contrato, y cambiarlo sin decirlo rompe a quien 
 
 ## 8. Estado de la consolidación remota (rama `stabilize/remote-unified`)
 
-Lo que hay, comprobado en local con `pytest remote/tests` (**232 pruebas**) y `ruff` limpio:
+Lo que hay, comprobado en local con `pytest remote/tests` (**238 pruebas**) y `ruff` limpio:
 
 | Propiedad | Cómo se sostiene |
 |---|---|

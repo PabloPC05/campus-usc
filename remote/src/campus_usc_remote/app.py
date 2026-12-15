@@ -375,7 +375,13 @@ def create_app(
         cache=PrincipalCache(ttl=cache_ttl),
         writes=write_service,
     )
-    human = HumanSessions(shared_state, passwords=cfg.human_passwords, clock=now)
+    # Keyed with the deployment secret, so a copy of the state is not a copy of the phrases.
+    human = HumanSessions(
+        shared_state,
+        passwords=cfg.human_passwords,
+        pepper=cfg.ticket_secret or "",
+        clock=now,
+    )
     metadata_url = build_resource_metadata_url(AnyHttpUrl(cfg.resource_url))
 
     async def healthz(_: Request) -> Response:

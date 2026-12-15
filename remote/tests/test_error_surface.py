@@ -20,7 +20,7 @@ from campus_usc_remote.approvals import ApprovalRegistry, PreviewRegistry
 from campus_usc_remote.audit import AuditTrail
 from campus_usc_remote.contract import Principal
 from campus_usc_remote.isolation import PrincipalRegistry
-from campus_usc_remote.provider import SimulatedWrites
+from campus_usc_remote.provider import RESOURCES, SimulatedWrites
 from campus_usc_remote.simulated import SimulatedReadProvider
 from campus_usc_remote.tickets import TicketAuthority
 from campus_usc_remote.writes import WriteService, grants_from_config
@@ -154,3 +154,96 @@ async def test_a_full_audit_trail_refuses_the_write_with_a_code(
         assert row is not None and int(row["version"]) == 3
         assert transaction.count("writes.approvals") == 1
         assert transaction.count("writes.idempotency") == 0
+
+
+class MuteProvider(SimulatedWrites):
+    """Fails without answering, and lives outside our store: the reconciliation mode."""
+
+    def __init__(self, state, clock) -> None:  # noqa: ANN001 - test double
+        super().__init__(state, clock=clock)
+        self.state_store = None
+
+    def apply(self, *_: Any, **__: Any) -> Any:
+        raise RuntimeError(f"sin respuesta del proveedor: {INTERNAL}")
+
+
+async def test_with_a_full_trail_the_unknown_answer_still_arrives(
+    writable_config, state, clock
+) -> None:
+    """N8: the rescue path used to audit too, so the answer it exists to give was unreachable.
+
+    A write that already happened elsewhere plus a trail that cannot record it must still say
+    "unknown, do not retry": a 503 there invites exactly the retry that `unknown` prevents.
+    """
+
+    trail = AuditTrail(state, clock=clock, max_entries=1)
+    service = _service(state, clock, provider=MuteProvider(state, clock), audit=trail)
+    async with _client(writable_config, state, clock, service) as client:
+        token = await write_token(client, ALFA)
+        body = await _approved(client, token)  # fills the only row
+        reply = await execute(
+            client,
+            token,
+            action="foro.responder",
+            payload=POST,
+            confirmation_token=body["confirmation_token"],
+            idempotency_key="clave-muda-0001",
+        )
+    assert reply.status_code == 200, reply.text
+    assert (reply.body or {})["outcome"] == "unknown"
+    assert (reply.body or {})["do_not_retry"] is True
+    assert INTERNAL not in reply.text
+
+
+class LyingProvider(SimulatedWrites):
+    """Declares our store, writes in another one: the residual case a declaration cannot catch."""
+
+    def __init__(self, state, other, *, clock) -> None:  # noqa: ANN001 - test double
+        super().__init__(state, clock=clock)
+        self._other = other
+
+    def apply(
+        self,
+        principal: Principal,
+        *,
+        action_id: str,
+        resource: str,
+        payload: Any,
+        attachments: Sequence[Any],
+        expected_version: int | None,
+    ) -> Any:
+        from campus_usc_remote.provider import ApplyResult
+
+        with self._other.transaction() as transaction:
+            row = transaction.get(RESOURCES, resource) or {"version": expected_version or 3}
+            transaction.put(RESOURCES, resource, {**dict(row), "version": int(row["version"]) + 1})
+        return ApplyResult(version=(expected_version or 3) + 1)
+
+
+async def test_a_provider_that_writes_elsewhere_is_not_taken_at_its_word(
+    writable_config, state, clock
+) -> None:
+    """It says it shares our store; the version it reports is not the one we can see."""
+
+    from campus_usc_remote.state import InMemoryStateStore
+
+    other = InMemoryStateStore(clock=clock)
+    service = _service(state, clock, provider=LyingProvider(state, other, clock=clock))
+    async with _client(writable_config, state, clock, service) as client:
+        token = await write_token(client, ALFA)
+        body = await _approved(client, token)
+        reply = await execute(
+            client,
+            token,
+            action="foro.responder",
+            payload=POST,
+            confirmation_token=body["confirmation_token"],
+            idempotency_key="clave-mentira-0001",
+        )
+    assert reply.status_code == 503
+    assert (reply.body or {}).get("code") == "writes_not_available"
+    with state.transaction() as transaction:
+        row = transaction.get("sim.resources", "course:9101/forum:5001")
+        assert row is not None and int(row["version"]) == 3, "aquí no se escribió nada"
+        assert transaction.count("writes.approvals") == 1, "el consentimiento no se gastó"
+        assert transaction.count("writes.nonces") == 0

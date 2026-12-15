@@ -25,6 +25,7 @@ from .conftest import (
     ALFA,
     BETA,
     PASSPHRASE,
+    TICKET_SECRET,
     approve,
     human_login,
     passphrase_for,
@@ -109,6 +110,7 @@ async def test_repeated_failures_throttle_the_principal(writes_client, state, cl
     sessions = HumanSessions(
         state,
         passwords={subject_of(ALFA): PASSPHRASE},
+        pepper=TICKET_SECRET,
         clock=clock,
         max_failures=3,
         failure_window=600,
@@ -202,6 +204,7 @@ def test_the_throttle_locks_the_owner_out_for_a_minute_at_most(state, clock) -> 
     sessions = HumanSessions(
         state,
         passwords={subject_of(ALFA): PASSPHRASE},
+        pepper=TICKET_SECRET,
         clock=clock,
         max_failures=2,
         failure_window=600,
@@ -239,14 +242,19 @@ def test_rotating_the_passphrase_ends_the_sessions_the_old_one_opened(state, clo
 
     from campus_usc_remote.state import InMemoryStateStore
 
-    old = HumanSessions(state, passwords={subject_of(ALFA): PASSPHRASE}, clock=clock)
+    old = HumanSessions(
+        state, passwords={subject_of(ALFA): PASSPHRASE}, pepper=TICKET_SECRET, clock=clock
+    )
     cookie = old.authenticate(
         principal_key=subject_of(ALFA), passphrase=PASSPHRASE, same_origin=True
     )
     assert old.resolve(cookie) is not None
 
     rotated = HumanSessions(
-        state, passwords={subject_of(ALFA): "una-frase-nueva-de-verdad"}, clock=clock
+        state,
+        passwords={subject_of(ALFA): "una-frase-nueva-de-verdad"},
+        pepper=TICKET_SECRET,
+        clock=clock,
     )
     assert rotated.resolve(cookie) is None, "una sesión abierta con la frase vieja no sobrevive"
     with state.transaction() as transaction:
@@ -261,7 +269,11 @@ def test_the_failure_counter_is_bounded(state, clock) -> None:
     from campus_usc_remote.human import MAX_FAILURE_KEYS
 
     sessions = HumanSessions(
-        state, passwords={subject_of(ALFA): PASSPHRASE}, clock=clock, max_failures=1
+        state,
+        passwords={subject_of(ALFA): PASSPHRASE},
+        pepper=TICKET_SECRET,
+        clock=clock,
+        max_failures=1,
     )
     for index in range(MAX_FAILURE_KEYS + 50):
         with pytest.raises(AuthenticationRefused):
@@ -275,7 +287,7 @@ def test_the_failure_counter_is_bounded(state, clock) -> None:
 
 
 def test_without_passphrases_there_is_no_human_surface(state, clock) -> None:
-    sessions = HumanSessions(state, passwords={}, clock=clock)
+    sessions = HumanSessions(state, passwords={}, pepper=TICKET_SECRET, clock=clock)
     assert sessions.configured is False
     with pytest.raises(AuthenticationRefused):
         sessions.authenticate(
@@ -284,3 +296,70 @@ def test_without_passphrases_there_is_no_human_surface(state, clock) -> None:
     # And no session can be started directly either: the seam is closed, not just the form.
     with pytest.raises(AuthenticationRefused):
         sessions.start(subject_of(ALFA))
+
+
+def test_filling_the_counter_with_invented_names_does_not_switch_the_throttle_off(
+    state, clock
+) -> None:
+    """The bypass the bounded counter introduced, and why the key is not the form's string.
+
+    Failures used to be keyed by whatever name the form sent, and a full bucket made the counter
+    stop counting: 256 invented names bought 200 free attempts on a real principal, with no pause
+    at all. Names that cannot approve now share one bucket, so there is nothing to fill.
+    """
+
+    from campus_usc_remote.human import FAILURES, MAX_FAILURE_KEYS
+
+    sessions = HumanSessions(
+        state,
+        passwords={subject_of(ALFA): PASSPHRASE},
+        pepper=TICKET_SECRET,
+        clock=clock,
+        max_failures=2,
+        failure_window=600,
+    )
+    for index in range(MAX_FAILURE_KEYS + 50):
+        with pytest.raises(AuthenticationRefused):
+            sessions.authenticate(
+                principal_key=f"simulado/inventado-{index}", passphrase="mal", same_origin=True
+            )
+    with state.transaction() as transaction:
+        # One configured principal, one shared bucket: the store cannot be filled by naming.
+        assert transaction.count(FAILURES) <= 2
+
+    for _ in range(2):
+        with pytest.raises(AuthenticationRefused):
+            sessions.authenticate(
+                principal_key=subject_of(ALFA), passphrase="mal", same_origin=True
+            )
+    with pytest.raises(AuthenticationRefused):
+        sessions.authenticate(
+            principal_key=subject_of(ALFA), passphrase=PASSPHRASE, same_origin=True
+        )
+
+
+def test_the_state_does_not_hold_anything_that_lets_a_phrase_be_guessed(state, clock) -> None:
+    """The session row is the file that survives a restart: it must not be a phrase oracle."""
+
+    import hashlib
+
+    from campus_usc_remote.human import SESSIONS, digest
+
+    sessions = HumanSessions(
+        state, passwords={subject_of(ALFA): PASSPHRASE}, pepper=TICKET_SECRET, clock=clock
+    )
+    cookie = sessions.authenticate(
+        principal_key=subject_of(ALFA), passphrase=PASSPHRASE, same_origin=True
+    )
+    with state.transaction() as transaction:
+        row = transaction.get(SESSIONS, digest(cookie))
+    assert row is not None
+    assert row["credential"] != hashlib.sha256(PASSPHRASE.encode()).hexdigest()
+    assert PASSPHRASE not in str(dict(row))
+
+
+def test_the_human_surface_refuses_to_run_without_a_pepper(state, clock) -> None:
+    """An unkeyed digest is guessable offline, so configuring phrases without a secret fails."""
+
+    with pytest.raises(ValueError, match="pepper"):
+        HumanSessions(state, passwords={subject_of(ALFA): PASSPHRASE}, clock=clock)

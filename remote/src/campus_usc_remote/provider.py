@@ -57,6 +57,7 @@ class SimulatedWrites:
         # What makes the atomic mode legitimate: `apply` mutates through this same store, so it
         # nests in the caller's transaction instead of committing behind its back.
         self.state_store = state
+        self.resources_bucket = RESOURCES
         self.provider_id = provider_id
         self._clock = clock
         self.seed()
