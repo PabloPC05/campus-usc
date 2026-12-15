@@ -1,0 +1,32 @@
+{
+  "sitename": "Campus Virtual USC",
+  "username": "alumno.sintetico",
+  "userid": 4242,
+  "release": "4.5",
+  "functions": [
+    {
+      "name": "core_webservice_get_site_info",
+      "version": "4.5"
+    },
+    {
+      "name": "core_course_get_enrolled_courses_by_timeline_classification",
+      "version": "4.5"
+    },
+    {
+      "name": "core_calendar_get_action_events_by_timesort",
+      "version": "4.5"
+    },
+    {
+      "name": "core_calendar_get_calendar_event_by_id",
+      "version": "4.5"
+    },
+    {
+      "name": "gradereport_overview_get_course_grades",
+      "version": "4.5"
+    },
+    {
+      "name": "gradereport_user_get_grade_items",
+      "version": "4.5"
+    }
+  ]
+}

@@ -1,0 +1,1002 @@
+[
+  {
+    "name": "describe_mcp_usc",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Explica para qué sirve este MCP, sus límites y su modelo de seguridad, sin usar la red."
+  },
+  {
+    "name": "auth_status",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Comprueba si la sesión local/token del Campus funciona, sin devolver secretos."
+  },
+  {
+    "name": "list_student_capabilities",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Cataloga APIs de alumno permitidas y, con token REST, cuáles están habilitadas."
+  },
+  {
+    "name": "call_student_read",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Ejecuta una función Moodle incluida explícitamente en la lista blanca de lecturas."
+  },
+  {
+    "name": "preview_student_action",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Previsualiza una acción estudiantil permitida; no la ejecuta ni cambia estado."
+  },
+  {
+    "name": "execute_student_action",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Ejecuta la acción Moodle exacta aprobada mediante una previsualización reciente."
+  },
+  {
+    "name": "get_my_profile",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Lee el perfil de la cuenta autenticada sin registrar una visita al perfil."
+  },
+  {
+    "name": "get_my_preferences",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Lee preferencias propias; no cambia idioma, avisos ni configuración de mensajes."
+  },
+  {
+    "name": "list_course_participants",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Lista únicamente los participantes que Moodle permite ver en una materia."
+  },
+  {
+    "name": "list_my_groups",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Lista los grupos de la cuenta autenticada dentro de una materia."
+  },
+  {
+    "name": "get_my_grades",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Lee las calificaciones propias globales o de una materia; no registra visita al informe."
+  },
+  {
+    "name": "get_my_completion",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Consulta progreso y finalización propios sin marcar actividades como completadas."
+  },
+  {
+    "name": "preview_update_activity_completion_status_manually",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Comprueba un módulo propio con finalización manual; no cambia su estado."
+  },
+  {
+    "name": "update_activity_completion_status_manually",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Marca o desmarca la finalización manual del módulo propio confirmado."
+  },
+  {
+    "name": "preview_mark_course_self_completed",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Comprueba si Moodle permite auto-completar el curso; no cambia el progreso."
+  },
+  {
+    "name": "mark_course_self_completed",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Marca como completado el curso propio confirmado por Moodle y el usuario."
+  },
+  {
+    "name": "list_notifications",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Lista notificaciones sin marcarlas como leídas ni vaciar la cola de sesión."
+  },
+  {
+    "name": "list_calendar_events",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Lee todos los eventos visibles de un intervalo, no solo acciones del Timeline."
+  },
+  {
+    "name": "preview_create_personal_calendar_event",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Previsualiza un evento personal; no crea ni modifica nada en Moodle."
+  },
+  {
+    "name": "create_personal_calendar_event",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Crea el evento personal exacto confirmado mediante una vista previa reciente."
+  },
+  {
+    "name": "preview_delete_personal_calendar_event",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Verifica propietario y alcance antes de borrar un evento personal; no lo borra."
+  },
+  {
+    "name": "delete_personal_calendar_event",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Borra solo el evento personal o serie exactos aprobados en la vista previa."
+  },
+  {
+    "name": "preview_create_forum_discussion",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Resuelve foro, permisos y audiencia; no publica la discusión ni envía avisos."
+  },
+  {
+    "name": "create_forum_discussion",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Publica la discusión sin adjuntos aprobada para el foro y audiencia exactos."
+  },
+  {
+    "name": "preview_reply_forum_post",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Previsualiza una respuesta pública sin adjuntos y comprueba su audiencia."
+  },
+  {
+    "name": "reply_forum_post",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Publica la respuesta pública exacta aprobada mediante una vista previa reciente."
+  },
+  {
+    "name": "preview_submit_choice_response",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Resuelve textos visibles a opciones Choice; no guarda ninguna respuesta."
+  },
+  {
+    "name": "submit_choice_response",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Guarda únicamente las opciones Choice exactas aprobadas en la vista previa."
+  },
+  {
+    "name": "preview_cancel_choice_response",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Previsualiza retirar todas las respuestas Choice de la cuenta actual; no cambia nada."
+  },
+  {
+    "name": "cancel_choice_response",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Retira solo las respuestas Choice propias aprobadas en la vista previa reciente."
+  },
+  {
+    "name": "list_my_badges",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Lista únicamente las insignias visibles de la cuenta autenticada."
+  },
+  {
+    "name": "get_private_files_info",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Consulta cuotas y recuentos de archivos privados; no crea borradores ni descarga nada."
+  },
+  {
+    "name": "get_quiz_attempt_review",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Lee la revisión permitida de un intento finalizado sin registrar una visita."
+  },
+  {
+    "name": "get_quiz_best_grade",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Consulta la mejor calificación propia que Moodle permite mostrar para un cuestionario."
+  },
+  {
+    "name": "list_courses",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Lista las materias del usuario. No modifica matrículas ni favoritos."
+  },
+  {
+    "name": "list_pending_work",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Lista tareas, cuestionarios y acciones pendientes del Timeline de Moodle."
+  },
+  {
+    "name": "list_upcoming_events",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Lista próximos eventos accionables del calendario del Campus."
+  },
+  {
+    "name": "get_work_item",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Obtiene el detalle visible de un evento/tarea por su identificador Moodle."
+  },
+  {
+    "name": "list_announcements",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Lee avisos recientes de los foros de novedades/anuncios de las materias."
+  },
+  {
+    "name": "list_conversations",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Compatibilidad: falla cerrado; usa list_messages para evitar un write oculto de Moodle."
+  },
+  {
+    "name": "list_messages",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Lee mensajes recibidos o enviados sin crear conversaciones ni marcarlos como leídos."
+  },
+  {
+    "name": "list_conversation_messages",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Lee mensajes y miembros visibles de una conversación; no envía ni borra nada."
+  },
+  {
+    "name": "list_forums",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Lista todos los foros visibles de las materias seleccionadas."
+  },
+  {
+    "name": "list_forum_discussions",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Lista discusiones de cualquier foro visible, no solo los anuncios."
+  },
+  {
+    "name": "list_discussion_posts",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Bloqueada: Moodle puede marcar posts; usa el flujo inspect confirmado."
+  },
+  {
+    "name": "preview_inspect_discussion_posts",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Previsualiza abrir posts; no consulta la discusión ni cambia su lectura."
+  },
+  {
+    "name": "inspect_discussion_posts",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Lee posts confirmados; Moodle puede marcarlos como leídos y registrar seguimiento."
+  },
+  {
+    "name": "list_course_contents",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Lista secciones, actividades, páginas, enlaces y archivos visibles de una materia."
+  },
+  {
+    "name": "list_course_resources",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Lista archivos descargables y crea referencias locales seguras para leerlos."
+  },
+  {
+    "name": "preview_download_course_files",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Prepara descargar los archivos de una materia a la carpeta local; no descarga nada."
+  },
+  {
+    "name": "download_course_files",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Descarga los archivos confirmados; con sesión, Moodle registra que se abrieron."
+  },
+  {
+    "name": "read_course_resource",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Descarga por HTTP una referencia reciente y extrae texto de PDF, Office o texto."
+  },
+  {
+    "name": "list_assignments",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Lista tareas configuradas en Moodle, incluidos plazos y tipos de entrega."
+  },
+  {
+    "name": "get_submission_status",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Consulta borrador, archivos, texto, feedback y permisos actuales de una entrega."
+  },
+  {
+    "name": "preview_inspect_submission_status",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Previsualiza inspeccionar una entrega por sesion sin abrir su pagina."
+  },
+  {
+    "name": "inspect_submission_status",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Abre una vez la entrega confirmada; Moodle puede registrar vista/completion."
+  },
+  {
+    "name": "check_submission_reopen",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Comprueba si el alumno puede seguir editando; nunca usa privilegios de profesor."
+  },
+  {
+    "name": "preview_save_online_submission",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Previsualiza el reemplazo del texto online; nunca modifica la entrega."
+  },
+  {
+    "name": "save_online_submission",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Reemplaza el texto online por el contenido exacto previamente confirmado."
+  },
+  {
+    "name": "preview_replace_submission_files",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Valida y previsualiza el reemplazo completo de archivos; no sube nada."
+  },
+  {
+    "name": "replace_submission_files",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Sube y reemplaza el conjunto de archivos exacto previamente confirmado."
+  },
+  {
+    "name": "preview_delete_submission_files",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Previsualiza la eliminación de todos los archivos; conserva el texto online."
+  },
+  {
+    "name": "delete_submission_files",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Elimina todos los archivos de una entrega editable tras confirmación."
+  },
+  {
+    "name": "preview_submit_assignment",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Previsualiza el envío para calificación; nunca bloquea ni entrega el borrador."
+  },
+  {
+    "name": "submit_assignment",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Envía para calificación el borrador previamente revisado y confirmado."
+  },
+  {
+    "name": "preview_remove_submission",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Previsualiza la eliminación destructiva de toda una entrega editable."
+  },
+  {
+    "name": "remove_submission",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Elimina una entrega completa si la versión y permisos de Moodle lo permiten."
+  },
+  {
+    "name": "list_exam_sources",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Muestra calendarios oficiales integrados y páginas/PDF configuradas por el usuario."
+  },
+  {
+    "name": "search_exam_dates",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Busca evidencias de fechas en páginas/PDF oficiales USC y conserva URL/página."
+  },
+  {
+    "name": "list_usc_degrees",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Lista las titulaciones actuales enlazadas por el catálogo público oficial USC."
+  },
+  {
+    "name": "list_degree_timetables",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Descubre horarios oficiales por curso desde la página USC de una titulación."
+  },
+  {
+    "name": "get_degree_class_timetable",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Consulta el horario de la titulación elegida y agrega sus centros sin mezclar planes."
+  },
+  {
+    "name": "get_my_class_timetable",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Consulta el horario usando el perfil académico local, sin pedir sus identificadores."
+  },
+  {
+    "name": "get_my_subjects_timetable",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Horario semanal solo de mis asignaturas, de cualquier curso o grado USC."
+  },
+  {
+    "name": "locate_usc_subject_codes",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Localiza códigos G exactos en los planes oficiales de todos los grados actuales."
+  },
+  {
+    "name": "list_official_exam_degrees",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Lista las ediciones y crosswalks institucionales admitidos para resolver exámenes."
+  },
+  {
+    "name": "list_official_exam_subjects",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Descubre códigos y fichas desde los planes oficiales del curso académico exacto."
+  },
+  {
+    "name": "get_official_exam_dates",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Fechas oficiales de examen de materias de cualquier grado USC por código G y curso."
+  },
+  {
+    "name": "get_my_official_exam_schedule",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Fechas oficiales de examen de las materias de mis cursos Moodle, de cualquier grado."
+  },
+  {
+    "name": "search_message_contacts",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Busca destinatarios de mensajería Moodle y devuelve IDs; no envía nada."
+  },
+  {
+    "name": "preview_message",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Previsualiza un mensaje Moodle y crea un token; nunca realiza el envío."
+  },
+  {
+    "name": "send_message",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Envía el mensaje exacto previsualizado; exige aprobación humana y token de un solo uso."
+  },
+  {
+    "name": "list_quizzes",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Lista cuestionarios visibles, fechas, límites y configuración; no inicia intentos."
+  },
+  {
+    "name": "list_quiz_attempts",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Lista los intentos propios de un cuestionario sin modificar su estado."
+  },
+  {
+    "name": "get_quiz_attempt_page",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Bloqueada: Moodle puede cambiar el intento al leer; usa el flujo inspect confirmado."
+  },
+  {
+    "name": "get_quiz_attempt_summary",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Bloqueada: Moodle puede procesar un timeout; usa el flujo inspect confirmado."
+  },
+  {
+    "name": "preview_inspect_quiz_attempt",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Previsualiza abrir un intento; no lo abre ni procesa su temporizador."
+  },
+  {
+    "name": "inspect_quiz_attempt",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Abre la vista confirmada; Moodle puede procesar el vencimiento y cambiar el intento."
+  },
+  {
+    "name": "preview_start_quiz",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Previsualiza el inicio de un intento; nunca activa el cuestionario ni su temporizador."
+  },
+  {
+    "name": "start_quiz",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Inicia el intento previsualizado; puede activar inmediatamente un temporizador."
+  },
+  {
+    "name": "preview_save_quiz_answers",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Previsualiza campos y valores exactos; nunca guarda respuestas en el intento."
+  },
+  {
+    "name": "save_quiz_answers",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Guarda las respuestas exactas ya previsualizadas sin finalizar el intento."
+  },
+  {
+    "name": "preview_finish_quiz",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Previsualiza la finalización irreversible de un intento; nunca lo envía."
+  },
+  {
+    "name": "finish_quiz",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Finaliza el intento exacto ya previsualizado; normalmente es irreversible."
+  },
+  {
+    "name": "search_campus_content",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Busca un texto en los nombres, secciones, descripciones y materiales de tus asignaturas.\n\nEs la búsqueda de `campus buscar`, sin abrir ninguna página: lee `core_course_get_contents`,\nque no registra visitas ni marca nada como leído. Las tildes y las mayúsculas no importan y\ntodas las palabras deben aparecer en el mismo elemento. `kind` acepta material, actividad,\nseccion, foro, tarea, cuestionario o el nombre de un módulo de Moodle. Devuelve el enlace del\nCampus, el fragmento donde coincidió y el total, con `offset` para seguir. No lee el texto de\nlos PDF: eso descarga documentos y esta herramienta no descarga nada.\n"
+  },
+  {
+    "name": "list_campus_changes",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Qué hay de nuevo desde la última instantánea guardada de tu cuenta: altas, cambios y bajas.\n\nEs el `campus cambios` de la CLI, con las instantáneas de este servidor (una por cuenta, en\nel disco local). Mira entregas, contenidos de cada asignatura, notas y avisos, y solo compara\nlas fuentes que respondieron completas en las dos instantáneas: una lista que no se pudo leer\nno es una lista de bajas. `since` acepta 2026-12-01, 7d, 12h, hoxe, onte, semana, mes o todas.\nNo escribe nada: para mover la línea base, usa preview_save_campus_snapshot y después\nsave_campus_snapshot.\n"
+  },
+  {
+    "name": "preview_save_campus_snapshot",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Enseña qué instantánea se guardaría y sus parámetros; no escribe nada ni envía nada fuera.\n\nUna instantánea es lo que compara `list_campus_changes`: ids, títulos, fechas y notas, nunca\ncuerpos de mensajes ni comentarios. Se guarda en el disco de este ordenador, aparte por\ncuenta. Esto abre la misma lectura que `list_campus_changes` y devuelve un token de un solo\nuso para `save_campus_snapshot`; nada se guarda hasta entonces.\n"
+  },
+  {
+    "name": "save_campus_snapshot",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": true
+    },
+    "description": "Guarda la instantánea previsualizada para esta cuenta y mueve la línea base; solo local.\n\nNo escribe en el Campus: el archivo es de este ordenador y de esta cuenta. Exige el token de\n`preview_save_campus_snapshot` y los mismos parámetros; si la cuenta cambió entre la vista\nprevia y la confirmación, no se guarda nada.\n"
+  },
+  {
+    "name": "simulate_grade",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Media ponderada con los pesos y las notas que supongas tú, y qué haría falta para llegar.\n\nNo lee el Campus y no dice «aprobado»: dice si la *media ponderada* alcanza el objetivo, con\ncada decisión escrita como supuesto. Moodle no expone con qué fórmula agrega un curso (medias\nde categorías, descartar la peor nota, mínimos, bonificaciones…), así que aquí no se adivina:\nsi la fórmula importa, la pregunta es para el profesorado. `parts` es una lista de\n`{«name»: «Prácticas», «weight»: 30, «grade»: 7.5, «minimum»: 4}`, con los pesos sumando 100;\nsin `grade`, esa parte queda pendiente y se calcula lo que haría falta sacar.\n"
+  },
+  {
+    "name": "export_calendar_ics",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": true
+    },
+    "description": "Devuelve tus próximas entregas como un calendario iCalendar (RFC 5545), en texto.\n\nEs el `campus calendario --ics` de la CLI, con lo que el Campus ya contesta: fechas de entrega\ny de cuestionarios. No incluye clases ni exámenes oficiales (eso necesita el módulo de\nhorarios y la web de la USC). El texto va en la respuesta para que quien lo pida decida dónde\nlo guarda: aquí no se escribe ningún archivo ni se devuelve ninguna ruta.\n"
+  }
+]

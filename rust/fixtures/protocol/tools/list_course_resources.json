@@ -1,0 +1,45 @@
+{
+  "name": "list_course_resources",
+  "description": "Lista archivos descargables y crea referencias locales seguras para leerlos.",
+  "inputSchema": {
+    "properties": {
+      "course_id": {
+        "title": "Course Id",
+        "type": "integer"
+      },
+      "section_id": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Section Id"
+      },
+      "offset": {
+        "default": 0,
+        "title": "Offset",
+        "type": "integer"
+      },
+      "limit": {
+        "default": 50,
+        "title": "Limit",
+        "type": "integer"
+      }
+    },
+    "required": [
+      "course_id"
+    ],
+    "title": "list_course_resourcesArguments",
+    "type": "object"
+  },
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": true
+  }
+}

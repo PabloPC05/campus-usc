@@ -3,19 +3,29 @@
 Deliveries come from the cached «Cronograma» (about 60 days ahead, plus this year's
 overdue work) and exams from the official schedule. Days with a delivery are marked in
 Moodle's assessment pink, exam days in red, today in the Campus navy.
+
+``campus calendario --ics`` writes the same events as an iCalendar file instead of drawing
+them: the Campus's own events, plus the classes and official exams of the optional
+``horarios`` module when it is installed.
 """
 
 from __future__ import annotations
 
 import argparse
 import calendar
+import contextlib
+import os
 import re
+import sys
+import tempfile
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 from .. import modulos, plano, sources
 from ..style import (
+    AMBER,
     BLUE,
     GRAY,
     MINT,
@@ -410,10 +420,200 @@ def plain_month(
     return lines or [plano.note(f"sin eventos en {year}-{month:02d}")]
 
 
+# --- --ics ------------------------------------------------------------------------------
+
+_PIECES = ("entregas", "horario", "examenes")  # what «--solo» can leave in the calendar
+_MAX_DAYS = 366  # a longer window is a mistake, not a calendar
+_MAX_WEEKS = 26  # the timetable is read one week at a time, so each week is a fetch
+
+_NEEDS_MODULE = (
+    "El calendario con clases y exámenes oficiales necesita el módulo horarios, que no está "
+    "instalado («campus modulos» dice cómo añadirlo). Si solo quieres lo del Campus: "
+    "«campus calendario --ics --solo entregas»."
+)
+
+
+def _warn(message: str) -> None:
+    """Something the calendar cannot say by itself. Never on stdout: that is the file."""
+
+    sys.stderr.write(paint(" ! ", WHITE, AMBER, bold=True) + " " + message + "\n")
+
+
+def _parse_day(value: str, flag: str) -> date | str:
+    try:
+        return date.fromisoformat(value.strip())
+    except ValueError:
+        return f"{flag} no es una fecha: «{value}». Escribe AAAA-MM-DD, por ejemplo 2026-11-02."
+
+
+def _window(args: argparse.Namespace) -> tuple[date, date] | str:
+    """The days to export, or the sentence that explains why they cannot be read."""
+
+    first = _today()
+    if args.desde is not None:
+        parsed = _parse_day(args.desde, "--desde")
+        if isinstance(parsed, str):
+            return parsed
+        first = parsed
+    last = first + timedelta(days=_AHEAD)
+    if args.hasta is not None:
+        parsed = _parse_day(args.hasta, "--hasta")
+        if isinstance(parsed, str):
+            return parsed
+        last = parsed
+    if last < first:
+        return f"El intervalo va al revés: --desde {first} es posterior a --hasta {last}."
+    days = (last - first).days
+    if days > _MAX_DAYS:
+        return f"El intervalo es demasiado largo ({days} días; el máximo es {_MAX_DAYS})."
+    if "horario" in (args.solo or _PIECES):
+        weeks = (sources.monday_of(last) - sources.monday_of(first)).days // 7 + 1
+        if weeks > _MAX_WEEKS:
+            return (
+                f"El horario se lee semana a semana y este intervalo son {weeks} semanas "
+                f"(el máximo es {_MAX_WEEKS}): acótalo con --desde y --hasta, o deja fuera "
+                "las clases con --solo entregas --solo examenes."
+            )
+    return first, last
+
+
+def _why(result: sources.Result) -> str:
+    if result.login_needed:
+        return "la sesión caducó · campus entrar"
+    return result.error or "no se pudo leer"
+
+
+def _module_ready() -> bool:
+    """Whether an installed module knows how to export classes and official exams."""
+
+    return any(
+        getattr(module, "calendar_ics_keys", None) is not None for _, module in modulos.loaded()
+    )
+
+
+def _write(target: str, calendar_text: str, *, force: bool) -> int:
+    """stdout (default or «-») or a file, in bytes: CRLF must stay CRLF on Windows too."""
+
+    if target in ("", "-"):
+        data = calendar_text.encode("utf-8")
+        stream = getattr(sys.stdout, "buffer", None)
+        try:
+            if stream is not None:
+                stream.write(data)
+                stream.flush()
+            else:
+                sys.stdout.write(calendar_text)
+                sys.stdout.flush()
+        except BrokenPipeError:  # `campus cal --ics | head`
+            pass
+        return 0
+    return _save(Path(target), calendar_text, force=force)
+
+
+def _save(path: Path, calendar_text: str, *, force: bool) -> int:
+    """Write the file in one go, and never over something that is already there."""
+
+    if path.is_dir():
+        return fail(
+            f"«{path}» es una carpeta: elige un fichero, por ejemplo {path / 'campus.ics'}."
+        )
+    folder = path.parent
+    if not folder.is_dir():
+        return fail(f"La carpeta «{folder}» no existe: créala antes de exportar el calendario.")
+    if path.exists() and not force:
+        return fail(f"«{path}» ya existe. Añade --forzar para sobrescribirlo.")
+    temporary: Path | None = None
+    try:
+        # A temporary file next to the target, replaced in one step: no half-written
+        # calendar if anything fails, and 0600 from the start (it is a student's schedule).
+        with tempfile.NamedTemporaryFile(
+            "wb", dir=folder, prefix=".campus-ics-", delete=False
+        ) as handle:
+            temporary = Path(handle.name)
+            handle.write(calendar_text.encode("utf-8"))
+        os.replace(temporary, path)
+    except OSError as exc:
+        if temporary is not None:
+            with contextlib.suppress(OSError):
+                temporary.unlink()
+        return fail(f"No pude escribir «{path}»: {exc}")
+    return 0
+
+
+def export(args: argparse.Namespace) -> int:
+    """``--ics``: the events as a text/calendar stream, and nothing else on stdout."""
+
+    # El motor entra aquí y no en la cabecera del módulo: `calendar_ics` arrastra `domain` y con
+    # él BeautifulSoup, y esta pantalla la importa el Tab. La política de enlaces y el formato del
+    # calendario siguen siendo los mismos: los pone el motor, no una copia local.
+    from campus_usc_core import calendar_ics as ics
+
+    if args.mes:
+        return fail("Con --ics no se usa un mes: acota con --desde y --hasta (AAAA-MM-DD).")
+    if args.json or plano.wanted(args):
+        return fail("--ics escribe solo el calendario: quita --json o --plano.")
+    window = _window(args)
+    if isinstance(window, str):
+        return fail(window)
+    first, last = window
+    pieces = tuple(dict.fromkeys(args.solo or _PIECES))
+    if set(pieces) - {"entregas"} and not _module_ready():
+        return fail(_NEEDS_MODULE)
+    keys = ["pendientes"] if "entregas" in pieces else []
+    keys += modulos.collect("calendar_ics_keys", pieces, first, last)
+    results = sources.load(list(dict.fromkeys(keys)), force=args.fresco)
+    problems = [
+        f"{sources.source(key).label}: {_why(result)}"
+        for key, result in results.items()
+        if not result.ok
+    ]
+    if problems:
+        # A calendar missing a whole source would say «no tienes clases» when the truth is
+        # «no pude preguntar»: nothing is written and the reason goes to stderr.
+        return fail("No puedo exportar el calendario, faltan datos: " + "; ".join(sorted(problems)))
+    events: list[ics.Event] = []
+    if "entregas" in pieces:
+        events += ics.delivery_events(results["pendientes"].data, first, last)
+        horizon = _today() + timedelta(days=_AHEAD)
+        if last > horizon:
+            _warn(
+                f"Las entregas del Campus solo alcanzan unos {_AHEAD} días: este calendario "
+                f"no las incluye después del {horizon.isoformat()}."
+            )
+    events += modulos.collect("calendar_ics_events", results, pieces, first, last)
+    if not events:
+        _warn(f"No hay eventos entre el {first} y el {last}: el calendario va vacío.")
+    return _write(
+        (args.salida or "").strip(),
+        ics.calendar(
+            events,
+            name="Campus USC",
+            description="Entregas, clases y exámenes del Campus Virtual de la USC",
+            now=_now(),
+        ),
+        force=args.forzar,
+    )
+
+
 # --- command ----------------------------------------------------------------------------
 
 
 def run(args: argparse.Namespace) -> int:
+    if args.ics:
+        return export(args)
+    extras = [
+        flag
+        for flag, given in (
+            ("--salida", args.salida),
+            ("--desde", args.desde),
+            ("--hasta", args.hasta),
+            ("--solo", args.solo),
+            ("--forzar", args.forzar),
+        )
+        if given
+    ]
+    if extras:
+        return fail(f"{', '.join(extras)} solo sirve para exportar: campus calendario --ics …")
     today = _today()
     try:
         year, month = parse_month(args.mes, today)
@@ -475,6 +675,30 @@ def configure(parser: argparse.ArgumentParser) -> None:
         "mes",
         nargs="?",
         help="Mes a mostrar: 12, 2026-12, +1, -1 o nombre (por defecto, el actual)",
+    )
+    parser.add_argument(
+        "--ics",
+        action="store_true",
+        help="Exporta a un calendario (.ics, RFC 5545) en vez de dibujar el mes",
+    )
+    parser.add_argument(
+        "--salida", metavar="RUTA", help="Fichero .ics a escribir (por defecto, la salida estándar)"
+    )
+    parser.add_argument("--desde", metavar="AAAA-MM-DD", help="Primer día del calendario (hoy)")
+    parser.add_argument(
+        "--hasta",
+        metavar="AAAA-MM-DD",
+        help=f"Último día, ambos incluidos ({_AHEAD} días después de --desde)",
+    )
+    parser.add_argument(
+        "--solo",
+        action="append",
+        choices=_PIECES,
+        metavar="PARTE",
+        help="Solo «entregas», «horario» o «examenes» (repetible)",
+    )
+    parser.add_argument(
+        "--forzar", action="store_true", help="Sobrescribe el fichero de --salida si ya existe"
     )
 
 

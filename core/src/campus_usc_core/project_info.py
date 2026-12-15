@@ -5,10 +5,11 @@ from . import __version__
 PROJECT_URL = "https://github.com/PabloPC05/mcp-usc"
 
 TOOL_INVENTORY = {
-    "total": 94,
-    "read_only": 50,
-    "previews": 22,
+    "total": 100,
+    "read_only": 54,
+    "previews": 23,
     "effects": 20,
+    "local_writes": 1,
     "stateful_reads": 2,
 }
 
@@ -118,6 +119,14 @@ CAPABILITY_TOOL_GROUPS = {
         "submit_assignment",
         "preview_remove_submission",
         "remove_submission",
+    ),
+    "search_changes_and_calendar": (
+        "search_campus_content",
+        "list_campus_changes",
+        "preview_save_campus_snapshot",
+        "save_campus_snapshot",
+        "simulate_grade",
+        "export_calendar_ics",
     ),
     "quizzes": (
         "list_quizzes",

@@ -1,45 +1,86 @@
-"""Expired or missing sessions: silent renewal first, the window only with someone there."""
+"""Expired or missing sessions: silent renewal first, the window only with someone there.
+
+The order of attempts lives in :mod:`campus_usc_core.auth_flow` (shared with `mcp-usc login`
+and the graphical installer); these tests are about the terminal's wording on top of it.
+"""
 
 from __future__ import annotations
 
-import sys
-
 import pytest
+from campus_usc_core import auth_flow
 
-from campus_usc import auth, sources, store
+from campus_usc import auth, sources
 
 
 class _Engine:
+    """What the login browser would do, scripted: no window, no network, no keyring."""
+
     def __init__(self) -> None:
         self.calls: list[str] = []
         self.renews = False
+        self.window_error: BaseException | None = None
+
+    async def renew(self, settings, timeout=45, *, cancel=None):
+        self.calls.append("silent")
+        return self.renews
+
+    async def window(self, settings, timeout, *, cancel=None, headless=False):
+        self.calls.append("window")
+        if self.window_error is not None:
+            raise self.window_error
+        return {"authenticated": True}
+
+
+async def _unknown_identity(settings):
+    """The identity probe after a login: one request, and it never fails the login."""
+
+    return None
+
+
+@pytest.fixture(autouse=True)
+def _scripted_engine_only(monkeypatch) -> None:
+    """Every attempt below is a fake: nothing real can open, hence the login is allowed."""
+
+    monkeypatch.delenv("CAMPUS_NO_LOGIN", raising=False)
+
+
+@pytest.fixture
+def machine(monkeypatch) -> dict:
+    """What this computer can do. Mutate the dict to test another machine."""
+
+    local: dict = {
+        "window": True,
+        "system_browser": "chrome",
+        "bundled_browser": False,
+        "screen": True,
+        "headless": True,
+        "safari_exporter": False,
+        "safari_allowed": False,
+        "profile_remembers": True,
+        "silent_retry_pending": False,
+        "window_unavailable": "",
+        "methods": [],
+        "session": {"present": False, "credential": "none", "generation": {}},
+    }
+    monkeypatch.setattr(auth_flow, "capabilities", lambda settings=None: dict(local))
+    monkeypatch.setattr(auth_flow, "_credential_location", lambda: "none")
+    monkeypatch.setattr(auth_flow, "_status", _unknown_identity)
+    monkeypatch.setattr(auth, "_settings", lambda: object())
+    return local
 
 
 @pytest.fixture
 def engine(monkeypatch):
     fake = _Engine()
-
-    async def renew(settings, timeout=45):
-        fake.calls.append("silent")
-        return fake.renews
-
-    async def window(settings, timeout):
-        fake.calls.append("window")
-        return {"authenticated": True}
-
-    monkeypatch.setattr("campus_usc_core.campus.renew_session_silently", renew)
-    monkeypatch.setattr("campus_usc_core.campus.interactive_login", window)
-    monkeypatch.setattr(auth, "available", lambda: True)
-    monkeypatch.setattr(auth, "has_screen", lambda: True)  # CI runners have no display
-    monkeypatch.setattr(auth, "_settings", lambda: object())
-    monkeypatch.setattr(auth, "remembers_someone", lambda settings=None: True)
+    monkeypatch.setattr("campus_usc_core.campus.renew_session_silently", fake.renew)
+    monkeypatch.setattr("campus_usc_core.campus.interactive_login", fake.window)
     return fake
 
 
-def test_the_first_time_the_window_opens_without_waiting(engine, monkeypatch):
+def test_the_first_time_the_window_opens_without_waiting(machine, engine):
     """No profile yet: nothing to renew silently, so no 20 s wait before the window."""
 
-    monkeypatch.setattr(auth, "remembers_someone", lambda settings=None: False)
+    machine["profile_remembers"] = False
     assert auth.ensure(interactive=True) is True
     assert engine.calls == ["window"]
 
@@ -53,28 +94,42 @@ def test_a_profile_folder_means_someone_was_remembered(tmp_path):
     assert auth.remembers_someone(Settings()) is True
 
 
-def test_silent_renewal_needs_no_window(engine):
+def test_silent_renewal_needs_no_window(machine, engine):
     engine.renews = True
     assert auth.ensure(interactive=True) is True
     assert engine.calls == ["silent"]
 
 
-def test_background_never_opens_a_window_and_waits_before_retrying(engine):
+def test_background_never_opens_a_window_and_waits_before_retrying(machine, engine):
     assert auth.ensure(interactive=False) is False
     assert auth.ensure(interactive=False) is False
     assert engine.calls == ["silent"]  # the second time it does not even try (10 min)
+    assert auth_flow.recently_failed() is True
 
 
-def test_with_someone_there_the_window_follows(engine, capsys):
+def test_with_someone_there_the_window_follows(machine, engine, capsys):
     assert auth.ensure(interactive=True) is True
     assert engine.calls == ["silent", "window"]
     assert "Mantener la sesión iniciada" in capsys.readouterr().err
     # A good login clears the wait: the next expiry tries the silent way first again.
-    assert store.read("login")[0] == {}
+    assert auth_flow.recently_failed() is False
+
+
+def test_the_environment_can_forbid_any_login(machine, engine, monkeypatch):
+    """CAMPUS_NO_LOGIN=1: a script that must never be interrupted by a browser."""
+
+    monkeypatch.setenv("CAMPUS_NO_LOGIN", "1")
+    assert auth.ensure(interactive=True) is False
+    assert engine.calls == []
+
+
+def test_a_closed_window_says_so_instead_of_a_traceback(machine, engine, capsys):
+    engine.window_error = TimeoutError("Se acabó el tiempo para entrar.")
+    assert auth.ensure(interactive=True) is False
+    assert "Se acabó el tiempo" in capsys.readouterr().err
 
 
 def test_expired_session_is_renewed_and_the_screen_asked_again(monkeypatch):
-    monkeypatch.delenv("CAMPUS_NO_LOGIN", raising=False)
     answers = iter(
         [
             {"cursos": sources.Result("cursos", error="caducó", login_needed=True)},
@@ -94,6 +149,8 @@ def test_expired_session_is_renewed_and_the_screen_asked_again(monkeypatch):
 
 
 def test_no_login_when_disabled(monkeypatch):
+    monkeypatch.setenv("CAMPUS_NO_LOGIN", "1")  # its subject: the switch itself
+
     async def fake_fetch_all(keys):
         return {"cursos": sources.Result("cursos", error="caducó", login_needed=True)}
 
@@ -102,11 +159,20 @@ def test_no_login_when_disabled(monkeypatch):
     assert sources.fetch_now(["cursos"], quiet=True)["cursos"].login_needed
 
 
-def test_without_a_screen_only_the_silent_way_is_tried(engine, capsys, monkeypatch):
-    monkeypatch.setattr(auth, "has_screen", lambda: False)
+def test_without_a_screen_only_the_silent_way_is_tried(machine, engine, capsys):
+    machine["screen"] = False
+    machine["window_unavailable"] = "no_screen"
     assert auth.ensure(interactive=True) is False
     assert engine.calls == ["silent"]  # no window could ever open
     assert "campus entrar" in capsys.readouterr().err
+
+
+def test_without_any_browser_nothing_is_tried(machine, engine, capsys):
+    machine["window"] = False
+    machine["window_unavailable"] = "no_browser"
+    assert auth.ensure(interactive=True) is False
+    assert engine.calls == []
+    assert capsys.readouterr().err == ""  # `campus entrar` explains it before getting here
 
 
 def test_the_message_says_whether_you_never_logged_in_and_how(monkeypatch):
@@ -129,12 +195,14 @@ def test_the_message_says_whether_you_never_logged_in_and_how(monkeypatch):
 
 
 @pytest.fixture
-def safari(engine, monkeypatch):
-    """The exporter is there; its answer is scripted. Records the order of the attempts."""
+def safari(machine, engine, monkeypatch):
+    """The exporter is there, and answering is scripted. It is never asked by default."""
 
     from campus_usc_core.safari_cookies import SafariCookiesError
 
-    state = {"error": None, "renews": True}
+    machine["safari_exporter"] = True
+    machine["safari_allowed"] = True
+    state: dict = {"error": None, "renews": True, "Error": SafariCookiesError}
 
     async def renew(settings, timeout=45, *, path=None):
         engine.calls.append("safari")
@@ -142,29 +210,41 @@ def safari(engine, monkeypatch):
             raise state["error"]
         return state["renews"]
 
-    monkeypatch.setattr(auth, "safari_present", lambda: True)
     monkeypatch.setattr("campus_usc_core.safari_session.renew_session_from_safari", renew)
-    state["Error"] = SafariCookiesError
     return state
 
 
-def test_safari_comes_after_the_silent_way_and_before_the_window(safari, engine, capsys):
+def test_safari_is_never_asked_unless_the_person_asks(safari, engine, capsys):
+    """Reading another program's cookies is their decision, never this program's default."""
+
     assert auth.ensure(interactive=True) is True
+    assert engine.calls == ["silent", "window"]
+    assert "Safari" not in capsys.readouterr().err
+
+
+def test_the_environment_can_give_the_opt_in_once(safari, engine, monkeypatch):
+    monkeypatch.setenv("CAMPUS_SESION_SAFARI", "1")
+    assert auth.ensure(interactive=True) is True
+    assert engine.calls == ["silent", "safari"]
+
+
+def test_safari_comes_after_the_silent_way_and_before_the_window(safari, engine, capsys):
+    assert auth.ensure(interactive=True, safari=True) is True
     assert engine.calls == ["silent", "safari"]  # no window was needed
     err = capsys.readouterr().err
     assert "Pidiendo tu sesión de Microsoft a Safari: pulsa Permitir" in err
     assert "Sesión renovada con la de Safari" in err
-    assert store.read("login")[0] == {}  # a good login clears the wait
+    assert auth_flow.recently_failed() is False  # a good login clears the wait
 
 
 def test_the_silent_way_that_works_never_bothers_safari(safari, engine):
     engine.renews = True
-    assert auth.ensure(interactive=True) is True
+    assert auth.ensure(interactive=True, safari=True) is True
     assert engine.calls == ["silent"]
 
 
 def test_background_never_asks_safari(safari, engine):
-    assert auth.ensure(interactive=False) is False
+    assert auth.ensure(interactive=False, safari=True) is False
     assert engine.calls == ["silent"]  # an alert nobody asked for would be rude
 
 
@@ -181,7 +261,7 @@ def test_background_never_asks_safari(safari, engine):
 )
 def test_when_safari_cannot_the_window_follows_with_a_reason(safari, engine, capsys, code, text):
     safari["error"] = safari["Error"](code, f"Mensaje: {text}")
-    assert auth.ensure(interactive=True) is True
+    assert auth.ensure(interactive=True, safari=True) is True
     assert engine.calls == ["silent", "safari", "window"]
     err = capsys.readouterr().err
     assert text in err and "CAMPUS_SIN_SAFARI=1" in err
@@ -190,45 +270,35 @@ def test_when_safari_cannot_the_window_follows_with_a_reason(safari, engine, cap
 
 def test_a_broken_renewal_is_not_fatal_either(safari, engine, capsys):
     safari["error"] = OSError("boom")
-    assert auth.ensure(interactive=True) is True
+    assert auth.ensure(interactive=True, safari=True) is True
     assert engine.calls == ["silent", "safari", "window"]
-    assert "No pude entrar con la sesión de Safari" in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert "boom" in err and "CAMPUS_SIN_SAFARI=1" in err
 
 
-def test_without_a_window_browser_safari_can_still_try(safari, engine, monkeypatch):
-    monkeypatch.setattr(auth, "available", lambda: False)
-    assert auth.ensure(interactive=True) is True
+def test_without_a_window_browser_safari_can_still_try(safari, engine, machine):
+    machine["window"] = False
+    machine["window_unavailable"] = "no_browser"
+    assert auth.ensure(interactive=True, safari=True) is True
     assert engine.calls == ["safari"]
     safari["error"] = safari["Error"]("denied_by_user", "no")
     engine.calls.clear()
-    assert auth.ensure(interactive=True) is False  # no window to fall back to
+    assert auth.ensure(interactive=True, safari=True) is False  # no window to fall back to
     assert engine.calls == ["safari"]
 
 
-def test_no_exporter_means_the_usual_flow_and_not_a_word(engine, monkeypatch, capsys):
-    monkeypatch.setattr(auth, "safari_present", lambda: False)
-    assert auth.ensure(interactive=True) is True
+def test_safari_present_needs_the_exporter_and_no_kill_switch(monkeypatch):
+    from campus_usc_core import safari_cookies
+
+    monkeypatch.setattr(safari_cookies, "available", lambda: True)
+    monkeypatch.setattr(safari_cookies, "disabled", lambda: False)
+    assert auth.safari_present() is True
+    monkeypatch.setattr(safari_cookies, "disabled", lambda: True)
+    assert auth.safari_present() is False  # CAMPUS_SIN_SAFARI=1 wins over the opt-in
+
+
+def test_no_exporter_means_the_usual_flow_and_not_a_word(engine, capsys, machine):
+    machine["safari_exporter"] = False
+    assert auth.ensure(interactive=True, safari=True) is True
     assert engine.calls == ["silent", "window"]
     assert "Safari" not in capsys.readouterr().err
-
-
-@pytest.mark.skipif(sys.platform == "win32", reason="the exporter is a Unix socket")
-def test_the_environment_turns_safari_off(monkeypatch):
-    import shutil
-    import socket
-    import tempfile
-    from pathlib import Path
-
-    folder = Path(tempfile.mkdtemp(prefix="su", dir="/tmp"))  # short: AF_UNIX paths are
-    try:
-        path = folder / "e.sock"
-        server = socket.socket(socket.AF_UNIX)
-        server.bind(str(path))
-        monkeypatch.setenv("CAMPUS_SAFARI_SOCKET", str(path))
-        monkeypatch.delenv("CAMPUS_SIN_SAFARI", raising=False)
-        assert auth.safari_present() is True
-        monkeypatch.setenv("CAMPUS_SIN_SAFARI", "1")
-        assert auth.safari_present() is False
-        server.close()
-    finally:
-        shutil.rmtree(folder, ignore_errors=True)

@@ -11,10 +11,16 @@ from __future__ import annotations
 import re
 import sys
 import time
-import unicodedata
 from collections.abc import Iterable
 from datetime import date, datetime
 from typing import Any
+
+from campus_usc_core.campus_text import (  # noqa: F401 - reexportado para las pantallas
+    CAMPUS_URL,
+    course_title,
+    fold,
+    is_campus_url,
+)
 
 from .style import (
     AMBER,
@@ -35,8 +41,6 @@ from .style import (
     truncate,
     width,
 )
-
-CAMPUS_URL = "https://cv.usc.es"
 
 # Galician, as the Campus prints dates («martes, 17 de novembro»).
 WEEKDAYS = ("luns", "martes", "mércores", "xoves", "venres", "sábado", "domingo")
@@ -99,7 +103,6 @@ ACTIVITY = {
     "user": ("●", "administration"),
 }
 
-_COURSE_SUFFIX = re.compile(r"\s*\[(?:G\d{4}[0-9A-Z]{3}[A-Z]?|\d{4}/\d{4})\]", re.IGNORECASE)
 _CODE = re.compile(r"\[(G\d{4}[0-9A-Z]{3}[A-Z]?)\]", re.IGNORECASE)
 _STOPWORDS = frozenset(
     {
@@ -127,17 +130,6 @@ _ROMAN = frozenset({"i", "ii", "iii", "iv", "v", "vi"})
 
 
 # --- text helpers -------------------------------------------------------------------
-
-
-def fold(value: str) -> str:
-    decomposed = unicodedata.normalize("NFKD", value.casefold())
-    return "".join(char for char in decomposed if not unicodedata.combining(char))
-
-
-def course_title(name: str | None) -> str:
-    """«Redes [G4012224] [2026/2027]» → «Redes»."""
-
-    return _COURSE_SUFFIX.sub("", name or "").strip()
 
 
 def course_code(name: str | None) -> str | None:
@@ -188,15 +180,12 @@ def initials(fullname: str | None) -> str:
 
 
 def parse_moment(value: Any) -> datetime | None:
-    if not value:
-        return None
-    try:
-        moment = datetime.fromisoformat(str(value))
-    except ValueError:
-        return None
-    if moment.tzinfo is not None:
-        moment = moment.astimezone().replace(tzinfo=None)
-    return moment
+    # `calendar_ics` se importa aquí y no arriba: arrastra `domain` y con él BeautifulSoup, y una
+    # pantalla la importa el Tab. La conversión de la hora es la misma que la del calendario, así
+    # que se pide prestada en vez de tener una segunda copia.
+    from campus_usc_core.calendar_ics import moment
+
+    return moment(value)
 
 
 def long_day(day: date) -> str:
@@ -332,17 +321,28 @@ def status_line(results: dict[str, Any], started: float | None = None) -> str:
             + bold(how)
             + (" (mostrando lo último guardado)" if ages else "")
         )
+    from .sources import identity_note, truncation_note
+
+    note_identity = identity_note(results)
+    if note_identity:
+        problems.append(paint(" ! ", WHITE, AMBER, bold=True) + f" {note_identity}")
     for result in results.values():
+        label = result.key.split("/")[0]
         if result.error and not result.login_needed:
-            label = result.key.split("/")[0]
             problems.append(paint(" ! ", WHITE, AMBER, bold=True) + f" {label}: {result.error}")
+        note = truncation_note(result)
+        if note:
+            problems.append(paint(" ! ", WHITE, AMBER, bold=True) + f" {label}: {note}")
     return "\n".join(filter(None, [*problems, line]))
 
 
 def out(lines: Iterable[str] | str) -> None:
+    from . import output
+
     text = lines if isinstance(lines, str) else "\n".join(lines)
     try:
         sys.stdout.write(text + "\n")
         sys.stdout.flush()
+        output.mark()
     except BrokenPipeError:  # `campus | head`
         pass

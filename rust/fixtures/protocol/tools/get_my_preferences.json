@@ -1,0 +1,28 @@
+{
+  "name": "get_my_preferences",
+  "description": "Lee preferencias propias; no cambia idioma, avisos ni configuración de mensajes.",
+  "inputSchema": {
+    "properties": {
+      "name": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Name"
+      }
+    },
+    "title": "get_my_preferencesArguments",
+    "type": "object"
+  },
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": true
+  }
+}

@@ -1,0 +1,94 @@
+[workspace]
+resolver = "3"
+members = [
+  "crates/campus-core",
+  "crates/campus-auth",
+  "crates/campus-protocol",
+  "crates/campus-ui",
+  "crates/campus-ui-state",
+  "crates/campus-ui-desktop",
+  "crates/campus-cli",
+  "crates/campus-writes",
+  "crates/campus-public",
+  "crates/campus-mail",
+  "crates/campus-transporte",
+]
+# `empaquetado` is the distribution tool: it has its own workspace and its own lock, so this file
+# and its Cargo.lock stay exactly as the product left them. See docs/DISTRIBUTION.md § «Contrato de
+# integración». El arnés de paridad ya no vive en `rust/`: está en `benchmarks/rust_parity`, fuera
+# del workspace, así que no hay nada que excluir por su nombre.
+exclude = ["empaquetado"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT"
+authors = ["PabloPC05"]
+repository = "https://github.com/PabloPC05/campus-usc"
+publish = false
+
+[workspace.dependencies]
+# Everything is pinned: the pilot measures a fixed set, and Cargo.lock carries the transitive graph.
+serde_json = { version = "=1.0.157", features = ["preserve_order"] }
+thiserror = "=2.0.21"
+rust_decimal = { version = "=1.43.0", default-features = false, features = ["serde", "std"] }
+unicode-normalization = { version = "=0.1.26", default-features = false }
+caseless = "=0.2.2"
+tokio = { version = "=1.54.2", features = ["rt", "macros", "io-std", "io-util", "sync", "time"] }
+# campus-writes: el digesto del token y la entropía del token. Las dos versiones ya estaban en el
+# grafo (las arrastra `rmcp`), así que el delta del lock es de aristas, no de paquetes nuevos.
+sha2 = "=0.11.3"
+getrandom = "=0.3.4"
+rmcp = { version = "=3.14.0", default-features = false, features = ["server", "transport-io"] }
+# `rustls-tls-webpki-roots` es lo único que se pide: TLS con las raíces dentro del binario y sin
+# OpenSSL del sistema. El motor de Moodle manda los argumentos como formulario con notación de
+# corchetes (`options[0][name]`), y `.form()` viene sin feature en esta versión. Sin `json`: la
+# respuesta se parsea con `serde_json`, que ya está; sin `gzip` ni `http2`: el Campus no los usa.
+reqwest = { version = "=0.12.28", default-features = false, features = ["rustls-tls-webpki-roots"] }
+# La ventana nativa: `glow` (OpenGL) en vez de `wgpu`, y sin WebView de ninguna clase.
+eframe = { version = "=0.38.1", default-features = false, features = [
+  "accesskit",
+  "default_fonts",
+  "glow",
+  "wayland",
+  "x11",
+] }
+
+# El llavero del sistema, con un backend por plataforma y ninguno de más. Lo que importa de verdad
+# son las features: `apple-native` (Keychain), `windows-native` (Administrador de credenciales) y
+# `linux-native-sync-persistent` (keyutils para el testigo y Secret Service para lo que persiste), y
+# `crypto-rust`, que es lo que deja a OpenSSL fuera del árbol (lo comprueba CI en `Cargo.lock`). Sin
+# `apple-native`/`windows-native`, keyring resuelve su backend por defecto al almacén de mentira y
+# «guardado» no querría decir guardado: por eso `LlaveroSistema::backend_compilado` lo detecta.
+# `default-features = false` no cambia nada hoy (3.6.3 no declara features por defecto) y está puesto
+# para que una versión futura que las declare no meta backends sin que nadie lo pida. Las features de
+# cada sistema son aditivas, pero sus dependencias van detrás de `cfg(target_os)`: esta única línea
+# sirve para los tres y no añade nada en los que no aplica.
+keyring = { version = "=3.6.3", default-features = false, features = [
+  "apple-native",
+  "windows-native",
+  "linux-native-sync-persistent",
+  "crypto-rust",
+] }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_debug_implementations = "warn"
+unreachable_pub = "warn"
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+module_name_repetitions = "allow"
+doc_markdown = "allow"
+must_use_candidate = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = "symbols"

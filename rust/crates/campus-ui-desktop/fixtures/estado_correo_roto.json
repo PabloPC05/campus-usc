@@ -1,0 +1,48 @@
+{
+  "title": "Entrar en el Campus",
+  "state": "ready",
+  "explanation": "La contraseña y el aviso del móvil se escriben en la web oficial de la USC, nunca aquí. Al terminar, la sesión queda en el llavero de este equipo.",
+  "primary": null,
+  "secondary": [
+    {
+      "action": "log_out",
+      "text": "Cerrar la sesión de este equipo"
+    }
+  ],
+  "notices": [
+    "Ya hay una sesión guardada en este equipo."
+  ],
+  "methods": [
+    "browser_window",
+    "silent_renewal"
+  ],
+  "session": {
+    "present": true,
+    "credential": "keyring",
+    "generation": {
+      "session": 2
+    }
+  },
+  "writes": {
+    "enabled": false
+  },
+  "campus_state": "connected",
+  "connections": [
+    {
+      "id": "campus",
+      "title": "Campus Virtual",
+      "state": "connected",
+      "value": "Conectado",
+      "detail": "La sesión está guardada en el llavero de este equipo.",
+      "external": false
+    },
+    {
+      "id": "email",
+      "title": "Correo de la USC",
+      "state": "error",
+      "value": "El correo no responde",
+      "detail": "Es independiente del Campus: lo que falle ahí no afecta a tu sesión del Campus.",
+      "external": true
+    }
+  ]
+}

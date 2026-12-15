@@ -1,0 +1,2433 @@
+{
+  "limites": {
+    "max_argument_nodes": 1000,
+    "max_argument_depth": 8,
+    "max_argument_string": 100000,
+    "max_argument_bytes": 1000000,
+    "max_result_bytes": 2000000
+  },
+  "generic_actions": [
+    "core_course_set_favourite_courses",
+    "core_message_mark_all_conversation_messages_as_read",
+    "core_message_mark_all_notifications_as_read",
+    "core_message_mark_message_read",
+    "core_message_mark_notification_read",
+    "core_message_mute_conversations",
+    "core_message_set_favourite_conversations",
+    "core_message_set_unsent_message",
+    "core_message_unmute_conversations",
+    "core_message_unset_favourite_conversations",
+    "core_question_update_flag",
+    "core_user_update_user_preferences"
+  ],
+  "capabilities": [
+    {
+      "function": "core_ai_get_policy_status",
+      "category": "account",
+      "access": "read",
+      "description": "Perfil, preferencias y datos propios visibles.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_badges_get_badge",
+      "category": "account",
+      "access": "read",
+      "description": "Perfil, preferencias y datos propios visibles.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_badges_get_user_badges",
+      "category": "account",
+      "access": "read",
+      "description": "Perfil, preferencias y datos propios visibles.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_blog_add_entry",
+      "category": "account",
+      "access": "action",
+      "description": "Cambiar preferencias o entradas del blog propias.",
+      "consequence": "Modifica datos o preferencias de la cuenta.",
+      "destructive": false
+    },
+    {
+      "function": "core_blog_delete_entry",
+      "category": "account",
+      "access": "action",
+      "description": "Eliminar una entrada propia del blog.",
+      "consequence": "Elimina contenido del blog y puede ser irreversible.",
+      "destructive": true
+    },
+    {
+      "function": "core_blog_get_access_information",
+      "category": "account",
+      "access": "read",
+      "description": "Perfil, preferencias y datos propios visibles.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_blog_get_entries",
+      "category": "account",
+      "access": "read",
+      "description": "Perfil, preferencias y datos propios visibles.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_blog_update_entry",
+      "category": "account",
+      "access": "action",
+      "description": "Cambiar preferencias o entradas del blog propias.",
+      "consequence": "Modifica datos o preferencias de la cuenta.",
+      "destructive": false
+    },
+    {
+      "function": "core_user_get_course_user_profiles",
+      "category": "account",
+      "access": "read",
+      "description": "Perfil, preferencias y datos propios visibles.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_user_get_private_files_info",
+      "category": "account",
+      "access": "read",
+      "description": "Perfil, preferencias y datos propios visibles.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_user_get_user_preferences",
+      "category": "account",
+      "access": "read",
+      "description": "Perfil, preferencias y datos propios visibles.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_user_get_users_by_field",
+      "category": "account",
+      "access": "read",
+      "description": "Perfil, preferencias y datos propios visibles.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_user_update_user_preferences",
+      "category": "account",
+      "access": "action",
+      "description": "Cambiar preferencias o entradas del blog propias.",
+      "consequence": "Modifica datos o preferencias de la cuenta.",
+      "destructive": false
+    },
+    {
+      "function": "core_xapi_delete_state",
+      "category": "activities",
+      "access": "action",
+      "description": "Participar en chat, SCORM, H5P o herramientas xAPI.",
+      "consequence": "Registra mensajes, lanzamiento, progreso o resultados de actividad.",
+      "destructive": false
+    },
+    {
+      "function": "core_xapi_delete_states",
+      "category": "activities",
+      "access": "action",
+      "description": "Participar en chat, SCORM, H5P o herramientas xAPI.",
+      "consequence": "Registra mensajes, lanzamiento, progreso o resultados de actividad.",
+      "destructive": false
+    },
+    {
+      "function": "core_xapi_post_state",
+      "category": "activities",
+      "access": "action",
+      "description": "Participar en chat, SCORM, H5P o herramientas xAPI.",
+      "consequence": "Registra mensajes, lanzamiento, progreso o resultados de actividad.",
+      "destructive": false
+    },
+    {
+      "function": "core_xapi_statement_post",
+      "category": "activities",
+      "access": "action",
+      "description": "Participar en chat, SCORM, H5P o herramientas xAPI.",
+      "consequence": "Registra mensajes, lanzamiento, progreso o resultados de actividad.",
+      "destructive": false
+    },
+    {
+      "function": "mod_bigbluebuttonbn_can_join",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_bigbluebuttonbn_get_bigbluebuttonbns_by_courses",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_bigbluebuttonbn_get_recordings",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_book_get_books_by_courses",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_chat_get_chats_by_courses",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_chat_get_session_messages",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_chat_get_sessions",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_chat_login_user",
+      "category": "activities",
+      "access": "action",
+      "description": "Participar en chat, SCORM, H5P o herramientas xAPI.",
+      "consequence": "Registra mensajes, lanzamiento, progreso o resultados de actividad.",
+      "destructive": false
+    },
+    {
+      "function": "mod_chat_send_chat_message",
+      "category": "activities",
+      "access": "action",
+      "description": "Participar en chat, SCORM, H5P o herramientas xAPI.",
+      "consequence": "Registra mensajes, lanzamiento, progreso o resultados de actividad.",
+      "destructive": false
+    },
+    {
+      "function": "mod_choice_delete_choice_responses",
+      "category": "activities",
+      "access": "action",
+      "description": "Responder o retirar una elección.",
+      "consequence": "Cambia la respuesta registrada en una actividad Choice.",
+      "destructive": false
+    },
+    {
+      "function": "mod_choice_get_choice_options",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_choice_get_choice_results",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_choice_get_choices_by_courses",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_choice_submit_choice_response",
+      "category": "activities",
+      "access": "action",
+      "description": "Responder o retirar una elección.",
+      "consequence": "Cambia la respuesta registrada en una actividad Choice.",
+      "destructive": false
+    },
+    {
+      "function": "mod_data_add_entry",
+      "category": "activities",
+      "access": "action",
+      "description": "Crear o editar una entrada propia en base de datos, glosario o wiki.",
+      "consequence": "Publica o modifica contenido visible según la configuración de la actividad.",
+      "destructive": false
+    },
+    {
+      "function": "mod_data_delete_entry",
+      "category": "activities",
+      "access": "action",
+      "description": "Eliminar una entrada propia de base de datos o glosario.",
+      "consequence": "Elimina contenido y puede ser irreversible.",
+      "destructive": true
+    },
+    {
+      "function": "mod_data_get_data_access_information",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_data_get_databases_by_courses",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_data_get_entries",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_data_get_entry",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_data_get_fields",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_data_search_entries",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_data_update_entry",
+      "category": "activities",
+      "access": "action",
+      "description": "Crear o editar una entrada propia en base de datos, glosario o wiki.",
+      "consequence": "Publica o modifica contenido visible según la configuración de la actividad.",
+      "destructive": false
+    },
+    {
+      "function": "mod_feedback_get_current_completed_tmp",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_feedback_get_feedback_access_information",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_feedback_get_feedbacks_by_courses",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_feedback_get_finished_responses",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_feedback_get_items",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_feedback_get_last_completed",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_feedback_get_page_items",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_feedback_get_unfinished_responses",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_feedback_launch_feedback",
+      "category": "activities",
+      "access": "action",
+      "description": "Iniciar, avanzar o enviar respuestas de feedback, lección o encuesta.",
+      "consequence": "Registra respuestas, progreso o una entrega evaluable.",
+      "destructive": false
+    },
+    {
+      "function": "mod_feedback_process_page",
+      "category": "activities",
+      "access": "action",
+      "description": "Iniciar, avanzar o enviar respuestas de feedback, lección o encuesta.",
+      "consequence": "Registra respuestas, progreso o una entrega evaluable.",
+      "destructive": false
+    },
+    {
+      "function": "mod_folder_get_folders_by_courses",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_forum_can_add_discussion",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_forum_get_forum_access_information",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_glossary_add_entry",
+      "category": "activities",
+      "access": "action",
+      "description": "Crear o editar una entrada propia en base de datos, glosario o wiki.",
+      "consequence": "Publica o modifica contenido visible según la configuración de la actividad.",
+      "destructive": false
+    },
+    {
+      "function": "mod_glossary_delete_entry",
+      "category": "activities",
+      "access": "action",
+      "description": "Eliminar una entrada propia de base de datos o glosario.",
+      "consequence": "Elimina contenido y puede ser irreversible.",
+      "destructive": true
+    },
+    {
+      "function": "mod_glossary_get_authors",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_glossary_get_categories",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_glossary_get_entries_by_author",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_glossary_get_entries_by_author_id",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_glossary_get_entries_by_category",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_glossary_get_entries_by_date",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_glossary_get_entries_by_letter",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_glossary_get_entries_by_search",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_glossary_get_entries_by_term",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_glossary_get_entry_by_id",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_glossary_get_glossaries_by_courses",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_glossary_update_entry",
+      "category": "activities",
+      "access": "action",
+      "description": "Crear o editar una entrada propia en base de datos, glosario o wiki.",
+      "consequence": "Publica o modifica contenido visible según la configuración de la actividad.",
+      "destructive": false
+    },
+    {
+      "function": "mod_h5pactivity_get_attempts",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_h5pactivity_get_h5pactivities_by_courses",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_h5pactivity_get_h5pactivity_access_information",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_h5pactivity_get_results",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_imscp_get_imscps_by_courses",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_label_get_labels_by_courses",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_lesson_finish_attempt",
+      "category": "activities",
+      "access": "action",
+      "description": "Iniciar, avanzar o enviar respuestas de feedback, lección o encuesta.",
+      "consequence": "Registra respuestas, progreso o una entrega evaluable.",
+      "destructive": false
+    },
+    {
+      "function": "mod_lesson_get_content_pages_viewed",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_lesson_get_lesson",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_lesson_get_lesson_access_information",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_lesson_get_lessons_by_courses",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_lesson_get_pages",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_lesson_get_pages_possible_jumps",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_lesson_get_questions_attempts",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_lesson_get_user_attempt_grade",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_lesson_get_user_grade",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_lesson_get_user_timers",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_lesson_launch_attempt",
+      "category": "activities",
+      "access": "action",
+      "description": "Iniciar, avanzar o enviar respuestas de feedback, lección o encuesta.",
+      "consequence": "Registra respuestas, progreso o una entrega evaluable.",
+      "destructive": false
+    },
+    {
+      "function": "mod_lesson_process_page",
+      "category": "activities",
+      "access": "action",
+      "description": "Iniciar, avanzar o enviar respuestas de feedback, lección o encuesta.",
+      "consequence": "Registra respuestas, progreso o una entrega evaluable.",
+      "destructive": false
+    },
+    {
+      "function": "mod_lti_get_ltis_by_courses",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_page_get_pages_by_courses",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_quiz_get_attempt_review",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_quiz_get_combined_review_options",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_quiz_get_quiz_access_information",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_quiz_get_quiz_feedback_for_grade",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_quiz_get_user_best_grade",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_quiz_get_user_quiz_attempts",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_resource_get_resources_by_courses",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_scorm_get_scorm_access_information",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_scorm_get_scorm_attempt_count",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_scorm_get_scorm_sco_tracks",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_scorm_get_scorm_scoes",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_scorm_get_scorm_user_data",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_scorm_get_scorms_by_courses",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_scorm_insert_scorm_tracks",
+      "category": "activities",
+      "access": "action",
+      "description": "Participar en chat, SCORM, H5P o herramientas xAPI.",
+      "consequence": "Registra mensajes, lanzamiento, progreso o resultados de actividad.",
+      "destructive": false
+    },
+    {
+      "function": "mod_scorm_launch_sco",
+      "category": "activities",
+      "access": "action",
+      "description": "Participar en chat, SCORM, H5P o herramientas xAPI.",
+      "consequence": "Registra mensajes, lanzamiento, progreso o resultados de actividad.",
+      "destructive": false
+    },
+    {
+      "function": "mod_survey_get_questions",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_survey_get_surveys_by_courses",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_survey_submit_answers",
+      "category": "activities",
+      "access": "action",
+      "description": "Iniciar, avanzar o enviar respuestas de feedback, lección o encuesta.",
+      "consequence": "Registra respuestas, progreso o una entrega evaluable.",
+      "destructive": false
+    },
+    {
+      "function": "mod_url_get_urls_by_courses",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_wiki_edit_page",
+      "category": "activities",
+      "access": "action",
+      "description": "Crear o editar una entrada propia en base de datos, glosario o wiki.",
+      "consequence": "Publica o modifica contenido visible según la configuración de la actividad.",
+      "destructive": false
+    },
+    {
+      "function": "mod_wiki_get_page_contents",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_wiki_get_subwiki_files",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_wiki_get_subwiki_pages",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_wiki_get_subwikis",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_wiki_get_wikis_by_courses",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_wiki_new_page",
+      "category": "activities",
+      "access": "action",
+      "description": "Crear o editar una entrada propia en base de datos, glosario o wiki.",
+      "consequence": "Publica o modifica contenido visible según la configuración de la actividad.",
+      "destructive": false
+    },
+    {
+      "function": "mod_workshop_add_submission",
+      "category": "activities",
+      "access": "action",
+      "description": "Crear, editar o evaluar una entrega propia de taller.",
+      "consequence": "Modifica una entrega o evaluación del flujo Workshop.",
+      "destructive": false
+    },
+    {
+      "function": "mod_workshop_delete_submission",
+      "category": "activities",
+      "access": "action",
+      "description": "Eliminar una entrega propia de taller.",
+      "consequence": "Elimina una entrega Workshop y puede ser irreversible.",
+      "destructive": true
+    },
+    {
+      "function": "mod_workshop_get_assessment",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_workshop_get_assessment_form_definition",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_workshop_get_grades",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_workshop_get_reviewer_assessments",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_workshop_get_submission",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_workshop_get_submission_assessments",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_workshop_get_submissions",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_workshop_get_user_plan",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_workshop_get_workshop_access_information",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_workshop_get_workshops_by_courses",
+      "category": "activities",
+      "access": "read",
+      "description": "Datos de actividades estándar visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_workshop_update_assessment",
+      "category": "activities",
+      "access": "action",
+      "description": "Crear, editar o evaluar una entrega propia de taller.",
+      "consequence": "Modifica una entrega o evaluación del flujo Workshop.",
+      "destructive": false
+    },
+    {
+      "function": "mod_workshop_update_submission",
+      "category": "activities",
+      "access": "action",
+      "description": "Crear, editar o evaluar una entrega propia de taller.",
+      "consequence": "Modifica una entrega o evaluación del flujo Workshop.",
+      "destructive": false
+    },
+    {
+      "function": "core_blog_view_entries",
+      "category": "activity_tracking",
+      "access": "action",
+      "description": "Registrar que el alumno ha abierto una actividad o informe.",
+      "consequence": "Crea trazas de visualización y puede cambiar la finalización automática.",
+      "destructive": false
+    },
+    {
+      "function": "core_course_view_course",
+      "category": "activity_tracking",
+      "access": "action",
+      "description": "Registrar que el alumno ha abierto una actividad o informe.",
+      "consequence": "Crea trazas de visualización y puede cambiar la finalización automática.",
+      "destructive": false
+    },
+    {
+      "function": "core_course_view_module_instance_list",
+      "category": "activity_tracking",
+      "access": "action",
+      "description": "Registrar que el alumno ha abierto una actividad o informe.",
+      "consequence": "Crea trazas de visualización y puede cambiar la finalización automática.",
+      "destructive": false
+    },
+    {
+      "function": "core_courseformat_log_view_overview_information",
+      "category": "activity_tracking",
+      "access": "action",
+      "description": "Registrar que el alumno ha abierto una actividad o informe.",
+      "consequence": "Crea trazas de visualización y puede cambiar la finalización automática.",
+      "destructive": false
+    },
+    {
+      "function": "core_search_view_results",
+      "category": "activity_tracking",
+      "access": "action",
+      "description": "Registrar que el alumno ha abierto una actividad o informe.",
+      "consequence": "Crea trazas de visualización y puede cambiar la finalización automática.",
+      "destructive": false
+    },
+    {
+      "function": "core_user_view_user_list",
+      "category": "activity_tracking",
+      "access": "action",
+      "description": "Registrar que el alumno ha abierto una actividad o informe.",
+      "consequence": "Crea trazas de visualización y puede cambiar la finalización automática.",
+      "destructive": false
+    },
+    {
+      "function": "core_user_view_user_profile",
+      "category": "activity_tracking",
+      "access": "action",
+      "description": "Registrar que el alumno ha abierto una actividad o informe.",
+      "consequence": "Crea trazas de visualización y puede cambiar la finalización automática.",
+      "destructive": false
+    },
+    {
+      "function": "gradereport_overview_view_grade_report",
+      "category": "activity_tracking",
+      "access": "action",
+      "description": "Registrar que el alumno ha abierto una actividad o informe.",
+      "consequence": "Crea trazas de visualización y puede cambiar la finalización automática.",
+      "destructive": false
+    },
+    {
+      "function": "gradereport_user_view_grade_report",
+      "category": "activity_tracking",
+      "access": "action",
+      "description": "Registrar que el alumno ha abierto una actividad o informe.",
+      "consequence": "Crea trazas de visualización y puede cambiar la finalización automática.",
+      "destructive": false
+    },
+    {
+      "function": "mod_assign_view_assign",
+      "category": "activity_tracking",
+      "access": "action",
+      "description": "Registrar que el alumno ha abierto una actividad o informe.",
+      "consequence": "Crea trazas de visualización y puede cambiar la finalización automática.",
+      "destructive": false
+    },
+    {
+      "function": "mod_bigbluebuttonbn_view_bigbluebuttonbn",
+      "category": "activity_tracking",
+      "access": "action",
+      "description": "Registrar que el alumno ha abierto una actividad o informe.",
+      "consequence": "Crea trazas de visualización y puede cambiar la finalización automática.",
+      "destructive": false
+    },
+    {
+      "function": "mod_book_view_book",
+      "category": "activity_tracking",
+      "access": "action",
+      "description": "Registrar que el alumno ha abierto una actividad o informe.",
+      "consequence": "Crea trazas de visualización y puede cambiar la finalización automática.",
+      "destructive": false
+    },
+    {
+      "function": "mod_chat_view_chat",
+      "category": "activity_tracking",
+      "access": "action",
+      "description": "Registrar que el alumno ha abierto una actividad o informe.",
+      "consequence": "Crea trazas de visualización y puede cambiar la finalización automática.",
+      "destructive": false
+    },
+    {
+      "function": "mod_chat_view_sessions",
+      "category": "activity_tracking",
+      "access": "action",
+      "description": "Registrar que el alumno ha abierto una actividad o informe.",
+      "consequence": "Crea trazas de visualización y puede cambiar la finalización automática.",
+      "destructive": false
+    },
+    {
+      "function": "mod_choice_view_choice",
+      "category": "activity_tracking",
+      "access": "action",
+      "description": "Registrar que el alumno ha abierto una actividad o informe.",
+      "consequence": "Crea trazas de visualización y puede cambiar la finalización automática.",
+      "destructive": false
+    },
+    {
+      "function": "mod_data_view_database",
+      "category": "activity_tracking",
+      "access": "action",
+      "description": "Registrar que el alumno ha abierto una actividad o informe.",
+      "consequence": "Crea trazas de visualización y puede cambiar la finalización automática.",
+      "destructive": false
+    },
+    {
+      "function": "mod_feedback_view_feedback",
+      "category": "activity_tracking",
+      "access": "action",
+      "description": "Registrar que el alumno ha abierto una actividad o informe.",
+      "consequence": "Crea trazas de visualización y puede cambiar la finalización automática.",
+      "destructive": false
+    },
+    {
+      "function": "mod_folder_view_folder",
+      "category": "activity_tracking",
+      "access": "action",
+      "description": "Registrar que el alumno ha abierto una actividad o informe.",
+      "consequence": "Crea trazas de visualización y puede cambiar la finalización automática.",
+      "destructive": false
+    },
+    {
+      "function": "mod_forum_view_forum",
+      "category": "activity_tracking",
+      "access": "action",
+      "description": "Registrar que el alumno ha abierto una actividad o informe.",
+      "consequence": "Crea trazas de visualización y puede cambiar la finalización automática.",
+      "destructive": false
+    },
+    {
+      "function": "mod_forum_view_forum_discussion",
+      "category": "activity_tracking",
+      "access": "action",
+      "description": "Registrar que el alumno ha abierto una actividad o informe.",
+      "consequence": "Crea trazas de visualización y puede cambiar la finalización automática.",
+      "destructive": false
+    },
+    {
+      "function": "mod_glossary_view_entry",
+      "category": "activity_tracking",
+      "access": "action",
+      "description": "Registrar que el alumno ha abierto una actividad o informe.",
+      "consequence": "Crea trazas de visualización y puede cambiar la finalización automática.",
+      "destructive": false
+    },
+    {
+      "function": "mod_glossary_view_glossary",
+      "category": "activity_tracking",
+      "access": "action",
+      "description": "Registrar que el alumno ha abierto una actividad o informe.",
+      "consequence": "Crea trazas de visualización y puede cambiar la finalización automática.",
+      "destructive": false
+    },
+    {
+      "function": "mod_h5pactivity_log_report_viewed",
+      "category": "activity_tracking",
+      "access": "action",
+      "description": "Registrar que el alumno ha abierto una actividad o informe.",
+      "consequence": "Crea trazas de visualización y puede cambiar la finalización automática.",
+      "destructive": false
+    },
+    {
+      "function": "mod_h5pactivity_view_h5pactivity",
+      "category": "activity_tracking",
+      "access": "action",
+      "description": "Registrar que el alumno ha abierto una actividad o informe.",
+      "consequence": "Crea trazas de visualización y puede cambiar la finalización automática.",
+      "destructive": false
+    },
+    {
+      "function": "mod_imscp_view_imscp",
+      "category": "activity_tracking",
+      "access": "action",
+      "description": "Registrar que el alumno ha abierto una actividad o informe.",
+      "consequence": "Crea trazas de visualización y puede cambiar la finalización automática.",
+      "destructive": false
+    },
+    {
+      "function": "mod_lesson_view_lesson",
+      "category": "activity_tracking",
+      "access": "action",
+      "description": "Registrar que el alumno ha abierto una actividad o informe.",
+      "consequence": "Crea trazas de visualización y puede cambiar la finalización automática.",
+      "destructive": false
+    },
+    {
+      "function": "mod_lti_view_lti",
+      "category": "activity_tracking",
+      "access": "action",
+      "description": "Registrar que el alumno ha abierto una actividad o informe.",
+      "consequence": "Crea trazas de visualización y puede cambiar la finalización automática.",
+      "destructive": false
+    },
+    {
+      "function": "mod_page_view_page",
+      "category": "activity_tracking",
+      "access": "action",
+      "description": "Registrar que el alumno ha abierto una actividad o informe.",
+      "consequence": "Crea trazas de visualización y puede cambiar la finalización automática.",
+      "destructive": false
+    },
+    {
+      "function": "mod_quiz_view_quiz",
+      "category": "activity_tracking",
+      "access": "action",
+      "description": "Registrar que el alumno ha abierto una actividad o informe.",
+      "consequence": "Crea trazas de visualización y puede cambiar la finalización automática.",
+      "destructive": false
+    },
+    {
+      "function": "mod_resource_view_resource",
+      "category": "activity_tracking",
+      "access": "action",
+      "description": "Registrar que el alumno ha abierto una actividad o informe.",
+      "consequence": "Crea trazas de visualización y puede cambiar la finalización automática.",
+      "destructive": false
+    },
+    {
+      "function": "mod_scorm_view_scorm",
+      "category": "activity_tracking",
+      "access": "action",
+      "description": "Registrar que el alumno ha abierto una actividad o informe.",
+      "consequence": "Crea trazas de visualización y puede cambiar la finalización automática.",
+      "destructive": false
+    },
+    {
+      "function": "mod_survey_view_survey",
+      "category": "activity_tracking",
+      "access": "action",
+      "description": "Registrar que el alumno ha abierto una actividad o informe.",
+      "consequence": "Crea trazas de visualización y puede cambiar la finalización automática.",
+      "destructive": false
+    },
+    {
+      "function": "mod_url_view_url",
+      "category": "activity_tracking",
+      "access": "action",
+      "description": "Registrar que el alumno ha abierto una actividad o informe.",
+      "consequence": "Crea trazas de visualización y puede cambiar la finalización automática.",
+      "destructive": false
+    },
+    {
+      "function": "mod_wiki_view_page",
+      "category": "activity_tracking",
+      "access": "action",
+      "description": "Registrar que el alumno ha abierto una actividad o informe.",
+      "consequence": "Crea trazas de visualización y puede cambiar la finalización automática.",
+      "destructive": false
+    },
+    {
+      "function": "mod_wiki_view_wiki",
+      "category": "activity_tracking",
+      "access": "action",
+      "description": "Registrar que el alumno ha abierto una actividad o informe.",
+      "consequence": "Crea trazas de visualización y puede cambiar la finalización automática.",
+      "destructive": false
+    },
+    {
+      "function": "mod_workshop_view_submission",
+      "category": "activity_tracking",
+      "access": "action",
+      "description": "Registrar que el alumno ha abierto una actividad o informe.",
+      "consequence": "Crea trazas de visualización y puede cambiar la finalización automática.",
+      "destructive": false
+    },
+    {
+      "function": "mod_workshop_view_workshop",
+      "category": "activity_tracking",
+      "access": "action",
+      "description": "Registrar que el alumno ha abierto una actividad o informe.",
+      "consequence": "Crea trazas de visualización y puede cambiar la finalización automática.",
+      "destructive": false
+    },
+    {
+      "function": "core_question_update_flag",
+      "category": "attempts",
+      "access": "action",
+      "description": "Marcar o desmarcar una pregunta dentro de un intento.",
+      "consequence": "Cambia la bandera guardada para una pregunta del intento.",
+      "destructive": false
+    },
+    {
+      "function": "core_calendar_create_calendar_events",
+      "category": "calendar",
+      "access": "action",
+      "description": "Crear o mover eventos propios del calendario.",
+      "consequence": "Modifica el calendario personal o eventos que los permisos permitan editar.",
+      "destructive": false
+    },
+    {
+      "function": "core_calendar_delete_calendar_events",
+      "category": "calendar",
+      "access": "action",
+      "description": "Eliminar eventos o suscripciones del calendario.",
+      "consequence": "Elimina información del calendario y puede ser irreversible.",
+      "destructive": true
+    },
+    {
+      "function": "core_calendar_delete_subscription",
+      "category": "calendar",
+      "access": "action",
+      "description": "Eliminar eventos o suscripciones del calendario.",
+      "consequence": "Elimina información del calendario y puede ser irreversible.",
+      "destructive": true
+    },
+    {
+      "function": "core_calendar_get_action_events_by_course",
+      "category": "calendar",
+      "access": "read",
+      "description": "Vistas, eventos, permisos y tipos del calendario.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_calendar_get_action_events_by_courses",
+      "category": "calendar",
+      "access": "read",
+      "description": "Vistas, eventos, permisos y tipos del calendario.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_calendar_get_action_events_by_timesort",
+      "category": "calendar",
+      "access": "read",
+      "description": "Vistas, eventos, permisos y tipos del calendario.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_calendar_get_allowed_event_types",
+      "category": "calendar",
+      "access": "read",
+      "description": "Vistas, eventos, permisos y tipos del calendario.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_calendar_get_calendar_access_information",
+      "category": "calendar",
+      "access": "read",
+      "description": "Vistas, eventos, permisos y tipos del calendario.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_calendar_get_calendar_day_view",
+      "category": "calendar",
+      "access": "read",
+      "description": "Vistas, eventos, permisos y tipos del calendario.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_calendar_get_calendar_event_by_id",
+      "category": "calendar",
+      "access": "read",
+      "description": "Vistas, eventos, permisos y tipos del calendario.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_calendar_get_calendar_events",
+      "category": "calendar",
+      "access": "read",
+      "description": "Vistas, eventos, permisos y tipos del calendario.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_calendar_get_calendar_monthly_view",
+      "category": "calendar",
+      "access": "read",
+      "description": "Vistas, eventos, permisos y tipos del calendario.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_calendar_get_calendar_upcoming_view",
+      "category": "calendar",
+      "access": "read",
+      "description": "Vistas, eventos, permisos y tipos del calendario.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_calendar_get_timestamps",
+      "category": "calendar",
+      "access": "read",
+      "description": "Vistas, eventos, permisos y tipos del calendario.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_calendar_submit_create_update_form",
+      "category": "calendar",
+      "access": "action",
+      "description": "Crear o mover eventos propios del calendario.",
+      "consequence": "Modifica el calendario personal o eventos que los permisos permitan editar.",
+      "destructive": false
+    },
+    {
+      "function": "core_calendar_update_event_start_day",
+      "category": "calendar",
+      "access": "action",
+      "description": "Crear o mover eventos propios del calendario.",
+      "consequence": "Modifica el calendario personal o eventos que los permisos permitan editar.",
+      "destructive": false
+    },
+    {
+      "function": "core_competency_list_course_competencies",
+      "category": "competencies",
+      "access": "read",
+      "description": "Planes y competencias visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_competency_list_course_module_competencies",
+      "category": "competencies",
+      "access": "read",
+      "description": "Planes y competencias visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_competency_list_plan_competencies",
+      "category": "competencies",
+      "access": "read",
+      "description": "Planes y competencias visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_competency_list_user_plans",
+      "category": "competencies",
+      "access": "read",
+      "description": "Planes y competencias visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_competency_read_competency",
+      "category": "competencies",
+      "access": "read",
+      "description": "Planes y competencias visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_competency_read_plan",
+      "category": "competencies",
+      "access": "read",
+      "description": "Planes y competencias visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_competency_read_user_evidence",
+      "category": "competencies",
+      "access": "read",
+      "description": "Planes y competencias visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "report_competency_data_for_report",
+      "category": "competencies",
+      "access": "read",
+      "description": "Planes y competencias visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "tool_dataprivacy_get_access_information",
+      "category": "competencies",
+      "access": "read",
+      "description": "Planes y competencias visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "tool_dataprivacy_get_data_requests",
+      "category": "competencies",
+      "access": "read",
+      "description": "Planes y competencias visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "tool_lp_data_for_course_competencies_page",
+      "category": "competencies",
+      "access": "read",
+      "description": "Planes y competencias visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "tool_lp_data_for_plan_page",
+      "category": "competencies",
+      "access": "read",
+      "description": "Planes y competencias visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "tool_lp_data_for_plans_page",
+      "category": "competencies",
+      "access": "read",
+      "description": "Planes y competencias visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "tool_lp_data_for_user_competency_summary",
+      "category": "competencies",
+      "access": "read",
+      "description": "Planes y competencias visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "tool_lp_data_for_user_competency_summary_in_course",
+      "category": "competencies",
+      "access": "read",
+      "description": "Planes y competencias visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "tool_lp_data_for_user_competency_summary_in_plan",
+      "category": "competencies",
+      "access": "read",
+      "description": "Planes y competencias visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "tool_lp_data_for_user_evidence_list_page",
+      "category": "competencies",
+      "access": "read",
+      "description": "Planes y competencias visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "tool_lp_data_for_user_evidence_page",
+      "category": "competencies",
+      "access": "read",
+      "description": "Planes y competencias visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "tool_policy_get_policy_version",
+      "category": "competencies",
+      "access": "read",
+      "description": "Planes y competencias visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "tool_policy_get_user_acceptances",
+      "category": "competencies",
+      "access": "read",
+      "description": "Planes y competencias visibles para el alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "block_recentlyaccesseditems_get_recent_items",
+      "category": "courses",
+      "access": "read",
+      "description": "Cursos, secciones, participantes, grupos, bloques y actividad reciente.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "block_starredcourses_get_starred_courses",
+      "category": "courses",
+      "access": "read",
+      "description": "Cursos, secciones, participantes, grupos, bloques y actividad reciente.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_block_get_course_blocks",
+      "category": "courses",
+      "access": "read",
+      "description": "Cursos, secciones, participantes, grupos, bloques y actividad reciente.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_block_get_dashboard_blocks",
+      "category": "courses",
+      "access": "read",
+      "description": "Cursos, secciones, participantes, grupos, bloques y actividad reciente.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_course_check_updates",
+      "category": "courses",
+      "access": "read",
+      "description": "Cursos, secciones, participantes, grupos, bloques y actividad reciente.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_course_get_categories",
+      "category": "courses",
+      "access": "read",
+      "description": "Cursos, secciones, participantes, grupos, bloques y actividad reciente.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_course_get_contents",
+      "category": "courses",
+      "access": "read",
+      "description": "Cursos, secciones, participantes, grupos, bloques y actividad reciente.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_course_get_course_content_items",
+      "category": "courses",
+      "access": "read",
+      "description": "Cursos, secciones, participantes, grupos, bloques y actividad reciente.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_course_get_course_module",
+      "category": "courses",
+      "access": "read",
+      "description": "Cursos, secciones, participantes, grupos, bloques y actividad reciente.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_course_get_course_module_by_instance",
+      "category": "courses",
+      "access": "read",
+      "description": "Cursos, secciones, participantes, grupos, bloques y actividad reciente.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_course_get_courses_by_field",
+      "category": "courses",
+      "access": "read",
+      "description": "Cursos, secciones, participantes, grupos, bloques y actividad reciente.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_course_get_enrolled_courses_by_timeline_classification",
+      "category": "courses",
+      "access": "read",
+      "description": "Cursos, secciones, participantes, grupos, bloques y actividad reciente.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_course_get_enrolled_courses_with_action_events_by_timeline_classification",
+      "category": "courses",
+      "access": "read",
+      "description": "Cursos, secciones, participantes, grupos, bloques y actividad reciente.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_course_get_enrolled_users_by_cmid",
+      "category": "courses",
+      "access": "read",
+      "description": "Cursos, secciones, participantes, grupos, bloques y actividad reciente.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_course_get_recent_courses",
+      "category": "courses",
+      "access": "read",
+      "description": "Cursos, secciones, participantes, grupos, bloques y actividad reciente.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_course_get_updates_since",
+      "category": "courses",
+      "access": "read",
+      "description": "Cursos, secciones, participantes, grupos, bloques y actividad reciente.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_course_get_user_administration_options",
+      "category": "courses",
+      "access": "read",
+      "description": "Cursos, secciones, participantes, grupos, bloques y actividad reciente.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_course_get_user_navigation_options",
+      "category": "courses",
+      "access": "read",
+      "description": "Cursos, secciones, participantes, grupos, bloques y actividad reciente.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_course_search_courses",
+      "category": "courses",
+      "access": "read",
+      "description": "Cursos, secciones, participantes, grupos, bloques y actividad reciente.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_course_set_favourite_courses",
+      "category": "courses",
+      "access": "action",
+      "description": "Marcar o desmarcar cursos y actividades como favoritos.",
+      "consequence": "Cambia la organización personal del panel.",
+      "destructive": false
+    },
+    {
+      "function": "core_courseformat_get_overview_information",
+      "category": "courses",
+      "access": "read",
+      "description": "Cursos, secciones, participantes, grupos, bloques y actividad reciente.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_enrol_get_course_enrolment_methods",
+      "category": "courses",
+      "access": "read",
+      "description": "Cursos, secciones, participantes, grupos, bloques y actividad reciente.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_enrol_get_enrolled_users",
+      "category": "courses",
+      "access": "read",
+      "description": "Cursos, secciones, participantes, grupos, bloques y actividad reciente.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_enrol_get_users_courses",
+      "category": "courses",
+      "access": "read",
+      "description": "Cursos, secciones, participantes, grupos, bloques y actividad reciente.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_enrol_unenrol_user_enrolment",
+      "category": "courses",
+      "access": "action",
+      "description": "Cancelar una matrícula propia cuando Moodle lo permita.",
+      "consequence": "Puede retirar el acceso al curso y a su contenido.",
+      "destructive": true
+    },
+    {
+      "function": "core_group_get_activity_allowed_groups",
+      "category": "courses",
+      "access": "read",
+      "description": "Cursos, secciones, participantes, grupos, bloques y actividad reciente.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_group_get_activity_groupmode",
+      "category": "courses",
+      "access": "read",
+      "description": "Cursos, secciones, participantes, grupos, bloques y actividad reciente.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_group_get_course_user_groups",
+      "category": "courses",
+      "access": "read",
+      "description": "Cursos, secciones, participantes, grupos, bloques y actividad reciente.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "enrol_self_enrol_user",
+      "category": "courses",
+      "access": "action",
+      "description": "Autoinscribirse en un curso abierto.",
+      "consequence": "Crea una matrícula para la cuenta autenticada; las claves secretas no se admiten por MCP.",
+      "destructive": false
+    },
+    {
+      "function": "enrol_self_get_instance_info",
+      "category": "courses",
+      "access": "read",
+      "description": "Cursos, secciones, participantes, grupos, bloques y actividad reciente.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "mod_forum_add_discussion",
+      "category": "forums",
+      "access": "action",
+      "description": "Crear o editar discusiones y respuestas de foro.",
+      "consequence": "Publica contenido visible para otras personas del curso.",
+      "destructive": false
+    },
+    {
+      "function": "mod_forum_add_discussion_post",
+      "category": "forums",
+      "access": "action",
+      "description": "Crear o editar discusiones y respuestas de foro.",
+      "consequence": "Publica contenido visible para otras personas del curso.",
+      "destructive": false
+    },
+    {
+      "function": "mod_forum_delete_post",
+      "category": "forums",
+      "access": "action",
+      "description": "Eliminar una publicación propia del foro.",
+      "consequence": "Elimina contenido publicado y puede afectar respuestas asociadas.",
+      "destructive": true
+    },
+    {
+      "function": "mod_forum_mark_posts_read",
+      "category": "forums",
+      "access": "action",
+      "description": "Cambiar suscripción o favorito de una discusión.",
+      "consequence": "Cambia preferencias del foro y puede generar o detener notificaciones.",
+      "destructive": false
+    },
+    {
+      "function": "mod_forum_set_forum_subscription",
+      "category": "forums",
+      "access": "action",
+      "description": "Cambiar suscripción o favorito de una discusión.",
+      "consequence": "Cambia preferencias del foro y puede generar o detener notificaciones.",
+      "destructive": false
+    },
+    {
+      "function": "mod_forum_set_forum_tracking",
+      "category": "forums",
+      "access": "action",
+      "description": "Cambiar suscripción o favorito de una discusión.",
+      "consequence": "Cambia preferencias del foro y puede generar o detener notificaciones.",
+      "destructive": false
+    },
+    {
+      "function": "mod_forum_set_subscription_state",
+      "category": "forums",
+      "access": "action",
+      "description": "Cambiar suscripción o favorito de una discusión.",
+      "consequence": "Cambia preferencias del foro y puede generar o detener notificaciones.",
+      "destructive": false
+    },
+    {
+      "function": "mod_forum_toggle_favourite_state",
+      "category": "forums",
+      "access": "action",
+      "description": "Cambiar suscripción o favorito de una discusión.",
+      "consequence": "Cambia preferencias del foro y puede generar o detener notificaciones.",
+      "destructive": false
+    },
+    {
+      "function": "mod_forum_update_discussion_post",
+      "category": "forums",
+      "access": "action",
+      "description": "Crear o editar discusiones y respuestas de foro.",
+      "consequence": "Publica contenido visible para otras personas del curso.",
+      "destructive": false
+    },
+    {
+      "function": "core_completion_get_activities_completion_status",
+      "category": "grades_and_completion",
+      "access": "read",
+      "description": "Calificaciones, feedback y progreso del alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_completion_get_course_completion_status",
+      "category": "grades_and_completion",
+      "access": "read",
+      "description": "Calificaciones, feedback y progreso del alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_completion_mark_course_self_completed",
+      "category": "grades_and_completion",
+      "access": "action",
+      "description": "Actualizar finalización manual o completar el curso por autoevaluación.",
+      "consequence": "Cambia el progreso registrado y puede activar reglas de finalización.",
+      "destructive": false
+    },
+    {
+      "function": "core_completion_update_activity_completion_status_manually",
+      "category": "grades_and_completion",
+      "access": "action",
+      "description": "Actualizar finalización manual o completar el curso por autoevaluación.",
+      "consequence": "Cambia el progreso registrado y puede activar reglas de finalización.",
+      "destructive": false
+    },
+    {
+      "function": "gradereport_overview_get_course_grades",
+      "category": "grades_and_completion",
+      "access": "read",
+      "description": "Calificaciones, feedback y progreso del alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "gradereport_user_get_access_information",
+      "category": "grades_and_completion",
+      "access": "read",
+      "description": "Calificaciones, feedback y progreso del alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "gradereport_user_get_grade_items",
+      "category": "grades_and_completion",
+      "access": "read",
+      "description": "Calificaciones, feedback y progreso del alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "gradereport_user_get_grades_table",
+      "category": "grades_and_completion",
+      "access": "read",
+      "description": "Calificaciones, feedback y progreso del alumno.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_message_block_user",
+      "category": "messages_and_notifications",
+      "access": "action",
+      "description": "Cambiar lectura, favoritos, silencio, contactos o bloqueos.",
+      "consequence": "Cambia el estado de mensajería y notificaciones de la cuenta.",
+      "destructive": false
+    },
+    {
+      "function": "core_message_confirm_contact_request",
+      "category": "messages_and_notifications",
+      "access": "action",
+      "description": "Cambiar lectura, favoritos, silencio, contactos o bloqueos.",
+      "consequence": "Cambia el estado de mensajería y notificaciones de la cuenta.",
+      "destructive": false
+    },
+    {
+      "function": "core_message_create_contact_request",
+      "category": "messages_and_notifications",
+      "access": "action",
+      "description": "Cambiar lectura, favoritos, silencio, contactos o bloqueos.",
+      "consequence": "Cambia el estado de mensajería y notificaciones de la cuenta.",
+      "destructive": false
+    },
+    {
+      "function": "core_message_decline_contact_request",
+      "category": "messages_and_notifications",
+      "access": "action",
+      "description": "Cambiar lectura, favoritos, silencio, contactos o bloqueos.",
+      "consequence": "Cambia el estado de mensajería y notificaciones de la cuenta.",
+      "destructive": false
+    },
+    {
+      "function": "core_message_delete_contacts",
+      "category": "messages_and_notifications",
+      "access": "action",
+      "description": "Eliminar contactos, conversaciones o mensajes propios.",
+      "consequence": "Oculta o elimina datos de mensajería y puede ser irreversible.",
+      "destructive": true
+    },
+    {
+      "function": "core_message_delete_conversations_by_id",
+      "category": "messages_and_notifications",
+      "access": "action",
+      "description": "Eliminar contactos, conversaciones o mensajes propios.",
+      "consequence": "Oculta o elimina datos de mensajería y puede ser irreversible.",
+      "destructive": true
+    },
+    {
+      "function": "core_message_delete_message",
+      "category": "messages_and_notifications",
+      "access": "action",
+      "description": "Eliminar contactos, conversaciones o mensajes propios.",
+      "consequence": "Oculta o elimina datos de mensajería y puede ser irreversible.",
+      "destructive": true
+    },
+    {
+      "function": "core_message_get_blocked_users",
+      "category": "messages_and_notifications",
+      "access": "read",
+      "description": "Conversaciones, contactos, preferencias y notificaciones sin marcarlas como leídas.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_message_get_contact_requests",
+      "category": "messages_and_notifications",
+      "access": "read",
+      "description": "Conversaciones, contactos, preferencias y notificaciones sin marcarlas como leídas.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_message_get_conversation",
+      "category": "messages_and_notifications",
+      "access": "read",
+      "description": "Conversaciones, contactos, preferencias y notificaciones sin marcarlas como leídas.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_message_get_conversation_between_users",
+      "category": "messages_and_notifications",
+      "access": "read",
+      "description": "Conversaciones, contactos, preferencias y notificaciones sin marcarlas como leídas.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_message_get_conversation_members",
+      "category": "messages_and_notifications",
+      "access": "read",
+      "description": "Conversaciones, contactos, preferencias y notificaciones sin marcarlas como leídas.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_message_get_member_info",
+      "category": "messages_and_notifications",
+      "access": "read",
+      "description": "Conversaciones, contactos, preferencias y notificaciones sin marcarlas como leídas.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_message_get_messages",
+      "category": "messages_and_notifications",
+      "access": "read",
+      "description": "Conversaciones, contactos, preferencias y notificaciones sin marcarlas como leídas.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_message_get_received_contact_requests_count",
+      "category": "messages_and_notifications",
+      "access": "read",
+      "description": "Conversaciones, contactos, preferencias y notificaciones sin marcarlas como leídas.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_message_get_unread_conversation_counts",
+      "category": "messages_and_notifications",
+      "access": "read",
+      "description": "Conversaciones, contactos, preferencias y notificaciones sin marcarlas como leídas.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_message_get_unread_conversations_count",
+      "category": "messages_and_notifications",
+      "access": "read",
+      "description": "Conversaciones, contactos, preferencias y notificaciones sin marcarlas como leídas.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_message_get_unread_notification_count",
+      "category": "messages_and_notifications",
+      "access": "read",
+      "description": "Conversaciones, contactos, preferencias y notificaciones sin marcarlas como leídas.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_message_get_unsent_message",
+      "category": "messages_and_notifications",
+      "access": "read",
+      "description": "Conversaciones, contactos, preferencias y notificaciones sin marcarlas como leídas.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_message_get_user_contacts",
+      "category": "messages_and_notifications",
+      "access": "read",
+      "description": "Conversaciones, contactos, preferencias y notificaciones sin marcarlas como leídas.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_message_get_user_message_preferences",
+      "category": "messages_and_notifications",
+      "access": "read",
+      "description": "Conversaciones, contactos, preferencias y notificaciones sin marcarlas como leídas.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_message_get_user_notification_preferences",
+      "category": "messages_and_notifications",
+      "access": "read",
+      "description": "Conversaciones, contactos, preferencias y notificaciones sin marcarlas como leídas.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_message_mark_all_conversation_messages_as_read",
+      "category": "messages_and_notifications",
+      "access": "action",
+      "description": "Cambiar lectura, favoritos, silencio, contactos o bloqueos.",
+      "consequence": "Cambia el estado de mensajería y notificaciones de la cuenta.",
+      "destructive": false
+    },
+    {
+      "function": "core_message_mark_all_notifications_as_read",
+      "category": "messages_and_notifications",
+      "access": "action",
+      "description": "Cambiar lectura, favoritos, silencio, contactos o bloqueos.",
+      "consequence": "Cambia el estado de mensajería y notificaciones de la cuenta.",
+      "destructive": false
+    },
+    {
+      "function": "core_message_mark_message_read",
+      "category": "messages_and_notifications",
+      "access": "action",
+      "description": "Cambiar lectura, favoritos, silencio, contactos o bloqueos.",
+      "consequence": "Cambia el estado de mensajería y notificaciones de la cuenta.",
+      "destructive": false
+    },
+    {
+      "function": "core_message_mark_notification_read",
+      "category": "messages_and_notifications",
+      "access": "action",
+      "description": "Cambiar lectura, favoritos, silencio, contactos o bloqueos.",
+      "consequence": "Cambia el estado de mensajería y notificaciones de la cuenta.",
+      "destructive": false
+    },
+    {
+      "function": "core_message_mute_conversations",
+      "category": "messages_and_notifications",
+      "access": "action",
+      "description": "Cambiar lectura, favoritos, silencio, contactos o bloqueos.",
+      "consequence": "Cambia el estado de mensajería y notificaciones de la cuenta.",
+      "destructive": false
+    },
+    {
+      "function": "core_message_set_favourite_conversations",
+      "category": "messages_and_notifications",
+      "access": "action",
+      "description": "Cambiar lectura, favoritos, silencio, contactos o bloqueos.",
+      "consequence": "Cambia el estado de mensajería y notificaciones de la cuenta.",
+      "destructive": false
+    },
+    {
+      "function": "core_message_set_unsent_message",
+      "category": "messages_and_notifications",
+      "access": "action",
+      "description": "Cambiar lectura, favoritos, silencio, contactos o bloqueos.",
+      "consequence": "Cambia el estado de mensajería y notificaciones de la cuenta.",
+      "destructive": false
+    },
+    {
+      "function": "core_message_unblock_user",
+      "category": "messages_and_notifications",
+      "access": "action",
+      "description": "Cambiar lectura, favoritos, silencio, contactos o bloqueos.",
+      "consequence": "Cambia el estado de mensajería y notificaciones de la cuenta.",
+      "destructive": false
+    },
+    {
+      "function": "core_message_unmute_conversations",
+      "category": "messages_and_notifications",
+      "access": "action",
+      "description": "Cambiar lectura, favoritos, silencio, contactos o bloqueos.",
+      "consequence": "Cambia el estado de mensajería y notificaciones de la cuenta.",
+      "destructive": false
+    },
+    {
+      "function": "core_message_unset_favourite_conversations",
+      "category": "messages_and_notifications",
+      "access": "action",
+      "description": "Cambiar lectura, favoritos, silencio, contactos o bloqueos.",
+      "consequence": "Cambia el estado de mensajería y notificaciones de la cuenta.",
+      "destructive": false
+    },
+    {
+      "function": "message_popup_get_popup_notifications",
+      "category": "messages_and_notifications",
+      "access": "read",
+      "description": "Conversaciones, contactos, preferencias y notificaciones sin marcarlas como leídas.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "message_popup_get_unread_popup_notification_count",
+      "category": "messages_and_notifications",
+      "access": "read",
+      "description": "Conversaciones, contactos, preferencias y notificaciones sin marcarlas como leídas.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_comment_get_comments",
+      "category": "search_and_files",
+      "access": "read",
+      "description": "Búsqueda global, etiquetas, valoraciones, comentarios y archivos visibles.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_files_get_files",
+      "category": "search_and_files",
+      "access": "read",
+      "description": "Búsqueda global, etiquetas, valoraciones, comentarios y archivos visibles.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_rating_get_item_ratings",
+      "category": "search_and_files",
+      "access": "read",
+      "description": "Búsqueda global, etiquetas, valoraciones, comentarios y archivos visibles.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_search_get_relevant_users",
+      "category": "search_and_files",
+      "access": "read",
+      "description": "Búsqueda global, etiquetas, valoraciones, comentarios y archivos visibles.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_search_get_results",
+      "category": "search_and_files",
+      "access": "read",
+      "description": "Búsqueda global, etiquetas, valoraciones, comentarios y archivos visibles.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_search_get_search_areas_list",
+      "category": "search_and_files",
+      "access": "read",
+      "description": "Búsqueda global, etiquetas, valoraciones, comentarios y archivos visibles.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_search_get_top_results",
+      "category": "search_and_files",
+      "access": "read",
+      "description": "Búsqueda global, etiquetas, valoraciones, comentarios y archivos visibles.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_tag_get_tag_areas",
+      "category": "search_and_files",
+      "access": "read",
+      "description": "Búsqueda global, etiquetas, valoraciones, comentarios y archivos visibles.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_tag_get_tag_cloud",
+      "category": "search_and_files",
+      "access": "read",
+      "description": "Búsqueda global, etiquetas, valoraciones, comentarios y archivos visibles.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_tag_get_tag_collections",
+      "category": "search_and_files",
+      "access": "read",
+      "description": "Búsqueda global, etiquetas, valoraciones, comentarios y archivos visibles.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_tag_get_tagindex",
+      "category": "search_and_files",
+      "access": "read",
+      "description": "Búsqueda global, etiquetas, valoraciones, comentarios y archivos visibles.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_tag_get_tagindex_per_area",
+      "category": "search_and_files",
+      "access": "read",
+      "description": "Búsqueda global, etiquetas, valoraciones, comentarios y archivos visibles.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_tag_get_tags",
+      "category": "search_and_files",
+      "access": "read",
+      "description": "Búsqueda global, etiquetas, valoraciones, comentarios y archivos visibles.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_xapi_get_state",
+      "category": "search_and_files",
+      "access": "read",
+      "description": "Búsqueda global, etiquetas, valoraciones, comentarios y archivos visibles.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_xapi_get_states",
+      "category": "search_and_files",
+      "access": "read",
+      "description": "Búsqueda global, etiquetas, valoraciones, comentarios y archivos visibles.",
+      "consequence": "",
+      "destructive": false
+    },
+    {
+      "function": "core_comment_add_comments",
+      "category": "social",
+      "access": "action",
+      "description": "Añadir comentarios o valoraciones.",
+      "consequence": "Publica un comentario o cambia una valoración visible según el contexto.",
+      "destructive": false
+    },
+    {
+      "function": "core_comment_delete_comments",
+      "category": "social",
+      "access": "action",
+      "description": "Eliminar comentarios propios.",
+      "consequence": "Elimina contenido y puede ser irreversible.",
+      "destructive": true
+    },
+    {
+      "function": "core_rating_add_rating",
+      "category": "social",
+      "access": "action",
+      "description": "Añadir comentarios o valoraciones.",
+      "consequence": "Publica un comentario o cambia una valoración visible según el contexto.",
+      "destructive": false
+    }
+  ]
+}

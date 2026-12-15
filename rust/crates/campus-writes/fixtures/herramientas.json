@@ -1,0 +1,639 @@
+{
+  "herramientas": [
+    {
+      "name": "preview_update_activity_completion_status_manually",
+      "description": "Comprueba un módulo propio con finalización manual; no cambia su estado.",
+      "inputSchema": {
+        "properties": {
+          "course_id": {
+            "title": "Course Id",
+            "type": "integer"
+          },
+          "cmid": {
+            "title": "Cmid",
+            "type": "integer"
+          },
+          "completed": {
+            "title": "Completed",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "course_id",
+          "cmid",
+          "completed"
+        ],
+        "title": "preview_update_activity_completion_status_manuallyArguments",
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "update_activity_completion_status_manually",
+      "description": "Marca o desmarca la finalización manual del módulo propio confirmado.",
+      "inputSchema": {
+        "properties": {
+          "course_id": {
+            "title": "Course Id",
+            "type": "integer"
+          },
+          "cmid": {
+            "title": "Cmid",
+            "type": "integer"
+          },
+          "completed": {
+            "title": "Completed",
+            "type": "boolean"
+          },
+          "confirmation_token": {
+            "title": "Confirmation Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "course_id",
+          "cmid",
+          "completed",
+          "confirmation_token"
+        ],
+        "title": "update_activity_completion_status_manuallyArguments",
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "preview_mark_course_self_completed",
+      "description": "Comprueba si Moodle permite auto-completar el curso; no cambia el progreso.",
+      "inputSchema": {
+        "properties": {
+          "course_id": {
+            "title": "Course Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "course_id"
+        ],
+        "title": "preview_mark_course_self_completedArguments",
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "mark_course_self_completed",
+      "description": "Marca como completado el curso propio confirmado por Moodle y el usuario.",
+      "inputSchema": {
+        "properties": {
+          "course_id": {
+            "title": "Course Id",
+            "type": "integer"
+          },
+          "confirmation_token": {
+            "title": "Confirmation Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "course_id",
+          "confirmation_token"
+        ],
+        "title": "mark_course_self_completedArguments",
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "preview_create_personal_calendar_event",
+      "description": "Previsualiza un evento personal; no crea ni modifica nada en Moodle.",
+      "inputSchema": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "timestart": {
+            "title": "Timestart",
+            "type": "integer"
+          },
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "duration": {
+            "default": 0,
+            "title": "Duration",
+            "type": "integer"
+          },
+          "repeats": {
+            "default": 0,
+            "title": "Repeats",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "timestart"
+        ],
+        "title": "preview_create_personal_calendar_eventArguments",
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "create_personal_calendar_event",
+      "description": "Crea el evento personal exacto confirmado mediante una vista previa reciente.",
+      "inputSchema": {
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "timestart": {
+            "title": "Timestart",
+            "type": "integer"
+          },
+          "confirmation_token": {
+            "title": "Confirmation Token",
+            "type": "string"
+          },
+          "description": {
+            "default": "",
+            "title": "Description",
+            "type": "string"
+          },
+          "duration": {
+            "default": 0,
+            "title": "Duration",
+            "type": "integer"
+          },
+          "repeats": {
+            "default": 0,
+            "title": "Repeats",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "timestart",
+          "confirmation_token"
+        ],
+        "title": "create_personal_calendar_eventArguments",
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "preview_delete_personal_calendar_event",
+      "description": "Verifica propietario y alcance antes de borrar un evento personal; no lo borra.",
+      "inputSchema": {
+        "properties": {
+          "event_id": {
+            "title": "Event Id",
+            "type": "integer"
+          },
+          "scope": {
+            "default": "single",
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id"
+        ],
+        "title": "preview_delete_personal_calendar_eventArguments",
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "delete_personal_calendar_event",
+      "description": "Borra solo el evento personal o serie exactos aprobados en la vista previa.",
+      "inputSchema": {
+        "properties": {
+          "event_id": {
+            "title": "Event Id",
+            "type": "integer"
+          },
+          "confirmation_token": {
+            "title": "Confirmation Token",
+            "type": "string"
+          },
+          "scope": {
+            "default": "single",
+            "title": "Scope",
+            "type": "string"
+          }
+        },
+        "required": [
+          "event_id",
+          "confirmation_token"
+        ],
+        "title": "delete_personal_calendar_eventArguments",
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "preview_replace_submission_files",
+      "description": "Valida y previsualiza el reemplazo completo de archivos; no sube nada.",
+      "inputSchema": {
+        "properties": {
+          "assignment_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignment Id"
+          },
+          "file_paths": {
+            "items": {
+              "type": "string"
+            },
+            "title": "File Paths",
+            "type": "array"
+          },
+          "course_module_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Course Module Id"
+          }
+        },
+        "required": [
+          "assignment_id",
+          "file_paths"
+        ],
+        "title": "preview_replace_submission_filesArguments",
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "replace_submission_files",
+      "description": "Sube y reemplaza el conjunto de archivos exacto previamente confirmado.",
+      "inputSchema": {
+        "properties": {
+          "assignment_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignment Id"
+          },
+          "file_paths": {
+            "items": {
+              "type": "string"
+            },
+            "title": "File Paths",
+            "type": "array"
+          },
+          "confirmation_token": {
+            "title": "Confirmation Token",
+            "type": "string"
+          },
+          "course_module_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Course Module Id"
+          }
+        },
+        "required": [
+          "assignment_id",
+          "file_paths",
+          "confirmation_token"
+        ],
+        "title": "replace_submission_filesArguments",
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "preview_submit_assignment",
+      "description": "Previsualiza el envío para calificación; nunca bloquea ni entrega el borrador.",
+      "inputSchema": {
+        "properties": {
+          "assignment_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignment Id"
+          },
+          "accept_submission_statement": {
+            "default": false,
+            "title": "Accept Submission Statement",
+            "type": "boolean"
+          },
+          "course_module_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Course Module Id"
+          }
+        },
+        "required": [
+          "assignment_id"
+        ],
+        "title": "preview_submit_assignmentArguments",
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "submit_assignment",
+      "description": "Envía para calificación el borrador previamente revisado y confirmado.",
+      "inputSchema": {
+        "properties": {
+          "assignment_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assignment Id"
+          },
+          "confirmation_token": {
+            "title": "Confirmation Token",
+            "type": "string"
+          },
+          "accept_submission_statement": {
+            "default": false,
+            "title": "Accept Submission Statement",
+            "type": "boolean"
+          },
+          "course_module_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Course Module Id"
+          }
+        },
+        "required": [
+          "assignment_id",
+          "confirmation_token"
+        ],
+        "title": "submit_assignmentArguments",
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "preview_create_forum_discussion",
+      "description": "Resuelve foro, permisos y audiencia; no publica la discusión ni envía avisos.",
+      "inputSchema": {
+        "properties": {
+          "course_id": {
+            "title": "Course Id",
+            "type": "integer"
+          },
+          "forum_id": {
+            "title": "Forum Id",
+            "type": "integer"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "group_id": {
+            "default": 0,
+            "title": "Group Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "course_id",
+          "forum_id",
+          "subject",
+          "message"
+        ],
+        "title": "preview_create_forum_discussionArguments",
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "create_forum_discussion",
+      "description": "Publica la discusión sin adjuntos aprobada para el foro y audiencia exactos.",
+      "inputSchema": {
+        "properties": {
+          "course_id": {
+            "title": "Course Id",
+            "type": "integer"
+          },
+          "forum_id": {
+            "title": "Forum Id",
+            "type": "integer"
+          },
+          "subject": {
+            "title": "Subject",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "confirmation_token": {
+            "title": "Confirmation Token",
+            "type": "string"
+          },
+          "group_id": {
+            "default": 0,
+            "title": "Group Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "course_id",
+          "forum_id",
+          "subject",
+          "message",
+          "confirmation_token"
+        ],
+        "title": "create_forum_discussionArguments",
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "preview_message",
+      "description": "Previsualiza un mensaje Moodle y crea un token; nunca realiza el envío.",
+      "inputSchema": {
+        "properties": {
+          "recipient_user_id": {
+            "title": "Recipient User Id",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "recipient_user_id",
+          "text"
+        ],
+        "title": "preview_messageArguments",
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    },
+    {
+      "name": "send_message",
+      "description": "Envía el mensaje exacto previsualizado; exige aprobación humana y token de un solo uso.",
+      "inputSchema": {
+        "properties": {
+          "recipient_user_id": {
+            "title": "Recipient User Id",
+            "type": "integer"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          },
+          "confirmation_token": {
+            "title": "Confirmation Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "recipient_user_id",
+          "text",
+          "confirmation_token"
+        ],
+        "title": "send_messageArguments",
+        "type": "object"
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      }
+    }
+  ],
+  "origen": {
+    "inventario": "mcp_usc.manifest.build_manifest() (servidor Python de este árbol)",
+    "nota": "Copia literal de las 16 entradas de tools/list de los lotes 1 y 2. Si el oráculo cambia una firma, esta copia hay que regenerarla con este script, no retocarla a mano.",
+    "oraculo": "servidor Python campus-usc, #34 d2c58673ff52d3220eea55080fd35714eb9e3cab"
+  }
+}

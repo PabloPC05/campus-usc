@@ -1,0 +1,20 @@
+{
+  "courses": [
+    {
+      "id": 9,
+      "fullname": "Cálculo <b>I</b>",
+      "shortname": "CALC1",
+      "startdate": 1765000000,
+      "enddate": 1780000000,
+      "viewurl": "https://cv.usc.es/course/view.php?id=9"
+    },
+    {
+      "id": 10,
+      "fullname": "Álgebra",
+      "shortname": "ALG",
+      "startdate": 0,
+      "hidden": false
+    }
+  ],
+  "nextoffset": 0
+}

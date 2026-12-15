@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<!--
+  Fixture SINTÉTICO: índice de horarios de un centro (página con secciones `org-tier`), la
+  entrada de `parse_timetable_index_html`. Los cursos, los códigos de plan y las rutas están
+  inventados.
+
+  Trae a propósito:
+    - dos secciones con tarjetas (una de grado con dos ediciones de curso, otra de máster);
+    - una tercera sección sin `.tier-title`, que se ignora sin romper la página;
+    - una tarjeta anidada fuera de `.tier-content`, que no cuenta como tarjeta.
+-->
+<html lang="gl">
+  <head>
+    <meta charset="utf-8">
+    <title>Horarios do centro · fixture sintético</title>
+  </head>
+  <body>
+    <main>
+      <h1 class="at-title">Horarios do Escola Sintética de Enxeñaría</h1>
+
+      <section class="org-tier">
+        <div class="tier-header">
+          <h2 class="tier-title">Grao en Enxeñaría de Fixtures (3ª edición)</h2>
+        </div>
+        <div class="tier-content">
+          <article class="ml-banner is-studies">
+            <a class="banner-link" href="cursos/enxenaria-de-fixtures-614-1">
+              <h2 class="at-title">1º curso</h2>
+              <p class="banner-text">Horarios do primeiro curso.</p>
+            </a>
+          </article>
+          <article class="ml-banner is-studies">
+            <a class="banner-link" href="cursos/enxenaria-de-fixtures-614-2">
+              <h2 class="at-title">2º curso</h2>
+            </a>
+          </article>
+        </div>
+        <div class="banner-extra">
+          <article class="ml-banner">
+            <a class="banner-link" href="cursos/enxenaria-de-fixtures-614-3">
+              <h2 class="at-title">3º curso</h2>
+            </a>
+          </article>
+        </div>
+      </section>
+
+      <section class="org-tier">
+        <div class="tier-header">
+          <h2 class="tier-title">Máster en Fixtures <span>Sintéticos</span></h2>
+        </div>
+        <div class="tier-content">
+          <article class="ml-banner">
+            <a class="banner-link" href="cursos/master-fixtures-sinteticos-715-1">
+              <h2 class="at-title">1º Curso</h2>
+            </a>
+          </article>
+          <article class="ml-banner">
+            <a class="banner-link" href="cursos/master-fixtures-sinteticos-715-2">
+              <h2 class="at-title">2º curso</h2>
+            </a>
+          </article>
+        </div>
+      </section>
+
+      <section class="org-tier">
+        <div class="tier-content">
+          <article class="ml-banner">
+            <a class="banner-link" href="cursos/sen-titulo-900-1">
+              <h2 class="at-title">1º curso</h2>
+            </a>
+          </article>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

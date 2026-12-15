@@ -1,0 +1,15 @@
+{
+  "name": "auth_status",
+  "description": "Comprueba si la sesión local/token del Campus funciona, sin devolver secretos.",
+  "inputSchema": {
+    "properties": {},
+    "title": "auth_statusArguments",
+    "type": "object"
+  },
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": true
+  }
+}

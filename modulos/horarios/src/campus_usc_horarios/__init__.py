@@ -22,7 +22,7 @@ from campus_usc.ui import block
 
 from . import examenes, horario
 
-__version__ = "0.1.0"
+__version__ = "0.11.0"
 
 
 async def _horario(service: Any, monday: str) -> Any:
@@ -121,6 +121,108 @@ def calendar_json(results: dict[str, sources.Result], year: int, month: int) -> 
         if (call.start.year, call.start.month) == (year, month)
     ]
     return {"exams": calls}
+
+
+# --- the calendar file (campus calendario --ics) -----------------------------------------
+
+
+def _exam_keys(start: date, end: date) -> list[str]:
+    """One key per academic year the window touches (usually one)."""
+
+    return list(
+        dict.fromkeys(sources.examenes_key(sources.academic_year(day)) for day in (start, end))
+    )
+
+
+def _weeks(start: date, end: date) -> list[date]:
+    """The Monday of every week the window touches: the timetable is read week by week."""
+
+    mondays = []
+    monday = sources.monday_of(start)
+    while monday <= end:
+        mondays.append(monday)
+        monday += timedelta(days=7)
+    return mondays
+
+
+def calendar_ics_keys(pieces: Any, start: date, end: date) -> list[str]:
+    """The data the export needs: each week's timetable and the exam schedule."""
+
+    wanted = set(pieces)
+    keys: list[str] = []
+    if "examenes" in wanted:
+        keys += _exam_keys(start, end)
+    if "horario" in wanted:
+        keys += [sources.horario_key(monday) for monday in _weeks(start, end)]
+    return list(dict.fromkeys(keys))
+
+
+def _class_event(block: horario.Block) -> Any:
+    from campus_usc_core import calendar_ics as ics
+
+    midnight = datetime.combine(block.day, datetime.min.time())
+    detail = " · ".join(
+        part
+        for part in (
+            horario.kind_label(block.kinds),
+            horario.format_groups(block.groups),
+            block.code,
+        )
+        if part
+    )
+    return ics.Event(
+        # Identity without the room: the same class reaches the timetable once per group,
+        # and merge() keeps every room instead of exporting the class twice.
+        uid=ics.uid("clase", block.day.isoformat(), block.start, block.end, block.code),
+        start=midnight + timedelta(minutes=block.start),
+        end=midnight + timedelta(minutes=block.end),
+        summary=f"Clase: {block.title}",
+        description=detail,
+        location=block.room,
+        categories=block.title,
+    )
+
+
+def _exam_event(call: examenes.Call) -> Any:
+    from campus_usc_core import calendar_ics as ics
+
+    return ics.Event(
+        uid=ics.uid("examen", call.code, call.start.isoformat(), call.name),
+        start=call.start,
+        end=call.end,
+        summary=f"Examen: {call.name}",
+        description=" · ".join(part for part in (call.code, ", ".join(call.groups)) if part),
+        location=", ".join(call.rooms),
+        categories=call.name,
+    )
+
+
+def calendar_ics_events(
+    results: dict[str, sources.Result], pieces: Any, start: date, end: date
+) -> list[Any]:
+    """Your classes (with the groups you saved) and the official exam calls in the window."""
+
+    wanted = set(pieces)
+    found: list[Any] = []
+    if "horario" in wanted:
+        groups = horario.effective_groups()
+        for monday in _weeks(start, end):
+            result = results.get(sources.horario_key(monday))
+            if result is None or not result.ok:
+                continue
+            table = horario.build(result.data, groups, first=start, last=end)
+            found += [_class_event(block) for block in table.blocks]
+    if "examenes" in wanted:
+        for key in _exam_keys(start, end):
+            result = results.get(key)
+            if result is None or not result.ok:
+                continue
+            found += [
+                _exam_event(call)
+                for call in examenes.all_calls(result.data)
+                if start <= call.start.date() <= end
+            ]
+    return found
 
 
 __all__ = ["COMMANDS", "SOURCES"]

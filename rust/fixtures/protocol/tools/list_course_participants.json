@@ -1,0 +1,33 @@
+{
+  "name": "list_course_participants",
+  "description": "Lista únicamente los participantes que Moodle permite ver en una materia.",
+  "inputSchema": {
+    "properties": {
+      "course_id": {
+        "title": "Course Id",
+        "type": "integer"
+      },
+      "offset": {
+        "default": 0,
+        "title": "Offset",
+        "type": "integer"
+      },
+      "limit": {
+        "default": 50,
+        "title": "Limit",
+        "type": "integer"
+      }
+    },
+    "required": [
+      "course_id"
+    ],
+    "title": "list_course_participantsArguments",
+    "type": "object"
+  },
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": true
+  }
+}

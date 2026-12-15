@@ -1,0 +1,18 @@
+[package]
+name = "campus-mail"
+description = "Contrato del motor de correo y adaptadores IMAP/Graph sobre transporte inyectable, sin red"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+campus-core = { path = "../campus-core" }
+serde_json.workspace = true
+thiserror.workspace = true

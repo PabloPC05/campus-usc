@@ -1,0 +1,42 @@
+{
+  "name": "get_submission_status",
+  "description": "Consulta borrador, archivos, texto, feedback y permisos actuales de una entrega.",
+  "inputSchema": {
+    "properties": {
+      "assignment_id": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "title": "Assignment Id"
+      },
+      "course_module_id": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Course Module Id"
+      }
+    },
+    "required": [
+      "assignment_id"
+    ],
+    "title": "get_submission_statusArguments",
+    "type": "object"
+  },
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": true
+  }
+}

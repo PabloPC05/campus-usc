@@ -1,0 +1,65 @@
+{
+  "name": "search_campus_content",
+  "description": "Busca un texto en los nombres, secciones, descripciones y materiales de tus asignaturas.\n\nEs la búsqueda de `campus buscar`, sin abrir ninguna página: lee `core_course_get_contents`,\nque no registra visitas ni marca nada como leído. Las tildes y las mayúsculas no importan y\ntodas las palabras deben aparecer en el mismo elemento. `kind` acepta material, actividad,\nseccion, foro, tarea, cuestionario o el nombre de un módulo de Moodle. Devuelve el enlace del\nCampus, el fragmento donde coincidió y el total, con `offset` para seguir. No lee el texto de\nlos PDF: eso descarga documentos y esta herramienta no descarga nada.\n",
+  "inputSchema": {
+    "properties": {
+      "query": {
+        "title": "Query",
+        "type": "string"
+      },
+      "course_ids": {
+        "anyOf": [
+          {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Course Ids"
+      },
+      "kind": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Kind"
+      },
+      "limit": {
+        "default": 20,
+        "title": "Limit",
+        "type": "integer"
+      },
+      "offset": {
+        "default": 0,
+        "title": "Offset",
+        "type": "integer"
+      },
+      "max_courses": {
+        "default": 10,
+        "title": "Max Courses",
+        "type": "integer"
+      }
+    },
+    "required": [
+      "query"
+    ],
+    "title": "search_campus_contentArguments",
+    "type": "object"
+  },
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": true
+  }
+}

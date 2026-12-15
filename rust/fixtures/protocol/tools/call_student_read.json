@@ -1,0 +1,36 @@
+{
+  "name": "call_student_read",
+  "description": "Ejecuta una función Moodle incluida explícitamente en la lista blanca de lecturas.",
+  "inputSchema": {
+    "properties": {
+      "function": {
+        "title": "Function",
+        "type": "string"
+      },
+      "arguments": {
+        "anyOf": [
+          {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Arguments"
+      }
+    },
+    "required": [
+      "function"
+    ],
+    "title": "call_student_readArguments",
+    "type": "object"
+  },
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": true
+  }
+}

@@ -1,0 +1,43 @@
+[package]
+name = "campus-dist"
+description = "Empaquetado reproducible y verificación de los binarios nativos del Campus USC: artefactos por destino, hashes y validación del contrato stdio"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT"
+publish = false
+
+[[bin]]
+name = "campus-dist"
+path = "src/main.rs"
+
+# Workspace propio: el del piloto no declara este crate y lo excluye en una línea
+# (`exclude = ["empaquetado"]`). Así el Cargo.lock del piloto no cambia y este crate fija sus propias
+# dependencias sin arrastrar a nadie. El arnés de paridad ya no vive en `rust/`: está en
+# `benchmarks/rust_parity`, también fuera del workspace. Ver docs/DISTRIBUTION.md.
+[workspace]
+
+# Una sola dependencia directa, la misma versión exacta que fija el workspace del piloto.
+[dependencies]
+serde_json = { version = "=1.0.157", features = ["preserve_order"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_debug_implementations = "warn"
+unreachable_pub = "warn"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+module_name_repetitions = "allow"
+doc_markdown = "allow"
+must_use_candidate = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+# Este crate escribe formatos binarios (tar, zip, SHA-256): los índices y anchos son parte del
+# formato y se convierten con comprobación de rango donde el dato viene de fuera. Las conversiones
+# de ancho fijo sobre enteros ya validados no aportan nada convirtiéndolas en `try_from`.
+cast_possible_truncation = "allow"
+cast_sign_loss = "allow"
+cast_possible_wrap = "allow"
+cast_lossless = "allow"

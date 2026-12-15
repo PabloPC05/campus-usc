@@ -1,0 +1,129 @@
+# El proceso MCP local, medido en macOS, Windows y Linux.
+#
+# El servidor MCP de este repositorio es stdio estándar: no depende de ninguna app. Esta
+# matriz comprueba esa promesa donde se rompe de verdad —tres sistemas, dos arquitecturas—
+# y con los presupuestos de cada plataforma, no con uno solo.
+#
+# Qué se mide (`benchmarks/mcp_proceso.py`): arranque en frío hasta `initialize` y
+# `tools/list`, memoria en reposo, CPU en reposo, árbol de procesos, latencia de consultas
+# contra un Campus sintético, descarga de 20 MB, token revocado, cancelación, cierre y dos
+# clientes a la vez. Todo con datos ficticios: no toca cv.usc.es ni credenciales reales.
+#
+# Cada sistema informa la magnitud que tiene, y no se comparan entre sí:
+#
+#   * Linux:   RSS y PSS (`/proc/<pid>/smaps_rollup`), más cambios de contexto.
+#   * macOS:   RSS. PSS no está disponible sin privilegios; los cambios de contexto,
+#              tampoco (necesitan `powermetrics` con root).
+#   * Windows: working set (`Win32_Process`). Windows no expone PSS; los cambios de
+#              contexto por proceso, tampoco.
+#
+# El informe JSON de cada trabajo se guarda como artefacto: es lo que permite comparar
+# antes/después **dentro del mismo sistema** (`--comparar` se niega a cruzar sistemas).
+# Publicar los números de una plataforma como si valieran para otra sería mentir.
+name: Recursos del proceso MCP
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: recursos-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  proceso:
+    name: ${{ matrix.nombre }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # macOS: los runners `macos-latest` son arm64; `macos-13` sigue siendo x64. Las
+          # dos arquitecturas se miden porque el rendimiento de memoria no es el mismo.
+          - nombre: macOS arm64
+            os: macos-latest
+            artefacto: recursos-macos-arm64
+          - nombre: macOS x64
+            os: macos-13
+            artefacto: recursos-macos-x64
+          - nombre: Linux x64
+            os: ubuntu-latest
+            artefacto: recursos-linux-x64
+          - nombre: Windows x64
+            os: windows-latest
+            artefacto: recursos-windows-x64
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Install uv and Python
+        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          python-version: "3.14"
+
+      # Las cuatro piezas locales, las mismas que prueba `ci.yml`, con los pines exactos.
+      # El banco no necesita nada más: no usa respx ni psutil, habla stdio y lee lo que
+      # el sistema operativo dice del proceso.
+      - name: Install the four packages (editable, local)
+        run: |
+          uv venv
+          uv pip install -c constraints.txt -e "./core[dev]"
+          uv pip install -c constraints.txt "mcp>=1.29,<2"
+          uv pip install -c constraints.txt --no-deps -e ./mcp -e . -e ./modulos/horarios
+          if [ -f .venv/bin/python ]; then PY="$(pwd)/.venv/bin/python"; else PY="$(pwd)/.venv/Scripts/python.exe"; fi
+          echo "PY=$PY" >> "$GITHUB_ENV"
+
+      # Un arranque en frío de verdad: el primer import compite con la caché de disco del
+      # runner, así que se mide también, en un proceso aparte, sin dejarse engañar por la
+      # carga de la máquina (el pico de RSS es monotónico y no se puede comprimir).
+      - name: Cost of importing the server
+        run: |
+          "$PY" benchmarks/mcp_proceso.py --solo-importaciones 5 --etiqueta "${{ matrix.nombre }}"
+
+      # El banco entero, con los topes de esta plataforma (`LIMITES_POR_SISTEMA`). Se
+      # queda en 30 s de reposo para que el trabajo no se eternice: el reposo de 60-300 s
+      # es para medir a mano, no para CI.
+      - name: Measure the whole process
+        run: |
+          mkdir -p recursos
+          "$PY" benchmarks/mcp_proceso.py \
+            --etiqueta "${{ matrix.nombre }}" \
+            --reposo 30 \
+            --repeticiones 10 \
+            --descarga-mb 20 \
+            --check \
+            --json > "recursos/${{ matrix.artefacto }}.json"
+        continue-on-error: false
+
+      # Aunque el paso anterior falle por un tope, el informe se sube: sin el número no se
+      # puede ajustar el tope con datos.
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ${{ matrix.artefacto }}
+          path: recursos/
+          if-no-files-found: warn
+          retention-days: 30
+
+      # El resumen que se ve en la pestaña del trabajo: `ci/resumen_recursos.py` escribe
+      # en `$GITHUB_STEP_SUMMARY` y dice también lo que no se pudo medir.
+      - name: Summary
+        if: always()
+        run: |
+          "$PY" ci/resumen_recursos.py "recursos/${{ matrix.artefacto }}.json" \
+            --salida resumen.md || true
+          cat resumen.md >> "$GITHUB_STEP_SUMMARY" 2>/dev/null || true

@@ -1,0 +1,36 @@
+[package]
+name = "campus-ui-desktop"
+description = "Ventana nativa del Campus (egui/eframe): binario aparte, se abre a demanda y no deja procesos"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "campus-usc-ui"
+path = "src/main.rs"
+
+[dependencies]
+campus-ui-state = { path = "../campus-ui-state" }
+eframe.workspace = true
+serde_json.workspace = true
+# Solo para generar capturas sintéticas con GPU fuera de CI. Es opcional a propósito: sin la
+# función `capturas` ni wgpu ni el arnés de instantáneas entran en el árbol de compilación.
+egui_kittest = { version = "=0.38.1", features = [
+  "eframe",
+  "snapshot",
+  "wgpu",
+], optional = true }
+
+[dev-dependencies]
+# Pruebas de interfaz sin ventana: egui corre en CPU y expone el árbol de AccessKit.
+egui_kittest = { version = "=0.38.1", features = ["eframe"] }
+
+[features]
+capturas = ["dep:egui_kittest"]

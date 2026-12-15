@@ -1,0 +1,1170 @@
+{
+  "busquedas": [
+    {
+      "coincide": [
+        false,
+        true,
+        true,
+        true,
+        true,
+        false,
+        false,
+        false,
+        false
+      ],
+      "consulta": "",
+      "fecha": [
+        false,
+        true,
+        true,
+        true,
+        true,
+        false,
+        false,
+        false,
+        false
+      ],
+      "fragmentos": [
+        "Convocatoria de decembro | Exame de Redes 15/12/2026 ás 09:00 | Aula 2.1 da Escola Técnica Superior de Enxeñaría",
+        "Exame de Redes 15/12/2026 ás 09:00 | Aula 2.1 da Escola Técnica Superior de Enxeñaría | Examen de Matemáticas 16.12.26",
+        "Aula 2.1 da Escola Técnica Superior de Enxeñaría | Examen de Matemáticas 16.12.26 | O 15 de decembro de 2026, ás 16:00"
+      ],
+      "lineas": [
+        "Convocatoria de decembro",
+        "Exame de Redes 15/12/2026 ás 09:00",
+        "Aula 2.1 da Escola Técnica Superior de Enxeñaría",
+        "Examen de Matemáticas 16.12.26",
+        "O 15 de decembro de 2026, ás 16:00",
+        "Prácticas de laboratorio",
+        "Consulta o calendario oficial",
+        "Aula15/12/2026",
+        "Exames de Xaneiro"
+      ],
+      "terminos": []
+    },
+    {
+      "coincide": [
+        false,
+        true,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "consulta": "examen redes",
+      "fecha": [
+        false,
+        true,
+        true,
+        true,
+        true,
+        false,
+        false,
+        false,
+        false
+      ],
+      "fragmentos": [
+        "Convocatoria de decembro | Exame de Redes 15/12/2026 ás 09:00 | Aula 2.1 da Escola Técnica Superior de Enxeñaría"
+      ],
+      "lineas": [
+        "Convocatoria de decembro",
+        "Exame de Redes 15/12/2026 ás 09:00",
+        "Aula 2.1 da Escola Técnica Superior de Enxeñaría",
+        "Examen de Matemáticas 16.12.26",
+        "O 15 de decembro de 2026, ás 16:00",
+        "Prácticas de laboratorio",
+        "Consulta o calendario oficial",
+        "Aula15/12/2026",
+        "Exames de Xaneiro"
+      ],
+      "terminos": [
+        "examen",
+        "redes"
+      ]
+    },
+    {
+      "coincide": [
+        false,
+        false,
+        false,
+        true,
+        false,
+        false,
+        false,
+        false,
+        false
+      ],
+      "consulta": "matematicas",
+      "fecha": [
+        false,
+        true,
+        true,
+        true,
+        true,
+        false,
+        false,
+        false,
+        false
+      ],
+      "fragmentos": [
+        "Aula 2.1 da Escola Técnica Superior de Enxeñaría | Examen de Matemáticas 16.12.26 | O 15 de decembro de 2026, ás 16:00"
+      ],
+      "lineas": [
+        "Convocatoria de decembro",
+        "Exame de Redes 15/12/2026 ás 09:00",
+        "Aula 2.1 da Escola Técnica Superior de Enxeñaría",
+        "Examen de Matemáticas 16.12.26",
+        "O 15 de decembro de 2026, ás 16:00",
+        "Prácticas de laboratorio",
+        "Consulta o calendario oficial",
+        "Aula15/12/2026",
+        "Exames de Xaneiro"
+      ],
+      "terminos": [
+        "matematicas"
+      ]
+    },
+    {
+      "coincide": [
+        false,
+        false,
+        false,
+        false,
+        true,
+        false,
+        false,
+        false,
+        false
+      ],
+      "consulta": "decembro 2026",
+      "fecha": [
+        false,
+        true,
+        true,
+        true,
+        true,
+        false,
+        false,
+        false,
+        false
+      ],
+      "fragmentos": [
+        "Examen de Matemáticas 16.12.26 | O 15 de decembro de 2026, ás 16:00 | Prácticas de laboratorio"
+      ],
+      "lineas": [
+        "Convocatoria de decembro",
+        "Exame de Redes 15/12/2026 ás 09:00",
+        "Aula 2.1 da Escola Técnica Superior de Enxeñaría",
+        "Examen de Matemáticas 16.12.26",
+        "O 15 de decembro de 2026, ás 16:00",
+        "Prácticas de laboratorio",
+        "Consulta o calendario oficial",
+        "Aula15/12/2026",
+        "Exames de Xaneiro"
+      ],
+      "terminos": [
+        "decembro",
+        "2026"
+      ]
+    }
+  ],
+  "calendarios": [
+    {
+      "ahora": 1765794400,
+      "descripcion": "Entregas del Campus sintético",
+      "eventos": [
+        {
+          "action_name": "Añadir entrega",
+          "action_url": null,
+          "actionable": false,
+          "content_is_untrusted": true,
+          "course_id": 101,
+          "course_name": "Enxeñaría do Software (G2021V01)",
+          "description": "De septiembre.",
+          "duration_seconds": 0,
+          "event_id": 5000,
+          "event_type": "assign",
+          "module": "assign",
+          "name": "Entrega antigua sin cerrar",
+          "sort_at": "2025-09-20T23:59:00+02:00",
+          "starts_at": "2025-09-20T23:59:00+02:00",
+          "time_left": "Retrasada",
+          "url": null
+        },
+        {
+          "action_name": "Añadir entrega",
+          "action_url": "https://campusvirtual.usc.es/mod/assign/view.php?id=5001&action=editsubmission",
+          "actionable": true,
+          "content_is_untrusted": true,
+          "course_id": 101,
+          "course_name": "Enxeñaría do Software (G2021V01)",
+          "description": "Entrega del informe de prácticas : incluye el diseño, las pruebas y una reflexión sobre lo aprendido. Recuerda citar las fuentes y adjuntar el PDF. La extensión máxima es de diez páginas y el formato tiene que ser A4. Diseño de la solución Pruebas automatizadas Conclusiones La rúbrica valora la claridad de la memoria, la justificación de las decisiones de diseño, la cobertura de las pruebas y el análisis de los resultados obtenidos. Un informe sin pruebas no se corrige; uno con pruebas y sin memoria pierde la mitad de la nota. Los apartados obligatorios son: contexto, requisitos, arquitectura, decisiones, pruebas, resultados y conclusiones. Se valorará también que el repositorio compile y que las pruebas se ejecuten sin intervención manual.",
+          "duration_seconds": 0,
+          "event_id": 5001,
+          "event_type": "assign",
+          "module": "assign",
+          "name": "Entrega: informe de prácticas",
+          "sort_at": "2025-12-12T23:59:00+01:00",
+          "starts_at": "2025-12-12T23:59:00+01:00",
+          "time_left": "Faltan 3 días",
+          "url": "https://campusvirtual.usc.es/mod/assign/view.php?id=5001"
+        },
+        {
+          "action_name": "",
+          "action_url": null,
+          "actionable": null,
+          "content_is_untrusted": true,
+          "course_id": 102,
+          "course_name": "Bases de Datos & Concorrencia",
+          "description": "Sin descripción larga.",
+          "duration_seconds": 3600,
+          "event_id": 5002,
+          "event_type": "quiz",
+          "module": "quiz",
+          "name": "Cuestionario de repaso",
+          "sort_at": "2025-12-15T09:00:00+01:00",
+          "starts_at": "2025-12-15T09:00:00+01:00",
+          "time_left": "Faltan 6 días",
+          "url": null
+        },
+        {
+          "action_name": "",
+          "action_url": null,
+          "actionable": null,
+          "content_is_untrusted": true,
+          "course_id": null,
+          "course_name": "",
+          "description": "",
+          "duration_seconds": 0,
+          "event_id": 5003,
+          "event_type": "other",
+          "module": null,
+          "name": "Aviso general del campus",
+          "sort_at": "2025-12-20T12:00:00+01:00",
+          "starts_at": "2025-12-20T12:00:00+01:00",
+          "time_left": "Faltan 11 días",
+          "url": null
+        }
+      ],
+      "limite": 500,
+      "nombre": "todas_las_entregas",
+      "nombre_calendario": "Campus USC",
+      "primero": 20332,
+      "texto": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//campus-usc//campus calendario//ES\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nX-WR-CALNAME:Campus USC\r\nX-WR-TIMEZONE:Europe/Madrid\r\nX-WR-CALDESC:Entregas del Campus sintético\r\nBEGIN:VEVENT\r\nUID:entrega-e5dde03f7bb56c04ba32@campus-usc\r\nDTSTAMP:20251215T102640Z\r\nDTSTART:20250920T215900Z\r\nSUMMARY:Entrega: Entrega antigua sin cerrar\r\nDESCRIPTION:Enxeñaría do Software (G2021V01)\r\nCATEGORIES:Enxeñaría do Software (G2021V01)\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:entrega-4726361511f482295534@campus-usc\r\nDTSTAMP:20251215T102640Z\r\nDTSTART:20251212T225900Z\r\nSUMMARY:Entrega: Entrega: informe de prácticas\r\nDESCRIPTION:Enxeñaría do Software (G2021V01)\r\nCATEGORIES:Enxeñaría do Software (G2021V01)\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:entrega-b84ce4c64da4371ec492@campus-usc\r\nDTSTAMP:20251215T102640Z\r\nDTSTART:20251215T080000Z\r\nDTEND:20251215T090000Z\r\nSUMMARY:Entrega: Cuestionario de repaso\r\nDESCRIPTION:Bases de Datos & Concorrencia\r\nCATEGORIES:Bases de Datos & Concorrencia\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:entrega-4648204b3dc1aa33d0fb@campus-usc\r\nDTSTAMP:20251215T102640Z\r\nDTSTART:20251220T110000Z\r\nSUMMARY:Entrega: Aviso general del campus\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+      "ultimo": 20697
+    },
+    {
+      "ahora": 1765794400,
+      "descripcion": "Entregas del Campus sintético",
+      "eventos": [
+        {
+          "action_name": "Añadir entrega",
+          "action_url": null,
+          "actionable": false,
+          "content_is_untrusted": true,
+          "course_id": 101,
+          "course_name": "Enxeñaría do Software (G2021V01)",
+          "description": "De septiembre.",
+          "duration_seconds": 0,
+          "event_id": 5000,
+          "event_type": "assign",
+          "module": "assign",
+          "name": "Entrega antigua sin cerrar",
+          "sort_at": "2025-09-20T23:59:00+02:00",
+          "starts_at": "2025-09-20T23:59:00+02:00",
+          "time_left": "Retrasada",
+          "url": null
+        },
+        {
+          "action_name": "Añadir entrega",
+          "action_url": "https://campusvirtual.usc.es/mod/assign/view.php?id=5001&action=editsubmission",
+          "actionable": true,
+          "content_is_untrusted": true,
+          "course_id": 101,
+          "course_name": "Enxeñaría do Software (G2021V01)",
+          "description": "Entrega del informe de prácticas : incluye el diseño, las pruebas y una reflexión sobre lo aprendido. Recuerda citar las fuentes y adjuntar el PDF. La extensión máxima es de diez páginas y el formato tiene que ser A4. Diseño de la solución Pruebas automatizadas Conclusiones La rúbrica valora la claridad de la memoria, la justificación de las decisiones de diseño, la cobertura de las pruebas y el análisis de los resultados obtenidos. Un informe sin pruebas no se corrige; uno con pruebas y sin memoria pierde la mitad de la nota. Los apartados obligatorios son: contexto, requisitos, arquitectura, decisiones, pruebas, resultados y conclusiones. Se valorará también que el repositorio compile y que las pruebas se ejecuten sin intervención manual.",
+          "duration_seconds": 0,
+          "event_id": 5001,
+          "event_type": "assign",
+          "module": "assign",
+          "name": "Entrega: informe de prácticas",
+          "sort_at": "2025-12-12T23:59:00+01:00",
+          "starts_at": "2025-12-12T23:59:00+01:00",
+          "time_left": "Faltan 3 días",
+          "url": "https://campusvirtual.usc.es/mod/assign/view.php?id=5001"
+        },
+        {
+          "action_name": "",
+          "action_url": null,
+          "actionable": null,
+          "content_is_untrusted": true,
+          "course_id": 102,
+          "course_name": "Bases de Datos & Concorrencia",
+          "description": "Sin descripción larga.",
+          "duration_seconds": 3600,
+          "event_id": 5002,
+          "event_type": "quiz",
+          "module": "quiz",
+          "name": "Cuestionario de repaso",
+          "sort_at": "2025-12-15T09:00:00+01:00",
+          "starts_at": "2025-12-15T09:00:00+01:00",
+          "time_left": "Faltan 6 días",
+          "url": null
+        },
+        {
+          "action_name": "",
+          "action_url": null,
+          "actionable": null,
+          "content_is_untrusted": true,
+          "course_id": null,
+          "course_name": "",
+          "description": "",
+          "duration_seconds": 0,
+          "event_id": 5003,
+          "event_type": "other",
+          "module": null,
+          "name": "Aviso general del campus",
+          "sort_at": "2025-12-20T12:00:00+01:00",
+          "starts_at": "2025-12-20T12:00:00+01:00",
+          "time_left": "Faltan 11 días",
+          "url": null
+        }
+      ],
+      "limite": 2,
+      "nombre": "tope_de_dos",
+      "nombre_calendario": "Campus USC",
+      "primero": 20332,
+      "texto": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//campus-usc//campus calendario//ES\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nX-WR-CALNAME:Campus USC\r\nX-WR-TIMEZONE:Europe/Madrid\r\nX-WR-CALDESC:Entregas del Campus sintético\r\nBEGIN:VEVENT\r\nUID:entrega-e5dde03f7bb56c04ba32@campus-usc\r\nDTSTAMP:20251215T102640Z\r\nDTSTART:20250920T215900Z\r\nSUMMARY:Entrega: Entrega antigua sin cerrar\r\nDESCRIPTION:Enxeñaría do Software (G2021V01)\r\nCATEGORIES:Enxeñaría do Software (G2021V01)\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:entrega-4726361511f482295534@campus-usc\r\nDTSTAMP:20251215T102640Z\r\nDTSTART:20251212T225900Z\r\nSUMMARY:Entrega: Entrega: informe de prácticas\r\nDESCRIPTION:Enxeñaría do Software (G2021V01)\r\nCATEGORIES:Enxeñaría do Software (G2021V01)\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n",
+      "ultimo": 20697
+    },
+    {
+      "ahora": 1765794400,
+      "descripcion": "",
+      "eventos": [
+        {
+          "action_name": "Añadir entrega",
+          "action_url": null,
+          "actionable": false,
+          "content_is_untrusted": true,
+          "course_id": 101,
+          "course_name": "Enxeñaría do Software (G2021V01)",
+          "description": "De septiembre.",
+          "duration_seconds": 0,
+          "event_id": 5000,
+          "event_type": "assign",
+          "module": "assign",
+          "name": "Entrega antigua sin cerrar",
+          "sort_at": "2025-09-20T23:59:00+02:00",
+          "starts_at": "2025-09-20T23:59:00+02:00",
+          "time_left": "Retrasada",
+          "url": null
+        },
+        {
+          "action_name": "Añadir entrega",
+          "action_url": "https://campusvirtual.usc.es/mod/assign/view.php?id=5001&action=editsubmission",
+          "actionable": true,
+          "content_is_untrusted": true,
+          "course_id": 101,
+          "course_name": "Enxeñaría do Software (G2021V01)",
+          "description": "Entrega del informe de prácticas : incluye el diseño, las pruebas y una reflexión sobre lo aprendido. Recuerda citar las fuentes y adjuntar el PDF. La extensión máxima es de diez páginas y el formato tiene que ser A4. Diseño de la solución Pruebas automatizadas Conclusiones La rúbrica valora la claridad de la memoria, la justificación de las decisiones de diseño, la cobertura de las pruebas y el análisis de los resultados obtenidos. Un informe sin pruebas no se corrige; uno con pruebas y sin memoria pierde la mitad de la nota. Los apartados obligatorios son: contexto, requisitos, arquitectura, decisiones, pruebas, resultados y conclusiones. Se valorará también que el repositorio compile y que las pruebas se ejecuten sin intervención manual.",
+          "duration_seconds": 0,
+          "event_id": 5001,
+          "event_type": "assign",
+          "module": "assign",
+          "name": "Entrega: informe de prácticas",
+          "sort_at": "2025-12-12T23:59:00+01:00",
+          "starts_at": "2025-12-12T23:59:00+01:00",
+          "time_left": "Faltan 3 días",
+          "url": "https://campusvirtual.usc.es/mod/assign/view.php?id=5001"
+        },
+        {
+          "action_name": "",
+          "action_url": null,
+          "actionable": null,
+          "content_is_untrusted": true,
+          "course_id": 102,
+          "course_name": "Bases de Datos & Concorrencia",
+          "description": "Sin descripción larga.",
+          "duration_seconds": 3600,
+          "event_id": 5002,
+          "event_type": "quiz",
+          "module": "quiz",
+          "name": "Cuestionario de repaso",
+          "sort_at": "2025-12-15T09:00:00+01:00",
+          "starts_at": "2025-12-15T09:00:00+01:00",
+          "time_left": "Faltan 6 días",
+          "url": null
+        },
+        {
+          "action_name": "",
+          "action_url": null,
+          "actionable": null,
+          "content_is_untrusted": true,
+          "course_id": null,
+          "course_name": "",
+          "description": "",
+          "duration_seconds": 0,
+          "event_id": 5003,
+          "event_type": "other",
+          "module": null,
+          "name": "Aviso general del campus",
+          "sort_at": "2025-12-20T12:00:00+01:00",
+          "starts_at": "2025-12-20T12:00:00+01:00",
+          "time_left": "Faltan 11 días",
+          "url": null
+        }
+      ],
+      "limite": 500,
+      "nombre": "ventana_sin_eventos",
+      "nombre_calendario": "Campus USC",
+      "primero": 21915,
+      "texto": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//campus-usc//campus calendario//ES\r\nCALSCALE:GREGORIAN\r\nMETHOD:PUBLISH\r\nX-WR-CALNAME:Campus USC\r\nX-WR-TIMEZONE:Europe/Madrid\r\nEND:VCALENDAR\r\n",
+      "ultimo": 21946
+    }
+  ],
+  "codigos": {
+    "anios": [
+      {
+        "entrada": "2025/2026",
+        "esperado": "2025/2026"
+      },
+      {
+        "entrada": "2025/2027",
+        "error": "academic_year debe contener dos años consecutivos"
+      },
+      {
+        "entrada": " 2025/2026 ",
+        "esperado": "2025/2026"
+      },
+      {
+        "entrada": "25/26",
+        "error": "academic_year debe tener el formato 2025/2026"
+      }
+    ],
+    "codigos": [
+      {
+        "entrada": "G4012224",
+        "esperado": "G4012224"
+      },
+      {
+        "entrada": " g4012224b ",
+        "esperado": "G4012224B"
+      },
+      {
+        "entrada": "G4012",
+        "error": "El código de asignatura debe tener el formato G, 7 cifras y un sufijo A-Z opcional"
+      },
+      {
+        "entrada": "X4012224",
+        "error": "El código de asignatura debe tener el formato G, 7 cifras y un sufijo A-Z opcional"
+      },
+      {
+        "entrada": "",
+        "error": "El código de asignatura debe tener el formato G, 7 cifras y un sufijo A-Z opcional"
+      },
+      {
+        "entrada": "G4012224B",
+        "esperado": "G4012224B"
+      }
+    ],
+    "extraidos": [
+      {
+        "entrada": "Redes [G4012224]",
+        "esperado": "G4012224"
+      },
+      {
+        "entrada": "sin código",
+        "esperado": null
+      },
+      {
+        "entrada": "Curso 2025/2026",
+        "esperado": "2025/2026"
+      },
+      {
+        "entrada": "Curso 2025-26",
+        "esperado": "2025/2026"
+      },
+      {
+        "entrada": "nada",
+        "esperado": null
+      }
+    ],
+    "perfiles": [
+      {
+        "calendar_plan_id": 19955,
+        "calendar_urls": [
+          "https://www.usc.gal/gl/centro/escola-tecnica-superior-enxenaria/calendarios/convocatorias",
+          "https://www.usc.gal/gl/centro/facultade-matematicas/calendarios/convocatorias"
+        ],
+        "crosswalk_method": "curated_and_live_exact_subject_match_verified",
+        "key": "double_degree_current",
+        "name": "Dobre Grao en Enxeñaría Informática e en Matemáticas",
+        "study_plan_catalog_id": 20872,
+        "study_plan_url": "https://www.usc.gal/gl/estudos/graos/enxenaria-arquitectura/dobre-grao-enxenaria-informatica-matematicas-0"
+      },
+      {
+        "calendar_plan_id": 17573,
+        "calendar_urls": [
+          "https://www.usc.gal/gl/centro/escola-tecnica-superior-enxenaria/calendarios/convocatorias",
+          "https://www.usc.gal/gl/centro/facultade-matematicas/calendarios/convocatorias"
+        ],
+        "crosswalk_method": "curated_and_live_exact_subject_match_verified",
+        "key": "double_degree_second_edition",
+        "name": "Dobre Grao en Enxeñaría Informática e en Matemáticas (2ª edición)",
+        "study_plan_catalog_id": 18399,
+        "study_plan_url": "https://www.usc.gal/gl/estudos/graos/enxenaria-arquitectura/dobre-grao-enxenaria-informatica-matematicas-2a-edicion"
+      }
+    ]
+  },
+  "desfases": [
+    {
+      "entrada": "2026-01-15T12:00:00",
+      "esperado": 1
+    },
+    {
+      "entrada": "2026-03-29T00:59:59",
+      "esperado": 1
+    },
+    {
+      "entrada": "2026-03-29T01:00:00",
+      "esperado": 2
+    },
+    {
+      "entrada": "2026-07-01T12:00:00",
+      "esperado": 2
+    },
+    {
+      "entrada": "2026-10-25T00:59:59",
+      "esperado": 2
+    },
+    {
+      "entrada": "2026-10-25T01:00:00",
+      "esperado": 1
+    },
+    {
+      "entrada": "2026-12-15T12:00:00",
+      "esperado": 1
+    }
+  ],
+  "escapados": [
+    {
+      "entrada": "a;b,c\\d",
+      "esperado": "a\\;b\\,c\\\\d"
+    },
+    {
+      "entrada": "uno\rdos",
+      "esperado": "uno\\ndos"
+    },
+    {
+      "entrada": "uno\r\ndos",
+      "esperado": "uno\\ndos"
+    },
+    {
+      "entrada": "con\u0007control y \u0000nulo",
+      "esperado": "concontrol y nulo"
+    },
+    {
+      "entrada": "comillas «así» y emoji 🎓",
+      "esperado": "comillas «así» y emoji 🎓"
+    },
+    {
+      "entrada": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "esperado": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…"
+    },
+    {
+      "entrada": "",
+      "esperado": ""
+    }
+  ],
+  "generado_con": "rust/tools/python-oracle/make_public_goldens.py",
+  "momentos": [
+    {
+      "entrada": "2026-12-01T01:59:00+01:00",
+      "esperado": "2026-12-01T01:59:00"
+    },
+    {
+      "entrada": "2026-12-01T01:59:00Z",
+      "esperado": "2026-12-01T02:59:00"
+    },
+    {
+      "entrada": "2026-12-01T01:59",
+      "esperado": "2026-12-01T01:59:00"
+    },
+    {
+      "entrada": "2026-12-01 01:59",
+      "esperado": "2026-12-01T01:59:00"
+    },
+    {
+      "entrada": "20261201T015900",
+      "esperado": "2026-12-01T01:59:00"
+    },
+    {
+      "entrada": "2026-12-01",
+      "esperado": "2026-12-01T00:00:00"
+    },
+    {
+      "entrada": "2026-07-01T10:00:00Z",
+      "esperado": "2026-07-01T12:00:00"
+    },
+    {
+      "entrada": "2026-01-15T23:30:00-05:00",
+      "esperado": "2026-01-16T05:30:00"
+    },
+    {
+      "entrada": "2026-12-01T24:00:00",
+      "esperado": "2026-12-02T00:00:00"
+    },
+    {
+      "entrada": "2026-12-01T01:59:00+0100",
+      "esperado": "2026-12-01T01:59:00"
+    },
+    {
+      "entrada": "no es una fecha",
+      "esperado": null
+    },
+    {
+      "entrada": "",
+      "esperado": null
+    },
+    {
+      "entrada": "2026-13-01T00:00:00",
+      "esperado": null
+    },
+    {
+      "entrada": " 2026-12-01T01:59:00",
+      "esperado": null
+    },
+    {
+      "entrada": "1765000000",
+      "esperado": null
+    },
+    {
+      "entrada": null,
+      "esperado": null
+    },
+    {
+      "entrada": 1765000000,
+      "esperado": null
+    }
+  ],
+  "nombres": [
+    {
+      "entrada": "Práctica 4 está pendiente",
+      "esperado": "Práctica 4"
+    },
+    {
+      "entrada": "Práctica 4 (Grupo 3)",
+      "esperado": "Práctica 4 (Grupo 3)"
+    },
+    {
+      "entrada": "Lab is due",
+      "esperado": "Lab"
+    },
+    {
+      "entrada": "Examen final",
+      "esperado": "Examen final"
+    },
+    {
+      "entrada": "Práctica 3 pendente de entrega",
+      "esperado": "Práctica 3"
+    },
+    {
+      "entrada": "Traballo péchase",
+      "esperado": "Traballo"
+    },
+    {
+      "entrada": "Tarea vence",
+      "esperado": "Tarea"
+    },
+    {
+      "entrada": "Entrega debe entregarse",
+      "esperado": "Entrega"
+    },
+    {
+      "entrada": "  con espacios  ",
+      "esperado": "con espacios"
+    }
+  ],
+  "oraculo": "Python campus-usc",
+  "paginas": [
+    {
+      "enlaces": [
+        "/gl/centro/calendario.pdf",
+        "/gl/centro/examenes"
+      ],
+      "html": "<html><body><nav>Menú</nav><h1>Convocatorias de exames</h1><h2>Primeira convocatoria</h2><p>As datas publicaranse no PDF oficial.</p><p>As datas publicaranse no PDF oficial.</p><table><tr><th>Materia</th><th>Data</th></tr><tr><td>Redes</td><td>15/12/2026</td></tr></table><ul><li>Consulta a secretaría</li></ul><a href=\"/gl/centro/calendario.pdf\">Calendario en PDF</a><a href=\"/gl/centro/examenes\">Exames</a><a href=\"/gl/centro/outra\">Outra cousa</a><script>var x = 1;</script><style>p{color:red}</style><footer>Pé de páxina</footer></body></html>",
+      "lineas": [
+        "Convocatorias de exames",
+        "Primeira convocatoria",
+        "As datas publicaranse no PDF oficial.",
+        "Materia Data",
+        "Redes 15/12/2026",
+        "Consulta a secretaría"
+      ],
+      "nombre": "convocatorias"
+    },
+    {
+      "enlaces": [],
+      "html": "<html><body><h1>Enxeñaría &amp; Matemáticas</h1><p>Nota: 7&#44;5 &aacute; media</p><p>Redes &amp;amp; Sistemas</p></body></html>",
+      "lineas": [
+        "Enxeñaría & Matemáticas",
+        "Nota: 7,5 á media",
+        "Redes & Sistemas"
+      ],
+      "nombre": "entidades"
+    },
+    {
+      "enlaces": [],
+      "html": "<html><body></body></html>",
+      "lineas": [],
+      "nombre": "sin_cuerpo"
+    }
+  ],
+  "plegados": [
+    {
+      "entrada": "SUMMARY:corto",
+      "esperado": [
+        "SUMMARY:corto"
+      ]
+    },
+    {
+      "entrada": "SUMMARY:áááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááááá",
+      "esperado": [
+        "SUMMARY:ááááááááááááááááááááááááááááááááá",
+        " ááááááááááááááááááááááááááááááááááááá",
+        " áááááááááá"
+      ]
+    },
+    {
+      "entrada": "DESCRIPTION:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+      "esperado": [
+        "DESCRIPTION:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        " xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        " xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      ]
+    },
+    {
+      "entrada": "SUMMARY:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "esperado": [
+        "SUMMARY:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        " aaaaaaa"
+      ]
+    },
+    {
+      "entrada": "SUMMARY:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "esperado": [
+        "SUMMARY:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        " aaaaaaaa"
+      ]
+    }
+  ],
+  "resumenes": [
+    {
+      "esperado": {
+        "age_seconds": null,
+        "degraded_reason": null,
+        "fetched_at": null,
+        "final_url": null,
+        "hit": false,
+        "hit_count": 0,
+        "resource_count": 0,
+        "resources": [],
+        "resources_truncated": false,
+        "status": "not_used",
+        "status_counts": {
+          "degraded": 0,
+          "fresh": 0,
+          "revalidated": 0
+        },
+        "ttl_seconds": null,
+        "validated_at": null
+      },
+      "metadatos": [],
+      "nombre": "vacio"
+    },
+    {
+      "esperado": {
+        "age_seconds": 12.346,
+        "degraded_reason": null,
+        "fetched_at": "2025-12-15T10:00:00+00:00",
+        "final_url": "https://www.usc.gal/a",
+        "hit": true,
+        "hit_count": 1,
+        "resource_count": 1,
+        "resources": [],
+        "resources_truncated": false,
+        "status": "fresh",
+        "status_counts": {
+          "degraded": 0,
+          "fresh": 1,
+          "revalidated": 0
+        },
+        "ttl_seconds": 300.0,
+        "validated_at": "2025-12-15T10:00:00+00:00"
+      },
+      "metadatos": [
+        {
+          "age_seconds": 12.3456,
+          "cache_hit": true,
+          "degraded_reason": null,
+          "etag": null,
+          "fetched_at": "2025-12-15T10:00:00+00:00",
+          "final_url": "https://www.usc.gal/a",
+          "last_modified": null,
+          "media_type": "text/html",
+          "requested_url": "https://www.usc.gal/a",
+          "status": "fresh",
+          "ttl_seconds": 300.0,
+          "validated_at": "2025-12-15T10:00:00+00:00"
+        }
+      ],
+      "nombre": "una_fresca"
+    },
+    {
+      "esperado": {
+        "age_seconds": 1000.0,
+        "degraded_reason": "fallo transitorio de transporte",
+        "fetched_at": "2025-12-15T10:00:00+00:00",
+        "final_url": null,
+        "hit": true,
+        "hit_count": 2,
+        "resource_count": 2,
+        "resources": [
+          {
+            "age_seconds": 1000.0,
+            "degraded_reason": "fallo transitorio de transporte",
+            "fetched_at": "2025-12-15T10:00:00+00:00",
+            "final_url": "https://www.usc.gal/a",
+            "hit": true,
+            "status": "degraded",
+            "ttl_seconds": 300.0,
+            "validated_at": "2025-12-15T10:00:00+00:00"
+          }
+        ],
+        "resources_truncated": false,
+        "status": "degraded",
+        "status_counts": {
+          "degraded": 1,
+          "fresh": 1,
+          "revalidated": 0
+        },
+        "ttl_seconds": 300.0,
+        "validated_at": "2025-12-15T10:00:00+00:00"
+      },
+      "metadatos": [
+        {
+          "age_seconds": 12.3456,
+          "cache_hit": true,
+          "degraded_reason": null,
+          "etag": null,
+          "fetched_at": "2025-12-15T10:00:00+00:00",
+          "final_url": "https://www.usc.gal/a",
+          "last_modified": null,
+          "media_type": "text/html",
+          "requested_url": "https://www.usc.gal/a",
+          "status": "fresh",
+          "ttl_seconds": 300.0,
+          "validated_at": "2025-12-15T10:00:00+00:00"
+        },
+        {
+          "age_seconds": 1000.0,
+          "cache_hit": true,
+          "degraded_reason": "fallo transitorio de transporte",
+          "etag": null,
+          "fetched_at": "2025-12-15T10:00:00+00:00",
+          "final_url": "https://www.usc.gal/a",
+          "last_modified": null,
+          "media_type": "text/html",
+          "requested_url": "https://www.usc.gal/a",
+          "status": "degraded",
+          "ttl_seconds": 300.0,
+          "validated_at": "2025-12-15T10:00:00+00:00"
+        }
+      ],
+      "nombre": "fresca_y_degradada"
+    },
+    {
+      "esperado": {
+        "age_seconds": 30.0,
+        "degraded_reason": "motivo A; motivo B",
+        "fetched_at": "2025-12-15T10:00:00+00:00",
+        "final_url": null,
+        "hit": false,
+        "hit_count": 2,
+        "resource_count": 3,
+        "resources": [
+          {
+            "age_seconds": 10.0,
+            "degraded_reason": "motivo A",
+            "fetched_at": "2025-12-15T10:00:00+00:00",
+            "final_url": "https://www.usc.gal/a",
+            "hit": true,
+            "status": "degraded",
+            "ttl_seconds": 300.0,
+            "validated_at": "2025-12-15T10:00:00+00:00"
+          },
+          {
+            "age_seconds": 20.0,
+            "degraded_reason": "motivo B",
+            "fetched_at": "2025-12-15T10:00:00+00:00",
+            "final_url": "https://www.usc.gal/a",
+            "hit": true,
+            "status": "degraded",
+            "ttl_seconds": 300.0,
+            "validated_at": "2025-12-15T10:00:00+00:00"
+          }
+        ],
+        "resources_truncated": false,
+        "status": "degraded",
+        "status_counts": {
+          "degraded": 2,
+          "fresh": 0,
+          "revalidated": 1
+        },
+        "ttl_seconds": 300.0,
+        "validated_at": "2025-12-15T10:00:00+00:00"
+      },
+      "metadatos": [
+        {
+          "age_seconds": 10.0,
+          "cache_hit": true,
+          "degraded_reason": "motivo A",
+          "etag": null,
+          "fetched_at": "2025-12-15T10:00:00+00:00",
+          "final_url": "https://www.usc.gal/a",
+          "last_modified": null,
+          "media_type": "text/html",
+          "requested_url": "https://www.usc.gal/a",
+          "status": "degraded",
+          "ttl_seconds": 300.0,
+          "validated_at": "2025-12-15T10:00:00+00:00"
+        },
+        {
+          "age_seconds": 20.0,
+          "cache_hit": true,
+          "degraded_reason": "motivo B",
+          "etag": null,
+          "fetched_at": "2025-12-15T10:00:00+00:00",
+          "final_url": "https://www.usc.gal/a",
+          "last_modified": null,
+          "media_type": "text/html",
+          "requested_url": "https://www.usc.gal/a",
+          "status": "degraded",
+          "ttl_seconds": 300.0,
+          "validated_at": "2025-12-15T10:00:00+00:00"
+        },
+        {
+          "age_seconds": 30.0,
+          "cache_hit": false,
+          "degraded_reason": null,
+          "etag": null,
+          "fetched_at": "2025-12-15T10:00:00+00:00",
+          "final_url": "https://www.usc.gal/a",
+          "last_modified": null,
+          "media_type": "text/html",
+          "requested_url": "https://www.usc.gal/a",
+          "status": "revalidated",
+          "ttl_seconds": 300.0,
+          "validated_at": "2025-12-15T10:00:00+00:00"
+        }
+      ],
+      "nombre": "varias_degradadas"
+    },
+    {
+      "esperado": {
+        "age_seconds": 0.0,
+        "degraded_reason": null,
+        "fetched_at": "2025-12-15T10:00:00+00:00",
+        "final_url": "https://www.usc.gal/a",
+        "hit": false,
+        "hit_count": 0,
+        "resource_count": 1,
+        "resources": [],
+        "resources_truncated": false,
+        "status": "fresh",
+        "status_counts": {
+          "degraded": 0,
+          "fresh": 1,
+          "revalidated": 0
+        },
+        "ttl_seconds": 300.0,
+        "validated_at": "2025-12-15T10:00:00+00:00"
+      },
+      "metadatos": [
+        {
+          "age_seconds": 0.0,
+          "cache_hit": false,
+          "degraded_reason": null,
+          "etag": null,
+          "fetched_at": "2025-12-15T10:00:00+00:00",
+          "final_url": "https://www.usc.gal/a",
+          "last_modified": null,
+          "media_type": "text/html",
+          "requested_url": "https://www.usc.gal/a",
+          "status": "fresh",
+          "ttl_seconds": 300.0,
+          "validated_at": "2025-12-15T10:00:00+00:00"
+        }
+      ],
+      "nombre": "sin_exito_de_cache"
+    }
+  ],
+  "uids": [
+    {
+      "esperado": "entrega-acf0e8d9b10c34136df2@campus-usc",
+      "partes": [
+        "1234",
+        "42",
+        "practica 4"
+      ],
+      "tipo": "entrega"
+    },
+    {
+      "esperado": "entrega-acf0e8d9b10c34136df2@campus-usc",
+      "partes": [
+        "1234",
+        "42",
+        "practica 4"
+      ],
+      "tipo": "Entrega"
+    },
+    {
+      "esperado": "entrega-0b6206604d7783e2ee05@campus-usc",
+      "partes": [
+        "1234",
+        "42",
+        "práctica 4"
+      ],
+      "tipo": "entrega"
+    },
+    {
+      "esperado": "examen-f497fcdbeee53dae5533@campus-usc",
+      "partes": [
+        "G4012224",
+        "2026/2027"
+      ],
+      "tipo": "examen"
+    },
+    {
+      "esperado": "examen-final-11f6ad8ec52a2984abaa@campus-usc",
+      "partes": [
+        "x"
+      ],
+      "tipo": "  Examen Final  "
+    },
+    {
+      "esperado": "and-95cb0bfd2977c761298d@campus-usc",
+      "partes": [
+        "y"
+      ],
+      "tipo": "ñandú"
+    }
+  ],
+  "urls": [
+    {
+      "campus": false,
+      "permitida": true,
+      "url": "https://www.usc.gal/gl/estudos"
+    },
+    {
+      "campus": false,
+      "permitida": true,
+      "url": "https://usc.es/x"
+    },
+    {
+      "campus": false,
+      "permitida": true,
+      "url": "https://a.b.usc.gal/x"
+    },
+    {
+      "campus": false,
+      "permitida": true,
+      "url": "https://cv.usc.es/mod/x"
+    },
+    {
+      "campus": true,
+      "permitida": true,
+      "url": "https://cv.usc.es/mod/x"
+    },
+    {
+      "campus": false,
+      "permitida": false,
+      "url": "http://www.usc.gal/x"
+    },
+    {
+      "campus": false,
+      "permitida": false,
+      "url": "https://usc.gal.ejemplo.test/x"
+    },
+    {
+      "campus": false,
+      "permitida": false,
+      "url": "https://ejemplo.test/usc.gal"
+    },
+    {
+      "campus": false,
+      "permitida": false,
+      "url": "https://www.usc.gal:8443/x"
+    },
+    {
+      "campus": false,
+      "permitida": false,
+      "url": "https://usuario:clave@www.usc.gal/x"
+    },
+    {
+      "campus": false,
+      "permitida": false,
+      "url": "https://www.usc.gal/x?wstoken=abc"
+    },
+    {
+      "campus": false,
+      "permitida": false,
+      "url": "https://www.usc.gal/x?WSTOKEN=abc"
+    },
+    {
+      "campus": false,
+      "permitida": true,
+      "url": "https://www.usc.gal/x?page=2&lang=gl"
+    },
+    {
+      "campus": false,
+      "permitida": false,
+      "url": "https://www.usc.gal/x?sesskey=1"
+    },
+    {
+      "campus": false,
+      "permitida": true,
+      "url": "https://www.usc.gal"
+    },
+    {
+      "campus": false,
+      "permitida": true,
+      "url": "https://www.usc.gal:443/x"
+    }
+  ],
+  "utc": [
+    {
+      "entrada": "2026-06-15T12:00:00",
+      "esperado": "2026-06-15T10:00:00"
+    },
+    {
+      "entrada": "2026-12-15T12:00:00",
+      "esperado": "2026-12-15T11:00:00"
+    },
+    {
+      "entrada": "2026-03-29T02:30:00",
+      "esperado": "2026-03-29T01:30:00"
+    },
+    {
+      "entrada": "2026-10-25T02:30:00",
+      "esperado": "2026-10-25T00:30:00"
+    },
+    {
+      "entrada": "2026-01-01T00:00:00",
+      "esperado": "2025-12-31T23:00:00"
+    }
+  ]
+}

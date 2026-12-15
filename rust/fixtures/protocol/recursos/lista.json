@@ -1,0 +1,30 @@
+[
+  {
+    "name": "mcp_usc_about",
+    "title": "Acerca de mcp-usc",
+    "uri": "usc://about",
+    "description": "Propósito, alcance, límites e inventario del servidor; contenido local sin red.",
+    "mimeType": "application/json"
+  },
+  {
+    "name": "mcp_usc_safety",
+    "title": "Contrato de seguridad",
+    "uri": "usc://safety",
+    "description": "Reglas invariantes para lecturas, confirmaciones, secretos y contenido remoto.",
+    "mimeType": "text/markdown"
+  },
+  {
+    "name": "mcp_usc_compatibility",
+    "title": "Compatibilidad",
+    "uri": "usc://compatibility",
+    "description": "Matriz local de protocolo, Python, sistemas operativos y transportes Moodle.",
+    "mimeType": "application/json"
+  },
+  {
+    "name": "mcp_usc_workflows",
+    "title": "Flujos guiados",
+    "uri": "usc://workflows",
+    "description": "Catálogo local de prompts y sus efectos; no ejecuta ninguna herramienta.",
+    "mimeType": "application/json"
+  }
+]

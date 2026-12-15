@@ -192,12 +192,25 @@ def test_task_by_words_number_position_or_id():
     tasks = entregar.assignments(CONTENTS)
     assert entregar.find_task(tasks, "ejercicio 1")["module_id"] == 11
     assert entregar.find_task(tasks, "ejercicio 10")["module_id"] == 12
-    assert entregar.find_task(tasks, "2")["module_id"] == 12
+    assert entregar.find_task(tasks, "2")["module_id"] == 12  # a position, with a person there
     assert entregar.find_task(tasks, "13")["module_id"] == 13
     assert entregar.find_task(tasks, "arbores")["module_id"] == 13
     with pytest.raises(entregar.TaskNotFound) as error:
         entregar.find_task(tasks, "ejercicio")
     assert len(error.value.options) == 2
+
+
+def test_a_write_without_a_person_never_resolves_by_position():
+    """The same number means a position (interactive) or a Moodle id (unattended)."""
+
+    tasks = entregar.assignments(CONTENTS)
+    assert entregar.find_task(tasks, "1")["module_id"] == 11  # position 1
+    assert entregar.find_task(tasks, "12")["module_id"] == 12  # id 12
+    with pytest.raises(entregar.TaskNotFound) as error:
+        entregar.find_task(tasks, "2", allow_position=False)
+    assert "id de Moodle 2" in str(error.value)
+    # a name is still accepted, because an ambiguous one fails instead of guessing
+    assert entregar.find_task(tasks, "ejercicio 10", allow_position=False)["module_id"] == 12
 
 
 def test_looking_opens_the_page_but_writes_nothing(capsys, service):
@@ -210,7 +223,7 @@ def test_looking_opens_the_page_but_writes_nothing(capsys, service):
 
 
 def test_hand_in_uploads_checks_and_reports(capsys, service, upload):
-    code, output, _ = _run(capsys, "entregar", "aed", "1", str(upload), "--si")
+    code, output, _ = _run(capsys, "entregar", "aed", "11", str(upload), "--si")
     assert code == 0, output
     assert service.writes() == ["replace"]
     preview = next(call for call in service.calls if call[0] == "preview_replace")
@@ -227,7 +240,7 @@ def test_due_date_comes_from_the_cronograma(capsys, service, upload):
 
 
 def test_without_a_terminal_it_needs_si(capsys, service, upload):
-    code, output, error = _run(capsys, "entregar", "aed", "1", str(upload))
+    code, output, error = _run(capsys, "entregar", "aed", "11", str(upload))
     assert code == 1 and "--si" in error
     assert service.writes() == []
 
@@ -235,14 +248,14 @@ def test_without_a_terminal_it_needs_si(capsys, service, upload):
 def test_answering_no_hands_in_nothing(capsys, service, upload, monkeypatch):
     monkeypatch.setattr(entregar, "_interactive", lambda: True)
     monkeypatch.setattr(entregar, "_ask", lambda prompt: "n")
-    code, output, _ = _run(capsys, "entregar", "aed", "1", str(upload))
+    code, output, _ = _run(capsys, "entregar", "aed", "11", str(upload))
     assert code == 0 and "No se ha entregado nada" in output
     assert service.writes() == []
 
 
 def test_replacing_says_what_will_be_lost(capsys, service, upload):
     service.files = ["vella.pdf"]
-    code, output, _ = _run(capsys, "entregar", "aed", "1", str(upload), "--si")
+    code, output, _ = _run(capsys, "entregar", "aed", "11", str(upload), "--si")
     assert code == 0
     assert "Sustituirá lo que ya tienes entregado: vella.pdf" in output
 
@@ -250,35 +263,35 @@ def test_replacing_says_what_will_be_lost(capsys, service, upload):
 def test_more_files_than_allowed_is_refused_before_uploading(capsys, service, upload):
     other = upload.parent / "anexo.pdf"
     other.write_bytes(b"anexo")
-    code, _, error = _run(capsys, "entregar", "aed", "1", str(upload), str(other), "--si")
+    code, _, error = _run(capsys, "entregar", "aed", "11", str(upload), str(other), "--si")
     assert code == 1 and "como mucho 1" in error
     assert service.writes() == []
 
 
 def test_closed_or_fileless_assignments_are_explained(capsys, service, upload):
     service.open = False
-    code, _, error = _run(capsys, "entregar", "aed", "1", str(upload), "--si")
+    code, _, error = _run(capsys, "entregar", "aed", "11", str(upload), "--si")
     assert code == 1 and "no admite cambios" in error
     service.open, service.takes_files = True, False
-    code, _, error = _run(capsys, "entregar", "aed", "1", str(upload), "--si")
+    code, _, error = _run(capsys, "entregar", "aed", "11", str(upload), "--si")
     assert code == 1 and "no recibe archivos" in error
     assert service.writes() == []
 
 
 def test_missing_file_fails_before_the_campus(capsys, service, tmp_path):
-    code, _, error = _run(capsys, "entregar", "aed", "1", str(tmp_path / "non.pdf"), "--si")
+    code, _, error = _run(capsys, "entregar", "aed", "11", str(tmp_path / "non.pdf"), "--si")
     assert code == 1 and "No encuentro el archivo" in error
     assert service.calls == []
 
 
 def test_draft_assignments_say_so_and_enviar_sends_them(capsys, service, upload):
     service.submit_step = True
-    code, output, _ = _run(capsys, "entregar", "aed", "1", str(upload), "--si")
+    code, output, _ = _run(capsys, "entregar", "aed", "11", str(upload), "--si")
     text = " ".join(output.split())
     assert code == 0 and "Queda como borrador" in text
     assert "Para enviarla cuando quieras: campus entregar aed 1" in text
     assert service.writes() == ["replace"]
-    code, output, _ = _run(capsys, "entregar", "aed", "1", "--enviar", "--si")
+    code, output, _ = _run(capsys, "entregar", "aed", "11", "--enviar", "--si")
     assert code == 0 and "Enviada para cualificar" in output
     assert service.writes() == ["replace", "submit"]
 
@@ -294,30 +307,30 @@ def test_a_draft_asks_whether_to_send_it(capsys, service, upload, monkeypatch):
 
     monkeypatch.setattr(entregar, "_interactive", lambda: True)
     monkeypatch.setattr(entregar, "_ask", ask)
-    code, output, _ = _run(capsys, "entregar", "aed", "1", str(upload))
+    code, output, _ = _run(capsys, "entregar", "aed", "11", str(upload))
     assert code == 0 and service.writes() == ["replace"]
     assert "¿La envío ya para cualificar?" in asked[1]
     assert "Queda como borrador" in " ".join(output.split())
     # later, just `campus entregar aed 1` offers it again; this time: yes
     answers = iter(["s"])
-    code, output, _ = _run(capsys, "entregar", "aed", "1")
+    code, output, _ = _run(capsys, "entregar", "aed", "11")
     assert code == 0 and "Enviada para cualificar" in output
     assert service.writes() == ["replace", "submit"]
 
 
 def test_withdraw_takes_the_submission_back(capsys, service):
     service.files = ["proba.txt"]
-    code, output, _ = _run(capsys, "entregar", "aed", "1", "--retirar", "--si")
+    code, output, _ = _run(capsys, "entregar", "aed", "11", "--retirar", "--si")
     assert code == 0
     assert "Retirará tu entrega: proba.txt" in output and "Entrega retirada" in output
     assert service.writes() == ["remove"]
-    code, output, _ = _run(capsys, "entregar", "aed", "1", "--retirar", "--si")
+    code, output, _ = _run(capsys, "entregar", "aed", "11", "--retirar", "--si")
     assert code == 0 and "No tienes nada entregado" in output
     assert service.writes() == ["remove"]
 
 
 def test_json_report(capsys, service, upload):
-    code, output, _ = _run(capsys, "entregar", "aed", "1", str(upload), "--si", "--json")
+    code, output, _ = _run(capsys, "entregar", "aed", "11", str(upload), "--si", "--json")
     assert code == 0
     report = json.loads(output)
     assert report["entregado"] is True and report["despois"]["files"] == ["practica.pdf"]
@@ -326,7 +339,7 @@ def test_json_report(capsys, service, upload):
 @pytest.mark.parametrize("columns", ["80", "100"])
 def test_screens_fit_the_terminal(capsys, service, upload, monkeypatch, columns):
     monkeypatch.setenv("COLUMNS", columns)
-    for argv in (["aed"], ["aed", "1"], ["aed", "1", str(upload), "--si"]):
+    for argv in (["aed"], ["aed", "11"], ["aed", "11", str(upload), "--si"]):
         _, output, _ = _run(capsys, "entregar", *argv)
         assert max(style.width(line) for line in output.splitlines()) <= int(columns), argv
 
@@ -347,7 +360,7 @@ def test_expired_session_is_renewed_before_anything_changes(capsys, service, upl
     renewals = []
     monkeypatch.setattr(service, "inspect_submission_status", inspect_once_expired)
     monkeypatch.setattr(auth, "ensure", lambda interactive: renewals.append(interactive) or True)
-    code, output, _ = _run(capsys, "entregar", "aed", "1", str(upload), "--si")
+    code, output, _ = _run(capsys, "entregar", "aed", "11", str(upload), "--si")
     assert code == 0 and renewals == [False]
     assert service.writes() == ["replace"] and "✓ Subido" in output
 
@@ -370,7 +383,7 @@ def test_a_graded_closed_task_shows_its_grade_and_feedback(capsys, service, monk
         return result
 
     monkeypatch.setattr(service, "inspect_submission_status", graded)
-    code, output, _ = _run(capsys, "entregar", "aed", "1")
+    code, output, _ = _run(capsys, "entregar", "aed", "11")
     text = " ".join(output.split())
     assert code == 0 and "Comentarios" in output
     assert "Cualificación: 9,0 / 10,0" in text and "Cualificado por: Ana Proba" in text
@@ -385,14 +398,27 @@ def test_task_by_words_without_quotes_and_files_after(capsys, service, upload):
     assert preview[3] == 12
 
 
-def test_hand_in_by_the_number_of_campus_entregas(capsys, service, upload):
-    code, output, _ = _run(capsys, "entregar", "1", str(upload), "--si")
+def test_hand_in_by_the_number_of_campus_entregas(capsys, service, upload, monkeypatch):
+    # A position of `campus entregas` is only accepted with a person in front of it.
+    monkeypatch.setattr(entregar, "_interactive", lambda: True)
+    monkeypatch.setattr(entregar, "_ask", lambda prompt: "s")
+    code, output, _ = _run(capsys, "entregar", "1", str(upload))
     assert code == 0 and "Práctica de sockets" in output
     preview = next(call for call in service.calls if call[0] == "preview_replace")
     assert preview[3] == 21
 
 
-def test_unknown_entregas_number(capsys, service):
+def test_by_the_number_of_campus_entregas_is_refused_without_a_person(capsys, service, upload):
+    """`campus entregar 1 --si` would depend on the order of a cached list: refused."""
+
+    code, _, error = _run(capsys, "entregar", "1", str(upload), "--si")
+    assert code == 1
+    assert "posición en una lista que cambia" in error and "--si" in error
+    assert service.calls == []
+
+
+def test_unknown_entregas_number(capsys, service, monkeypatch):
+    monkeypatch.setattr(entregar, "_interactive", lambda: True)
     code, _, error = _run(capsys, "entregar", "9")
     assert code == 1 and "campus entregas" in error and service.calls == []
 

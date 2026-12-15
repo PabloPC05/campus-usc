@@ -1,0 +1,39 @@
+{
+  "courses": [
+    {
+      "id": 9,
+      "shortname": "REDES",
+      "fullname": "Redes [G4012224] [2026/2027]",
+      "viewurl": "https://cv.usc.es/course/view.php?id=9",
+      "visible": 1
+    },
+    {
+      "id": 10,
+      "shortname": "PRACT",
+      "fullname": "Práctica de <b>Sockets</b> [G4012225]",
+      "viewurl": "https://otro.example/course/view.php?id=10",
+      "visible": 1
+    },
+    {
+      "id": 55,
+      "shortname": "LARGA",
+      "fullname": "Asignatura Larga [G4012226]",
+      "viewurl": "https://cv.usc.es/course/view.php?id=55",
+      "visible": 1
+    },
+    {
+      "id": 77,
+      "shortname": "FALLA",
+      "fullname": "Asignatura Que Falla",
+      "viewurl": "https://cv.usc.es/course/view.php?id=77",
+      "visible": 1
+    },
+    {
+      "id": 78,
+      "shortname": "ROTA",
+      "fullname": "Asignatura Rota",
+      "viewurl": "https://cv.usc.es/course/view.php?id=78",
+      "visible": 1
+    }
+  ]
+}

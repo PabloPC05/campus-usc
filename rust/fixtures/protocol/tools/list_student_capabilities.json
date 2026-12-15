@@ -1,0 +1,45 @@
+{
+  "name": "list_student_capabilities",
+  "description": "Cataloga APIs de alumno permitidas y, con token REST, cuáles están habilitadas.",
+  "inputSchema": {
+    "properties": {
+      "category": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Category"
+      },
+      "access": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Access"
+      },
+      "available_only": {
+        "default": false,
+        "title": "Available Only",
+        "type": "boolean"
+      }
+    },
+    "title": "list_student_capabilitiesArguments",
+    "type": "object"
+  },
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": true
+  }
+}

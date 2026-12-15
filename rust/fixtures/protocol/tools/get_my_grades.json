@@ -1,0 +1,28 @@
+{
+  "name": "get_my_grades",
+  "description": "Lee las calificaciones propias globales o de una materia; no registra visita al informe.",
+  "inputSchema": {
+    "properties": {
+      "course_id": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Course Id"
+      }
+    },
+    "title": "get_my_gradesArguments",
+    "type": "object"
+  },
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": true
+  }
+}

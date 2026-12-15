@@ -1,0 +1,91 @@
+<!--
+  Fragmento sintético de un calendario oficial de exámenes de la USC.
+
+  Escrito a mano para el port de `exam_calendar.parse_exam_calendar_html`: no sale de la
+  web real, no lleva datos de nadie y no demuestra compatibilidad con usc.gal. Reproduce la
+  forma que el oráculo documenta: un acordeón por materia, la clase `is-type-<plan>` en el
+  propio acordeón, el título dentro de un `<template>` de Vue y una tabla con cabecera de
+  cinco etiquetas reconocibles (más una que el oráculo ignora) y cuerpo con `rowspan` y
+  `colspan`.
+-->
+<div id="schedules-exams-calendar">
+  <usc-accordion>
+    <usc-accordion-item class="subject-class is-type-20411">
+      <template v-slot:header><span class="at-title is-secondary">Álxebra   Linear</span></template>
+      <table class="ml-table is-primary">
+        <thead>
+          <tr>
+            <th>Convocatoria</th>
+            <th>Oportunidade</th>
+            <th>Data</th>
+            <th>Aula</th>
+            <th>Grupo</th>
+            <th>Observacións</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td rowspan="3">1º semestre</td>
+            <td rowspan="2">1ª Oportunidade</td>
+            <td>15.12.2025 - 09:30</td>
+            <td>Aula 2.1</td>
+            <td>Grupo A</td>
+            <td rowspan="3">Publicado o 02.10.2025</td>
+          </tr>
+          <tr>
+            <td>15.12.2025 - 09:30</td>
+            <td>Aula 2.2</td>
+            <td>Grupo B</td>
+          </tr>
+          <tr>
+            <td>2ª Oportunidade</td>
+            <td>13.01.2026 - 16:00</td>
+            <td>Aula 2.1</td>
+            <td>Grupo A</td>
+          </tr>
+          <tr>
+            <td rowspan="2">2º semestre</td>
+            <td rowspan="2">1ª Oportunidade</td>
+            <td>28.05.2026 - 10:00</td>
+            <td>Aula 3.4</td>
+            <td>Grupo A</td>
+            <td colspan="2">Sen observacións</td>
+          </tr>
+          <tr>
+            <td>28.05.2026 - 10:00</td>
+            <td>Aula 3.4</td>
+            <td>Grupo B</td>
+          </tr>
+        </tbody>
+      </table>
+    </usc-accordion-item>
+    <usc-accordion-item class="subject-class is-type-19999">
+      <template v-slot:header><span class="at-title">Física   Xeral</span></template>
+      <table class="ml-table is-primary">
+        <thead>
+          <tr>
+            <th>Aula</th>
+            <th>Grupo</th>
+            <th>Data</th>
+            <th>Oportunidade</th>
+            <th>Convocatoria</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Laboratorio 1</td>
+            <td>Grupo C</td>
+            <td>09.01.2026 - 12:00</td>
+            <td rowspan="2">Única</td>
+            <td rowspan="2">2º semestre</td>
+          </tr>
+          <tr>
+            <td>Laboratorio 2</td>
+            <td>Grupo D</td>
+            <td>09.01.2026 - 12:00</td>
+          </tr>
+        </tbody>
+      </table>
+    </usc-accordion-item>
+  </usc-accordion>
+</div>

@@ -1,0 +1,77 @@
+{
+  "descripcion": "Sondas del protocolo JSON-RPC por stdio: entrada antes del saludo, basura, método inexistente, cancelación y cierre a media petición. Cada sonda se ejecuta con su propio proceso y con el entorno limpio.",
+  "casos": [
+    {
+      "id": "sin-saludo",
+      "grupo": "protocolo",
+      "categoria": "protocolo",
+      "tier": 2,
+      "sonda": "sin_saludo",
+      "titulo": "tools/list antes de initialize",
+      "comparacion": {"severidad_por_defecto": "grave"}
+    },
+    {
+      "id": "linea-no-json",
+      "grupo": "protocolo",
+      "categoria": "protocolo",
+      "tier": 2,
+      "sonda": "linea_no_json",
+      "titulo": "Una línea que no es JSON no puede tumbar el servidor",
+      "comparacion": {"severidad_por_defecto": "grave"}
+    },
+    {
+      "id": "metodo-desconocido",
+      "grupo": "protocolo",
+      "categoria": "protocolo",
+      "tier": 2,
+      "sonda": "metodo_desconocido",
+      "titulo": "Método inexistente: error JSON-RPC y servidor en pie",
+      "comparacion": {"severidad_por_defecto": "grave"}
+    },
+    {
+      "id": "cancelacion-ignorada",
+      "grupo": "protocolo",
+      "categoria": "cancelacion",
+      "tier": 2,
+      "sonda": "cancelacion_ignorada",
+      "titulo": "Cancelar una petición que no existe no rompe la conversación",
+      "comparacion": {"severidad_por_defecto": "grave"}
+    },
+    {
+      "id": "cancelacion-real",
+      "grupo": "protocolo",
+      "categoria": "cancelacion",
+      "tier": 2,
+      "sonda": "cancelacion_real",
+      "titulo": "Cancelar una petición en vuelo deja el servidor contestando",
+      "comparacion": {"severidad_por_defecto": "grave"}
+    },
+    {
+      "id": "cierre-a-media-peticion",
+      "grupo": "protocolo",
+      "categoria": "cancelacion",
+      "tier": 2,
+      "sonda": "cierre_con_peticion_pendiente",
+      "titulo": "Cerrar stdin a media petición: sale limpio y sin media línea",
+      "comparacion": {"severidad_por_defecto": "grave"}
+    },
+    {
+      "id": "peticion-grande",
+      "grupo": "protocolo",
+      "categoria": "limites",
+      "tier": 2,
+      "sonda": "peticion_grande",
+      "titulo": "Un argumento de 1 MiB: contesta algo y sigue vivo",
+      "comparacion": {"severidad_por_defecto": "grave"}
+    },
+    {
+      "id": "dos-en-vuelo",
+      "grupo": "protocolo",
+      "categoria": "protocolo",
+      "tier": 2,
+      "sonda": "dos_en_vuelo",
+      "titulo": "Dos peticiones sin esperar: se contestan las dos y con su id",
+      "comparacion": {"severidad_por_defecto": "grave"}
+    }
+  ]
+}

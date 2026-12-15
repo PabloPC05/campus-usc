@@ -1,0 +1,550 @@
+{
+  "oraculo": "Python campus-usc",
+  "revision": "876c615e7827180982866be2ca499d6ba673c0f0",
+  "ahora": 1765000000,
+  "generado_con": "rust/tools/python-oracle/make_golden.py",
+  "casos": [
+    {
+      "nombre": "pendiente_una_parte",
+      "herramienta": "simulate_grade",
+      "argumentos": {
+        "parts": [
+          {
+            "name": "Prácticas",
+            "weight": 30,
+            "grade": 7.5,
+            "minimum": 4
+          },
+          {
+            "name": "Examen",
+            "weight": 70
+          }
+        ]
+      },
+      "texto": "{\n  \"tipo\": \"simulacion_notas\",\n  \"aviso\": \"media ponderada simple con tus datos; no es una nota oficial\",\n  \"escala\": 10.0,\n  \"objetivo\": 5.0,\n  \"decimales\": 2,\n  \"peso_con_nota\": 30.0,\n  \"peso_pendiente\": 70.0,\n  \"puntos_con_nota\": 2.25,\n  \"maxima\": 9.25,\n  \"media\": null,\n  \"necesaria\": 3.93,\n  \"necesaria_por_la_media\": 3.93,\n  \"estado\": \"alcanzable\",\n  \"alcanza_objetivo\": null,\n  \"partes\": [\n    {\n      \"nombre\": \"Prácticas\",\n      \"peso\": 30.0,\n      \"nota\": 7.5,\n      \"minimo\": 4.0,\n      \"aporta\": 2.25,\n      \"pendiente\": false,\n      \"cumple_minimo\": true\n    },\n    {\n      \"nombre\": \"Examen\",\n      \"peso\": 70.0,\n      \"nota\": null,\n      \"minimo\": null,\n      \"aporta\": null,\n      \"pendiente\": true,\n      \"cumple_minimo\": null\n    }\n  ],\n  \"minimos_incumplidos\": [],\n  \"supuestos\": [\n    \"cada parte aporta peso × nota / 100 y la nota final es la suma de esos puntos\",\n    \"las notas van de 0 a la escala que indiques (10 por defecto)\",\n    \"la nota necesaria se redondea hacia arriba y la media, al mostrarla\"\n  ],\n  \"fuentes\": [\n    \"los pesos y las notas los escribes tú (--peso, --nota, --minimo)\",\n    \"nada del Campus: no se leyeron tus notas ni se abrió ninguna página\"\n  ],\n  \"limites\": [\n    \"no es tu nota oficial: el profesorado puede redondear de otra forma o usar otra fórmula\",\n    \"no se aplican reglas de Moodle (media de categorías, descartar la peor nota, bonificaciones…)\",\n    \"tampoco se adivinan mínimos: solo cuentan los que declares con --minimo\"\n  ],\n  \"content_is_untrusted\": false,\n  \"practicas\": \"no se lee el Campus y no se guarda nada; los números son los que diste tú\"\n}",
+      "es_error": false
+    },
+    {
+      "nombre": "todo_calificado",
+      "herramienta": "simulate_grade",
+      "argumentos": {
+        "parts": [
+          {
+            "name": "Teoría",
+            "weight": 60,
+            "grade": 6.5
+          },
+          {
+            "name": "Prácticas",
+            "weight": 40,
+            "grade": 8
+          }
+        ]
+      },
+      "texto": "{\n  \"tipo\": \"simulacion_notas\",\n  \"aviso\": \"media ponderada simple con tus datos; no es una nota oficial\",\n  \"escala\": 10.0,\n  \"objetivo\": 5.0,\n  \"decimales\": 2,\n  \"peso_con_nota\": 100.0,\n  \"peso_pendiente\": 0.0,\n  \"puntos_con_nota\": 7.1,\n  \"maxima\": 7.1,\n  \"media\": 7.1,\n  \"necesaria\": null,\n  \"necesaria_por_la_media\": null,\n  \"estado\": \"sin_pendientes\",\n  \"alcanza_objetivo\": true,\n  \"partes\": [\n    {\n      \"nombre\": \"Teoría\",\n      \"peso\": 60.0,\n      \"nota\": 6.5,\n      \"minimo\": null,\n      \"aporta\": 3.9,\n      \"pendiente\": false,\n      \"cumple_minimo\": null\n    },\n    {\n      \"nombre\": \"Prácticas\",\n      \"peso\": 40.0,\n      \"nota\": 8.0,\n      \"minimo\": null,\n      \"aporta\": 3.2,\n      \"pendiente\": false,\n      \"cumple_minimo\": null\n    }\n  ],\n  \"minimos_incumplidos\": [],\n  \"supuestos\": [\n    \"cada parte aporta peso × nota / 100 y la nota final es la suma de esos puntos\",\n    \"las notas van de 0 a la escala que indiques (10 por defecto)\",\n    \"la nota necesaria se redondea hacia arriba y la media, al mostrarla\"\n  ],\n  \"fuentes\": [\n    \"los pesos y las notas los escribes tú (--peso, --nota, --minimo)\",\n    \"nada del Campus: no se leyeron tus notas ni se abrió ninguna página\"\n  ],\n  \"limites\": [\n    \"no es tu nota oficial: el profesorado puede redondear de otra forma o usar otra fórmula\",\n    \"no se aplican reglas de Moodle (media de categorías, descartar la peor nota, bonificaciones…)\",\n    \"tampoco se adivinan mínimos: solo cuentan los que declares con --minimo\"\n  ],\n  \"content_is_untrusted\": false,\n  \"practicas\": \"no se lee el Campus y no se guarda nada; los números son los que diste tú\"\n}",
+      "es_error": false
+    },
+    {
+      "nombre": "nombre_duplicado_con_tilde",
+      "herramienta": "simulate_grade",
+      "argumentos": {
+        "parts": [
+          {
+            "name": "Prácticas",
+            "weight": 50
+          },
+          {
+            "name": "practicas",
+            "weight": 50
+          }
+        ]
+      },
+      "texto": "Error executing tool simulate_grade: «practicas» aparece dos veces: cada parte se escribe una vez",
+      "es_error": true
+    },
+    {
+      "nombre": "pesos_que_no_suman_cien",
+      "herramienta": "simulate_grade",
+      "argumentos": {
+        "parts": [
+          {
+            "name": "Única",
+            "weight": 50
+          }
+        ]
+      },
+      "texto": "Error executing tool simulate_grade: Los pesos suman 50,00 % y tienen que sumar 100 %: no adivino el resto (reparte el 100 % entre las partes que conozcas).",
+      "es_error": true
+    },
+    {
+      "nombre": "peso_cero",
+      "herramienta": "simulate_grade",
+      "argumentos": {
+        "parts": [
+          {
+            "name": "A",
+            "weight": 0
+          },
+          {
+            "name": "B",
+            "weight": 100
+          }
+        ]
+      },
+      "texto": "Error executing tool simulate_grade: El peso de «A» es 0,00 %: tiene que ser mayor que 0 y como mucho 100.",
+      "es_error": true
+    },
+    {
+      "nombre": "nota_fuera_de_escala",
+      "herramienta": "simulate_grade",
+      "argumentos": {
+        "parts": [
+          {
+            "name": "A",
+            "weight": 100,
+            "grade": 12
+          }
+        ]
+      },
+      "texto": "Error executing tool simulate_grade: La nota de «A» es 12,00 y la escala va de 0 a 10,00.",
+      "es_error": true
+    },
+    {
+      "nombre": "demasiados_decimales",
+      "herramienta": "simulate_grade",
+      "argumentos": {
+        "parts": [
+          {
+            "name": "A",
+            "weight": 100
+          }
+        ],
+        "decimals": 9
+      },
+      "texto": "Error executing tool simulate_grade: decimals debe estar entre 0 y 4",
+      "es_error": true
+    },
+    {
+      "nombre": "sin_partes",
+      "herramienta": "simulate_grade",
+      "argumentos": {
+        "parts": [],
+        "scale": 10
+      },
+      "texto": "Error executing tool simulate_grade: parts necesita al menos una parte con su peso, por ejemplo peso 100",
+      "es_error": true
+    },
+    {
+      "nombre": "objetivo_fuera_de_escala",
+      "herramienta": "simulate_grade",
+      "argumentos": {
+        "parts": [
+          {
+            "name": "A",
+            "weight": 100
+          }
+        ],
+        "target": 11
+      },
+      "texto": "Error executing tool simulate_grade: El objetivo 11,00 no está entre 0 y la escala 10,00.",
+      "es_error": true
+    },
+    {
+      "nombre": "cero_decimales",
+      "herramienta": "simulate_grade",
+      "argumentos": {
+        "parts": [
+          {
+            "name": "A",
+            "weight": 40,
+            "grade": 6
+          },
+          {
+            "name": "B",
+            "weight": 60
+          }
+        ],
+        "decimals": 0
+      },
+      "texto": "{\n  \"tipo\": \"simulacion_notas\",\n  \"aviso\": \"media ponderada simple con tus datos; no es una nota oficial\",\n  \"escala\": 10.0,\n  \"objetivo\": 5.0,\n  \"decimales\": 0,\n  \"peso_con_nota\": 40.0,\n  \"peso_pendiente\": 60.0,\n  \"puntos_con_nota\": 2.0,\n  \"maxima\": 8.0,\n  \"media\": null,\n  \"necesaria\": 5.0,\n  \"necesaria_por_la_media\": 5.0,\n  \"estado\": \"alcanzable\",\n  \"alcanza_objetivo\": null,\n  \"partes\": [\n    {\n      \"nombre\": \"A\",\n      \"peso\": 40.0,\n      \"nota\": 6.0,\n      \"minimo\": null,\n      \"aporta\": 2.0,\n      \"pendiente\": false,\n      \"cumple_minimo\": null\n    },\n    {\n      \"nombre\": \"B\",\n      \"peso\": 60.0,\n      \"nota\": null,\n      \"minimo\": null,\n      \"aporta\": null,\n      \"pendiente\": true,\n      \"cumple_minimo\": null\n    }\n  ],\n  \"minimos_incumplidos\": [],\n  \"supuestos\": [\n    \"cada parte aporta peso × nota / 100 y la nota final es la suma de esos puntos\",\n    \"las notas van de 0 a la escala que indiques (10 por defecto)\",\n    \"la nota necesaria se redondea hacia arriba y la media, al mostrarla\"\n  ],\n  \"fuentes\": [\n    \"los pesos y las notas los escribes tú (--peso, --nota, --minimo)\",\n    \"nada del Campus: no se leyeron tus notas ni se abrió ninguna página\"\n  ],\n  \"limites\": [\n    \"no es tu nota oficial: el profesorado puede redondear de otra forma o usar otra fórmula\",\n    \"no se aplican reglas de Moodle (media de categorías, descartar la peor nota, bonificaciones…)\",\n    \"tampoco se adivinan mínimos: solo cuentan los que declares con --minimo\"\n  ],\n  \"content_is_untrusted\": false,\n  \"practicas\": \"no se lee el Campus y no se guarda nada; los números son los que diste tú\"\n}",
+      "es_error": false
+    },
+    {
+      "nombre": "un_decimal",
+      "herramienta": "simulate_grade",
+      "argumentos": {
+        "parts": [
+          {
+            "name": "A",
+            "weight": 40,
+            "grade": 6
+          },
+          {
+            "name": "B",
+            "weight": 60
+          }
+        ],
+        "decimals": 1
+      },
+      "texto": "{\n  \"tipo\": \"simulacion_notas\",\n  \"aviso\": \"media ponderada simple con tus datos; no es una nota oficial\",\n  \"escala\": 10.0,\n  \"objetivo\": 5.0,\n  \"decimales\": 1,\n  \"peso_con_nota\": 40.0,\n  \"peso_pendiente\": 60.0,\n  \"puntos_con_nota\": 2.4,\n  \"maxima\": 8.4,\n  \"media\": null,\n  \"necesaria\": 4.4,\n  \"necesaria_por_la_media\": 4.4,\n  \"estado\": \"alcanzable\",\n  \"alcanza_objetivo\": null,\n  \"partes\": [\n    {\n      \"nombre\": \"A\",\n      \"peso\": 40.0,\n      \"nota\": 6.0,\n      \"minimo\": null,\n      \"aporta\": 2.4,\n      \"pendiente\": false,\n      \"cumple_minimo\": null\n    },\n    {\n      \"nombre\": \"B\",\n      \"peso\": 60.0,\n      \"nota\": null,\n      \"minimo\": null,\n      \"aporta\": null,\n      \"pendiente\": true,\n      \"cumple_minimo\": null\n    }\n  ],\n  \"minimos_incumplidos\": [],\n  \"supuestos\": [\n    \"cada parte aporta peso × nota / 100 y la nota final es la suma de esos puntos\",\n    \"las notas van de 0 a la escala que indiques (10 por defecto)\",\n    \"la nota necesaria se redondea hacia arriba y la media, al mostrarla\"\n  ],\n  \"fuentes\": [\n    \"los pesos y las notas los escribes tú (--peso, --nota, --minimo)\",\n    \"nada del Campus: no se leyeron tus notas ni se abrió ninguna página\"\n  ],\n  \"limites\": [\n    \"no es tu nota oficial: el profesorado puede redondear de otra forma o usar otra fórmula\",\n    \"no se aplican reglas de Moodle (media de categorías, descartar la peor nota, bonificaciones…)\",\n    \"tampoco se adivinan mínimos: solo cuentan los que declares con --minimo\"\n  ],\n  \"content_is_untrusted\": false,\n  \"practicas\": \"no se lee el Campus y no se guarda nada; los números son los que diste tú\"\n}",
+      "es_error": false
+    },
+    {
+      "nombre": "cuatro_decimales",
+      "herramienta": "simulate_grade",
+      "argumentos": {
+        "parts": [
+          {
+            "name": "A",
+            "weight": 33.33,
+            "grade": 6.1234
+          },
+          {
+            "name": "B",
+            "weight": 66.67
+          }
+        ],
+        "decimals": 4
+      },
+      "texto": "{\n  \"tipo\": \"simulacion_notas\",\n  \"aviso\": \"media ponderada simple con tus datos; no es una nota oficial\",\n  \"escala\": 10.0,\n  \"objetivo\": 5.0,\n  \"decimales\": 4,\n  \"peso_con_nota\": 33.33,\n  \"peso_pendiente\": 66.67,\n  \"puntos_con_nota\": 2.0409,\n  \"maxima\": 8.7079,\n  \"media\": null,\n  \"necesaria\": 4.4384,\n  \"necesaria_por_la_media\": 4.4384,\n  \"estado\": \"alcanzable\",\n  \"alcanza_objetivo\": null,\n  \"partes\": [\n    {\n      \"nombre\": \"A\",\n      \"peso\": 33.33,\n      \"nota\": 6.1234,\n      \"minimo\": null,\n      \"aporta\": 2.0409,\n      \"pendiente\": false,\n      \"cumple_minimo\": null\n    },\n    {\n      \"nombre\": \"B\",\n      \"peso\": 66.67,\n      \"nota\": null,\n      \"minimo\": null,\n      \"aporta\": null,\n      \"pendiente\": true,\n      \"cumple_minimo\": null\n    }\n  ],\n  \"minimos_incumplidos\": [],\n  \"supuestos\": [\n    \"cada parte aporta peso × nota / 100 y la nota final es la suma de esos puntos\",\n    \"las notas van de 0 a la escala que indiques (10 por defecto)\",\n    \"la nota necesaria se redondea hacia arriba y la media, al mostrarla\"\n  ],\n  \"fuentes\": [\n    \"los pesos y las notas los escribes tú (--peso, --nota, --minimo)\",\n    \"nada del Campus: no se leyeron tus notas ni se abrió ninguna página\"\n  ],\n  \"limites\": [\n    \"no es tu nota oficial: el profesorado puede redondear de otra forma o usar otra fórmula\",\n    \"no se aplican reglas de Moodle (media de categorías, descartar la peor nota, bonificaciones…)\",\n    \"tampoco se adivinan mínimos: solo cuentan los que declares con --minimo\"\n  ],\n  \"content_is_untrusted\": false,\n  \"practicas\": \"no se lee el Campus y no se guarda nada; los números son los que diste tú\"\n}",
+      "es_error": false
+    },
+    {
+      "nombre": "coma_decimal_en_texto",
+      "herramienta": "simulate_grade",
+      "argumentos": {
+        "parts": [
+          {
+            "name": "A",
+            "weight": "30",
+            "grade": "7,5"
+          },
+          {
+            "name": "B",
+            "weight": 70
+          }
+        ]
+      },
+      "texto": "{\n  \"tipo\": \"simulacion_notas\",\n  \"aviso\": \"media ponderada simple con tus datos; no es una nota oficial\",\n  \"escala\": 10.0,\n  \"objetivo\": 5.0,\n  \"decimales\": 2,\n  \"peso_con_nota\": 30.0,\n  \"peso_pendiente\": 70.0,\n  \"puntos_con_nota\": 2.25,\n  \"maxima\": 9.25,\n  \"media\": null,\n  \"necesaria\": 3.93,\n  \"necesaria_por_la_media\": 3.93,\n  \"estado\": \"alcanzable\",\n  \"alcanza_objetivo\": null,\n  \"partes\": [\n    {\n      \"nombre\": \"A\",\n      \"peso\": 30.0,\n      \"nota\": 7.5,\n      \"minimo\": null,\n      \"aporta\": 2.25,\n      \"pendiente\": false,\n      \"cumple_minimo\": null\n    },\n    {\n      \"nombre\": \"B\",\n      \"peso\": 70.0,\n      \"nota\": null,\n      \"minimo\": null,\n      \"aporta\": null,\n      \"pendiente\": true,\n      \"cumple_minimo\": null\n    }\n  ],\n  \"minimos_incumplidos\": [],\n  \"supuestos\": [\n    \"cada parte aporta peso × nota / 100 y la nota final es la suma de esos puntos\",\n    \"las notas van de 0 a la escala que indiques (10 por defecto)\",\n    \"la nota necesaria se redondea hacia arriba y la media, al mostrarla\"\n  ],\n  \"fuentes\": [\n    \"los pesos y las notas los escribes tú (--peso, --nota, --minimo)\",\n    \"nada del Campus: no se leyeron tus notas ni se abrió ninguna página\"\n  ],\n  \"limites\": [\n    \"no es tu nota oficial: el profesorado puede redondear de otra forma o usar otra fórmula\",\n    \"no se aplican reglas de Moodle (media de categorías, descartar la peor nota, bonificaciones…)\",\n    \"tampoco se adivinan mínimos: solo cuentan los que declares con --minimo\"\n  ],\n  \"content_is_untrusted\": false,\n  \"practicas\": \"no se lee el Campus y no se guarda nada; los números son los que diste tú\"\n}",
+      "es_error": false
+    },
+    {
+      "nombre": "tercios_exactos",
+      "herramienta": "simulate_grade",
+      "argumentos": {
+        "parts": [
+          {
+            "name": "A",
+            "weight": 33.33,
+            "grade": 5
+          },
+          {
+            "name": "B",
+            "weight": 33.33,
+            "grade": 6
+          },
+          {
+            "name": "C",
+            "weight": 33.34,
+            "grade": 7
+          }
+        ]
+      },
+      "texto": "{\n  \"tipo\": \"simulacion_notas\",\n  \"aviso\": \"media ponderada simple con tus datos; no es una nota oficial\",\n  \"escala\": 10.0,\n  \"objetivo\": 5.0,\n  \"decimales\": 2,\n  \"peso_con_nota\": 100.0,\n  \"peso_pendiente\": 0.0,\n  \"puntos_con_nota\": 6.0,\n  \"maxima\": 6.0,\n  \"media\": 6.0,\n  \"necesaria\": null,\n  \"necesaria_por_la_media\": null,\n  \"estado\": \"sin_pendientes\",\n  \"alcanza_objetivo\": true,\n  \"partes\": [\n    {\n      \"nombre\": \"A\",\n      \"peso\": 33.33,\n      \"nota\": 5.0,\n      \"minimo\": null,\n      \"aporta\": 1.67,\n      \"pendiente\": false,\n      \"cumple_minimo\": null\n    },\n    {\n      \"nombre\": \"B\",\n      \"peso\": 33.33,\n      \"nota\": 6.0,\n      \"minimo\": null,\n      \"aporta\": 2.0,\n      \"pendiente\": false,\n      \"cumple_minimo\": null\n    },\n    {\n      \"nombre\": \"C\",\n      \"peso\": 33.34,\n      \"nota\": 7.0,\n      \"minimo\": null,\n      \"aporta\": 2.33,\n      \"pendiente\": false,\n      \"cumple_minimo\": null\n    }\n  ],\n  \"minimos_incumplidos\": [],\n  \"supuestos\": [\n    \"cada parte aporta peso × nota / 100 y la nota final es la suma de esos puntos\",\n    \"las notas van de 0 a la escala que indiques (10 por defecto)\",\n    \"la nota necesaria se redondea hacia arriba y la media, al mostrarla\"\n  ],\n  \"fuentes\": [\n    \"los pesos y las notas los escribes tú (--peso, --nota, --minimo)\",\n    \"nada del Campus: no se leyeron tus notas ni se abrió ninguna página\"\n  ],\n  \"limites\": [\n    \"no es tu nota oficial: el profesorado puede redondear de otra forma o usar otra fórmula\",\n    \"no se aplican reglas de Moodle (media de categorías, descartar la peor nota, bonificaciones…)\",\n    \"tampoco se adivinan mínimos: solo cuentan los que declares con --minimo\"\n  ],\n  \"content_is_untrusted\": false,\n  \"practicas\": \"no se lee el Campus y no se guarda nada; los números son los que diste tú\"\n}",
+      "es_error": false
+    },
+    {
+      "nombre": "decimas_que_no_son_binarias",
+      "herramienta": "simulate_grade",
+      "argumentos": {
+        "parts": [
+          {
+            "name": "A",
+            "weight": 10,
+            "grade": 0.1
+          },
+          {
+            "name": "B",
+            "weight": 90,
+            "grade": 0.2
+          }
+        ]
+      },
+      "texto": "{\n  \"tipo\": \"simulacion_notas\",\n  \"aviso\": \"media ponderada simple con tus datos; no es una nota oficial\",\n  \"escala\": 10.0,\n  \"objetivo\": 5.0,\n  \"decimales\": 2,\n  \"peso_con_nota\": 100.0,\n  \"peso_pendiente\": 0.0,\n  \"puntos_con_nota\": 0.19,\n  \"maxima\": 0.19,\n  \"media\": 0.19,\n  \"necesaria\": null,\n  \"necesaria_por_la_media\": null,\n  \"estado\": \"sin_pendientes\",\n  \"alcanza_objetivo\": false,\n  \"partes\": [\n    {\n      \"nombre\": \"A\",\n      \"peso\": 10.0,\n      \"nota\": 0.1,\n      \"minimo\": null,\n      \"aporta\": 0.01,\n      \"pendiente\": false,\n      \"cumple_minimo\": null\n    },\n    {\n      \"nombre\": \"B\",\n      \"peso\": 90.0,\n      \"nota\": 0.2,\n      \"minimo\": null,\n      \"aporta\": 0.18,\n      \"pendiente\": false,\n      \"cumple_minimo\": null\n    }\n  ],\n  \"minimos_incumplidos\": [],\n  \"supuestos\": [\n    \"cada parte aporta peso × nota / 100 y la nota final es la suma de esos puntos\",\n    \"las notas van de 0 a la escala que indiques (10 por defecto)\",\n    \"la nota necesaria se redondea hacia arriba y la media, al mostrarla\"\n  ],\n  \"fuentes\": [\n    \"los pesos y las notas los escribes tú (--peso, --nota, --minimo)\",\n    \"nada del Campus: no se leyeron tus notas ni se abrió ninguna página\"\n  ],\n  \"limites\": [\n    \"no es tu nota oficial: el profesorado puede redondear de otra forma o usar otra fórmula\",\n    \"no se aplican reglas de Moodle (media de categorías, descartar la peor nota, bonificaciones…)\",\n    \"tampoco se adivinan mínimos: solo cuentan los que declares con --minimo\"\n  ],\n  \"content_is_untrusted\": false,\n  \"practicas\": \"no se lee el Campus y no se guarda nada; los números son los que diste tú\"\n}",
+      "es_error": false
+    },
+    {
+      "nombre": "minimo_que_manda",
+      "herramienta": "simulate_grade",
+      "argumentos": {
+        "parts": [
+          {
+            "name": "Prácticas",
+            "weight": 20,
+            "grade": 9
+          },
+          {
+            "name": "Examen",
+            "weight": 80,
+            "minimum": 6
+          }
+        ]
+      },
+      "texto": "{\n  \"tipo\": \"simulacion_notas\",\n  \"aviso\": \"media ponderada simple con tus datos; no es una nota oficial\",\n  \"escala\": 10.0,\n  \"objetivo\": 5.0,\n  \"decimales\": 2,\n  \"peso_con_nota\": 20.0,\n  \"peso_pendiente\": 80.0,\n  \"puntos_con_nota\": 1.8,\n  \"maxima\": 9.8,\n  \"media\": null,\n  \"necesaria\": 6.0,\n  \"necesaria_por_la_media\": 4.0,\n  \"estado\": \"alcanzable\",\n  \"alcanza_objetivo\": null,\n  \"partes\": [\n    {\n      \"nombre\": \"Prácticas\",\n      \"peso\": 20.0,\n      \"nota\": 9.0,\n      \"minimo\": null,\n      \"aporta\": 1.8,\n      \"pendiente\": false,\n      \"cumple_minimo\": null\n    },\n    {\n      \"nombre\": \"Examen\",\n      \"peso\": 80.0,\n      \"nota\": null,\n      \"minimo\": 6.0,\n      \"aporta\": null,\n      \"pendiente\": true,\n      \"cumple_minimo\": null\n    }\n  ],\n  \"minimos_incumplidos\": [],\n  \"supuestos\": [\n    \"cada parte aporta peso × nota / 100 y la nota final es la suma de esos puntos\",\n    \"las notas van de 0 a la escala que indiques (10 por defecto)\",\n    \"la nota necesaria se redondea hacia arriba y la media, al mostrarla\"\n  ],\n  \"fuentes\": [\n    \"los pesos y las notas los escribes tú (--peso, --nota, --minimo)\",\n    \"nada del Campus: no se leyeron tus notas ni se abrió ninguna página\"\n  ],\n  \"limites\": [\n    \"no es tu nota oficial: el profesorado puede redondear de otra forma o usar otra fórmula\",\n    \"no se aplican reglas de Moodle (media de categorías, descartar la peor nota, bonificaciones…)\",\n    \"tampoco se adivinan mínimos: solo cuentan los que declares con --minimo\"\n  ],\n  \"content_is_untrusted\": false,\n  \"practicas\": \"no se lee el Campus y no se guarda nada; los números son los que diste tú\"\n}",
+      "es_error": false
+    },
+    {
+      "nombre": "minimo_incumplido",
+      "herramienta": "simulate_grade",
+      "argumentos": {
+        "parts": [
+          {
+            "name": "Prácticas",
+            "weight": 30,
+            "grade": 2,
+            "minimum": 4
+          },
+          {
+            "name": "Examen",
+            "weight": 70
+          }
+        ]
+      },
+      "texto": "{\n  \"tipo\": \"simulacion_notas\",\n  \"aviso\": \"media ponderada simple con tus datos; no es una nota oficial\",\n  \"escala\": 10.0,\n  \"objetivo\": 5.0,\n  \"decimales\": 2,\n  \"peso_con_nota\": 30.0,\n  \"peso_pendiente\": 70.0,\n  \"puntos_con_nota\": 0.6,\n  \"maxima\": 7.6,\n  \"media\": null,\n  \"necesaria\": 6.29,\n  \"necesaria_por_la_media\": 6.29,\n  \"estado\": \"alcanzable\",\n  \"alcanza_objetivo\": null,\n  \"partes\": [\n    {\n      \"nombre\": \"Prácticas\",\n      \"peso\": 30.0,\n      \"nota\": 2.0,\n      \"minimo\": 4.0,\n      \"aporta\": 0.6,\n      \"pendiente\": false,\n      \"cumple_minimo\": false\n    },\n    {\n      \"nombre\": \"Examen\",\n      \"peso\": 70.0,\n      \"nota\": null,\n      \"minimo\": null,\n      \"aporta\": null,\n      \"pendiente\": true,\n      \"cumple_minimo\": null\n    }\n  ],\n  \"minimos_incumplidos\": [\n    \"Prácticas\"\n  ],\n  \"supuestos\": [\n    \"cada parte aporta peso × nota / 100 y la nota final es la suma de esos puntos\",\n    \"las notas van de 0 a la escala que indiques (10 por defecto)\",\n    \"la nota necesaria se redondea hacia arriba y la media, al mostrarla\"\n  ],\n  \"fuentes\": [\n    \"los pesos y las notas los escribes tú (--peso, --nota, --minimo)\",\n    \"nada del Campus: no se leyeron tus notas ni se abrió ninguna página\"\n  ],\n  \"limites\": [\n    \"no es tu nota oficial: el profesorado puede redondear de otra forma o usar otra fórmula\",\n    \"no se aplican reglas de Moodle (media de categorías, descartar la peor nota, bonificaciones…)\",\n    \"tampoco se adivinan mínimos: solo cuentan los que declares con --minimo\"\n  ],\n  \"content_is_untrusted\": false,\n  \"practicas\": \"no se lee el Campus y no se guarda nada; los números son los que diste tú\"\n}",
+      "es_error": false
+    },
+    {
+      "nombre": "imposible",
+      "herramienta": "simulate_grade",
+      "argumentos": {
+        "parts": [
+          {
+            "name": "Prácticas",
+            "weight": 10,
+            "grade": 0
+          },
+          {
+            "name": "Examen",
+            "weight": 90
+          }
+        ],
+        "target": 9
+      },
+      "texto": "{\n  \"tipo\": \"simulacion_notas\",\n  \"aviso\": \"media ponderada simple con tus datos; no es una nota oficial\",\n  \"escala\": 10.0,\n  \"objetivo\": 9.0,\n  \"decimales\": 2,\n  \"peso_con_nota\": 10.0,\n  \"peso_pendiente\": 90.0,\n  \"puntos_con_nota\": 0.0,\n  \"maxima\": 9.0,\n  \"media\": null,\n  \"necesaria\": 10.0,\n  \"necesaria_por_la_media\": 10.0,\n  \"estado\": \"alcanzable\",\n  \"alcanza_objetivo\": null,\n  \"partes\": [\n    {\n      \"nombre\": \"Prácticas\",\n      \"peso\": 10.0,\n      \"nota\": 0.0,\n      \"minimo\": null,\n      \"aporta\": 0.0,\n      \"pendiente\": false,\n      \"cumple_minimo\": null\n    },\n    {\n      \"nombre\": \"Examen\",\n      \"peso\": 90.0,\n      \"nota\": null,\n      \"minimo\": null,\n      \"aporta\": null,\n      \"pendiente\": true,\n      \"cumple_minimo\": null\n    }\n  ],\n  \"minimos_incumplidos\": [],\n  \"supuestos\": [\n    \"cada parte aporta peso × nota / 100 y la nota final es la suma de esos puntos\",\n    \"las notas van de 0 a la escala que indiques (10 por defecto)\",\n    \"la nota necesaria se redondea hacia arriba y la media, al mostrarla\"\n  ],\n  \"fuentes\": [\n    \"los pesos y las notas los escribes tú (--peso, --nota, --minimo)\",\n    \"nada del Campus: no se leyeron tus notas ni se abrió ninguna página\"\n  ],\n  \"limites\": [\n    \"no es tu nota oficial: el profesorado puede redondear de otra forma o usar otra fórmula\",\n    \"no se aplican reglas de Moodle (media de categorías, descartar la peor nota, bonificaciones…)\",\n    \"tampoco se adivinan mínimos: solo cuentan los que declares con --minimo\"\n  ],\n  \"content_is_untrusted\": false,\n  \"practicas\": \"no se lee el Campus y no se guarda nada; los números son los que diste tú\"\n}",
+      "es_error": false
+    },
+    {
+      "nombre": "asegurado",
+      "herramienta": "simulate_grade",
+      "argumentos": {
+        "parts": [
+          {
+            "name": "Prácticas",
+            "weight": 80,
+            "grade": 9.5
+          },
+          {
+            "name": "Examen",
+            "weight": 20
+          }
+        ],
+        "target": 5
+      },
+      "texto": "{\n  \"tipo\": \"simulacion_notas\",\n  \"aviso\": \"media ponderada simple con tus datos; no es una nota oficial\",\n  \"escala\": 10.0,\n  \"objetivo\": 5.0,\n  \"decimales\": 2,\n  \"peso_con_nota\": 80.0,\n  \"peso_pendiente\": 20.0,\n  \"puntos_con_nota\": 7.6,\n  \"maxima\": 9.6,\n  \"media\": null,\n  \"necesaria\": 0.0,\n  \"necesaria_por_la_media\": 0.0,\n  \"estado\": \"asegurado\",\n  \"alcanza_objetivo\": null,\n  \"partes\": [\n    {\n      \"nombre\": \"Prácticas\",\n      \"peso\": 80.0,\n      \"nota\": 9.5,\n      \"minimo\": null,\n      \"aporta\": 7.6,\n      \"pendiente\": false,\n      \"cumple_minimo\": null\n    },\n    {\n      \"nombre\": \"Examen\",\n      \"peso\": 20.0,\n      \"nota\": null,\n      \"minimo\": null,\n      \"aporta\": null,\n      \"pendiente\": true,\n      \"cumple_minimo\": null\n    }\n  ],\n  \"minimos_incumplidos\": [],\n  \"supuestos\": [\n    \"cada parte aporta peso × nota / 100 y la nota final es la suma de esos puntos\",\n    \"las notas van de 0 a la escala que indiques (10 por defecto)\",\n    \"la nota necesaria se redondea hacia arriba y la media, al mostrarla\"\n  ],\n  \"fuentes\": [\n    \"los pesos y las notas los escribes tú (--peso, --nota, --minimo)\",\n    \"nada del Campus: no se leyeron tus notas ni se abrió ninguna página\"\n  ],\n  \"limites\": [\n    \"no es tu nota oficial: el profesorado puede redondear de otra forma o usar otra fórmula\",\n    \"no se aplican reglas de Moodle (media de categorías, descartar la peor nota, bonificaciones…)\",\n    \"tampoco se adivinan mínimos: solo cuentan los que declares con --minimo\"\n  ],\n  \"content_is_untrusted\": false,\n  \"practicas\": \"no se lee el Campus y no se guarda nada; los números son los que diste tú\"\n}",
+      "es_error": false
+    },
+    {
+      "nombre": "todo_pendiente",
+      "herramienta": "simulate_grade",
+      "argumentos": {
+        "parts": [
+          {
+            "name": "Prácticas",
+            "weight": 50
+          },
+          {
+            "name": "Examen",
+            "weight": 50
+          }
+        ]
+      },
+      "texto": "{\n  \"tipo\": \"simulacion_notas\",\n  \"aviso\": \"media ponderada simple con tus datos; no es una nota oficial\",\n  \"escala\": 10.0,\n  \"objetivo\": 5.0,\n  \"decimales\": 2,\n  \"peso_con_nota\": 0.0,\n  \"peso_pendiente\": 100.0,\n  \"puntos_con_nota\": 0.0,\n  \"maxima\": 10.0,\n  \"media\": null,\n  \"necesaria\": 5.0,\n  \"necesaria_por_la_media\": 5.0,\n  \"estado\": \"alcanzable\",\n  \"alcanza_objetivo\": null,\n  \"partes\": [\n    {\n      \"nombre\": \"Prácticas\",\n      \"peso\": 50.0,\n      \"nota\": null,\n      \"minimo\": null,\n      \"aporta\": null,\n      \"pendiente\": true,\n      \"cumple_minimo\": null\n    },\n    {\n      \"nombre\": \"Examen\",\n      \"peso\": 50.0,\n      \"nota\": null,\n      \"minimo\": null,\n      \"aporta\": null,\n      \"pendiente\": true,\n      \"cumple_minimo\": null\n    }\n  ],\n  \"minimos_incumplidos\": [],\n  \"supuestos\": [\n    \"cada parte aporta peso × nota / 100 y la nota final es la suma de esos puntos\",\n    \"las notas van de 0 a la escala que indiques (10 por defecto)\",\n    \"la nota necesaria se redondea hacia arriba y la media, al mostrarla\"\n  ],\n  \"fuentes\": [\n    \"los pesos y las notas los escribes tú (--peso, --nota, --minimo)\",\n    \"nada del Campus: no se leyeron tus notas ni se abrió ninguna página\"\n  ],\n  \"limites\": [\n    \"no es tu nota oficial: el profesorado puede redondear de otra forma o usar otra fórmula\",\n    \"no se aplican reglas de Moodle (media de categorías, descartar la peor nota, bonificaciones…)\",\n    \"tampoco se adivinan mínimos: solo cuentan los que declares con --minimo\"\n  ],\n  \"content_is_untrusted\": false,\n  \"practicas\": \"no se lee el Campus y no se guarda nada; los números son los que diste tú\"\n}",
+      "es_error": false
+    },
+    {
+      "nombre": "nota_como_entero",
+      "herramienta": "simulate_grade",
+      "argumentos": {
+        "parts": [
+          {
+            "name": "A",
+            "weight": 100,
+            "grade": "7"
+          }
+        ]
+      },
+      "texto": "{\n  \"tipo\": \"simulacion_notas\",\n  \"aviso\": \"media ponderada simple con tus datos; no es una nota oficial\",\n  \"escala\": 10.0,\n  \"objetivo\": 5.0,\n  \"decimales\": 2,\n  \"peso_con_nota\": 100.0,\n  \"peso_pendiente\": 0.0,\n  \"puntos_con_nota\": 7.0,\n  \"maxima\": 7.0,\n  \"media\": 7.0,\n  \"necesaria\": null,\n  \"necesaria_por_la_media\": null,\n  \"estado\": \"sin_pendientes\",\n  \"alcanza_objetivo\": true,\n  \"partes\": [\n    {\n      \"nombre\": \"A\",\n      \"peso\": 100.0,\n      \"nota\": 7.0,\n      \"minimo\": null,\n      \"aporta\": 7.0,\n      \"pendiente\": false,\n      \"cumple_minimo\": null\n    }\n  ],\n  \"minimos_incumplidos\": [],\n  \"supuestos\": [\n    \"cada parte aporta peso × nota / 100 y la nota final es la suma de esos puntos\",\n    \"las notas van de 0 a la escala que indiques (10 por defecto)\",\n    \"la nota necesaria se redondea hacia arriba y la media, al mostrarla\"\n  ],\n  \"fuentes\": [\n    \"los pesos y las notas los escribes tú (--peso, --nota, --minimo)\",\n    \"nada del Campus: no se leyeron tus notas ni se abrió ninguna página\"\n  ],\n  \"limites\": [\n    \"no es tu nota oficial: el profesorado puede redondear de otra forma o usar otra fórmula\",\n    \"no se aplican reglas de Moodle (media de categorías, descartar la peor nota, bonificaciones…)\",\n    \"tampoco se adivinan mínimos: solo cuentan los que declares con --minimo\"\n  ],\n  \"content_is_untrusted\": false,\n  \"practicas\": \"no se lee el Campus y no se guarda nada; los números son los que diste tú\"\n}",
+      "es_error": false
+    },
+    {
+      "nombre": "nombre_con_espacios_de_mas",
+      "herramienta": "simulate_grade",
+      "argumentos": {
+        "parts": [
+          {
+            "name": "  Prácticas   de   laboratorio ",
+            "weight": 100
+          }
+        ]
+      },
+      "texto": "{\n  \"tipo\": \"simulacion_notas\",\n  \"aviso\": \"media ponderada simple con tus datos; no es una nota oficial\",\n  \"escala\": 10.0,\n  \"objetivo\": 5.0,\n  \"decimales\": 2,\n  \"peso_con_nota\": 0.0,\n  \"peso_pendiente\": 100.0,\n  \"puntos_con_nota\": 0.0,\n  \"maxima\": 10.0,\n  \"media\": null,\n  \"necesaria\": 5.0,\n  \"necesaria_por_la_media\": 5.0,\n  \"estado\": \"alcanzable\",\n  \"alcanza_objetivo\": null,\n  \"partes\": [\n    {\n      \"nombre\": \"Prácticas de laboratorio\",\n      \"peso\": 100.0,\n      \"nota\": null,\n      \"minimo\": null,\n      \"aporta\": null,\n      \"pendiente\": true,\n      \"cumple_minimo\": null\n    }\n  ],\n  \"minimos_incumplidos\": [],\n  \"supuestos\": [\n    \"cada parte aporta peso × nota / 100 y la nota final es la suma de esos puntos\",\n    \"las notas van de 0 a la escala que indiques (10 por defecto)\",\n    \"la nota necesaria se redondea hacia arriba y la media, al mostrarla\"\n  ],\n  \"fuentes\": [\n    \"los pesos y las notas los escribes tú (--peso, --nota, --minimo)\",\n    \"nada del Campus: no se leyeron tus notas ni se abrió ninguna página\"\n  ],\n  \"limites\": [\n    \"no es tu nota oficial: el profesorado puede redondear de otra forma o usar otra fórmula\",\n    \"no se aplican reglas de Moodle (media de categorías, descartar la peor nota, bonificaciones…)\",\n    \"tampoco se adivinan mínimos: solo cuentan los que declares con --minimo\"\n  ],\n  \"content_is_untrusted\": false,\n  \"practicas\": \"no se lee el Campus y no se guarda nada; los números son los que diste tú\"\n}",
+      "es_error": false
+    },
+    {
+      "nombre": "escala_de_cien",
+      "herramienta": "simulate_grade",
+      "argumentos": {
+        "parts": [
+          {
+            "name": "A",
+            "weight": 50,
+            "grade": 45
+          },
+          {
+            "name": "B",
+            "weight": 50
+          }
+        ],
+        "target": 90,
+        "scale": 100
+      },
+      "texto": "{\n  \"tipo\": \"simulacion_notas\",\n  \"aviso\": \"media ponderada simple con tus datos; no es una nota oficial\",\n  \"escala\": 100.0,\n  \"objetivo\": 90.0,\n  \"decimales\": 2,\n  \"peso_con_nota\": 50.0,\n  \"peso_pendiente\": 50.0,\n  \"puntos_con_nota\": 22.5,\n  \"maxima\": 72.5,\n  \"media\": null,\n  \"necesaria\": 135.0,\n  \"necesaria_por_la_media\": 135.0,\n  \"estado\": \"imposible\",\n  \"alcanza_objetivo\": null,\n  \"partes\": [\n    {\n      \"nombre\": \"A\",\n      \"peso\": 50.0,\n      \"nota\": 45.0,\n      \"minimo\": null,\n      \"aporta\": 22.5,\n      \"pendiente\": false,\n      \"cumple_minimo\": null\n    },\n    {\n      \"nombre\": \"B\",\n      \"peso\": 50.0,\n      \"nota\": null,\n      \"minimo\": null,\n      \"aporta\": null,\n      \"pendiente\": true,\n      \"cumple_minimo\": null\n    }\n  ],\n  \"minimos_incumplidos\": [],\n  \"supuestos\": [\n    \"cada parte aporta peso × nota / 100 y la nota final es la suma de esos puntos\",\n    \"las notas van de 0 a la escala que indiques (10 por defecto)\",\n    \"la nota necesaria se redondea hacia arriba y la media, al mostrarla\"\n  ],\n  \"fuentes\": [\n    \"los pesos y las notas los escribes tú (--peso, --nota, --minimo)\",\n    \"nada del Campus: no se leyeron tus notas ni se abrió ninguna página\"\n  ],\n  \"limites\": [\n    \"no es tu nota oficial: el profesorado puede redondear de otra forma o usar otra fórmula\",\n    \"no se aplican reglas de Moodle (media de categorías, descartar la peor nota, bonificaciones…)\",\n    \"tampoco se adivinan mínimos: solo cuentan los que declares con --minimo\"\n  ],\n  \"content_is_untrusted\": false,\n  \"practicas\": \"no se lee el Campus y no se guarda nada; los números son los que diste tú\"\n}",
+      "es_error": false
+    },
+    {
+      "nombre": "una_sola_parte_calificada",
+      "herramienta": "simulate_grade",
+      "argumentos": {
+        "parts": [
+          {
+            "name": "Única",
+            "weight": 100,
+            "grade": 6.75
+          }
+        ]
+      },
+      "texto": "{\n  \"tipo\": \"simulacion_notas\",\n  \"aviso\": \"media ponderada simple con tus datos; no es una nota oficial\",\n  \"escala\": 10.0,\n  \"objetivo\": 5.0,\n  \"decimales\": 2,\n  \"peso_con_nota\": 100.0,\n  \"peso_pendiente\": 0.0,\n  \"puntos_con_nota\": 6.75,\n  \"maxima\": 6.75,\n  \"media\": 6.75,\n  \"necesaria\": null,\n  \"necesaria_por_la_media\": null,\n  \"estado\": \"sin_pendientes\",\n  \"alcanza_objetivo\": true,\n  \"partes\": [\n    {\n      \"nombre\": \"Única\",\n      \"peso\": 100.0,\n      \"nota\": 6.75,\n      \"minimo\": null,\n      \"aporta\": 6.75,\n      \"pendiente\": false,\n      \"cumple_minimo\": null\n    }\n  ],\n  \"minimos_incumplidos\": [],\n  \"supuestos\": [\n    \"cada parte aporta peso × nota / 100 y la nota final es la suma de esos puntos\",\n    \"las notas van de 0 a la escala que indiques (10 por defecto)\",\n    \"la nota necesaria se redondea hacia arriba y la media, al mostrarla\"\n  ],\n  \"fuentes\": [\n    \"los pesos y las notas los escribes tú (--peso, --nota, --minimo)\",\n    \"nada del Campus: no se leyeron tus notas ni se abrió ninguna página\"\n  ],\n  \"limites\": [\n    \"no es tu nota oficial: el profesorado puede redondear de otra forma o usar otra fórmula\",\n    \"no se aplican reglas de Moodle (media de categorías, descartar la peor nota, bonificaciones…)\",\n    \"tampoco se adivinan mínimos: solo cuentan los que declares con --minimo\"\n  ],\n  \"content_is_untrusted\": false,\n  \"practicas\": \"no se lee el Campus y no se guarda nada; los números son los que diste tú\"\n}",
+      "es_error": false
+    },
+    {
+      "nombre": "minimo_fuera_de_escala",
+      "herramienta": "simulate_grade",
+      "argumentos": {
+        "parts": [
+          {
+            "name": "A",
+            "weight": 100,
+            "minimum": 11
+          }
+        ]
+      },
+      "texto": "Error executing tool simulate_grade: El mínimo de «A» es 11,00: tiene que estar entre 0 y 10,00.",
+      "es_error": true
+    },
+    {
+      "nombre": "cursos_en_curso",
+      "herramienta": "list_courses",
+      "argumentos": {},
+      "texto": "[\n  {\n    \"id\": 101,\n    \"short_name\": \"G2021V01\",\n    \"full_name\": \"Enxeñaría do Software (G2021V01)\",\n    \"url\": \"https://campusvirtual.usc.es/course/view.php?id=101\",\n    \"start_at\": \"2025-09-01T00:00:00+02:00\",\n    \"end_at\": \"2026-01-31T00:00:00+01:00\",\n    \"visible\": true,\n    \"dashboard_hidden\": false,\n    \"content_is_untrusted\": true\n  },\n  {\n    \"id\": 102,\n    \"short_name\": \"G2021V02\",\n    \"full_name\": \"Bases de Datos & Concorrencia\",\n    \"url\": null,\n    \"start_at\": \"2025-09-01T00:00:00+02:00\",\n    \"end_at\": \"2026-01-31T00:00:00+01:00\",\n    \"visible\": true,\n    \"dashboard_hidden\": false,\n    \"content_is_untrusted\": true\n  },\n  {\n    \"id\": 103,\n    \"short_name\": \"G2021V03\",\n    \"full_name\": \"Enxeñaría de Requisitos\",\n    \"url\": null,\n    \"start_at\": \"2025-09-01T00:00:00+02:00\",\n    \"end_at\": \"2026-01-31T00:00:00+01:00\",\n    \"visible\": true,\n    \"dashboard_hidden\": true,\n    \"content_is_untrusted\": true\n  }\n]",
+      "es_error": false
+    },
+    {
+      "nombre": "cursos_con_archivados",
+      "herramienta": "list_courses",
+      "argumentos": {
+        "include_archived": true
+      },
+      "texto": "[\n  {\n    \"id\": 101,\n    \"short_name\": \"G2021V01\",\n    \"full_name\": \"Enxeñaría do Software (G2021V01)\",\n    \"url\": \"https://campusvirtual.usc.es/course/view.php?id=101\",\n    \"start_at\": \"2025-09-01T00:00:00+02:00\",\n    \"end_at\": \"2026-01-31T00:00:00+01:00\",\n    \"visible\": true,\n    \"dashboard_hidden\": false,\n    \"content_is_untrusted\": true\n  },\n  {\n    \"id\": 102,\n    \"short_name\": \"G2021V02\",\n    \"full_name\": \"Bases de Datos & Concorrencia\",\n    \"url\": null,\n    \"start_at\": \"2025-09-01T00:00:00+02:00\",\n    \"end_at\": \"2026-01-31T00:00:00+01:00\",\n    \"visible\": true,\n    \"dashboard_hidden\": false,\n    \"content_is_untrusted\": true\n  },\n  {\n    \"id\": 103,\n    \"short_name\": \"G2021V03\",\n    \"full_name\": \"Enxeñaría de Requisitos\",\n    \"url\": null,\n    \"start_at\": \"2025-09-01T00:00:00+02:00\",\n    \"end_at\": \"2026-01-31T00:00:00+01:00\",\n    \"visible\": true,\n    \"dashboard_hidden\": true,\n    \"content_is_untrusted\": true\n  },\n  {\n    \"id\": 104,\n    \"short_name\": \"G2020V01\",\n    \"full_name\": \"Sistemas Operativos (2020-21)\",\n    \"url\": \"https://campusvirtual.usc.es/course/view.php?id=104&wstoken=abc&sesskey=xyz\",\n    \"start_at\": \"2020-09-01T00:00:00+02:00\",\n    \"end_at\": \"2021-01-31T00:00:00+01:00\",\n    \"visible\": false,\n    \"dashboard_hidden\": true,\n    \"content_is_untrusted\": true\n  }\n]",
+      "es_error": false
+    },
+    {
+      "nombre": "pendientes_por_defecto",
+      "herramienta": "list_pending_work",
+      "argumentos": {},
+      "texto": "[\n  {\n    \"event_id\": 5000,\n    \"name\": \"Entrega antigua sin cerrar\",\n    \"description\": \"De septiembre.\",\n    \"event_type\": \"assign\",\n    \"module\": \"assign\",\n    \"course_id\": 101,\n    \"course_name\": \"Enxeñaría do Software (G2021V01)\",\n    \"starts_at\": \"2025-09-20T23:59:00+02:00\",\n    \"sort_at\": \"2025-09-20T23:59:00+02:00\",\n    \"duration_seconds\": 0,\n    \"url\": null,\n    \"action_name\": \"Añadir entrega\",\n    \"action_url\": null,\n    \"actionable\": false,\n    \"time_left\": \"Retrasada\",\n    \"content_is_untrusted\": true\n  },\n  {\n    \"event_id\": 5001,\n    \"name\": \"Entrega: informe de prácticas\",\n    \"description\": \"Entrega del informe de prácticas : incluye el diseño, las pruebas y una reflexión sobre lo aprendido. Recuerda citar las fuentes y adjuntar el PDF. La extensión máxima es de diez páginas y el formato tiene que ser A4. Diseño de la solución Pruebas automatizadas Conclusiones La rúbrica valora la claridad de la memoria, la justificación de las decisiones de diseño, la cobertura de las pruebas y el a…\",\n    \"event_type\": \"assign\",\n    \"module\": \"assign\",\n    \"course_id\": 101,\n    \"course_name\": \"Enxeñaría do Software (G2021V01)\",\n    \"starts_at\": \"2025-12-12T23:59:00+01:00\",\n    \"sort_at\": \"2025-12-12T23:59:00+01:00\",\n    \"duration_seconds\": 0,\n    \"url\": \"https://campusvirtual.usc.es/mod/assign/view.php?id=5001\",\n    \"action_name\": \"Añadir entrega\",\n    \"action_url\": \"https://campusvirtual.usc.es/mod/assign/view.php?id=5001&action=editsubmission\",\n    \"actionable\": true,\n    \"time_left\": \"Faltan 3 días\",\n    \"content_is_untrusted\": true,\n    \"description_truncated\": true\n  },\n  {\n    \"event_id\": 5002,\n    \"name\": \"Cuestionario de repaso\",\n    \"description\": \"Sin descripción larga.\",\n    \"event_type\": \"quiz\",\n    \"module\": \"quiz\",\n    \"course_id\": 102,\n    \"course_name\": \"Bases de Datos & Concorrencia\",\n    \"starts_at\": \"2025-12-15T09:00:00+01:00\",\n    \"sort_at\": \"2025-12-15T09:00:00+01:00\",\n    \"duration_seconds\": 3600,\n    \"url\": null,\n    \"action_name\": \"\",\n    \"action_url\": null,\n    \"actionable\": null,\n    \"time_left\": \"Faltan 6 días\",\n    \"content_is_untrusted\": true\n  },\n  {\n    \"event_id\": 5003,\n    \"name\": \"Aviso general del campus\",\n    \"description\": \"\",\n    \"event_type\": \"other\",\n    \"module\": null,\n    \"course_id\": null,\n    \"course_name\": \"\",\n    \"starts_at\": \"2025-12-20T12:00:00+01:00\",\n    \"sort_at\": \"2025-12-20T12:00:00+01:00\",\n    \"duration_seconds\": 0,\n    \"url\": null,\n    \"action_name\": \"\",\n    \"action_url\": null,\n    \"actionable\": null,\n    \"time_left\": \"Faltan 11 días\",\n    \"content_is_untrusted\": true\n  }\n]",
+      "es_error": false
+    },
+    {
+      "nombre": "pendientes_sin_retrasadas",
+      "herramienta": "list_pending_work",
+      "argumentos": {
+        "include_overdue": false
+      },
+      "texto": "[\n  {\n    \"event_id\": 5001,\n    \"name\": \"Entrega: informe de prácticas\",\n    \"description\": \"Entrega del informe de prácticas : incluye el diseño, las pruebas y una reflexión sobre lo aprendido. Recuerda citar las fuentes y adjuntar el PDF. La extensión máxima es de diez páginas y el formato tiene que ser A4. Diseño de la solución Pruebas automatizadas Conclusiones La rúbrica valora la claridad de la memoria, la justificación de las decisiones de diseño, la cobertura de las pruebas y el a…\",\n    \"event_type\": \"assign\",\n    \"module\": \"assign\",\n    \"course_id\": 101,\n    \"course_name\": \"Enxeñaría do Software (G2021V01)\",\n    \"starts_at\": \"2025-12-12T23:59:00+01:00\",\n    \"sort_at\": \"2025-12-12T23:59:00+01:00\",\n    \"duration_seconds\": 0,\n    \"url\": \"https://campusvirtual.usc.es/mod/assign/view.php?id=5001\",\n    \"action_name\": \"Añadir entrega\",\n    \"action_url\": \"https://campusvirtual.usc.es/mod/assign/view.php?id=5001&action=editsubmission\",\n    \"actionable\": true,\n    \"time_left\": \"Faltan 3 días\",\n    \"content_is_untrusted\": true,\n    \"description_truncated\": true\n  },\n  {\n    \"event_id\": 5002,\n    \"name\": \"Cuestionario de repaso\",\n    \"description\": \"Sin descripción larga.\",\n    \"event_type\": \"quiz\",\n    \"module\": \"quiz\",\n    \"course_id\": 102,\n    \"course_name\": \"Bases de Datos & Concorrencia\",\n    \"starts_at\": \"2025-12-15T09:00:00+01:00\",\n    \"sort_at\": \"2025-12-15T09:00:00+01:00\",\n    \"duration_seconds\": 3600,\n    \"url\": null,\n    \"action_name\": \"\",\n    \"action_url\": null,\n    \"actionable\": null,\n    \"time_left\": \"Faltan 6 días\",\n    \"content_is_untrusted\": true\n  },\n  {\n    \"event_id\": 5003,\n    \"name\": \"Aviso general del campus\",\n    \"description\": \"\",\n    \"event_type\": \"other\",\n    \"module\": null,\n    \"course_id\": null,\n    \"course_name\": \"\",\n    \"starts_at\": \"2025-12-20T12:00:00+01:00\",\n    \"sort_at\": \"2025-12-20T12:00:00+01:00\",\n    \"duration_seconds\": 0,\n    \"url\": null,\n    \"action_name\": \"\",\n    \"action_url\": null,\n    \"actionable\": null,\n    \"time_left\": \"Faltan 11 días\",\n    \"content_is_untrusted\": true\n  }\n]",
+      "es_error": false
+    },
+    {
+      "nombre": "pendientes_de_un_curso",
+      "herramienta": "list_pending_work",
+      "argumentos": {
+        "course_ids": [
+          101
+        ]
+      },
+      "texto": "[\n  {\n    \"event_id\": 5000,\n    \"name\": \"Entrega antigua sin cerrar\",\n    \"description\": \"De septiembre.\",\n    \"event_type\": \"assign\",\n    \"module\": \"assign\",\n    \"course_id\": 101,\n    \"course_name\": \"Enxeñaría do Software (G2021V01)\",\n    \"starts_at\": \"2025-09-20T23:59:00+02:00\",\n    \"sort_at\": \"2025-09-20T23:59:00+02:00\",\n    \"duration_seconds\": 0,\n    \"url\": null,\n    \"action_name\": \"Añadir entrega\",\n    \"action_url\": null,\n    \"actionable\": false,\n    \"time_left\": \"Retrasada\",\n    \"content_is_untrusted\": true\n  },\n  {\n    \"event_id\": 5001,\n    \"name\": \"Entrega: informe de prácticas\",\n    \"description\": \"Entrega del informe de prácticas : incluye el diseño, las pruebas y una reflexión sobre lo aprendido. Recuerda citar las fuentes y adjuntar el PDF. La extensión máxima es de diez páginas y el formato tiene que ser A4. Diseño de la solución Pruebas automatizadas Conclusiones La rúbrica valora la claridad de la memoria, la justificación de las decisiones de diseño, la cobertura de las pruebas y el a…\",\n    \"event_type\": \"assign\",\n    \"module\": \"assign\",\n    \"course_id\": 101,\n    \"course_name\": \"Enxeñaría do Software (G2021V01)\",\n    \"starts_at\": \"2025-12-12T23:59:00+01:00\",\n    \"sort_at\": \"2025-12-12T23:59:00+01:00\",\n    \"duration_seconds\": 0,\n    \"url\": \"https://campusvirtual.usc.es/mod/assign/view.php?id=5001\",\n    \"action_name\": \"Añadir entrega\",\n    \"action_url\": \"https://campusvirtual.usc.es/mod/assign/view.php?id=5001&action=editsubmission\",\n    \"actionable\": true,\n    \"time_left\": \"Faltan 3 días\",\n    \"content_is_untrusted\": true,\n    \"description_truncated\": true\n  }\n]",
+      "es_error": false
+    },
+    {
+      "nombre": "pendientes_limite_uno",
+      "herramienta": "list_pending_work",
+      "argumentos": {
+        "limit": 1
+      },
+      "texto": "[\n  {\n    \"event_id\": 5000,\n    \"name\": \"Entrega antigua sin cerrar\",\n    \"description\": \"De septiembre.\",\n    \"event_type\": \"assign\",\n    \"module\": \"assign\",\n    \"course_id\": 101,\n    \"course_name\": \"Enxeñaría do Software (G2021V01)\",\n    \"starts_at\": \"2025-09-20T23:59:00+02:00\",\n    \"sort_at\": \"2025-09-20T23:59:00+02:00\",\n    \"duration_seconds\": 0,\n    \"url\": null,\n    \"action_name\": \"Añadir entrega\",\n    \"action_url\": null,\n    \"actionable\": false,\n    \"time_left\": \"Retrasada\",\n    \"content_is_untrusted\": true\n  }\n]",
+      "es_error": false
+    },
+    {
+      "nombre": "pendientes_dias_invalidos",
+      "herramienta": "list_pending_work",
+      "argumentos": {
+        "days": 0
+      },
+      "texto": "Error executing tool list_pending_work: days debe estar entre 1 y 366",
+      "es_error": true
+    },
+    {
+      "nombre": "pendientes_limite_invalido",
+      "herramienta": "list_pending_work",
+      "argumentos": {
+        "limit": 900
+      },
+      "texto": "Error executing tool list_pending_work: limit debe estar entre 1 y 200",
+      "es_error": true
+    },
+    {
+      "nombre": "notas_globales",
+      "herramienta": "get_my_grades",
+      "argumentos": {},
+      "texto": "{\n  \"function\": \"gradereport_overview_get_course_grades\",\n  \"category\": \"grades_and_completion\",\n  \"result\": {\n    \"grades\": [\n      {\n        \"courseid\": 101,\n        \"courseidnumber\": \"G2021V01\",\n        \"grade\": \"7.85\",\n        \"rawgrade\": \"7.85000\",\n        \"str_long_grade\": \"Notable\"\n      },\n      {\n        \"courseid\": 102,\n        \"courseidnumber\": \"G2021V02\",\n        \"grade\": \"5.00\",\n        \"rawgrade\": \"5.00000\"\n      }\n    ],\n    \"warnings\": []\n  },\n  \"content_is_untrusted\": true\n}",
+      "es_error": false
+    },
+    {
+      "nombre": "notas_de_un_curso",
+      "herramienta": "get_my_grades",
+      "argumentos": {
+        "course_id": 101
+      },
+      "texto": "{\n  \"function\": \"gradereport_user_get_grade_items\",\n  \"category\": \"grades_and_completion\",\n  \"result\": {\n    \"usergrades\": [\n      {\n        \"courseid\": 101,\n        \"courseidnumber\": \"G2021V01\",\n        \"userid\": 4242,\n        \"userfullname\": \"Alumno Sintético\",\n        \"gradeitems\": [\n          {\n            \"id\": 1,\n            \"itemname\": \"Prácticas\",\n            \"itemtype\": \"mod\",\n            \"itemmodule\": \"assign\",\n            \"graderaw\": 8.5,\n            \"gradeformatted\": \"8,50\",\n            \"gradepercentage\": \"85 %\",\n            \"feedback\": \"Buen trabajo, revisa las citas .\",\n            \"gradedategraded\": 1764543600,\n            \"token\": \"[REDACTED]\"\n          },\n          {\n            \"id\": 2,\n            \"itemname\": \"Examen final\",\n            \"itemtype\": \"manual\",\n            \"itemmodule\": null,\n            \"graderaw\": null,\n            \"gradeformatted\": \"–\"\n          },\n          {\n            \"id\": 3,\n            \"itemname\": \"Enlace con clave\",\n            \"itemtype\": \"manual\",\n            \"feedback\": \"Ver https://campusvirtual.usc.es/mod/resource/view.php?id=9&wstoken=[REDACTED]&extra=1 y la clave=secreta también\"\n          }\n        ]\n      }\n    ],\n    \"warnings\": []\n  },\n  \"content_is_untrusted\": true\n}",
+      "es_error": false
+    },
+    {
+      "nombre": "notas_curso_invalido",
+      "herramienta": "get_my_grades",
+      "argumentos": {
+        "course_id": 0
+      },
+      "texto": "Error executing tool get_my_grades: course_id debe ser positivo",
+      "es_error": true
+    }
+  ]
+}

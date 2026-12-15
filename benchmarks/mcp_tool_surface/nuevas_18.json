@@ -1,0 +1,256 @@
+{
+  "herramientas": [
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Busca un texto en los nombres, secciones, descripciones y materiales de tus asignaturas.\n\nEs la búsqueda de `campus buscar`, sin abrir ninguna página: lee `core_course_get_contents`,\nque no registra visitas ni marca nada como leído. Las tildes y las mayúsculas no importan y\ntodas las palabras deben aparecer en el mismo elemento. `kind` acepta material, actividad,\nseccion, foro, tarea, cuestionario o el nombre de un módulo de Moodle. Devuelve el enlace del\nCampus, el fragmento donde coincidió y el total, con `offset` para seguir. No lee el texto de\nlos PDF: eso descarga documentos y esta herramienta no descarga nada.\n",
+      "inputSchema": {
+        "properties": {
+          "course_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Course Ids"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Kind"
+          },
+          "limit": {
+            "default": 20,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "max_courses": {
+            "default": 10,
+            "title": "Max Courses",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "query": {
+            "title": "Query",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "title": "search_campus_contentArguments",
+        "type": "object"
+      },
+      "name": "search_campus_content"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Qué hay de nuevo desde la última instantánea guardada de tu cuenta: altas, cambios y bajas.\n\nEs el `campus cambios` de la CLI, con las instantáneas de este servidor (una por cuenta, en\nel disco local). Mira entregas, contenidos de cada asignatura, notas y avisos, y solo compara\nlas fuentes que respondieron completas en las dos instantáneas: una lista que no se pudo leer\nno es una lista de bajas. `since` acepta 2026-12-01, 7d, 12h, hoxe, onte, semana, mes o todas.\nNo escribe nada: para mover la línea base, usa preview_save_campus_snapshot y después\nsave_campus_snapshot.\n",
+      "inputSchema": {
+        "properties": {
+          "days": {
+            "default": 60,
+            "title": "Days",
+            "type": "integer"
+          },
+          "max_courses": {
+            "default": 20,
+            "title": "Max Courses",
+            "type": "integer"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Since"
+          }
+        },
+        "title": "list_campus_changesArguments",
+        "type": "object"
+      },
+      "name": "list_campus_changes"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Enseña qué instantánea se guardaría y sus parámetros; no escribe nada ni envía nada fuera.\n\nUna instantánea es lo que compara `list_campus_changes`: ids, títulos, fechas y notas, nunca\ncuerpos de mensajes ni comentarios. Se guarda en el disco de este ordenador, aparte por\ncuenta. Esto abre la misma lectura que `list_campus_changes` y devuelve un token de un solo\nuso para `save_campus_snapshot`; nada se guarda hasta entonces.\n",
+      "inputSchema": {
+        "properties": {
+          "days": {
+            "default": 60,
+            "title": "Days",
+            "type": "integer"
+          },
+          "max_courses": {
+            "default": 20,
+            "title": "Max Courses",
+            "type": "integer"
+          }
+        },
+        "title": "preview_save_campus_snapshotArguments",
+        "type": "object"
+      },
+      "name": "preview_save_campus_snapshot"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Guarda la instantánea previsualizada para esta cuenta y mueve la línea base; solo local.\n\nNo escribe en el Campus: el archivo es de este ordenador y de esta cuenta. Exige el token de\n`preview_save_campus_snapshot` y los mismos parámetros; si la cuenta cambió entre la vista\nprevia y la confirmación, no se guarda nada.\n",
+      "inputSchema": {
+        "properties": {
+          "confirmation_token": {
+            "title": "Confirmation Token",
+            "type": "string"
+          },
+          "days": {
+            "default": 60,
+            "title": "Days",
+            "type": "integer"
+          },
+          "max_courses": {
+            "default": 20,
+            "title": "Max Courses",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "confirmation_token"
+        ],
+        "title": "save_campus_snapshotArguments",
+        "type": "object"
+      },
+      "name": "save_campus_snapshot"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Media ponderada con los pesos y las notas que supongas tú, y qué haría falta para llegar.\n\nNo lee el Campus y no dice «aprobado»: dice si la *media ponderada* alcanza el objetivo, con\ncada decisión escrita como supuesto. Moodle no expone con qué fórmula agrega un curso (medias\nde categorías, descartar la peor nota, mínimos, bonificaciones…), así que aquí no se adivina:\nsi la fórmula importa, la pregunta es para el profesorado. `parts` es una lista de\n`{«name»: «Prácticas», «weight»: 30, «grade»: 7.5, «minimum»: 4}`, con los pesos sumando 100;\nsin `grade`, esa parte queda pendiente y se calcula lo que haría falta sacar.\n",
+      "inputSchema": {
+        "properties": {
+          "decimals": {
+            "default": 2,
+            "title": "Decimals",
+            "type": "integer"
+          },
+          "parts": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Parts",
+            "type": "array"
+          },
+          "scale": {
+            "default": 10,
+            "title": "Scale",
+            "type": "number"
+          },
+          "target": {
+            "default": 5,
+            "title": "Target",
+            "type": "number"
+          }
+        },
+        "required": [
+          "parts"
+        ],
+        "title": "simulate_gradeArguments",
+        "type": "object"
+      },
+      "name": "simulate_grade"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Devuelve tus próximas entregas como un calendario iCalendar (RFC 5545), en texto.\n\nEs el `campus calendario --ics` de la CLI, con lo que el Campus ya contesta: fechas de entrega\ny de cuestionarios. No incluye clases ni exámenes oficiales (eso necesita el módulo de\nhorarios y la web de la USC). El texto va en la respuesta para que quien lo pida decida dónde\nlo guarda: aquí no se escribe ningún archivo ni se devuelve ninguna ruta.\n",
+      "inputSchema": {
+        "properties": {
+          "course_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Course Ids"
+          },
+          "days": {
+            "default": 60,
+            "title": "Days",
+            "type": "integer"
+          },
+          "max_events": {
+            "default": 200,
+            "title": "Max Events",
+            "type": "integer"
+          }
+        },
+        "title": "export_calendar_icsArguments",
+        "type": "object"
+      },
+      "name": "export_calendar_ics"
+    }
+  ],
+  "origen": {
+    "commit": "c5ab8f286891ffd6d0173ce0fd5e6aa896b087a4",
+    "nota": "Registro de las seis herramientas que añadió #18, tomadas de su manifiesto en c5ab8f2. Ya están integradas en stabilize/core-integration, así que este fichero ya no es una proyección: es el inventario congelado contra el que benchmarks/mcp_tool_surface/inventario.py comprueba nombre, anotaciones y propiedades de cada una. Si una de las seis cambia de forma a propósito, se actualiza aquí a mano y el cambio se revisa.",
+    "pr": 18,
+    "rama": "feat/mcp-paridad"
+  },
+  "schema_version": 1
+}

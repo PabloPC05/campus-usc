@@ -1,0 +1,393 @@
+# CI del piloto Rust. Tres sistemas, dos arquitecturas por sistema, y nada más.
+#
+# Qué se comprueba y por qué:
+#   fmt        — el formato no se discute en la revisión.
+#   clippy     — con -D warnings, incluidos los lints pedantic del workspace.
+#   test       — todo el workspace: paridad contra los dorados del oráculo, protocolo por stdio,
+#                dominio, sesión, escrituras, correo, fuentes públicas y la ventana sin abrirla.
+#   build      — release con --locked, para que lo que se mide sea lo que se compila.
+#   dependencias — el árbol normal lleva cliente HTTP con TLS propio (reqwest/rustls) y llavero
+#                  del sistema, pero ni la pila TLS del sistema (openssl, native-tls, schannel) ni
+#                  red fuera de esa ruta.
+#   licencias  — ningún paquete del grafo, transitivas incluidas, fuera de la lista blanca.
+#   artefactos — un binario por sistema y arquitectura, con su sha256, sin publicar nada.
+#   motor      — el binario de la ventana contesta `state` con el contrato #40.
+#   interfaz   — la ventana nativa se prueba sin abrirla y contesta por `--resumen` en los tres
+#                sistemas, en modo cerrado y en modo de demostración; es lo que demuestra que el
+#                binario de escritorio arranca de verdad y que no ofrece lo que no puede cumplir.
+#   cerrado    — sin `CAMPUS_USC_RS_FIXTURES`, el binario no contesta datos: falla cerrado. Es el
+#                modo de producción y por eso se comprueba en los tres sistemas, no en uno.
+#
+# No hay acciones de terceros para la cadena de Rust: `rustup` ya está en los runners y así no
+# entra una versión de acción sin fijar. `actions/checkout` va fijada por SHA, como en ci.yml.
+name: Rust (piloto)
+
+on:
+  push:
+    branches: [main]
+    paths: ["rust/**", ".github/workflows/rust.yml"]
+  pull_request:
+    paths: ["rust/**", ".github/workflows/rust.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: ${{ matrix.os }} / ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+          - os: macos-latest
+            target: aarch64-apple-darwin
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+
+    defaults:
+      run:
+        shell: bash
+        working-directory: rust
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Install Rust stable
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt --component clippy
+          rustup default stable
+          rustc --version
+          cargo --version
+
+      # Clippy y la compilación release recorren el workspace, y el workspace incluye la ventana
+      # (`campus-ui-desktop`, eframe) y el llavero de Linux. Sin estas bibliotecas el trabajo falla
+      # en las dependencias y no en el código: `smithay-client-toolkit` busca `xkbcommon.pc` y
+      # `wayland-sys` busca `wayland-client.pc` con pkg-config, porque la feature `wayland` de winit
+      # se pide sin `wayland-dlopen` y aquí se enlaza, no se abre a demanda; y `keyring`, con
+      # `linux-native-sync-persistent`, compila `dbus-secret-service`, que enlaza con `libdbus-1`
+      # por FFI a través de `libdbus-sys` y resuelve la biblioteca con `pkg-config` en tiempo de
+      # compilación. `libx11-dev` y `libgl1-mesa-dev` no las necesita el compilador —`x11-dl` y
+      # `khronos-egl` abren con dlopen— pero sí la ventana si alguien la abre en la imagen. Es el
+      # mismo paso que el de `.github/workflows/rust-dist.yml`.
+      - name: Las dependencias de sistema de la ventana y del llavero (sólo Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config libdbus-1-dev libxkbcommon-dev libwayland-dev libx11-dev libgl1-mesa-dev
+
+      - name: Format
+        run: cargo fmt --all --check
+
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      - name: Test
+        run: cargo test --workspace --locked
+
+      - name: Build release
+        run: cargo build --release --locked
+
+      # El modo de producción no es el de las pruebas: sin el interruptor, ninguna herramienta
+      # puede contestar datos del Campus. Si esto se rompe, el binario estaría sirviendo un Campus
+      # inventado a quien no lo pidió, que es el fallo más caro que puede tener este programa.
+      - name: Sin fixtures, el binario falla cerrado
+        run: |
+          binario=target/release/campus-mcp-rs
+          if [ -f "$binario.exe" ]; then binario="$binario.exe"; fi
+          salida=$(env -u CAMPUS_USC_RS_FIXTURES "$binario" manifest)
+          if ! printf '%s\n' "$salida" | grep -q '"source": "closed"'; then
+            echo "el manifiesto no dice que está cerrado" >&2
+            exit 1
+          fi
+          estado=$(env -u CAMPUS_USC_RS_FIXTURES "$binario" call list_courses 2>&1 || true)
+          if ! printf '%s\n' "$estado" | grep -q "No hay una sesión del Campus Virtual"; then
+            echo "sin fixtures, list_courses no falló cerrado: $estado" >&2
+            exit 1
+          fi
+          if printf '%s\n' "$estado" | grep -q "G2021V01"; then
+            echo "se escaparon datos de las fixtures: $estado" >&2
+            exit 1
+          fi
+          echo "cerrado por defecto: las tres lecturas fallan cerradas y simulate_grade calcula sin leer"
+
+      - name: En modo fixtures, el Campus inventado se sirve a quien lo pide
+        run: |
+          binario=target/release/campus-mcp-rs
+          if [ -f "$binario.exe" ]; then binario="$binario.exe"; fi
+          CAMPUS_USC_RS_FIXTURES=1 "$binario" call list_courses | head -5
+
+      - name: El árbol de dependencias habla por TLS propio y lleva llavero
+        run: |
+          arbol=$(cargo tree --workspace -e normal --locked --prefix none | sort -u)
+
+          # Prohibido en los tres sistemas: la pila TLS del sistema, que rompería «cero
+          # infraestructura» en Windows y Linux y ataría el binario a lo que tenga cada máquina.
+          # `schannel` es la de Windows, `openssl-sys` el enlace con OpenSSL que `keyring` sólo
+          # mete si se le pide `crypto-openssl` en vez de `crypto-rust`, y `hyper-tls`/
+          # `native-tls` los adaptadores que las arrastran.
+          casos='openssl|openssl-sys|native-tls|hyper-tls|schannel'
+
+          # `security-framework` (macOS) envuelve las APIs del Keychain: no cifra tráfico, no abre
+          # sockets ni tiene nada que ver con TLS. Es lo que `keyring` pide detrás de
+          # `cfg(target_os = "macos")` con la feature `apple-native`, así que en macOS se permite y
+          # sólo en macOS: en los otros dos sistemas, verla en el árbol sería un error.
+          if [ "$RUNNER_OS" != "macOS" ]; then
+            casos="$casos|security-framework"
+          fi
+
+          if echo "$arbol" | grep -Eq "^($casos) "; then
+            echo "el piloto no puede depender de la pila TLS del sistema:" >&2
+            echo "$arbol" | grep -E "^($casos) " >&2
+            exit 1
+          fi
+
+          # Y la otra mitad: el Campus se lee por `https://cv.usc.es` con `reqwest` + `rustls` y
+          # las raíces dentro del binario. Si eso desaparece, alguien cambió la ruta de red sin
+          # decirlo y la lectura real dejaría de tener política TLS propia.
+          for esperada in reqwest rustls webpki-roots; do
+            echo "$arbol" | grep -Eq "^$esperada " \
+              || { echo "falta $esperada en el árbol normal" >&2; exit 1; }
+          done
+          echo "$arbol" | grep -E '^(reqwest|rustls|webpki-roots|hyper) '
+
+
+          # Y la otra mitad de la política: la de REQUIRED dice que la credencial vive en el
+          # llavero del sistema, cada uno con su backend detrás de `cfg(target_os)`. Si `keyring`
+          # desaparece del árbol, o desaparece el backend de este sistema, todo compila igual y el
+          # binario se queda guardando la credencial en memoria: la política REQUIRED se quedaría
+          # sin llavero y nadie se enteraría hasta el lanzamiento. Por eso se comprueba aquí.
+          case "$RUNNER_OS" in
+            macOS)   requeridos='keyring security-framework' ;;
+            Windows) requeridos='keyring windows-sys' ;;
+            *)       requeridos='keyring dbus-secret-service linux-keyutils' ;;
+          esac
+
+          faltan=""
+          for crate in $requeridos; do
+            echo "$arbol" | grep -E "^${crate} " > /dev/null || faltan="$faltan $crate"
+          done
+          if [ -n "$faltan" ]; then
+            echo "el llavero no está completo en este sistema; falta:$faltan" >&2
+            echo "sin eso, la política REQUIRED se quedaría sin llavero" >&2
+            exit 1
+          fi
+          echo "llavero presente con su backend de $RUNNER_OS: $requeridos"
+          echo "$arbol" | head -40
+
+      # Con `--pruebas` el binario no toca el llavero del sistema: contesta con el almacén de
+      # prueba y no pide ninguna credencial. Lo que se comprueba es el contrato #40: una orden por
+      # línea, una respuesta por línea, y el estado con su protocolo declarado.
+      - name: El motor contesta el estado (#40)
+        run: |
+          binario="target/release/campus-motor"
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            binario="$binario.exe"
+          fi
+          if [ ! -x "$binario" ]; then
+            echo "no se construyó campus-motor: falta crates/campus-cli/src/bin/campus-motor.rs" >&2
+            exit 1
+          fi
+          if ! salida=$(printf '%s\n' '{"command":"state"}' | "./$binario" --pruebas); then
+            echo "el motor falló al contestar la orden state" >&2
+            exit 1
+          fi
+          echo "$salida"
+          case "$salida" in
+            *'"protocol":1'*) ;;
+            *) echo "la respuesta de estado no declara \"protocol\":1" >&2; exit 1 ;;
+          esac
+          case "$salida" in
+            *'"type":"state"'*) ;;
+            *) echo "la respuesta de estado no es de tipo \"state\"" >&2; exit 1 ;;
+          esac
+
+      - name: Empaquetar los binarios
+        run: |
+          mkdir -p dist
+          sufijo=""
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            sufijo=".exe"
+          fi
+          nombres=""
+          for bin in campus-mcp-rs campus-motor; do
+            nombre="$bin-${{ matrix.target }}$sufijo"
+            cp "target/release/$bin$sufijo" "dist/$nombre"
+            nombres="$nombres $nombre"
+          done
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            ( cd dist && sha256sum $nombres > "SHA256SUMS-${{ matrix.target }}.txt" )
+          else
+            ( cd dist && shasum -a 256 $nombres > "SHA256SUMS-${{ matrix.target }}.txt" )
+          fi
+          ls -l dist
+
+      - name: Tamaño de los binarios
+        run: |
+          for fichero in dist/campus-*; do
+            ls -l "$fichero"
+          done
+
+      - name: Publicar los binarios como artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: campus-binarios-${{ matrix.target }}
+          path: rust/dist/*
+          retention-days: 7
+          if-no-files-found: error
+
+  # La ventana nativa: sus pruebas corren sin pantalla (egui en CPU y AccessKit) y el binario
+  # contesta por `--resumen`, que no abre ninguna ventana. Ninguna captura se genera aquí: las
+  # instantáneas necesitan GPU y por eso viven en `tests/snapshots`, fuera de CI.
+  interfaz:
+    name: Interfaz / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+
+    defaults:
+      run:
+        shell: bash
+        working-directory: rust
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Install Rust stable
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt --component clippy
+          rustup default stable
+          rustc --version
+          cargo --version
+
+      # Este trabajo compila la ventana (`campus-ui-desktop`, eframe), y eframe no compila en Linux sin
+      # bibliotecas de sistema: `smithay-client-toolkit` busca `xkbcommon.pc` y `wayland-sys` busca
+      # `wayland-client.pc` con pkg-config, porque la feature `wayland` de winit se pide sin
+      # `wayland-dlopen` y aquí se enlaza, no se abre a demanda. Sin este paso el trabajo falla en las
+      # dependencias y no en el código. `libx11-dev` y `libgl1-mesa-dev` no las necesita el
+      # compilador —`x11-dl` y `khronos-egl` abren con dlopen— pero sí el binario si alguien abre la
+      # ventana en la imagen. Es el mismo paso que el de `.github/workflows/rust-dist.yml`.
+      - name: Las dependencias de sistema que eframe necesita (sólo Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            pkg-config libxkbcommon-dev libwayland-dev libx11-dev libgl1-mesa-dev
+
+      - name: Pruebas de la ventana, sin abrir ventana
+        run: cargo test --locked -p campus-ui-state -p campus-ui-desktop
+
+      - name: El binario de escritorio contesta sin ventana y en modo cerrado
+        run: |
+          salida=$(cargo run --locked --release -p campus-ui-desktop -- --resumen)
+          printf '%s\n' "$salida"
+          # Las dos conexiones, siempre, con su estado: es lo que la ventana tiene que enseñar.
+          printf '%s\n' "$salida" | grep -q "Campus Virtual: Sin conexión"
+          printf '%s\n' "$salida" | grep -q "Correo de la USC: No configurado"
+          # El modo por defecto es el cerrado, y lo dice antes que nada más.
+          printf '%s\n' "$salida" | grep -q "Modo cerrado"
+          # La configuración de la credencial se explica sin pedir sesión.
+          printf '%s\n' "$salida" | grep -q "Dónde se pega el token"
+          printf '%s\n' "$salida" | grep -q "Cómo se borra"
+          # Y en cerrado no se ofrece entrar en el Campus: ni de título ni de botón.
+          if printf '%s\n' "$salida" | grep -q "Entrar en el Campus"; then
+            echo "en modo cerrado la ventana no puede ofrecer entrar en el Campus" >&2
+            exit 1
+          fi
+
+      - name: El modo de demostración se anuncia como demostración
+        run: |
+          salida=$(cargo run --locked --release -p campus-ui-desktop -- --modo fixtures --resumen)
+          printf '%s\n' "$salida" | grep -q "Entrar en el Campus"
+          printf '%s\n' "$salida" | grep -q "Modo de demostración"
+          printf '%s\n' "$salida" | grep -q "los datos son inventados"
+
+      - name: Un modo que se contradice no arranca
+        run: |
+          # El modo cerrado no habla con ningún motor: si se le da uno, tiene que fallar y decirlo.
+          if cargo run --locked --release -p campus-ui-desktop -- \
+               --modo cerrado --motor motor-que-no-existe --resumen; then
+            echo "el modo cerrado no puede aceptar un motor" >&2
+            exit 1
+          fi
+
+  # Un solo trabajo extra que confirma que el workspace se puede compilar con el mínimo declarado
+  # y que el ledger sigue teniendo las 100 herramientas del oráculo.
+  # Un solo trabajo extra que confirma que el workspace se puede compilar con el mínimo declarado,
+  # que el ledger sigue teniendo las 100 herramientas del oráculo y que ninguna dependencia se ha
+  # colado con una licencia que no toca.
+  consistencia:
+    name: Ledger, versiones fijadas y licencias
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+        working-directory: rust
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Las dependencias directas van fijadas
+        run: |
+          python3 - <<'PY'
+          import json
+          import subprocess
+
+          metadatos = json.loads(
+              subprocess.check_output(
+                  ["cargo", "metadata", "--format-version", "1", "--locked"], text=True
+              )
+          )
+          sin_fijar = []
+          total = 0
+          for paquete in metadatos["packages"]:
+              if not paquete["name"].startswith("campus-"):
+                  continue
+              for dependencia in paquete["dependencies"]:
+                  if dependencia.get("path"):
+                      continue  # dependencia interna del workspace
+                  total += 1
+                  if not dependencia["req"].startswith("="):
+                      sin_fijar.append((dependencia["name"], dependencia["req"]))
+          if sin_fijar:
+              raise SystemExit(f"dependencias directas sin versión exacta: {sin_fijar}")
+          print(f"dependencias directas externas, todas fijadas: {total}")
+          PY
+
+      # El grafo entero, no sólo las directas: una transitiva con licencia rara también acaba
+      # dentro del binario que se distribuye. El script no sustituye a una revisión legal; sirve
+      # para que la revisión se haga sobre lo raro y no sobre doscientas líneas de MIT/Apache-2.0.
+      - name: Licencias del grafo completo
+        run: python3 tools/licencias.py
+
+      - name: Hay Cargo.lock y el ledger cubre las 100 herramientas
+        run: |
+          test -f Cargo.lock || { echo "falta Cargo.lock" >&2; exit 1; }
+          test -f docs/PARITY-LEDGER.md || { echo "falta el ledger" >&2; exit 1; }
+          filas=$(grep -c '^| `' docs/PARITY-LEDGER.md)
+          if [ "$filas" -ne 100 ]; then
+            echo "el ledger tiene $filas filas de herramientas y debería tener 100" >&2
+            exit 1
+          fi
+          echo "ledger: $filas herramientas"

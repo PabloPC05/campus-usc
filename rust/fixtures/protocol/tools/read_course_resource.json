@@ -1,0 +1,38 @@
+{
+  "name": "read_course_resource",
+  "description": "Descarga por HTTP una referencia reciente y extrae texto de PDF, Office o texto.",
+  "inputSchema": {
+    "properties": {
+      "resource_token": {
+        "title": "Resource Token",
+        "type": "string"
+      },
+      "max_bytes": {
+        "default": 26214400,
+        "title": "Max Bytes",
+        "type": "integer"
+      },
+      "max_chars": {
+        "default": 100000,
+        "title": "Max Chars",
+        "type": "integer"
+      },
+      "max_pdf_pages": {
+        "default": 100,
+        "title": "Max Pdf Pages",
+        "type": "integer"
+      }
+    },
+    "required": [
+      "resource_token"
+    ],
+    "title": "read_course_resourceArguments",
+    "type": "object"
+  },
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": true
+  }
+}

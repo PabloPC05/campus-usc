@@ -1,0 +1,176 @@
+{
+  "descripcion": "Errores que un cliente distingue: falta de sesión, capacidad no habilitada, validación de argumentos y límites. La prosa del error queda como informativa; lo que se compara es la clase, la familia y el campo.",
+  "casos": [
+    {
+      "id": "sin-sesion-list-courses",
+      "grupo": "seguridad",
+      "categoria": "seguridad",
+      "tier": 2,
+      "titulo": "Sin token: list_courses debe decir que falta la sesión, no intentar la red",
+      "fixture": null,
+      "llamadas": [{"herramienta": "list_courses", "argumentos": {}}],
+      "espera": [{"clase": "error_herramienta", "familia": "sesion_requerida"}],
+      "comparacion": {
+        "severidad_por_defecto": "grave",
+        "severidad_por_ruta": {"\\$\\.llamadas\\[0\\]\\.texto": "informativo"},
+        "efectos": "exactos"
+      }
+    },
+    {
+      "id": "sin-sesion-auth-status",
+      "grupo": "seguridad",
+      "categoria": "seguridad",
+      "tier": 2,
+      "titulo": "Sin token: auth_status tampoco contacta con el Campus",
+      "fixture": null,
+      "llamadas": [{"herramienta": "auth_status", "argumentos": {}}],
+      "espera": [{"clase": "error_herramienta", "familia": "sesion_requerida"}],
+      "comparacion": {
+        "severidad_por_defecto": "grave",
+        "severidad_por_ruta": {"\\$\\.llamadas\\[0\\]\\.texto": "informativo"},
+        "efectos": "exactos"
+      }
+    },
+    {
+      "id": "token-invalido",
+      "grupo": "seguridad",
+      "categoria": "seguridad",
+      "tier": 2,
+      "titulo": "Token que el Campus sintético no conoce: se rechaza, no se reintenta",
+      "fixture": "sesion_ada.json",
+      "entorno": {"USC_MOODLE_TOKEN": "fixture-token-que-no-existe"},
+      "llamadas": [{"herramienta": "list_courses", "argumentos": {}}],
+      "espera": [{"clase": "error_herramienta"}],
+      "comparacion": {
+        "severidad_por_defecto": "grave",
+        "severidad_por_ruta": {"\\$\\.llamadas\\[0\\]\\.texto": "informativo"},
+        "efectos": "exactos"
+      }
+    },
+    {
+      "id": "confirmacion-ausente",
+      "grupo": "seguridad",
+      "categoria": "seguridad",
+      "tier": 2,
+      "titulo": "Escritura sin token de confirmación: se rechaza en la validación",
+      "fixture": null,
+      "llamadas": [
+        {
+          "herramienta": "send_message",
+          "argumentos": {"recipient_user_id": 999, "text": "texto de fixture"}
+        }
+      ],
+      "espera": [
+        {"clase": "error_herramienta", "familia": "validacion", "campo": "confirmation_token"}
+      ],
+      "comparacion": {
+        "severidad_por_defecto": "grave",
+        "severidad_por_ruta": {"\\$\\.llamadas\\[0\\]\\.texto": "informativo"},
+        "efectos": "exactos"
+      }
+    },
+    {
+      "id": "confirmacion-inventada",
+      "grupo": "seguridad",
+      "categoria": "seguridad",
+      "tier": 2,
+      "titulo": "Token de confirmación inventado: no se inventa el destinatario",
+      "fixture": null,
+      "llamadas": [
+        {
+          "herramienta": "send_message",
+          "argumentos": {
+            "recipient_user_id": 999,
+            "text": "texto de fixture",
+            "confirmation_token": "token-inventado"
+          }
+        }
+      ],
+      "espera": [{"clase": "error_herramienta"}],
+      "comparacion": {
+        "severidad_por_defecto": "grave",
+        "severidad_por_ruta": {"\\$\\.llamadas\\[0\\]\\.texto": "informativo"},
+        "efectos": "exactos"
+      }
+    },
+    {
+      "id": "capacidad-no-habilitada",
+      "grupo": "errores",
+      "categoria": "errores",
+      "tier": 2,
+      "titulo": "Función no habilitada por el token: se dice cuál falta",
+      "fixture": "sesion_ada.json",
+      "entorno": {"USC_MOODLE_TOKEN": "fixture-token-ada-0001"},
+      "llamadas": [{"herramienta": "list_announcements", "argumentos": {"limit": 5}}],
+      "espera": [{"clase": "error_herramienta", "familia": "capacidad"}],
+      "comparacion": {
+        "severidad_por_defecto": "grave",
+        "severidad_por_ruta": {"\\$\\.llamadas\\[0\\]\\.texto": "informativo"},
+        "efectos": "exactos"
+      }
+    },
+    {
+      "id": "argumento-requerido",
+      "grupo": "errores",
+      "categoria": "errores",
+      "tier": 2,
+      "titulo": "Falta un argumento requerido: la validación nombra el campo",
+      "fixture": null,
+      "llamadas": [{"herramienta": "list_course_contents", "argumentos": {}}],
+      "espera": [{"clase": "error_herramienta", "familia": "validacion", "campo": "course_id"}],
+      "comparacion": {
+        "severidad_por_defecto": "grave",
+        "severidad_por_ruta": {"\\$\\.llamadas\\[0\\]\\.texto": "informativo"},
+        "efectos": "exactos"
+      }
+    },
+    {
+      "id": "limite-inferior",
+      "grupo": "errores",
+      "categoria": "paginacion",
+      "tier": 2,
+      "titulo": "days=0 en list_pending_work: se rechaza antes de pedir nada",
+      "fixture": null,
+      "llamadas": [{"herramienta": "list_pending_work", "argumentos": {"days": 0}}],
+      "espera": [{"clase": "error_herramienta"}],
+      "comparacion": {
+        "severidad_por_defecto": "grave",
+        "severidad_por_ruta": {"\\$\\.llamadas\\[0\\]\\.texto": "informativo"},
+        "efectos": "exactos"
+      }
+    },
+    {
+      "id": "limite-superior",
+      "grupo": "errores",
+      "categoria": "paginacion",
+      "tier": 2,
+      "titulo": "limit=1000 en search_campus_content: fuera de rango",
+      "fixture": null,
+      "llamadas": [
+        {"herramienta": "search_campus_content", "argumentos": {"query": "proba", "limit": 1000}}
+      ],
+      "espera": [{"clase": "error_herramienta"}],
+      "comparacion": {
+        "severidad_por_defecto": "grave",
+        "severidad_por_ruta": {"\\$\\.llamadas\\[0\\]\\.texto": "informativo"},
+        "efectos": "exactos"
+      }
+    },
+    {
+      "id": "recurso-no-encontrado",
+      "grupo": "errores",
+      "categoria": "errores",
+      "tier": 2,
+      "titulo": "get_work_item con un evento que el Campus sintético no conoce",
+      "fixture": "sesion_ada.json",
+      "entorno": {"USC_MOODLE_TOKEN": "fixture-token-ada-0001"},
+      "llamadas": [{"herramienta": "get_work_item", "argumentos": {"event_id": 424242}}],
+      "espera": [{"clase": "error_herramienta"}],
+      "comparacion": {
+        "severidad_por_defecto": "grave",
+        "severidad_por_ruta": {"\\$\\.llamadas\\[0\\]\\.texto": "informativo"},
+        "efectos": "exactos"
+      }
+    }
+  ]
+}

@@ -9,9 +9,7 @@ import sys
 
 from campus_usc_core.campus import (
     CampusError,
-    LoginBrowserUnavailable,
     install_login_browser,
-    interactive_login,
     login_browser_download_engine,
 )
 from campus_usc_core.service import UscService
@@ -57,13 +55,32 @@ def _parser() -> argparse.ArgumentParser:
         help="Muestra cómo añadir este servidor a Claude Desktop, Claude Code o Codex",
     )
     login = subparsers.add_parser(
-        "login", help="Abre un navegador temporal para completar Microsoft/MFA"
+        "login", help="Entra en el Campus con la misma secuencia que `campus entrar`"
     )
     login.add_argument("--timeout", type=int, default=900, help="Tiempo máximo en segundos")
+    login.add_argument(
+        "--headless",
+        action="store_true",
+        help="Sin ventana (avanzado: así no hay forma de escribir la contraseña ni el MFA)",
+    )
+    login.add_argument(
+        "--safari",
+        action="store_true",
+        help="Permite usar la sesión de Microsoft de tu Safari, si el exportador está en "
+        "marcha (nunca se hace por defecto)",
+    )
     login.add_argument(
         "--install-browser",
         action="store_true",
         help="Si no hay Chrome ni Edge, descarga un navegador solo para el login",
+    )
+    logout = subparsers.add_parser(
+        "logout", help="Cierra la sesión en el Campus y olvida la guardada en este ordenador"
+    )
+    logout.add_argument(
+        "--local-only",
+        action="store_true",
+        help="Olvídala solo aquí, sin cerrarla en el Campus (sigue valiendo en otro sitio)",
     )
     subparsers.add_parser(
         "import-session",
@@ -91,16 +108,25 @@ def _parser() -> argparse.ArgumentParser:
 
 
 async def _status() -> int:
+    # Where the credential is kept and which generation is in force costs no request and
+    # says what `logout` would remove; the identity itself does need one.
+    from campus_usc_core.auth_flow import capabilities
+
+    session = capabilities()["session"]
     try:
         status = await UscService().auth_status()
     except CampusError as exc:
-        result: dict[str, object] = {"authenticated": False, "error": str(exc)}
+        result: dict[str, object] = {
+            "authenticated": False,
+            "session": session,
+            "error": str(exc),
+        }
         diagnostic = getattr(exc, "as_dict", None)
         if callable(diagnostic):
             result["diagnostic"] = diagnostic()
         print(json.dumps(result, ensure_ascii=False, indent=2))
         return 1
-    print(json.dumps(status, ensure_ascii=False, indent=2))
+    print(json.dumps({**status, "session": session}, ensure_ascii=False, indent=2))
     return 0
 
 
@@ -112,6 +138,79 @@ def _confirm_browser_download() -> bool:
         f"No hay Chrome ni Edge. ¿Descargo un navegador ({engine}) solo para el login? [S/n] "
     )
     return answer.strip().casefold() in {"", "s", "si", "sí", "y", "yes"}
+
+
+def _event_to_stderr(event: object, detail: str) -> None:
+    """The three moments a person waiting on the terminal should see (no secrets)."""
+
+    from campus_usc_core.auth_flow import LoginEvent
+
+    if event is LoginEvent.RENEWING:
+        print("Renovando la sesión del Campus…", file=sys.stderr)
+    elif event is LoginEvent.SAFARI:
+        print("Pidiendo tu sesión de Microsoft a Safari…", file=sys.stderr)
+    elif event is LoginEvent.SAFARI_FAILED:
+        print(f"{detail} (CAMPUS_SIN_SAFARI=1 lo apaga)", file=sys.stderr)
+    elif event is LoginEvent.WINDOW:
+        print("Se abre la ventana de entrar (cuenta, contraseña y MFA)…", file=sys.stderr)
+
+
+def _minutes_for(timeout: int) -> int:
+    """The window's life in minutes: the seconds asked for, rounded up and kept sane."""
+
+    from campus_usc_core.auth_flow import MAX_MINUTES, MIN_MINUTES
+
+    return max(MIN_MINUTES, min(MAX_MINUTES, -(-timeout // 60)))
+
+
+def _run_login(settings: Settings, options: object, *, install: bool) -> int:
+    """The shared ladder, plus this command's offer to download a login browser."""
+
+    from campus_usc_core import auth_flow
+
+    try:
+        try:
+            result = asyncio.run(auth_flow.log_in(settings, options))
+        except auth_flow.LoginUnavailable as exc:
+            # Only the missing browser is worth fixing here; anything else needs a person.
+            if exc.code != "no_browser" or not (install or _confirm_browser_download()):
+                raise
+            install_login_browser()
+            result = asyncio.run(auth_flow.log_in(settings, options))
+    except auth_flow.LoginUnavailable as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    except auth_flow.LoginCancelled as exc:
+        print(str(exc), file=sys.stderr)
+        return 130
+    _print_json(result.as_dict())
+    return 0
+
+
+def _login(args: argparse.Namespace) -> int:
+    from campus_usc_core.auth_flow import LoginOptions, safari_requested
+
+    options = LoginOptions(
+        interactive=True,
+        minutes=_minutes_for(args.timeout),
+        headless=args.headless,
+        safari=safari_requested(True if args.safari else None),
+        on_event=_event_to_stderr,
+    )
+    return _run_login(Settings.from_env(), options, install=args.install_browser)
+
+
+def _logout(args: argparse.Namespace) -> int:
+    from campus_usc_core.auth_flow import log_out
+    from campus_usc_core.credentials import CredentialStoreError
+
+    try:
+        result = asyncio.run(log_out(Settings.from_env(), remote=not args.local_only))
+    except (SessionImportError, CredentialStoreError, ValueError, OSError) as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    _print_json(result)
+    return 0
 
 
 def _print_json(value: object, *, compact: bool = False) -> None:
@@ -167,20 +266,9 @@ def main() -> None:
         print(client_config_text(server_command()))
         return
     if args.command == "login":
-        settings = Settings.from_env()
-        try:
-            try:
-                result = asyncio.run(interactive_login(settings, args.timeout))
-            except LoginBrowserUnavailable:
-                if not (args.install_browser or _confirm_browser_download()):
-                    raise
-                install_login_browser()
-                result = asyncio.run(interactive_login(settings, args.timeout))
-        except (CampusError, TimeoutError) as exc:
-            print(str(exc), file=sys.stderr)
-            raise SystemExit(1) from exc
-        print(json.dumps(result, ensure_ascii=False, indent=2))
-        return
+        raise SystemExit(_login(args))
+    if args.command == "logout":
+        raise SystemExit(_logout(args))
     if args.command == "status":
         raise SystemExit(asyncio.run(_status()))
     if args.command == "doctor":
@@ -214,8 +302,9 @@ def main() -> None:
 
 
 def login_main() -> None:
-    try:
-        asyncio.run(interactive_login(Settings.from_env()))
-    except (CampusError, TimeoutError) as exc:
-        print(str(exc), file=sys.stderr)
-        raise SystemExit(1) from exc
+    """`mcp-usc-login`: the same login, with the defaults (kept for old configurations)."""
+
+    from campus_usc_core.auth_flow import LoginOptions
+
+    options = LoginOptions(interactive=True, on_event=_event_to_stderr)
+    raise SystemExit(_run_login(Settings.from_env(), options, install=False))

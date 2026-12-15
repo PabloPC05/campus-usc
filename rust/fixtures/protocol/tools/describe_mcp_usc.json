@@ -1,0 +1,15 @@
+{
+  "name": "describe_mcp_usc",
+  "description": "Explica para qué sirve este MCP, sus límites y su modelo de seguridad, sin usar la red.",
+  "inputSchema": {
+    "properties": {},
+    "title": "describe_mcp_uscArguments",
+    "type": "object"
+  },
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": true
+  }
+}

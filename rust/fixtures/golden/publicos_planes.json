@@ -1,0 +1,757 @@
+{
+  "oraculo": "Python campus-usc",
+  "generado_con": "rust/tools/python-oracle/make_public_catalogo_goldens.py",
+  "plan": {
+    "fixture": "rust/fixtures/public/plan_estudios.html",
+    "url_fuente": "https://www.usc.gal/gl/course/20872/study-plan-by-course/2026",
+    "curso_academico": "2026/2027",
+    "esperado": {
+      "academic_year": "2026/2027",
+      "endpoint_url": "https://www.usc.gal/gl/course/20872/study-plan-by-course/2026",
+      "source_url": "https://www.usc.gal/gl/course/20872/study-plan-by-course/2026",
+      "subjects": [
+        {
+          "code": "G4011101",
+          "name": "Análise Matemática I",
+          "sheet_url": "https://www.usc.gal/gl/estudos/graos/enxenaria-arquitectura/grao-enxenaria-informatica/materia/analise-matematica-i",
+          "sheet_urls": [
+            "https://www.usc.gal/gl/estudos/graos/enxenaria-arquitectura/grao-enxenaria-informatica/materia/analise-matematica-i",
+            "https://www.usc.gal/gl/estudos/graos/enxenaria-arquitectura/grao-enxenaria-informatica/materia/analise-matematica-i-itinerario-b"
+          ],
+          "course_number": 1,
+          "semester": 1
+        },
+        {
+          "code": "G4011102",
+          "name": "Álxebra Lineal",
+          "sheet_url": "https://www.usc.gal/gl/estudos/graos/enxenaria-arquitectura/grao-enxenaria-informatica/materia/alxebra-lineal",
+          "sheet_urls": [
+            "https://www.usc.gal/gl/estudos/graos/enxenaria-arquitectura/grao-enxenaria-informatica/materia/alxebra-lineal"
+          ],
+          "course_number": 1,
+          "semester": 2
+        },
+        {
+          "code": "G4011203",
+          "name": "Estruturas de Datos",
+          "sheet_url": "https://www.usc.gal/gl/estudos/graos/enxenaria-arquitectura/grao-enxenaria-informatica/materia/estruturas-de-datos",
+          "sheet_urls": [
+            "https://www.usc.gal/gl/estudos/graos/enxenaria-arquitectura/grao-enxenaria-informatica/materia/estruturas-de-datos"
+          ],
+          "course_number": 2,
+          "semester": 1
+        },
+        {
+          "code": "G4011204",
+          "name": "Proxecto de Sistemas",
+          "sheet_url": "https://www.usc.gal/gl/estudos/graos/enxenaria-arquitectura/grao-enxenaria-informatica/materia/proxecto-de-sistemas",
+          "sheet_urls": [
+            "https://www.usc.gal/gl/estudos/graos/enxenaria-arquitectura/grao-enxenaria-informatica/materia/proxecto-de-sistemas"
+          ],
+          "course_number": 2,
+          "semester": null
+        },
+        {
+          "code": "G4011305",
+          "name": "Enxeñaría do Software",
+          "sheet_url": "https://www.usc.gal/gl/estudos/graos/enxenaria-arquitectura/grao-enxenaria-informatica/materia/enxenaria-do-software",
+          "sheet_urls": [
+            "https://www.usc.gal/gl/estudos/graos/enxenaria-arquitectura/grao-enxenaria-informatica/materia/enxenaria-do-software"
+          ],
+          "course_number": 3,
+          "semester": 2
+        },
+        {
+          "code": "G4011306B",
+          "name": "Enxeñaría de Computadores & Sistemas",
+          "sheet_url": "https://www.usc.gal/gl/estudos/graos/enxenaria-arquitectura/grao-enxenaria-informatica/materia/enxenaria-de-computadores",
+          "sheet_urls": [
+            "https://www.usc.gal/gl/estudos/graos/enxenaria-arquitectura/grao-enxenaria-informatica/materia/enxenaria-de-computadores"
+          ],
+          "course_number": 3,
+          "semester": 2
+        }
+      ]
+    }
+  },
+  "esquemas": [
+    {
+      "nombre": "sin_contenedor",
+      "html": "<html><body><p>Sen plan</p></body></html>",
+      "url_fuente": "https://www.usc.gal/gl/course/20872/study-plan-by-course/2026",
+      "curso_academico": null,
+      "error": "El fragmento del plan no contiene #study-plan-by-course"
+    },
+    {
+      "nombre": "titulo_sin_enlace",
+      "html": "<div id=\"study-plan-by-course\"><h3 class=\"at-title\">Sen enlace</h3><ul class=\"academic-subject-specs-list\"><li>G4011101</li></ul></div>",
+      "url_fuente": "https://www.usc.gal/gl/course/20872/study-plan-by-course/2026",
+      "curso_academico": null,
+      "error": "Título de materia sin un único enlace oficial"
+    },
+    {
+      "nombre": "sin_lista_de_especificaciones",
+      "html": "<div id=\"study-plan-by-course\"><h3 class=\"at-title\"><a href=\"https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba\">Materia de proba</a></h3><div class=\"outra-cousa\">G4011101</div></div>",
+      "url_fuente": "https://www.usc.gal/gl/course/20872/study-plan-by-course/2026",
+      "curso_academico": null,
+      "error": "Materia sin lista de especificaciones adyacente"
+    },
+    {
+      "nombre": "codigo_invalido",
+      "html": "<html><body><div id=\"study-plan-by-course\"><usc-accordion><usc-accordion-item><div class=\"accordion-content\"><h3 class=\"at-title\"><a href=\"https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba\">Materia de proba</a></h3><ul class=\"academic-subject-specs-list\"><li>X4011101</li></ul></div></usc-accordion-item></usc-accordion></div></body></html>",
+      "url_fuente": "https://www.usc.gal/gl/course/20872/study-plan-by-course/2026",
+      "curso_academico": null,
+      "error": "Código de materia no coincide con G seguido de 7 cifras y sufijo opcional"
+    },
+    {
+      "nombre": "titulos_contradictorios",
+      "html": "<div id=\"study-plan-by-course\"><h3 class=\"at-title\"><a href=\"https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba\">Un nome</a></h3><ul class=\"academic-subject-specs-list\"><li>G4011101</li></ul><h3 class=\"at-title\"><a href=\"https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba-b\">Outro nome</a></h3><ul class=\"academic-subject-specs-list\"><li>G4011101</li></ul></div>",
+      "url_fuente": "https://www.usc.gal/gl/course/20872/study-plan-by-course/2026",
+      "curso_academico": null,
+      "error": "El plan asigna títulos contradictorios al código G4011101"
+    },
+    {
+      "nombre": "ficha_compartida",
+      "html": "<div id=\"study-plan-by-course\"><h3 class=\"at-title\"><a href=\"https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba\">Unha materia</a></h3><ul class=\"academic-subject-specs-list\"><li>G4011101</li></ul><h3 class=\"at-title\"><a href=\"https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba\">Outra materia</a></h3><ul class=\"academic-subject-specs-list\"><li>G4011102</li></ul></div>",
+      "url_fuente": "https://www.usc.gal/gl/course/20872/study-plan-by-course/2026",
+      "curso_academico": null,
+      "error": "Una ficha aparece asociada a varios códigos"
+    },
+    {
+      "nombre": "nombre_demasiado_largo",
+      "html": "<div id=\"study-plan-by-course\"><h3 class=\"at-title\"><a href=\"https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba\">MMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMMM</a></h3><ul class=\"academic-subject-specs-list\"><li>G4011101</li></ul></div>",
+      "url_fuente": "https://www.usc.gal/gl/course/20872/study-plan-by-course/2026",
+      "curso_academico": null,
+      "error": "Nombre de materia ausente o demasiado largo"
+    },
+    {
+      "nombre": "ficha_que_no_es_de_estudios",
+      "html": "<div id=\"study-plan-by-course\"><h3 class=\"at-title\"><a href=\"/gl/centro/escola/x\">Materia de proba</a></h3><ul class=\"academic-subject-specs-list\"><li>G4011101</li></ul></div>",
+      "url_fuente": "https://www.usc.gal/gl/course/20872/study-plan-by-course/2026",
+      "curso_academico": null,
+      "error": "La URL no es una ruta pública de estudios USC permitida"
+    },
+    {
+      "nombre": "fuente_que_no_es_de_estudios",
+      "html": "<html><body><div id=\"study-plan-by-course\"><usc-accordion><usc-accordion-item><div class=\"accordion-content\"><h3 class=\"at-title\"><a href=\"https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba\">Materia de proba</a></h3><ul class=\"academic-subject-specs-list\"><li>G4011101</li></ul></div></usc-accordion-item></usc-accordion></div></body></html>",
+      "url_fuente": "https://www.usc.gal/gl/centro/escola/x",
+      "curso_academico": null,
+      "error": "La fuente del fragmento no es una ruta pública de estudios USC"
+    },
+    {
+      "nombre": "curso_academico_invalido",
+      "html": "<html><body><div id=\"study-plan-by-course\"><usc-accordion><usc-accordion-item><div class=\"accordion-content\"><h3 class=\"at-title\"><a href=\"https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba\">Materia de proba</a></h3><ul class=\"academic-subject-specs-list\"><li>G4011101</li></ul></div></usc-accordion-item></usc-accordion></div></body></html>",
+      "url_fuente": "https://www.usc.gal/gl/course/20872/study-plan-by-course/2026",
+      "curso_academico": "2026/2028",
+      "error": "academic_year debe tener el formato consecutivo 2025/2026"
+    }
+  ],
+  "muestras": [
+    {
+      "nombre": "cabecera:1ro curso",
+      "html": "<html><body><div id=\"study-plan-by-course\"><usc-accordion><usc-accordion-item><a class=\"at-accordion-title\" href=\"#c\"><span>1ro curso</span></a><div class=\"accordion-content\"><h3 class=\"at-title\"><a href=\"https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba\">Materia de proba</a></h3><ul class=\"academic-subject-specs-list\"><li>G4011101</li><li>Obrigatoria</li><li>6</li><li>Primeiro semestre</li></ul></div></usc-accordion-item></usc-accordion></div></body></html>",
+      "url_fuente": "https://www.usc.gal/gl/course/20872/study-plan-by-course/2026",
+      "curso_academico": null,
+      "esperado": [
+        {
+          "code": "G4011101",
+          "name": "Materia de proba",
+          "sheet_url": "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba",
+          "sheet_urls": [
+            "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba"
+          ],
+          "course_number": 1,
+          "semester": 1
+        }
+      ]
+    },
+    {
+      "nombre": "cabecera:2do curso",
+      "html": "<html><body><div id=\"study-plan-by-course\"><usc-accordion><usc-accordion-item><a class=\"at-accordion-title\" href=\"#c\"><span>2do curso</span></a><div class=\"accordion-content\"><h3 class=\"at-title\"><a href=\"https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba\">Materia de proba</a></h3><ul class=\"academic-subject-specs-list\"><li>G4011101</li><li>Obrigatoria</li><li>6</li><li>Primeiro semestre</li></ul></div></usc-accordion-item></usc-accordion></div></body></html>",
+      "url_fuente": "https://www.usc.gal/gl/course/20872/study-plan-by-course/2026",
+      "curso_academico": null,
+      "esperado": [
+        {
+          "code": "G4011101",
+          "name": "Materia de proba",
+          "sheet_url": "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba",
+          "sheet_urls": [
+            "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba"
+          ],
+          "course_number": 2,
+          "semester": 1
+        }
+      ]
+    },
+    {
+      "nombre": "cabecera:3º curso",
+      "html": "<html><body><div id=\"study-plan-by-course\"><usc-accordion><usc-accordion-item><a class=\"at-accordion-title\" href=\"#c\"><span>3º curso</span></a><div class=\"accordion-content\"><h3 class=\"at-title\"><a href=\"https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba\">Materia de proba</a></h3><ul class=\"academic-subject-specs-list\"><li>G4011101</li><li>Obrigatoria</li><li>6</li><li>Primeiro semestre</li></ul></div></usc-accordion-item></usc-accordion></div></body></html>",
+      "url_fuente": "https://www.usc.gal/gl/course/20872/study-plan-by-course/2026",
+      "curso_academico": null,
+      "esperado": [
+        {
+          "code": "G4011101",
+          "name": "Materia de proba",
+          "sheet_url": "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba",
+          "sheet_urls": [
+            "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba"
+          ],
+          "course_number": 3,
+          "semester": 1
+        }
+      ]
+    },
+    {
+      "nombre": "cabecera:1er curso",
+      "html": "<html><body><div id=\"study-plan-by-course\"><usc-accordion><usc-accordion-item><a class=\"at-accordion-title\" href=\"#c\"><span>1er curso</span></a><div class=\"accordion-content\"><h3 class=\"at-title\"><a href=\"https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba\">Materia de proba</a></h3><ul class=\"academic-subject-specs-list\"><li>G4011101</li><li>Obrigatoria</li><li>6</li><li>Primeiro semestre</li></ul></div></usc-accordion-item></usc-accordion></div></body></html>",
+      "url_fuente": "https://www.usc.gal/gl/course/20872/study-plan-by-course/2026",
+      "curso_academico": null,
+      "esperado": [
+        {
+          "code": "G4011101",
+          "name": "Materia de proba",
+          "sheet_url": "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba",
+          "sheet_urls": [
+            "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba"
+          ],
+          "course_number": 1,
+          "semester": 1
+        }
+      ]
+    },
+    {
+      "nombre": "cabecera:4to curso",
+      "html": "<html><body><div id=\"study-plan-by-course\"><usc-accordion><usc-accordion-item><a class=\"at-accordion-title\" href=\"#c\"><span>4to curso</span></a><div class=\"accordion-content\"><h3 class=\"at-title\"><a href=\"https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba\">Materia de proba</a></h3><ul class=\"academic-subject-specs-list\"><li>G4011101</li><li>Obrigatoria</li><li>6</li><li>Primeiro semestre</li></ul></div></usc-accordion-item></usc-accordion></div></body></html>",
+      "url_fuente": "https://www.usc.gal/gl/course/20872/study-plan-by-course/2026",
+      "curso_academico": null,
+      "esperado": [
+        {
+          "code": "G4011101",
+          "name": "Materia de proba",
+          "sheet_url": "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba",
+          "sheet_urls": [
+            "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba"
+          ],
+          "course_number": 4,
+          "semester": 1
+        }
+      ]
+    },
+    {
+      "nombre": "cabecera:9ª curso",
+      "html": "<html><body><div id=\"study-plan-by-course\"><usc-accordion><usc-accordion-item><a class=\"at-accordion-title\" href=\"#c\"><span>9ª curso</span></a><div class=\"accordion-content\"><h3 class=\"at-title\"><a href=\"https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba\">Materia de proba</a></h3><ul class=\"academic-subject-specs-list\"><li>G4011101</li><li>Obrigatoria</li><li>6</li><li>Primeiro semestre</li></ul></div></usc-accordion-item></usc-accordion></div></body></html>",
+      "url_fuente": "https://www.usc.gal/gl/course/20872/study-plan-by-course/2026",
+      "curso_academico": null,
+      "esperado": [
+        {
+          "code": "G4011101",
+          "name": "Materia de proba",
+          "sheet_url": "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba",
+          "sheet_urls": [
+            "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba"
+          ],
+          "course_number": 9,
+          "semester": 1
+        }
+      ]
+    },
+    {
+      "nombre": "cabecera:Curso 3",
+      "html": "<html><body><div id=\"study-plan-by-course\"><usc-accordion><usc-accordion-item><a class=\"at-accordion-title\" href=\"#c\"><span>Curso 3</span></a><div class=\"accordion-content\"><h3 class=\"at-title\"><a href=\"https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba\">Materia de proba</a></h3><ul class=\"academic-subject-specs-list\"><li>G4011101</li><li>Obrigatoria</li><li>6</li><li>Primeiro semestre</li></ul></div></usc-accordion-item></usc-accordion></div></body></html>",
+      "url_fuente": "https://www.usc.gal/gl/course/20872/study-plan-by-course/2026",
+      "curso_academico": null,
+      "esperado": [
+        {
+          "code": "G4011101",
+          "name": "Materia de proba",
+          "sheet_url": "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba",
+          "sheet_urls": [
+            "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba"
+          ],
+          "course_number": 3,
+          "semester": 1
+        }
+      ]
+    },
+    {
+      "nombre": "cabecera:  Curso   12 ",
+      "html": "<html><body><div id=\"study-plan-by-course\"><usc-accordion><usc-accordion-item><a class=\"at-accordion-title\" href=\"#c\"><span>  Curso   12 </span></a><div class=\"accordion-content\"><h3 class=\"at-title\"><a href=\"https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba\">Materia de proba</a></h3><ul class=\"academic-subject-specs-list\"><li>G4011101</li><li>Obrigatoria</li><li>6</li><li>Primeiro semestre</li></ul></div></usc-accordion-item></usc-accordion></div></body></html>",
+      "url_fuente": "https://www.usc.gal/gl/course/20872/study-plan-by-course/2026",
+      "curso_academico": null,
+      "esperado": [
+        {
+          "code": "G4011101",
+          "name": "Materia de proba",
+          "sheet_url": "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba",
+          "sheet_urls": [
+            "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba"
+          ],
+          "course_number": 12,
+          "semester": 1
+        }
+      ]
+    },
+    {
+      "nombre": "cabecera:1st year",
+      "html": "<html><body><div id=\"study-plan-by-course\"><usc-accordion><usc-accordion-item><a class=\"at-accordion-title\" href=\"#c\"><span>1st year</span></a><div class=\"accordion-content\"><h3 class=\"at-title\"><a href=\"https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba\">Materia de proba</a></h3><ul class=\"academic-subject-specs-list\"><li>G4011101</li><li>Obrigatoria</li><li>6</li><li>Primeiro semestre</li></ul></div></usc-accordion-item></usc-accordion></div></body></html>",
+      "url_fuente": "https://www.usc.gal/gl/course/20872/study-plan-by-course/2026",
+      "curso_academico": null,
+      "esperado": [
+        {
+          "code": "G4011101",
+          "name": "Materia de proba",
+          "sheet_url": "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba",
+          "sheet_urls": [
+            "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba"
+          ],
+          "course_number": 1,
+          "semester": 1
+        }
+      ]
+    },
+    {
+      "nombre": "cabecera:2nd course",
+      "html": "<html><body><div id=\"study-plan-by-course\"><usc-accordion><usc-accordion-item><a class=\"at-accordion-title\" href=\"#c\"><span>2nd course</span></a><div class=\"accordion-content\"><h3 class=\"at-title\"><a href=\"https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba\">Materia de proba</a></h3><ul class=\"academic-subject-specs-list\"><li>G4011101</li><li>Obrigatoria</li><li>6</li><li>Primeiro semestre</li></ul></div></usc-accordion-item></usc-accordion></div></body></html>",
+      "url_fuente": "https://www.usc.gal/gl/course/20872/study-plan-by-course/2026",
+      "curso_academico": null,
+      "esperado": [
+        {
+          "code": "G4011101",
+          "name": "Materia de proba",
+          "sheet_url": "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba",
+          "sheet_urls": [
+            "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba"
+          ],
+          "course_number": 2,
+          "semester": 1
+        }
+      ]
+    },
+    {
+      "nombre": "cabecera:12 curso",
+      "html": "<html><body><div id=\"study-plan-by-course\"><usc-accordion><usc-accordion-item><a class=\"at-accordion-title\" href=\"#c\"><span>12 curso</span></a><div class=\"accordion-content\"><h3 class=\"at-title\"><a href=\"https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba\">Materia de proba</a></h3><ul class=\"academic-subject-specs-list\"><li>G4011101</li><li>Obrigatoria</li><li>6</li><li>Primeiro semestre</li></ul></div></usc-accordion-item></usc-accordion></div></body></html>",
+      "url_fuente": "https://www.usc.gal/gl/course/20872/study-plan-by-course/2026",
+      "curso_academico": null,
+      "esperado": [
+        {
+          "code": "G4011101",
+          "name": "Materia de proba",
+          "sheet_url": "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba",
+          "sheet_urls": [
+            "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba"
+          ],
+          "course_number": 12,
+          "semester": 1
+        }
+      ]
+    },
+    {
+      "nombre": "cabecera:Curso 13",
+      "html": "<html><body><div id=\"study-plan-by-course\"><usc-accordion><usc-accordion-item><a class=\"at-accordion-title\" href=\"#c\"><span>Curso 13</span></a><div class=\"accordion-content\"><h3 class=\"at-title\"><a href=\"https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba\">Materia de proba</a></h3><ul class=\"academic-subject-specs-list\"><li>G4011101</li><li>Obrigatoria</li><li>6</li><li>Primeiro semestre</li></ul></div></usc-accordion-item></usc-accordion></div></body></html>",
+      "url_fuente": "https://www.usc.gal/gl/course/20872/study-plan-by-course/2026",
+      "curso_academico": null,
+      "esperado": [
+        {
+          "code": "G4011101",
+          "name": "Materia de proba",
+          "sheet_url": "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba",
+          "sheet_urls": [
+            "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba"
+          ],
+          "course_number": null,
+          "semester": 1
+        }
+      ]
+    },
+    {
+      "nombre": "cabecera:Grao 2",
+      "html": "<html><body><div id=\"study-plan-by-course\"><usc-accordion><usc-accordion-item><a class=\"at-accordion-title\" href=\"#c\"><span>Grao 2</span></a><div class=\"accordion-content\"><h3 class=\"at-title\"><a href=\"https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba\">Materia de proba</a></h3><ul class=\"academic-subject-specs-list\"><li>G4011101</li><li>Obrigatoria</li><li>6</li><li>Primeiro semestre</li></ul></div></usc-accordion-item></usc-accordion></div></body></html>",
+      "url_fuente": "https://www.usc.gal/gl/course/20872/study-plan-by-course/2026",
+      "curso_academico": null,
+      "esperado": [
+        {
+          "code": "G4011101",
+          "name": "Materia de proba",
+          "sheet_url": "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba",
+          "sheet_urls": [
+            "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba"
+          ],
+          "course_number": null,
+          "semester": 1
+        }
+      ]
+    },
+    {
+      "nombre": "cabecera:Primeiro curso",
+      "html": "<html><body><div id=\"study-plan-by-course\"><usc-accordion><usc-accordion-item><a class=\"at-accordion-title\" href=\"#c\"><span>Primeiro curso</span></a><div class=\"accordion-content\"><h3 class=\"at-title\"><a href=\"https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba\">Materia de proba</a></h3><ul class=\"academic-subject-specs-list\"><li>G4011101</li><li>Obrigatoria</li><li>6</li><li>Primeiro semestre</li></ul></div></usc-accordion-item></usc-accordion></div></body></html>",
+      "url_fuente": "https://www.usc.gal/gl/course/20872/study-plan-by-course/2026",
+      "curso_academico": null,
+      "esperado": [
+        {
+          "code": "G4011101",
+          "name": "Materia de proba",
+          "sheet_url": "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba",
+          "sheet_urls": [
+            "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba"
+          ],
+          "course_number": null,
+          "semester": 1
+        }
+      ]
+    },
+    {
+      "nombre": "cabecera:",
+      "html": "<html><body><div id=\"study-plan-by-course\"><usc-accordion><usc-accordion-item><a class=\"at-accordion-title\" href=\"#c\"><span></span></a><div class=\"accordion-content\"><h3 class=\"at-title\"><a href=\"https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba\">Materia de proba</a></h3><ul class=\"academic-subject-specs-list\"><li>G4011101</li><li>Obrigatoria</li><li>6</li><li>Primeiro semestre</li></ul></div></usc-accordion-item></usc-accordion></div></body></html>",
+      "url_fuente": "https://www.usc.gal/gl/course/20872/study-plan-by-course/2026",
+      "curso_academico": null,
+      "esperado": [
+        {
+          "code": "G4011101",
+          "name": "Materia de proba",
+          "sheet_url": "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba",
+          "sheet_urls": [
+            "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba"
+          ],
+          "course_number": null,
+          "semester": 1
+        }
+      ]
+    },
+    {
+      "nombre": "cabecera:ausente",
+      "html": "<html><body><div id=\"study-plan-by-course\"><usc-accordion><usc-accordion-item><div class=\"accordion-content\"><h3 class=\"at-title\"><a href=\"https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba\">Materia de proba</a></h3><ul class=\"academic-subject-specs-list\"><li>G4011101</li><li>Obrigatoria</li><li>6</li><li>Primeiro semestre</li></ul></div></usc-accordion-item></usc-accordion></div></body></html>",
+      "url_fuente": "https://www.usc.gal/gl/course/20872/study-plan-by-course/2026",
+      "curso_academico": null,
+      "esperado": [
+        {
+          "code": "G4011101",
+          "name": "Materia de proba",
+          "sheet_url": "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba",
+          "sheet_urls": [
+            "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba"
+          ],
+          "course_number": null,
+          "semester": 1
+        }
+      ]
+    },
+    {
+      "nombre": "cabecera:sen bloque de acordeón",
+      "html": "<html><body><div id=\"study-plan-by-course\"><usc-accordion><usc-accordion-item><h3 class=\"at-title\"><a href=\"https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba\">Materia de proba</a></h3><ul class=\"academic-subject-specs-list\"><li>G4011101</li><li>Obrigatoria</li></ul></usc-accordion-item></usc-accordion></div></body></html>",
+      "url_fuente": "https://www.usc.gal/gl/course/20872/study-plan-by-course/2026",
+      "curso_academico": null,
+      "esperado": [
+        {
+          "code": "G4011101",
+          "name": "Materia de proba",
+          "sheet_url": "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba",
+          "sheet_urls": [
+            "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba"
+          ],
+          "course_number": null,
+          "semester": null
+        }
+      ]
+    },
+    {
+      "nombre": "semestre:Formación básica|6|Primeiro semestre",
+      "html": "<html><body><div id=\"study-plan-by-course\"><usc-accordion><usc-accordion-item><a class=\"at-accordion-title\" href=\"#c\"><span>1ro curso</span></a><div class=\"accordion-content\"><h3 class=\"at-title\"><a href=\"https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba\">Materia de proba</a></h3><ul class=\"academic-subject-specs-list\"><li>G4011101</li><li>Formación básica</li><li>6</li><li>Primeiro semestre</li></ul></div></usc-accordion-item></usc-accordion></div></body></html>",
+      "url_fuente": "https://www.usc.gal/gl/course/20872/study-plan-by-course/2026",
+      "curso_academico": null,
+      "esperado": [
+        {
+          "code": "G4011101",
+          "name": "Materia de proba",
+          "sheet_url": "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba",
+          "sheet_urls": [
+            "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba"
+          ],
+          "course_number": 1,
+          "semester": 1
+        }
+      ]
+    },
+    {
+      "nombre": "semestre:Formación básica|6|Segundo semestre",
+      "html": "<html><body><div id=\"study-plan-by-course\"><usc-accordion><usc-accordion-item><a class=\"at-accordion-title\" href=\"#c\"><span>1ro curso</span></a><div class=\"accordion-content\"><h3 class=\"at-title\"><a href=\"https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba\">Materia de proba</a></h3><ul class=\"academic-subject-specs-list\"><li>G4011101</li><li>Formación básica</li><li>6</li><li>Segundo semestre</li></ul></div></usc-accordion-item></usc-accordion></div></body></html>",
+      "url_fuente": "https://www.usc.gal/gl/course/20872/study-plan-by-course/2026",
+      "curso_academico": null,
+      "esperado": [
+        {
+          "code": "G4011101",
+          "name": "Materia de proba",
+          "sheet_url": "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba",
+          "sheet_urls": [
+            "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba"
+          ],
+          "course_number": 1,
+          "semester": 2
+        }
+      ]
+    },
+    {
+      "nombre": "semestre:Formación básica|6|first semester",
+      "html": "<html><body><div id=\"study-plan-by-course\"><usc-accordion><usc-accordion-item><a class=\"at-accordion-title\" href=\"#c\"><span>1ro curso</span></a><div class=\"accordion-content\"><h3 class=\"at-title\"><a href=\"https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba\">Materia de proba</a></h3><ul class=\"academic-subject-specs-list\"><li>G4011101</li><li>Formación básica</li><li>6</li><li>first semester</li></ul></div></usc-accordion-item></usc-accordion></div></body></html>",
+      "url_fuente": "https://www.usc.gal/gl/course/20872/study-plan-by-course/2026",
+      "curso_academico": null,
+      "esperado": [
+        {
+          "code": "G4011101",
+          "name": "Materia de proba",
+          "sheet_url": "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba",
+          "sheet_urls": [
+            "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba"
+          ],
+          "course_number": 1,
+          "semester": 1
+        }
+      ]
+    },
+    {
+      "nombre": "semestre:Formación básica|6|2o semestre",
+      "html": "<html><body><div id=\"study-plan-by-course\"><usc-accordion><usc-accordion-item><a class=\"at-accordion-title\" href=\"#c\"><span>1ro curso</span></a><div class=\"accordion-content\"><h3 class=\"at-title\"><a href=\"https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba\">Materia de proba</a></h3><ul class=\"academic-subject-specs-list\"><li>G4011101</li><li>Formación básica</li><li>6</li><li>2o semestre</li></ul></div></usc-accordion-item></usc-accordion></div></body></html>",
+      "url_fuente": "https://www.usc.gal/gl/course/20872/study-plan-by-course/2026",
+      "curso_academico": null,
+      "esperado": [
+        {
+          "code": "G4011101",
+          "name": "Materia de proba",
+          "sheet_url": "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba",
+          "sheet_urls": [
+            "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba"
+          ],
+          "course_number": 1,
+          "semester": 2
+        }
+      ]
+    },
+    {
+      "nombre": "semestre:Formación básica|6|1º semestre",
+      "html": "<html><body><div id=\"study-plan-by-course\"><usc-accordion><usc-accordion-item><a class=\"at-accordion-title\" href=\"#c\"><span>1ro curso</span></a><div class=\"accordion-content\"><h3 class=\"at-title\"><a href=\"https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba\">Materia de proba</a></h3><ul class=\"academic-subject-specs-list\"><li>G4011101</li><li>Formación básica</li><li>6</li><li>1º semestre</li></ul></div></usc-accordion-item></usc-accordion></div></body></html>",
+      "url_fuente": "https://www.usc.gal/gl/course/20872/study-plan-by-course/2026",
+      "curso_academico": null,
+      "esperado": [
+        {
+          "code": "G4011101",
+          "name": "Materia de proba",
+          "sheet_url": "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba",
+          "sheet_urls": [
+            "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba"
+          ],
+          "course_number": 1,
+          "semester": 1
+        }
+      ]
+    },
+    {
+      "nombre": "semestre:Formación básica|6|  segundo   semestre  ",
+      "html": "<html><body><div id=\"study-plan-by-course\"><usc-accordion><usc-accordion-item><a class=\"at-accordion-title\" href=\"#c\"><span>1ro curso</span></a><div class=\"accordion-content\"><h3 class=\"at-title\"><a href=\"https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba\">Materia de proba</a></h3><ul class=\"academic-subject-specs-list\"><li>G4011101</li><li>Formación básica</li><li>6</li><li>  segundo   semestre  </li></ul></div></usc-accordion-item></usc-accordion></div></body></html>",
+      "url_fuente": "https://www.usc.gal/gl/course/20872/study-plan-by-course/2026",
+      "curso_academico": null,
+      "esperado": [
+        {
+          "code": "G4011101",
+          "name": "Materia de proba",
+          "sheet_url": "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba",
+          "sheet_urls": [
+            "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba"
+          ],
+          "course_number": 1,
+          "semester": 2
+        }
+      ]
+    },
+    {
+      "nombre": "semestre:Formación básica|6|Cuatrimestre 1",
+      "html": "<html><body><div id=\"study-plan-by-course\"><usc-accordion><usc-accordion-item><a class=\"at-accordion-title\" href=\"#c\"><span>1ro curso</span></a><div class=\"accordion-content\"><h3 class=\"at-title\"><a href=\"https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba\">Materia de proba</a></h3><ul class=\"academic-subject-specs-list\"><li>G4011101</li><li>Formación básica</li><li>6</li><li>Cuatrimestre 1</li></ul></div></usc-accordion-item></usc-accordion></div></body></html>",
+      "url_fuente": "https://www.usc.gal/gl/course/20872/study-plan-by-course/2026",
+      "curso_academico": null,
+      "esperado": [
+        {
+          "code": "G4011101",
+          "name": "Materia de proba",
+          "sheet_url": "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba",
+          "sheet_urls": [
+            "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba"
+          ],
+          "course_number": 1,
+          "semester": null
+        }
+      ]
+    },
+    {
+      "nombre": "semestre:Formación básica|6",
+      "html": "<html><body><div id=\"study-plan-by-course\"><usc-accordion><usc-accordion-item><a class=\"at-accordion-title\" href=\"#c\"><span>1ro curso</span></a><div class=\"accordion-content\"><h3 class=\"at-title\"><a href=\"https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba\">Materia de proba</a></h3><ul class=\"academic-subject-specs-list\"><li>G4011101</li><li>Formación básica</li><li>6</li></ul></div></usc-accordion-item></usc-accordion></div></body></html>",
+      "url_fuente": "https://www.usc.gal/gl/course/20872/study-plan-by-course/2026",
+      "curso_academico": null,
+      "esperado": [
+        {
+          "code": "G4011101",
+          "name": "Materia de proba",
+          "sheet_url": "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba",
+          "sheet_urls": [
+            "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba"
+          ],
+          "course_number": 1,
+          "semester": null
+        }
+      ]
+    },
+    {
+      "nombre": "semestre:",
+      "html": "<html><body><div id=\"study-plan-by-course\"><usc-accordion><usc-accordion-item><a class=\"at-accordion-title\" href=\"#c\"><span>1ro curso</span></a><div class=\"accordion-content\"><h3 class=\"at-title\"><a href=\"https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba\">Materia de proba</a></h3><ul class=\"academic-subject-specs-list\"><li>G4011101</li></ul></div></usc-accordion-item></usc-accordion></div></body></html>",
+      "url_fuente": "https://www.usc.gal/gl/course/20872/study-plan-by-course/2026",
+      "curso_academico": null,
+      "esperado": [
+        {
+          "code": "G4011101",
+          "name": "Materia de proba",
+          "sheet_url": "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba",
+          "sheet_urls": [
+            "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba"
+          ],
+          "course_number": 1,
+          "semester": null
+        }
+      ]
+    }
+  ],
+  "paginas": [
+    {
+      "nombre": "anuncia_dous_endpoints",
+      "html": "<html><body><h1>Grao en Matemáticas</h1><div><a href=\"https://www.usc.gal/gl/course/20872/study-plan-by-course/2026\">0</a><a href=\"https://www.usc.gal/gl/course/20872/study-plan-by-course/2026\">1</a><a href=\"https://www.usc.gal/gl/course/20872/study-plan-by-course/2025\">2</a><a href=\"/gl/estudos/graos/ciencias/grao-en-matematicas/materia/proba\">3</a><a href=\"/gl/course/20872/study-plan-by-module/3\">4</a><a href=\"https://exemplo.test/gl/course/1/study-plan-by-course/2\">5</a><a href=\"mailto:alguen@exemplo.test\">6</a><a href=\"#contido\">7</a></div></body></html>",
+      "url_fuente": "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas",
+      "esperado": {
+        "source_url": "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas",
+        "title": "Grao en Matemáticas",
+        "endpoint_urls": [
+          "https://www.usc.gal/gl/course/20872/study-plan-by-course/2026",
+          "https://www.usc.gal/gl/course/20872/study-plan-by-course/2025"
+        ]
+      }
+    },
+    {
+      "nombre": "sen_titulo",
+      "html": "<html><body><a href=\"/gl/course/20872/study-plan-by-course/2026\">plan</a></body></html>",
+      "url_fuente": "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas",
+      "error": "Página de titulación sin título"
+    },
+    {
+      "nombre": "titulo_vacio",
+      "html": "<html><body><h1>   </h1></body></html>",
+      "url_fuente": "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas",
+      "error": "Título de titulación ausente o demasiado largo"
+    },
+    {
+      "nombre": "fuente_que_no_es_de_estudios",
+      "html": "<html><body><h1>Grao en Matemáticas</h1><div><a href=\"https://www.usc.gal/gl/course/20872/study-plan-by-course/2026\">0</a></div></body></html>",
+      "url_fuente": "https://www.usc.gal/gl/centro/escola/x",
+      "error": "La URL no es una ruta pública de estudios USC permitida"
+    },
+    {
+      "nombre": "demasiados_endpoints",
+      "html": "<html><body><h1>Grao en Matemáticas</h1><div><a href=\"/gl/course/1/study-plan-by-course/0\">0</a><a href=\"/gl/course/1/study-plan-by-course/1\">1</a><a href=\"/gl/course/1/study-plan-by-course/2\">2</a><a href=\"/gl/course/1/study-plan-by-course/3\">3</a><a href=\"/gl/course/1/study-plan-by-course/4\">4</a><a href=\"/gl/course/1/study-plan-by-course/5\">5</a><a href=\"/gl/course/1/study-plan-by-course/6\">6</a><a href=\"/gl/course/1/study-plan-by-course/7\">7</a><a href=\"/gl/course/1/study-plan-by-course/8\">8</a><a href=\"/gl/course/1/study-plan-by-course/9\">9</a><a href=\"/gl/course/1/study-plan-by-course/10\">10</a><a href=\"/gl/course/1/study-plan-by-course/11\">11</a><a href=\"/gl/course/1/study-plan-by-course/12\">12</a><a href=\"/gl/course/1/study-plan-by-course/13\">13</a><a href=\"/gl/course/1/study-plan-by-course/14\">14</a><a href=\"/gl/course/1/study-plan-by-course/15\">15</a><a href=\"/gl/course/1/study-plan-by-course/16\">16</a><a href=\"/gl/course/1/study-plan-by-course/17\">17</a><a href=\"/gl/course/1/study-plan-by-course/18\">18</a><a href=\"/gl/course/1/study-plan-by-course/19\">19</a><a href=\"/gl/course/1/study-plan-by-course/20\">20</a></div></body></html>",
+      "url_fuente": "https://www.usc.gal/gl/estudos/graos/ciencias/grao-en-matematicas",
+      "error": "La página anuncia demasiados endpoints de planes"
+    }
+  ],
+  "inserciones": [
+    {
+      "nombre": "unica_insercion",
+      "payload": "[{\"command\": \"otra\"}, {\"command\": \"insert\", \"method\": \"replaceWith\", \"selector\": \"#study-plan-by-course\", \"data\": \"<div id=\\\"study-plan-by-course\\\"><p>plan</p></div>\"}, 7, null]",
+      "esperado": "<div id=\"study-plan-by-course\"><p>plan</p></div>"
+    },
+    {
+      "nombre": "sen_comandos",
+      "payload": "[]",
+      "error": "La respuesta AJAX no contiene una única inserción del plan de estudios"
+    },
+    {
+      "nombre": "non_e_json",
+      "payload": "isto non é json",
+      "error": "La respuesta AJAX del plan no es JSON válido"
+    },
+    {
+      "nombre": "non_e_lista",
+      "payload": "{\"command\": \"insert\"}",
+      "error": "La respuesta AJAX del plan no es una lista"
+    },
+    {
+      "nombre": "metodo_distinto",
+      "payload": "[{\"command\": \"insert\", \"method\": \"append\", \"selector\": \"#study-plan-by-course\", \"data\": \"<div id=\\\"study-plan-by-course\\\"><p>plan</p></div>\"}]",
+      "error": "La respuesta AJAX no contiene una única inserción del plan de estudios"
+    },
+    {
+      "nombre": "selector_distinto",
+      "payload": "[{\"command\": \"insert\", \"method\": \"replaceWith\", \"selector\": \"outro\", \"data\": \"<div id=\\\"study-plan-by-course\\\"><p>plan</p></div>\"}]",
+      "error": "La respuesta AJAX no contiene una única inserción del plan de estudios"
+    },
+    {
+      "nombre": "datos_que_non_son_texto",
+      "payload": "[{\"command\": \"insert\", \"method\": \"replaceWith\", \"selector\": \"#study-plan-by-course\", \"data\": 42}]",
+      "error": "La respuesta AJAX no contiene una única inserción del plan de estudios"
+    },
+    {
+      "nombre": "dous_insertos",
+      "payload": "[{\"command\": \"insert\", \"method\": \"replaceWith\", \"selector\": \"#study-plan-by-course\", \"data\": \"<div id=\\\"study-plan-by-course\\\"><p>plan</p></div>\"}, {\"command\": \"insert\", \"method\": \"replaceWith\", \"selector\": \"#study-plan-by-course\", \"data\": \"<div id=\\\"study-plan-by-course\\\"><p>plan</p></div>\"}]",
+      "error": "La respuesta AJAX no contiene una única inserción del plan de estudios"
+    },
+    {
+      "nombre": "demasiados_comandos",
+      "payload": "[{\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}, {\"command\": \"outra\"}]",
+      "error": "La respuesta AJAX contiene demasiados comandos"
+    }
+  ],
+  "cursos_declarados": [
+    {
+      "nombre": "curso_no_valor",
+      "payload": "[{\"command\": \"UpdateAcademicCourse\", \"selector\": \"study-plan-by-course\", \"value\": \" Curso acad\\u00e9mico 2026/2027 \"}]",
+      "esperado": "2026/2027"
+    },
+    {
+      "nombre": "sen_comandos",
+      "payload": "[]",
+      "esperado": null
+    },
+    {
+      "nombre": "outro_selector",
+      "payload": "[{\"command\": \"UpdateAcademicCourse\", \"selector\": \"outro\", \"value\": \"2026/2027\"}]",
+      "esperado": null
+    },
+    {
+      "nombre": "outra_orde",
+      "payload": "[{\"command\": \"insert\", \"value\": \"2026/2027\"}]",
+      "esperado": null
+    },
+    {
+      "nombre": "sen_curso",
+      "payload": "[{\"command\": \"UpdateAcademicCourse\", \"selector\": \"study-plan-by-course\", \"value\": \"sen curso\"}]",
+      "error": "Drupal devolvió un curso académico no válido"
+    },
+    {
+      "nombre": "dous_cursos",
+      "payload": "[{\"command\": \"UpdateAcademicCourse\", \"selector\": \"study-plan-by-course\", \"value\": \"2026/2027\"}, {\"command\": \"UpdateAcademicCourse\", \"selector\": \"study-plan-by-course\", \"value\": \"2025/2026\"}]",
+      "error": "Drupal devolvió varios cursos académicos distintos"
+    },
+    {
+      "nombre": "curso_repetido",
+      "payload": "[{\"command\": \"UpdateAcademicCourse\", \"selector\": \"study-plan-by-course\", \"value\": \"2026/2027\"}, {\"command\": \"UpdateAcademicCourse\", \"selector\": \"study-plan-by-course\", \"value\": \"2026/2027\"}]",
+      "esperado": "2026/2027"
+    },
+    {
+      "nombre": "curso_con_guion",
+      "payload": "[{\"command\": \"UpdateAcademicCourse\", \"selector\": \"study-plan-by-course\", \"value\": \"2026-2027\"}]",
+      "error": "Drupal devolvió un curso académico no válido"
+    },
+    {
+      "nombre": "curso_non_consecutivo",
+      "payload": "[{\"command\": \"UpdateAcademicCourse\", \"selector\": \"study-plan-by-course\", \"value\": \"2026/2028\"}]",
+      "error": "academic_year debe tener el formato consecutivo 2025/2026"
+    },
+    {
+      "nombre": "non_e_lista",
+      "payload": "{\"command\": \"UpdateAcademicCourse\"}",
+      "error": "La respuesta AJAX del plan no es una lista"
+    }
+  ]
+}

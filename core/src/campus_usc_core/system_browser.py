@@ -26,6 +26,7 @@ import os
 import shutil
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 from urllib.parse import urljoin, urlparse
@@ -151,14 +152,17 @@ async def capture_session(
     timeout: int,
     give_up_after: float | None = None,
     browser: tuple[str, str] | None = None,
+    cancel: Callable[[], bool] | None = None,
 ) -> str:
     """Opens the Campus's Microsoft sign-in in your browser; the authenticated MoodleSession.
 
-    Returns "" when time runs out or, with ``give_up_after`` (silent renewal), when no
-    session appeared in that many seconds: Microsoft is then waiting for a person.
+    Returns "" when time runs out, when ``cancel`` becomes true (a front end's «Cancelar»),
+    or, with ``give_up_after`` (silent renewal), when no session appeared in that many
+    seconds: Microsoft is then waiting for a person.
     """
 
     import websockets
+    from websockets.exceptions import WebSocketException
 
     from .campus import LoginBrowserUnavailable, _cookie_is_authenticated
 
@@ -204,6 +208,8 @@ async def capture_session(
             devtools = _DevTools(socket)
             await devtools.open(start_url)
             while time.monotonic() - started < timeout:
+                if cancel is not None and cancel():
+                    return ""
                 cookies = (await devtools.call("Storage.getCookies")).get("cookies") or []
                 for cookie in cookies:
                     domain = str(cookie.get("domain") or "").lstrip(".")
@@ -221,7 +227,7 @@ async def capture_session(
                     return ""
                 await asyncio.sleep(1)
             return ""
-    except (OSError, websockets.exceptions.WebSocketException) as exc:
+    except (OSError, WebSocketException) as exc:
         if process.returncode is not None and not headless:
             raise SystemBrowserError("Cerraste la ventana antes de entrar.") from exc
         raise SystemBrowserError("No se pudo hablar con el navegador.") from exc

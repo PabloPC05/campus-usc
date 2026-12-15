@@ -4,28 +4,24 @@
 
 1. **silently**, with no window: the login browser remembers your Microsoft account, like
    any browser does, and gets a new Campus session in a few seconds;
-2. with someone at the terminal and the safari-use exporter present, Microsoft's
-   «keep me signed in» cookies are asked of Safari (it shows a «Permitir / Denegar» alert)
-   and a throwaway headless browser signs in with them, in memory only; off with
-   ``CAMPUS_SIN_SAFARI=1``;
+2. with someone at the terminal and the safari-use exporter present *and asked for*
+   (``campus entrar --safari`` or ``CAMPUS_SESION_SAFARI=1``), Microsoft's «keep me signed
+   in» cookies are asked of Safari (it shows a «Permitir / Denegar» alert) and a throwaway
+   headless browser signs in with them, in memory only; off with ``CAMPUS_SIN_SAFARI=1``;
 3. if Microsoft still needs you (the first time, a new password, MFA) and someone is at the
    terminal, a window opens on the Campus's Microsoft sign-in and closes by itself.
 
-The background refresher only tries step 1 (it never pops an alert). After a silent attempt
-fails it is not retried for ten minutes, so an expired account never keeps a browser busy.
+The order itself lives in :mod:`campus_usc_core.auth_flow`, the same one ``mcp-usc login``
+and the graphical installer use: this module only puts it in terminal words. The background
+refresher only tries step 1 (it never pops an alert). After a silent attempt fails it is not
+retried for ten minutes, so an expired account never keeps a browser busy.
 """
 
 from __future__ import annotations
 
-import importlib.util
-import sys
-import time
 from typing import Any
 
-from . import store
-
 SILENT_RETRY = 600  # seconds after a failed silent renewal before trying it again
-_MARK = "login"  # cache entry with the last failed silent renewal (no secrets)
 
 INTRO = (
     "",
@@ -53,14 +49,36 @@ NO_BROWSER_PASTE = (
 )
 
 
+def _navegador_line() -> str:
+    """The line that adds the bundled browser, with the version installed here, not a branch."""
+
+    from . import __version__
+    from . import artefactos as publicado
+
+    return publicado.linea(publicado.argv("uv", __version__, ["navegador"]))
+
+
+def no_browser() -> str:
+    """Why there is no sign-in window, with the command that adds the bundled browser.
+
+    Built when it is said, not when this module is imported: the command names the installed
+    version and asks for the data folder, and a Tab (which imports every screen) has no reason
+    to touch the filesystem to render a message nobody asked for.
+    """
+
+    return (
+        "No encuentro Chrome, Edge, Brave ni Chromium para la ventana de entrar. Puedes instalar "
+        "uno de ellos, entrar con tu navegador pegando la sesión (campus entrar pegar) o añadir "
+        "el navegador incluido (unos 160 MB): " + _navegador_line()
+    )
+
+
 def has_screen() -> bool:
     """Whether a login window can open here (a Linux server over SSH has no display)."""
 
-    import os
+    from campus_usc_core.auth_flow import has_screen as engine_has_screen
 
-    if sys.platform.startswith("linux"):
-        return bool(os.environ.get("DISPLAY") or os.environ.get("WAYLAND_DISPLAY"))
-    return True
+    return engine_has_screen()
 
 
 def session_saved() -> bool:
@@ -75,19 +93,12 @@ def session_saved() -> bool:
         return False
 
 
-ENGINE_ZIP = "https://github.com/PabloPC05/campus-usc/archive/refs/heads/main.zip"
-NO_BROWSER = (
-    "No encuentro Chrome, Edge, Brave ni Chromium para la ventana de entrar. Puedes instalar "
-    "uno de ellos, entrar con tu navegador pegando la sesión (campus entrar pegar) o añadir "
-    "el navegador incluido (unos 160 MB): "
-    f'uv tool install --reinstall "campus-usc[navegador] @ {ENGINE_ZIP}"'
-)
-
-
 def bundled_browser() -> bool:
     """Whether the bundled login browser (Playwright, the `navegador` extra) is installed."""
 
-    return importlib.util.find_spec("playwright") is not None
+    from campus_usc_core.auth_flow import bundled_browser as engine_has_one
+
+    return engine_has_one()
 
 
 def window_unavailable() -> str | None:
@@ -103,9 +114,9 @@ def window_unavailable() -> str | None:
 def available() -> bool:
     """Whether a login window can be opened: your Chrome/Edge/Brave, or the bundled one."""
 
-    from campus_usc_core.system_browser import find_browser
+    from campus_usc_core.auth_flow import capabilities
 
-    return find_browser() is not None or bundled_browser()
+    return bool(capabilities()["window"])
 
 
 def _settings() -> Any:
@@ -115,46 +126,18 @@ def _settings() -> Any:
 
 
 def _say(line: str) -> None:
+    import sys
+
     sys.stderr.write(line + "\n")
     sys.stderr.flush()
 
 
 def remembers_someone(settings: Any | None = None) -> bool:
-    """Whether the login window was ever used here: only then can it renew with no window.
+    """Whether the login window was ever used here: only then can it renew with no window."""
 
-    The first time (or after `campus salir`) there is no profile, so trying the silent way
-    would only make the person wait some 20 s before the window opens.
-    """
+    from campus_usc_core import auth_flow
 
-    from pathlib import Path
-
-    try:
-        folder = Path((settings or _settings()).browser_profile_dir)
-        return folder.is_dir() and any(folder.iterdir())
-    except (OSError, AttributeError, TypeError):
-        return False
-
-
-def _recently_failed() -> bool:
-    cached = store.read(_MARK)
-    if not cached or not isinstance(cached[0], dict):
-        return False
-    return time.time() - float(cached[0].get("silent_failed_at") or 0) < SILENT_RETRY
-
-
-def silent(settings: Any | None = None) -> bool:
-    """A new Campus session with no window, when the login browser still remembers you."""
-
-    import asyncio
-
-    from campus_usc_core.campus import CampusError, renew_session_silently
-
-    try:
-        renewed = asyncio.run(renew_session_silently(settings or _settings()))
-    except (CampusError, TimeoutError, OSError):
-        renewed = False
-    store.write(_MARK, {} if renewed else {"silent_failed_at": time.time()})
-    return renewed
+    return auth_flow.remembers_someone(settings)
 
 
 def safari_present() -> bool:
@@ -163,105 +146,95 @@ def safari_present() -> bool:
     try:
         from campus_usc_core import safari_cookies
 
-        return safari_cookies.available()
-    except Exception:  # noqa: BLE001 - only decides whether to try
+        return safari_cookies.available() and not safari_cookies.disabled()
+    except Exception:  # noqa: BLE001 - only decides whether to offer it
         return False
 
 
-def from_safari(settings: Any | None = None) -> bool:
-    """A new Campus session from the Microsoft cookies of Safari, with no window.
+class _Terminal:
+    """The terminal's wording for the events the shared ladder emits."""
 
-    The exporter shows its own «Permitir / Denegar» alert; if it is denied, absent, or
-    Microsoft still wants a person, this says why in one line and returns False so the
-    sign-in window follows.
+    def __init__(self, interactive: bool) -> None:
+        self.interactive = interactive
+        self._spinner: Any = None
+
+    def __call__(self, event: Any, detail: str) -> None:
+        from campus_usc_core.auth_flow import LoginEvent
+
+        if event is LoginEvent.RENEWING:
+            if self.interactive and self._spinner is None:
+                from .sources import Spinner
+
+                self._spinner = Spinner("Renovando la sesión del Campus")
+                self._spinner.start()
+            return
+        self.stop()
+        if event is LoginEvent.WINDOW:
+            for line in INTRO:
+                _say(line)
+        elif event is LoginEvent.SAFARI:
+            _say(
+                "  Pidiendo tu sesión de Microsoft a Safari: pulsa Permitir en el aviso "
+                "que ha salido…"
+            )
+        elif event is LoginEvent.SAFARI_FAILED:
+            _say(f"  {detail} (se puede desactivar con CAMPUS_SIN_SAFARI=1)")
+
+    def stop(self) -> None:
+        if self._spinner is not None:
+            self._spinner.stop()
+            self._spinner = None
+
+
+def ensure(*, interactive: bool, minutes: int = 15, safari: bool | None = None) -> bool:
+    """True once there is a working Campus session again.
+
+    ``safari`` says whether the personal browser may be asked; ``None`` leaves it to
+    ``CAMPUS_SESION_SAFARI``. It is never asked without one of the two.
     """
 
     import asyncio
+    import os
 
-    if not safari_present():
-        return False
-    from campus_usc_core.campus import CampusError
-    from campus_usc_core.safari_cookies import SafariCookiesError
-    from campus_usc_core.safari_session import renew_session_from_safari
+    from campus_usc_core import auth_flow
 
-    _say("  Pidiendo tu sesión de Microsoft a Safari: pulsa Permitir en el aviso que ha salido…")
+    # `asyncio` is imported here and not at the top: on Windows it drags `_overlapped`, and a
+    # Tab (which imports every screen, and every screen imports this module) must stay light.
+    if os.environ.get("CAMPUS_NO_LOGIN"):
+        return False  # CAMPUS_NO_LOGIN=1: nothing may open a browser (tests, scripts)
+    terminal = _Terminal(interactive)
+    options = auth_flow.LoginOptions(
+        interactive=interactive,
+        minutes=minutes,
+        safari=auth_flow.safari_requested(safari),
+        on_event=terminal,
+    )
     try:
-        asyncio.run(renew_session_from_safari(settings or _settings()))
-    except SafariCookiesError as exc:
-        _say(f"  {exc} (se puede desactivar con CAMPUS_SIN_SAFARI=1)")
+        result = asyncio.run(auth_flow.log_in(_settings(), options))
+    except auth_flow.LoginCancelled:
         return False
-    except (CampusError, TimeoutError, OSError) as exc:
-        _say(f"  No pude entrar con la sesión de Safari: {exc}")
+    except auth_flow.LoginUnavailable as exc:
+        _explain(exc, interactive=interactive)
         return False
-    store.write(_MARK, {})
-    _say("  Sesión renovada con la de Safari.")
+    finally:
+        terminal.stop()
+    if result.method == auth_flow.SAFARI_METHOD:
+        _say("  Sesión renovada con la de Safari.")
     return True
 
 
-def window(settings: Any | None = None, minutes: int = 15) -> None:
-    """The visible sign-in window; downloads its browser the first time if there is none."""
+def _explain(exc: Any, *, interactive: bool) -> None:
+    """Say what happened, in the words of this command, or stay quiet in the background."""
 
-    import asyncio
-
-    from campus_usc_core.campus import (
-        LoginBrowserUnavailable,
-        install_login_browser,
-        interactive_login,
-    )
-
-    settings = settings or _settings()
-    try:
-        asyncio.run(interactive_login(settings, minutes * 60))
-    except LoginBrowserUnavailable:
-        if not bundled_browser():
-            raise
-        # Only with the `navegador` extra: its browser engine is fetched the first time.
-        _say("  Preparando el navegador para entrar (solo la primera vez; tarda un minuto)…")
-        install_login_browser()
-        asyncio.run(interactive_login(settings, minutes * 60))
-    store.write(_MARK, {})
-
-
-def ensure(*, interactive: bool, minutes: int = 15) -> bool:
-    """True once there is a working Campus session again."""
-
-    can_window = available()
-    if not can_window and not (interactive and safari_present()):
-        return False
-    from campus_usc_core.campus import CampusError
-
-    from .sources import Spinner
-
-    settings = _settings()
-    if can_window and not _recently_failed() and remembers_someone(settings):
-        spinner = Spinner("Renovando la sesión del Campus") if interactive else None
-        if spinner:
-            spinner.start()
-        try:
-            if silent(settings):
-                return True
-        finally:
-            if spinner:
-                spinner.stop()
-    if not interactive:
-        return False
-    if from_safari(settings):  # asks Safari (and the person) before opening any window
-        return True
-    if not can_window:
-        return False
-    if not has_screen():
+    if not interactive or exc.code == "needs_person":
+        return
+    if exc.code == "no_screen":
         _say("  " + NO_SCREEN)
-        return False
-    for line in INTRO:
-        _say(line)
-    try:
-        window(settings, minutes)
-    except (CampusError, TimeoutError) as exc:
+        return
+    if exc.code in {"timed_out", "window_failed"}:
         from .views import fail
 
         fail(str(exc))
-        return False
-    return True
 
 
 class SessionExpired(Exception):
@@ -286,9 +259,7 @@ __all__ = [
     "SessionExpired",
     "available",
     "ensure",
-    "from_safari",
+    "has_screen",
     "run_with_session",
-    "silent",
-    "window",
     "window_unavailable",
 ]

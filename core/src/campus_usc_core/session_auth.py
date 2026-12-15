@@ -15,7 +15,7 @@ from urllib.parse import urljoin, urlparse
 import httpx
 from bs4 import BeautifulSoup
 
-from . import USER_AGENT
+from . import USER_AGENT, session_state
 from .credentials import CredentialStore
 from .security import html_to_text, validate_usc_url
 from .settings import Settings
@@ -31,6 +31,26 @@ _USER_ID_PATTERNS = (
     re.compile(r'["\']userId["\']\s*:\s*["\']?(\d+)["\']?'),
 )
 _MAX_VALIDATION_HTML_BYTES = 5 * 1024 * 1024
+
+
+def start_session(cookie: str, *, credential_store: CredentialStore | None = None) -> None:
+    """Store a freshly obtained Campus session and start a new generation for it.
+
+    A session obtained now makes every answer still in flight from the previous one void:
+    they belonged to a different session and must not be used or written back.
+    """
+
+    (credential_store or CredentialStore()).set(SESSION_CREDENTIAL_NAME, cookie)
+    session_state.bump("session_started")
+    clear_identity_caches()
+
+
+def clear_identity_caches() -> None:
+    """Drop what this process remembered about the session (import, renewed, logged out)."""
+
+    from .campus import clear_identity_caches as clear
+
+    clear()
 
 
 class SessionImportError(RuntimeError):
@@ -201,7 +221,7 @@ async def import_session_cookie(
     cookie_to_store = _validated_cookie(rotated_cookie) if rotated_cookie else cookie
     store = credential_store or CredentialStore()
     try:
-        store.set(SESSION_CREDENTIAL_NAME, cookie_to_store)
+        start_session(cookie_to_store, credential_store=store)
     except Exception:
         raise SessionImportError(
             "La sesión es válida, pero no pudo guardarse en el almacén seguro del sistema."
@@ -225,6 +245,10 @@ async def end_campus_session(
     """Log out of the Campus itself (the cookie stops working anywhere) and forget it here."""
 
     store = credential_store or CredentialStore()
+    # First thing: the generation moves, so anything still in flight from this session is
+    # discarded instead of reviving it once the cookie is gone.
+    session_state.bump("session_ended")
+    clear_identity_caches()
     try:
         cookie = store.get(SESSION_CREDENTIAL_NAME)
     except Exception:
@@ -264,6 +288,8 @@ def forget_session_cookie(*, credential_store: CredentialStore | None = None) ->
     """Delete only the local credential; do not make a remote logout request."""
 
     store = credential_store or CredentialStore()
+    session_state.bump("session_forgotten")
+    clear_identity_caches()
     try:
         store.delete(SESSION_CREDENTIAL_NAME)
     except Exception:

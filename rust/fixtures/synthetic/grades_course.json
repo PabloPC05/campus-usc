@@ -1,0 +1,39 @@
+{
+  "usergrades": [
+    {
+      "courseid": 101,
+      "courseidnumber": "G2021V01",
+      "userid": 4242,
+      "userfullname": "Alumno Sintético",
+      "gradeitems": [
+        {
+          "id": 1,
+          "itemname": "Prácticas",
+          "itemtype": "mod",
+          "itemmodule": "assign",
+          "graderaw": 8.5,
+          "gradeformatted": "8,50",
+          "gradepercentage": "85 %",
+          "feedback": "<p>Buen trabajo, revisa las <em>citas</em>.</p>",
+          "gradedategraded": 1764543600,
+          "token": "no-debe-salir"
+        },
+        {
+          "id": 2,
+          "itemname": "Examen final",
+          "itemtype": "manual",
+          "itemmodule": null,
+          "graderaw": null,
+          "gradeformatted": "–"
+        },
+        {
+          "id": 3,
+          "itemname": "Enlace con clave",
+          "itemtype": "manual",
+          "feedback": "Ver https://campusvirtual.usc.es/mod/resource/view.php?id=9&wstoken=secreto123&extra=1#frag y la clave=secreta también"
+        }
+      ]
+    }
+  ],
+  "warnings": []
+}

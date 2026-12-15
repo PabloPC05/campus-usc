@@ -13,6 +13,7 @@ import sys
 import time
 from typing import Any
 
+from . import output, plano, views
 from .views import Command
 
 VIEW_MODULES = (  # the order of `campus ayuda`: what a student uses most comes first
@@ -20,13 +21,16 @@ VIEW_MODULES = (  # the order of `campus ayuda`: what a student uses most comes 
     "entregas",
     "entregar",
     "cronograma",
+    "cambios",
     "notas",
+    "expediente",
     "foros",
     "mensajes",
     "cuestionarios",
     "notificaciones",
     "cursos",
     "curso",
+    "buscar",
     "calendario",
 )
 _GLOBAL_FLAGS = {
@@ -38,6 +42,9 @@ _GLOBAL_FLAGS = {
     "--no-plano": "no_plano",
     "--completo": "completo",  # --json with every field and description, indented
     "--descripciones": "completo",
+    # --json with the uniform `meta` header (age, staleness, errors). --fresco implies it.
+    "--meta": "meta",
+    "--metadatos": "meta",
 }
 
 
@@ -66,6 +73,7 @@ def _split_globals(argv: list[str]) -> tuple[dict[str, bool], list[str]]:
         "plano": False,
         "no_plano": False,
         "completo": False,
+        "meta": False,
     }
     rest = []
     for value in argv:
@@ -132,7 +140,7 @@ def _limpiar(args: argparse.Namespace) -> int:
     from . import store
     from .ui import out
 
-    removed = store.clear()
+    removed = store.clear() + store.sweep_temporaries()
     # The engine's own disk caches (subject locations, timetable discovery) live beside it.
     from campus_usc_core.disk_cache import disk_cache_root
 
@@ -169,8 +177,8 @@ def _login_window(args: argparse.Namespace) -> int:
     from .views import fail
 
     if not auth.available():
-        return fail(auth.NO_BROWSER)
-    return 0 if auth.ensure(interactive=True, minutes=args.minutos) else 1
+        return fail(auth.no_browser())
+    return 0 if auth.ensure(interactive=True, minutes=args.minutos, safari=args.safari) else 1
 
 
 def _login_paste(args: argparse.Namespace) -> int:
@@ -266,8 +274,6 @@ def _salir(args: argparse.Namespace) -> int:
     """Close the session: on the Campus itself, and everything remembered on this computer."""
 
     import asyncio
-    import shutil
-    from pathlib import Path
 
     from . import store
     from .style import AMBER, GREEN, bold, muted, paint
@@ -280,21 +286,20 @@ def _salir(args: argparse.Namespace) -> int:
     out([navbar(["Saír"]), ""])
     settings = _new_settings()
     lines: list[str] = []
-    if args.solo_aqui:
-        from campus_usc_core.session_auth import forget_session_cookie
+    # The same closing the MCP server and the graphical installer do: here, and (unless
+    # --solo-aqui) on the Campus itself, which stops that session working anywhere else.
+    from campus_usc_core.auth_flow import log_out
 
-        try:
-            forget_session_cookie()
-        except Exception as exc:  # noqa: BLE001 - shown to the person
-            return fail(f"No pude borrar la sesión de este ordenador: {exc}")
+    try:
+        result = asyncio.run(
+            log_out(settings, remote=not args.solo_aqui, forget_browser_profile=True)
+        )
+    except Exception as exc:  # noqa: BLE001 - shown to the person
+        advise = "olvidar la sesión" if args.solo_aqui else "cerrar la sesión"
+        return fail(f"No pude {advise}: {exc}")
+    if args.solo_aqui:
         lines.append(done("Sesión olvidada en este ordenador (en el Campus sigue abierta)."))
     else:
-        from campus_usc_core.session_auth import end_campus_session
-
-        try:
-            result = asyncio.run(end_campus_session(settings))
-        except Exception as exc:  # noqa: BLE001
-            return fail(f"No pude cerrar la sesión: {exc}")
         remote = result.get("remote_logout")
         if remote is True:
             lines.append(
@@ -315,13 +320,16 @@ def _salir(args: argparse.Namespace) -> int:
                 + paint("!", AMBER, bold=True)
                 + " Sigue definida USC_MOODLE_SESSION en tu entorno: bórrala tú."
             )
-    profile = Path(settings.browser_profile_dir)
-    if profile.exists():
-        shutil.rmtree(profile, ignore_errors=True)
+    if result.get("browser_profile_forgotten"):
         lines.append(done("La ventana de entrar ya no recuerda tu cuenta de Microsoft."))
+    # The cache belongs to the account that just left: forget it as well, so the next
+    # person to log in on this computer starts with nothing of the previous one.
+    forgot = store.forget_identity()
     removed = store.clear()
     if removed:
         lines.append(done(f"Borrados {removed} datos guardados (notas, mensajes, tareas…)."))
+    if forgot:
+        lines.append(done("La caché ya no está asociada a tu cuenta: nadie leerá tus datos."))
     out(lines + ["", muted("  Para volver a entrar: ") + bold("campus entrar")])
     return 0
 
@@ -349,6 +357,12 @@ def _configure_login(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--minutos", type=int, default=15, help="Tiempo para completar el login (15)"
     )
+    parser.add_argument(
+        "--safari",
+        action="store_true",
+        help="Permite usar la sesión de Microsoft de tu Safari (solo en un Mac, y porque "
+        "lo pides tú: nunca se hace por defecto)",
+    )
 
 
 def _estado(args: argparse.Namespace) -> int:
@@ -374,10 +388,22 @@ def _estado(args: argparse.Namespace) -> int:
     except Exception as exc:  # noqa: BLE001 - shown to the person, never raised
         session = paint(" ✗ ", WHITE, RED, bold=True) + f" {exc}  →  {bold('campus entrar')}"
         code = 1
-    lines = [navbar(["Estado"]), "", " " + session, block("Caché local", str(store.cache_dir()))]
-    entries = sorted(store.cache_dir().glob("*.json")) if store.cache_dir().is_dir() else []
-    for path in entries:
-        key = path.stem
+    folder = store.account_dir()
+    lines = [
+        navbar(["Estado"]),
+        "",
+        " " + session,
+        block("Caché local", str(folder or store.cache_dir())),
+    ]
+    entries = store.entries()  # only the account in use: never another student's
+    if folder is None:
+        lines.append(
+            muted(
+                "  Sin cuenta asociada todavía: hasta saber quién eres no se guarda ni se lee "
+                "nada privado."
+            )
+        )
+    for key, _path in entries:
         name = key.split("_", 1)[0]
         cached = store.read(key)
         if name not in sources.SOURCES or cached is None:
@@ -420,13 +446,57 @@ def _modulos(args: argparse.Namespace) -> int:
         lines.append(muted(f"    {verb}:") + f" {modulos.install_command(wanted)}")
         lines.append("")
     lines.append(muted("  O vuelve a ejecutar el instalador, que te explica cada parte:"))
-    installer = "https://raw.githubusercontent.com/PabloPC05/campus-usc/main/instalar.sh"
+    from . import __version__
+
+    # El instalador de la versión que tienes, no el de `main`: el de la release viene fijado a su
+    # etiqueta y al sha256 del `instalar.py` que ejecuta. Una rama se mueve; un asset de una
+    # release, no.
+    installer = (
+        f"https://github.com/PabloPC05/campus-usc/releases/download/v{__version__}/instalar.sh"
+    )
     lines.append(f"    curl -LsSf {installer} | sh")
+
     out(lines)
     return 0
 
 
+def build_parser(commands: list[Command]) -> tuple[argparse.ArgumentParser, dict[str, Any]]:
+    """The parser of every command and the function that runs each name (aliases too).
+
+    `main` parses with it and `campus completar` reads its names, options and choices from
+    it: one registry, so a new command is completed the day it is added.
+    """
+
+    parser = argparse.ArgumentParser(prog="campus", add_help=False)
+    subparsers = parser.add_subparsers(dest="command")
+    handlers = {}
+    for command in commands:
+        sub = subparsers.add_parser(command.name, aliases=list(command.aliases), help=command.help)
+        if command.configure:
+            command.configure(sub)
+        for name in (command.name, *command.aliases):
+            handlers[name] = command.run
+    return parser, handlers
+
+
+def _upgrade(args: argparse.Namespace) -> int:
+    """The program, not the Campus data (that one is `campus actualizar`)."""
+
+    from .upgrade import run
+
+    return run(args)
+
+
+def _configure_upgrade(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument(
+        "--comprobar", action="store_true", help="Solo mirar qué hay: no instala nada"
+    )
+    parser.add_argument("--si", action="store_true", help="Actualizar sin preguntar")
+
+
 def _builtin() -> list[Command]:
+    from . import completion
+
     return [
         Command(
             "entrar",
@@ -445,10 +515,24 @@ def _builtin() -> list[Command]:
         Command("actualizar", "Trae todo del Campus ahora y lo guarda", _sync, aliases=("sync",)),
         Command("estado", "Si has entrado, y de cuándo es lo guardado", _estado),
         Command(
+            "completar",
+            "Autocompletado para bash, zsh, fish o PowerShell (lo activas tú)",
+            completion.run,
+            completion.configure,
+            aliases=("autocompletar",),
+        ),
+        Command(
             "modulos",
             "Partes que puedes añadir (horario y exámenes)",
             _modulos,
             aliases=("módulos",),
+        ),
+        Command(
+            "upgrade",
+            "Pone al día el programa (los datos son campus actualizar)",
+            _upgrade,
+            _configure_upgrade,
+            aliases=("actualizar-programa",),
         ),
         Command("limpiar", "Borra lo guardado en este ordenador (no cierra sesión)", _limpiar),
     ]
@@ -526,6 +610,8 @@ def _utf8_output() -> None:
 def main(argv: list[str] | None = None) -> None:
     argv = list(sys.argv[1:] if argv is None else argv)
     _utf8_output()
+    output.reset()
+    views.reset_error()
     if argv[:1] == ["--refrescar"]:
         from .sources import refresh_main  # it loads the installed modules itself
 
@@ -546,22 +632,19 @@ def main(argv: list[str] | None = None) -> None:
 
         print(f"campus-usc {__version__} (motor campus-usc-core {engine})")
         raise SystemExit(0)
-    parser = argparse.ArgumentParser(prog="campus", add_help=False)
-    subparsers = parser.add_subparsers(dest="command")
-    handlers = {}
-    for command in commands:
-        sub = subparsers.add_parser(command.name, aliases=list(command.aliases), help=command.help)
-        if command.configure:
-            command.configure(sub)
-        for name in (command.name, *command.aliases):
-            handlers[name] = command.run
+    parser, handlers = build_parser(commands)
     if not argv:
         argv = ["inicio"] if "inicio" in handlers else ["pendientes"]
     args = parser.parse_args(argv)
     args.json, args.fresco = flags["json"], flags["fresco"]
     args.plano, args.no_plano, args.completo = flags["plano"], flags["no_plano"], flags["completo"]
+    args.meta = flags["meta"]
     try:
         code = handlers[args.command](args)
     except KeyboardInterrupt:
         raise SystemExit(130) from None
+    if code and args.json and plano.wants_meta(args) and not output.written():
+        # A program that asked for JSON gets an answer even when the command only managed
+        # to explain itself on stderr: same envelope, `ok` false, and the reason inside.
+        views.emit_error(args, views.LAST_ERROR or "El comando no pudo completarse.")
     raise SystemExit(code)

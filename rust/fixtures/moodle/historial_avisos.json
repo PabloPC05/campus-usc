@@ -1,0 +1,20 @@
+[
+  {
+    "discussion_id": 501,
+    "title": "Aviso <b>1</b>",
+    "modified_at": "2026-12-02T08:00:00+01:00"
+  },
+  {
+    "discussion_id": "502",
+    "title": "Aviso 2",
+    "created_at": "2026-12-03T09:15:00"
+  },
+  {
+    "discussion_id": 503,
+    "title": "Aviso sin fecha"
+  },
+  {
+    "discussion_id": 0,
+    "title": "Aviso sin id"
+  }
+]

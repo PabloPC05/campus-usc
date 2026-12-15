@@ -27,11 +27,10 @@ from campus_usc_core.academic_profile import (
     default_profile_path,
     load_academic_profile,
 )
+from campus_usc_core.auth_flow import LoginEvent, LoginOptions, LoginUnavailable, log_in
 from campus_usc_core.campus import (
     CampusError,
-    LoginBrowserUnavailable,
     install_login_browser,
-    interactive_login,
     login_browser_download_engine,
 )
 from campus_usc_core.credentials import CredentialStoreError
@@ -191,9 +190,10 @@ def save_profile(path: Path, *, degree_url: str, course_number: int | None = Non
     profile: dict[str, object] = {"degree_url": degree_url}
     if course_number is not None:
         profile["course_number"] = course_number
-    path.parent.mkdir(parents=True, exist_ok=True)
+    from campus_usc_core.private_file import write_private
+
     previous = path.read_text(encoding="utf-8") if path.exists() else None
-    path.write_text(json.dumps(profile, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    write_private(path, json.dumps(profile, indent=2, ensure_ascii=False) + "\n")
     try:
         load_academic_profile({"USC_ACADEMIC_PROFILE_FILE": str(path)})
     except AcademicProfileError:
@@ -216,6 +216,20 @@ async def _authenticated_user(settings: Settings) -> str | None:
     return _clean(str(status.get("user_name") or "")) or "tu cuenta"
 
 
+def _report(console: Console) -> object:
+    """The wizard's wording for the events of the shared login ladder."""
+
+    def say(event: LoginEvent, detail: str) -> None:
+        if event is LoginEvent.RENEWING:
+            console.say("  Renovando la sesión del Campus…")
+        elif event is LoginEvent.SAFARI:
+            console.say("  Pidiendo tu sesión de Microsoft a Safari…")
+        elif event is LoginEvent.SAFARI_FAILED:
+            console.say(f"  {detail}")
+
+    return say
+
+
 async def _setup_login(console: Console, settings: Settings) -> bool:
     console.say("\n1/3  Acceso al Campus Virtual")
     user = await _authenticated_user(settings)
@@ -232,8 +246,10 @@ async def _setup_login(console: Console, settings: Settings) -> bool:
         console.say("  Se abrirá una ventana: entra con tu cuenta USC y completa el MFA.")
         try:
             try:
-                await interactive_login(settings)
-            except LoginBrowserUnavailable:
+                await log_in(settings, LoginOptions(interactive=True, on_event=_report(console)))
+            except LoginUnavailable as exc:
+                if exc.code != "no_browser":
+                    raise
                 engine = login_browser_download_engine()
                 question = (
                     f"  No hay Chrome ni Edge. ¿Descargo un navegador ({engine}) "
@@ -242,8 +258,8 @@ async def _setup_login(console: Console, settings: Settings) -> bool:
                 if not console.confirm(question):
                     raise
                 await asyncio.to_thread(install_login_browser)
-                await interactive_login(settings)
-        except (CampusError, TimeoutError) as exc:
+                await log_in(settings, LoginOptions(interactive=True, on_event=_report(console)))
+        except (LoginUnavailable, CampusError, TimeoutError) as exc:
             console.say(f"  ✗ {exc}")
             console.say("  Puedes repetir con `mcp-usc login` o usar la opción 2.")
             return False

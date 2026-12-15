@@ -1,0 +1,357 @@
+{
+  "oraculo": "Python campus-usc",
+  "generado_con": "rust/tools/python-oracle/make_micro_goldens.py",
+  "html": [
+    {
+      "entrada": null,
+      "esperado": ""
+    },
+    {
+      "entrada": "",
+      "esperado": ""
+    },
+    {
+      "entrada": "sin etiquetas",
+      "esperado": "sin etiquetas"
+    },
+    {
+      "entrada": "<p>Hola</p>",
+      "esperado": "Hola"
+    },
+    {
+      "entrada": "<script>alert(1)</script>texto",
+      "esperado": "texto"
+    },
+    {
+      "entrada": "<style>a{color:red}</style>visible",
+      "esperado": "visible"
+    },
+    {
+      "entrada": "<noscript>no</noscript>sí",
+      "esperado": "sí"
+    },
+    {
+      "entrada": "<svg><path d='M0'/></svg>después",
+      "esperado": "después"
+    },
+    {
+      "entrada": "<b>a</b><i>b</i>",
+      "esperado": "a b"
+    },
+    {
+      "entrada": "&#233;l vive",
+      "esperado": "él vive"
+    },
+    {
+      "entrada": "&amp;amp; doble",
+      "esperado": "&amp; doble"
+    },
+    {
+      "entrada": "&nbsp;x&nbsp;",
+      "esperado": "x"
+    },
+    {
+      "entrada": "<div>a<br>b</div>",
+      "esperado": "a b"
+    },
+    {
+      "entrada": "<a href=\"x\">enlace</a>",
+      "esperado": "enlace"
+    },
+    {
+      "entrada": "<SCRIPT>oculto</SCRIPT>visible",
+      "esperado": "visible"
+    },
+    {
+      "entrada": "<p>Entrega del <strong>informe</strong>: revisa las <em>citas</em>.</p>",
+      "esperado": "Entrega del informe : revisa las citas ."
+    },
+    {
+      "entrada": "<ul><li>uno</li><li>dos</li></ul>",
+      "esperado": "uno dos"
+    },
+    {
+      "entrada": "  espacios   de   más  ",
+      "esperado": "espacios de más"
+    },
+    {
+      "entrada": "&laquo;comillas&raquo; y &hellip;",
+      "esperado": "«comillas» y …"
+    },
+    {
+      "entrada": "<!-- comentario -->texto",
+      "esperado": "texto"
+    },
+    {
+      "entrada": "<p>sin cerrar",
+      "esperado": "sin cerrar"
+    },
+    {
+      "entrada": "<p>una etiqueta larga que se recorta</p>",
+      "limite": 12,
+      "esperado": "una etiqueta"
+    }
+  ],
+  "marcas": [
+    {
+      "entrada": 0,
+      "esperado": null
+    },
+    {
+      "entrada": 1,
+      "esperado": "1970-01-01T01:00:01+01:00"
+    },
+    {
+      "entrada": 820454400,
+      "esperado": "1996-01-01T01:00:00+01:00"
+    },
+    {
+      "entrada": 1765000000,
+      "esperado": "2025-12-06T06:46:40+01:00"
+    },
+    {
+      "entrada": "1765000000",
+      "esperado": "2025-12-06T06:46:40+01:00"
+    },
+    {
+      "entrada": "0",
+      "esperado": null
+    },
+    {
+      "entrada": "",
+      "esperado": null
+    },
+    {
+      "entrada": 1500000000,
+      "esperado": "2017-07-14T04:40:00+02:00"
+    },
+    {
+      "entrada": 1700000000,
+      "esperado": "2023-11-14T23:13:20+01:00"
+    },
+    {
+      "entrada": 2000000000,
+      "esperado": "2033-05-18T05:33:20+02:00"
+    },
+    {
+      "entrada": 4102444800,
+      "esperado": "2100-01-01T01:00:00+01:00"
+    },
+    {
+      "entrada": -86400,
+      "esperado": "1969-12-31T01:00:00+01:00"
+    },
+    {
+      "entrada": 1711846799,
+      "esperado": "2024-03-31T01:59:59+01:00"
+    },
+    {
+      "entrada": 1711846800,
+      "esperado": "2024-03-31T03:00:00+02:00"
+    },
+    {
+      "entrada": 1729990799,
+      "esperado": "2024-10-27T02:59:59+02:00"
+    },
+    {
+      "entrada": 1729990800,
+      "esperado": "2024-10-27T02:00:00+01:00"
+    },
+    {
+      "entrada": 1743296399,
+      "esperado": "2025-03-30T01:59:59+01:00"
+    },
+    {
+      "entrada": 1743296400,
+      "esperado": "2025-03-30T03:00:00+02:00"
+    },
+    {
+      "entrada": 1761440399,
+      "esperado": "2025-10-26T02:59:59+02:00"
+    },
+    {
+      "entrada": 1761440400,
+      "esperado": "2025-10-26T02:00:00+01:00"
+    },
+    {
+      "entrada": 1774745999,
+      "esperado": "2026-03-29T01:59:59+01:00"
+    },
+    {
+      "entrada": 1774746000,
+      "esperado": "2026-03-29T03:00:00+02:00"
+    },
+    {
+      "entrada": 1792889999,
+      "esperado": "2026-10-25T02:59:59+02:00"
+    },
+    {
+      "entrada": 1792890000,
+      "esperado": "2026-10-25T02:00:00+01:00"
+    },
+    {
+      "entrada": 1711324800,
+      "esperado": "2024-03-25T01:00:00+01:00"
+    },
+    {
+      "entrada": 1711929600,
+      "esperado": "2024-04-01T02:00:00+02:00"
+    },
+    {
+      "entrada": 1761264240,
+      "esperado": "2025-10-24T02:04:00+02:00"
+    }
+  ],
+  "claves": [
+    {
+      "entrada": "Prácticas",
+      "esperado": "practicas"
+    },
+    {
+      "entrada": "  PRACTICAS ",
+      "esperado": "practicas"
+    },
+    {
+      "entrada": "Exámen",
+      "esperado": "examen"
+    },
+    {
+      "entrada": "Straße",
+      "esperado": "strasse"
+    },
+    {
+      "entrada": "ﬁchero",
+      "esperado": "fichero"
+    },
+    {
+      "entrada": "Múltiples   espacios",
+      "esperado": "multiples espacios"
+    },
+    {
+      "entrada": "ÑANDÚ",
+      "esperado": "nandu"
+    },
+    {
+      "entrada": "a-b",
+      "esperado": "a-b"
+    }
+  ],
+  "numeros": [
+    {
+      "entrada": "7,5",
+      "esperado": "7.5"
+    },
+    {
+      "entrada": "7.5",
+      "esperado": "7.5"
+    },
+    {
+      "entrada": "8",
+      "esperado": "8"
+    },
+    {
+      "entrada": "",
+      "error": "Falta el número de x."
+    },
+    {
+      "entrada": "abc",
+      "error": "«abc» no es un número (x): escribe 7,5 o 7.5, con la coma o el punto."
+    },
+    {
+      "entrada": "Infinity",
+      "error": "«Infinity» no es un número finito (x)."
+    },
+    {
+      "entrada": "  9  ",
+      "esperado": "9"
+    },
+    {
+      "entrada": "1e2",
+      "esperado": "1E+2"
+    },
+    {
+      "entrada": "-3",
+      "esperado": "-3"
+    },
+    {
+      "entrada": "0,1",
+      "esperado": "0.1"
+    }
+  ],
+  "saneados": [
+    {
+      "entrada": {
+        "usergrades": [
+          {
+            "courseid": 101,
+            "graderaw": 8.5,
+            "feedback": "<p>Bien</p>",
+            "token": "secreto",
+            "wstoken": "otro",
+            "sesskey": "xyz",
+            "nested": {
+              "password": "no",
+              "ok": 1
+            }
+          }
+        ],
+        "url": "https://campusvirtual.usc.es/x.php?a=1&wstoken=abc&b=2#frag",
+        "texto": "clave=secreta y api_key=otra"
+      },
+      "esperado": {
+        "usergrades": [
+          {
+            "courseid": 101,
+            "graderaw": 8.5,
+            "feedback": "Bien",
+            "token": "[REDACTED]",
+            "wstoken": "[REDACTED]",
+            "sesskey": "[REDACTED]",
+            "nested": {
+              "password": "[REDACTED]",
+              "ok": 1
+            }
+          }
+        ],
+        "url": "https://campusvirtual.usc.es/x.php?a=1&wstoken=[REDACTED]&b=2",
+        "texto": "clave=secreta y api_key=[REDACTED]"
+      }
+    },
+    {
+      "entrada": {
+        "vacio": [],
+        "nulo": null,
+        "cero": 0,
+        "falso": false,
+        "flotante": 1.5
+      },
+      "esperado": {
+        "vacio": [],
+        "nulo": null,
+        "cero": 0,
+        "falso": false,
+        "flotante": 1.5
+      }
+    },
+    {
+      "entrada": {
+        "lista": [
+          {
+            "servicesalt": "x",
+            "resourcekey": "y",
+            "visible": "z"
+          }
+        ]
+      },
+      "esperado": {
+        "lista": [
+          {
+            "servicesalt": "[REDACTED]",
+            "resourcekey": "[REDACTED]",
+            "visible": "z"
+          }
+        ]
+      }
+    }
+  ]
+}

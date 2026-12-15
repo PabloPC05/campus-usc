@@ -1,0 +1,12 @@
+{
+  "preferences": [
+    {
+      "name": "auth_forcepasswordchange",
+      "value": "0"
+    },
+    {
+      "name": "calendar_weekend",
+      "value": "1"
+    }
+  ]
+}

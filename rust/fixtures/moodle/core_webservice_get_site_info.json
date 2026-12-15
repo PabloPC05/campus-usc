@@ -1,0 +1,70 @@
+{
+  "sitename": "Campus Virtual <b>USC</b>",
+  "username": "alumno.sintetico",
+  "fullname": "Alumno Sintético",
+  "userid": 4242,
+  "release": "4.5",
+  "uploadfiles": 1,
+  "functions": [
+    {
+      "name": "core_webservice_get_site_info",
+      "version": "4.5"
+    },
+    {
+      "name": "core_user_get_users_by_field",
+      "version": "4.5"
+    },
+    {
+      "name": "core_user_get_user_preferences",
+      "version": "4.5"
+    },
+    {
+      "name": "core_enrol_get_enrolled_users",
+      "version": "4.5"
+    },
+    {
+      "name": "core_group_get_course_user_groups",
+      "version": "4.5"
+    },
+    {
+      "name": "core_completion_get_activities_completion_status",
+      "version": "4.5"
+    },
+    {
+      "name": "core_completion_get_course_completion_status",
+      "version": "4.5"
+    },
+    {
+      "name": "message_popup_get_popup_notifications",
+      "version": "4.5"
+    },
+    {
+      "name": "core_badges_get_user_badges",
+      "version": "4.5"
+    },
+    {
+      "name": "core_user_get_private_files_info",
+      "version": "4.5"
+    },
+    {
+      "name": "mod_quiz_get_attempt_review",
+      "version": "4.5"
+    },
+    {
+      "name": "mod_quiz_get_user_best_grade",
+      "version": "4.5"
+    },
+    {
+      "name": "mod_assign_get_assignments",
+      "version": "4.5"
+    },
+    {
+      "name": "mod_quiz_get_quizzes_by_courses",
+      "version": "4.5"
+    },
+    {
+      "name": "mod_quiz_get_user_attempts",
+      "version": "4.5"
+    }
+  ]
+}

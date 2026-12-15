@@ -1,0 +1,42 @@
+{
+  "name": "simulate_grade",
+  "description": "Media ponderada con los pesos y las notas que supongas tú, y qué haría falta para llegar.\n\nNo lee el Campus y no dice «aprobado»: dice si la *media ponderada* alcanza el objetivo, con\ncada decisión escrita como supuesto. Moodle no expone con qué fórmula agrega un curso (medias\nde categorías, descartar la peor nota, mínimos, bonificaciones…), así que aquí no se adivina:\nsi la fórmula importa, la pregunta es para el profesorado. `parts` es una lista de\n`{«name»: «Prácticas», «weight»: 30, «grade»: 7.5, «minimum»: 4}`, con los pesos sumando 100;\nsin `grade`, esa parte queda pendiente y se calcula lo que haría falta sacar.\n",
+  "inputSchema": {
+    "properties": {
+      "parts": {
+        "items": {
+          "additionalProperties": true,
+          "type": "object"
+        },
+        "title": "Parts",
+        "type": "array"
+      },
+      "target": {
+        "default": 5,
+        "title": "Target",
+        "type": "number"
+      },
+      "scale": {
+        "default": 10,
+        "title": "Scale",
+        "type": "number"
+      },
+      "decimals": {
+        "default": 2,
+        "title": "Decimals",
+        "type": "integer"
+      }
+    },
+    "required": [
+      "parts"
+    ],
+    "title": "simulate_gradeArguments",
+    "type": "object"
+  },
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": true
+  }
+}

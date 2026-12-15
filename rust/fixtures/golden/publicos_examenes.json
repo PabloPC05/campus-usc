@@ -1,0 +1,2405 @@
+{
+  "oraculo": "Python campus-usc",
+  "generado_con": "rust/tools/python-oracle/make_public_examenes_goldens.py",
+  "fixtures": {
+    "calendario": "public/calendario_examenes.html",
+    "ficha": "public/ficha_asignatura.html"
+  },
+  "parse_exam_calendar_html": {
+    "filtros": [
+      {
+        "plan_id": null,
+        "subject_name": null,
+        "esperado": [
+          {
+            "plan_id": 20411,
+            "name": "Álxebra Linear",
+            "calls": [
+              {
+                "semester": "1º semestre",
+                "opportunity": "1ª Oportunidade",
+                "date_time": "15.12.2025 - 09:30",
+                "rooms": [
+                  "Aula 2.1",
+                  "Aula 2.2"
+                ],
+                "groups": [
+                  "Grupo A",
+                  "Grupo B"
+                ]
+              },
+              {
+                "semester": "1º semestre",
+                "opportunity": "2ª Oportunidade",
+                "date_time": "13.01.2026 - 16:00",
+                "rooms": [
+                  "Aula 2.1"
+                ],
+                "groups": [
+                  "Grupo A"
+                ]
+              },
+              {
+                "semester": "2º semestre",
+                "opportunity": "1ª Oportunidade",
+                "date_time": "28.05.2026 - 10:00",
+                "rooms": [
+                  "Aula 3.4"
+                ],
+                "groups": [
+                  "Grupo A",
+                  "Grupo B"
+                ]
+              }
+            ]
+          },
+          {
+            "plan_id": 19999,
+            "name": "Física Xeral",
+            "calls": [
+              {
+                "semester": "2º semestre",
+                "opportunity": "Única",
+                "date_time": "09.01.2026 - 12:00",
+                "rooms": [
+                  "Laboratorio 1",
+                  "Laboratorio 2"
+                ],
+                "groups": [
+                  "Grupo C",
+                  "Grupo D"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "plan_id": "is-type-20411",
+        "subject_name": null,
+        "esperado": [
+          {
+            "plan_id": 20411,
+            "name": "Álxebra Linear",
+            "calls": [
+              {
+                "semester": "1º semestre",
+                "opportunity": "1ª Oportunidade",
+                "date_time": "15.12.2025 - 09:30",
+                "rooms": [
+                  "Aula 2.1",
+                  "Aula 2.2"
+                ],
+                "groups": [
+                  "Grupo A",
+                  "Grupo B"
+                ]
+              },
+              {
+                "semester": "1º semestre",
+                "opportunity": "2ª Oportunidade",
+                "date_time": "13.01.2026 - 16:00",
+                "rooms": [
+                  "Aula 2.1"
+                ],
+                "groups": [
+                  "Grupo A"
+                ]
+              },
+              {
+                "semester": "2º semestre",
+                "opportunity": "1ª Oportunidade",
+                "date_time": "28.05.2026 - 10:00",
+                "rooms": [
+                  "Aula 3.4"
+                ],
+                "groups": [
+                  "Grupo A",
+                  "Grupo B"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "plan_id": 19999,
+        "subject_name": null,
+        "esperado": [
+          {
+            "plan_id": 19999,
+            "name": "Física Xeral",
+            "calls": [
+              {
+                "semester": "2º semestre",
+                "opportunity": "Única",
+                "date_time": "09.01.2026 - 12:00",
+                "rooms": [
+                  "Laboratorio 1",
+                  "Laboratorio 2"
+                ],
+                "groups": [
+                  "Grupo C",
+                  "Grupo D"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "plan_id": null,
+        "subject_name": "Álxebra Linear",
+        "esperado": [
+          {
+            "plan_id": 20411,
+            "name": "Álxebra Linear",
+            "calls": [
+              {
+                "semester": "1º semestre",
+                "opportunity": "1ª Oportunidade",
+                "date_time": "15.12.2025 - 09:30",
+                "rooms": [
+                  "Aula 2.1",
+                  "Aula 2.2"
+                ],
+                "groups": [
+                  "Grupo A",
+                  "Grupo B"
+                ]
+              },
+              {
+                "semester": "1º semestre",
+                "opportunity": "2ª Oportunidade",
+                "date_time": "13.01.2026 - 16:00",
+                "rooms": [
+                  "Aula 2.1"
+                ],
+                "groups": [
+                  "Grupo A"
+                ]
+              },
+              {
+                "semester": "2º semestre",
+                "opportunity": "1ª Oportunidade",
+                "date_time": "28.05.2026 - 10:00",
+                "rooms": [
+                  "Aula 3.4"
+                ],
+                "groups": [
+                  "Grupo A",
+                  "Grupo B"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "plan_id": 20411,
+        "subject_name": "Álxebra Linear",
+        "esperado": [
+          {
+            "plan_id": 20411,
+            "name": "Álxebra Linear",
+            "calls": [
+              {
+                "semester": "1º semestre",
+                "opportunity": "1ª Oportunidade",
+                "date_time": "15.12.2025 - 09:30",
+                "rooms": [
+                  "Aula 2.1",
+                  "Aula 2.2"
+                ],
+                "groups": [
+                  "Grupo A",
+                  "Grupo B"
+                ]
+              },
+              {
+                "semester": "1º semestre",
+                "opportunity": "2ª Oportunidade",
+                "date_time": "13.01.2026 - 16:00",
+                "rooms": [
+                  "Aula 2.1"
+                ],
+                "groups": [
+                  "Grupo A"
+                ]
+              },
+              {
+                "semester": "2º semestre",
+                "opportunity": "1ª Oportunidade",
+                "date_time": "28.05.2026 - 10:00",
+                "rooms": [
+                  "Aula 3.4"
+                ],
+                "groups": [
+                  "Grupo A",
+                  "Grupo B"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "plan_id": 20411,
+        "subject_name": "Física Xeral",
+        "esperado": []
+      },
+      {
+        "plan_id": 1,
+        "subject_name": null,
+        "esperado": []
+      },
+      {
+        "plan_id": 999999999,
+        "subject_name": null,
+        "esperado": []
+      },
+      {
+        "plan_id": "is-type-20411",
+        "subject_name": "Física Xeral",
+        "esperado": []
+      }
+    ],
+    "errores": [
+      {
+        "html": "\n<div id=\"schedules-exams-calendar\">\n  <usc-accordion-item class=\"subject-class is-type-1500\">\n    <template v-slot:header><span>Materia curta</span></template>\n    <table>\n      <thead><tr><th>Convocatoria</th><th>Oportunidade</th><th>Data</th>\n                 <th>Aula</th><th>Grupo</th></tr></thead>\n      <tbody><tr><td>1º semestre</td><td>1ª Oportunidade</td><td></td><td>Aula 1</td><td>Grupo A</td></tr></tbody>\n    </table>\n  </usc-accordion-item>\n</div>\n",
+        "error": "Fila de examen sin convocatoria, oportunidad o fecha",
+        "tipo_error": "ExamCalendarParseError"
+      },
+      {
+        "html": "\n<div id=\"schedules-exams-calendar\">\n  <usc-accordion-item class=\"subject-class is-type-1500\">\n    <template v-slot:header><span>Materia curta</span></template>\n    <table>\n      <thead><tr><th>Convocatoria</th><th>Oportunidade</th><th>Aula</th></tr></thead>\n      <tbody><tr><td>1º semestre</td><td>1ª Oportunidade</td><td>15.12.2025 - 09:30</td><td>Aula 1</td><td>Grupo A</td></tr></tbody>\n    </table>\n  </usc-accordion-item>\n</div>\n",
+        "error": "Columna date_time ausente o ambigua",
+        "tipo_error": "ExamCalendarParseError"
+      },
+      {
+        "html": "\n<div id=\"schedules-exams-calendar\">\n  <usc-accordion-item class=\"subject-class is-type-1500\">\n    <template v-slot:header><span>Materia curta</span></template>\n    <table>\n      <thead><tr><th>Convocatoria</th><th>Oportunidade</th><th>Data</th>\n                 <th>Aula</th><th>Grupo</th></tr></thead>\n      <tbody><tr><td rowspan=\"4\">1º semestre</td><td>1ª Oportunidade</td><td>15.12.2025 - 09:30</td><td>Aula 1</td><td>Grupo A</td></tr></tbody>\n    </table>\n  </usc-accordion-item>\n</div>\n",
+        "error": "rowspan excede el cuerpo de la tabla de exámenes",
+        "tipo_error": "ExamCalendarParseError"
+      },
+      {
+        "html": "\n<div id=\"schedules-exams-calendar\">\n  <usc-accordion-item class=\"subject-class is-type-1500\">\n    <template v-slot:header><span>Materia curta</span></template>\n    <table>\n      <thead><tr><th>Convocatoria</th><th>Oportunidade</th><th>Data</th>\n                 <th>Aula</th><th>Grupo</th></tr></thead>\n      \n    </table>\n  </usc-accordion-item>\n</div>\n",
+        "error": "Tabla de convocatorias sin tbody",
+        "tipo_error": "ExamCalendarParseError"
+      },
+      {
+        "html": "\n<div id=\"schedules-exams-calendar\">\n  <usc-accordion-item class=\"subject-class\">\n    <template v-slot:header><span>Materia curta</span></template>\n    <table>\n      <thead><tr><th>Convocatoria</th><th>Oportunidade</th><th>Data</th>\n                 <th>Aula</th><th>Grupo</th></tr></thead>\n      <tr><td>1º semestre</td><td>1ª Oportunidade</td><td>15.12.2025 - 09:30</td><td>Aula 1</td><td>Grupo A</td></tr>\n    </table>\n  </usc-accordion-item>\n</div>\n",
+        "error": "Materia sin una única clase de plan is-type-*",
+        "tipo_error": "ExamCalendarParseError"
+      },
+      {
+        "html": "\n<div id=\"schedules-exams-calendar\">\n  <usc-accordion-item class=\"subject-class is-type-1500\">\n    <template v-slot:header><span>Materia curta</span></template>\n    <table>\n      <thead><tr><th>Convocatoria</th><th>Oportunidade</th><th>Data</th>\n                 <th>Aula</th><th>Grupo</th></tr></thead>\n      <tbody><tr><td>1º semestre</td><td rowspan=\"2\">1ª Oportunidade</td><td>15.12.2025 - 09:30</td><td>Aula 1</td><td>Grupo A</td></tr><tr><td colspan=\"2\">solapa</td></tr></tbody>\n    </table>\n  </usc-accordion-item>\n</div>\n",
+        "error": "Solapamiento de celdas en la tabla de exámenes",
+        "tipo_error": "ExamCalendarParseError"
+      },
+      {
+        "html": "\n<div id=\"schedules-exams-calendar\">\n  <usc-accordion-item class=\"subject-class is-type-1500\">\n    <template v-slot:header><span>Materia curta</span></template>\n    <table>\n      <thead><tr><th>Convocatoria</th><th>Oportunidade</th><th>Data</th>\n                 <th>Aula</th><th>Grupo</th></tr></thead>\n      <tbody><tr><td>1º semestre</td><td>1ª Oportunidade</td><td>15.12.2025 - 09:30</td><td rowspan=\"moitos\">Aula 1</td><td>Grupo A</td></tr></tbody>\n    </table>\n  </usc-accordion-item>\n</div>\n",
+        "error": "rowspan no numérico en el calendario",
+        "tipo_error": "ExamCalendarParseError"
+      },
+      {
+        "html": "\n<div id=\"schedules-exams-calendar\">\n  <usc-accordion-item class=\"subject-class is-type-1500\">\n    <template v-slot:header><span>Materia curta</span></template>\n    <table>\n      <thead><tr><th>Convocatoria</th><th>Oportunidade</th><th>Data</th>\n                 <th>Aula</th><th>Grupo</th></tr></thead>\n      <tbody><tr><td>1º semestre</td><td>1ª Oportunidade</td><td>15.12.2025 - 09:30</td><td colspan=\"0\">Aula 1</td><td>Grupo A</td></tr></tbody>\n    </table>\n  </usc-accordion-item>\n</div>\n",
+        "error": "colspan fuera de límites en el calendario",
+        "tipo_error": "ExamCalendarParseError"
+      },
+      {
+        "html": "<div class=\"subject-class\">sen plan</div>",
+        "esperado": [],
+        "error": null,
+        "tipo_error": null
+      },
+      {
+        "html": "",
+        "esperado": [],
+        "error": null,
+        "tipo_error": null
+      }
+    ],
+    "argumentos": [
+      {
+        "plan_id": 0,
+        "subject_name": null,
+        "error": "plan_id está fuera de límites",
+        "tipo_error": "ValueError"
+      },
+      {
+        "plan_id": "materia-1",
+        "subject_name": null,
+        "error": "plan_id debe ser numérico o tener el formato is-type-12345",
+        "tipo_error": "ValueError"
+      },
+      {
+        "plan_id": "is-type-",
+        "subject_name": null,
+        "error": "plan_id debe ser numérico o tener el formato is-type-12345",
+        "tipo_error": "ValueError"
+      },
+      {
+        "plan_id": "is-type-abc",
+        "subject_name": null,
+        "error": "plan_id debe ser numérico o tener el formato is-type-12345",
+        "tipo_error": "ValueError"
+      },
+      {
+        "plan_id": 1000000000,
+        "subject_name": null,
+        "error": "plan_id está fuera de límites",
+        "tipo_error": "ValueError"
+      },
+      {
+        "plan_id": null,
+        "subject_name": "  ",
+        "error": "subject_name no puede estar vacío",
+        "tipo_error": "ValueError"
+      }
+    ]
+  },
+  "urls_calendario": [
+    {
+      "url": "https://www.usc.gal/gl/centro/facultade-matematicas/calendarios/convocatorias",
+      "esperado": "page"
+    },
+    {
+      "url": "https://www.usc.gal/gl/course/76/schedules-exams-calendar/5060",
+      "esperado": "ajax"
+    },
+    {
+      "url": "https://www.usc.gal/en/center/facultade-matematicas/calendars/exams",
+      "esperado": "page"
+    },
+    {
+      "url": "https://www.usc.gal/gl/course/76/schedules-exams-calendar/5060/",
+      "esperado": "ajax"
+    },
+    {
+      "url": "https://evil.example/gl/centro/facultade-matematicas/calendarios/convocatorias",
+      "error": "URL no permitida por la política de destinos USC",
+      "tipo_error": "UnsafeUrlError"
+    },
+    {
+      "url": "https://www.usc.gal/gl/centro/facultade-matematicas/calendarios/convocatorias?token=x",
+      "error": "URL no permitida por la política de destinos USC",
+      "tipo_error": "UnsafeUrlError"
+    },
+    {
+      "url": "https://www.usc.gal/gl/course/76/schedules-exams-calendar/5060#frag",
+      "error": "URL USC no permitida para calendarios públicos",
+      "tipo_error": "UnsafeUrlError"
+    },
+    {
+      "url": "https://www.usc.gal/gl/course/76/schedules-exams-calendar/../../admin",
+      "error": "URL USC no permitida para calendarios públicos",
+      "tipo_error": "UnsafeUrlError"
+    },
+    {
+      "url": "https://www.usc.gal/gl/course/76/schedules-exams-calendar/%2e%2e/admin",
+      "error": "URL USC no permitida para calendarios públicos",
+      "tipo_error": "UnsafeUrlError"
+    },
+    {
+      "url": "https://www.usc.gal/gl/course/76/schedules-exams-calendar/5060%2f5061",
+      "error": "URL USC no permitida para calendarios públicos",
+      "tipo_error": "UnsafeUrlError"
+    },
+    {
+      "url": "https://www.usc.gal/gl/centro/facultade-matematicas/inicio",
+      "error": "La URL no es una página o endpoint oficial de calendario USC",
+      "tipo_error": "UnsafeUrlError"
+    },
+    {
+      "url": "http://www.usc.gal/gl/centro/facultade-matematicas/calendarios/convocatorias",
+      "error": "URL no permitida por la política de destinos USC",
+      "tipo_error": "UnsafeUrlError"
+    }
+  ],
+  "urls_ficha": [
+    {
+      "url": "https://www.usc.gal/gl/estudos/graos/enxenaria-arquitectura/dobre-grao-enxenaria-informatica-matematicas-0/20252026/alxebra-linear-20874-19957-11-109205",
+      "esperado": "https://www.usc.gal/gl/estudos/graos/enxenaria-arquitectura/dobre-grao-enxenaria-informatica-matematicas-0/20252026/alxebra-linear-20874-19957-11-109205"
+    },
+    {
+      "url": "https://www.usc.gal/en/studies/graos/enxenaria-arquitectura/dobre-grao-0/20252026/alxebra",
+      "esperado": "https://www.usc.gal/en/studies/graos/enxenaria-arquitectura/dobre-grao-0/20252026/alxebra"
+    },
+    {
+      "url": "https://www.usc.gal/gl/estudos/graos/enxenaria-arquitectura/dobre-grao-0/2025202/alxebra",
+      "error": "La URL no es una ficha oficial de materia USC",
+      "tipo_error": "UnsafeUrlError"
+    },
+    {
+      "url": "https://www.usc.gal/gl/centro/facultade-matematicas/calendarios/convocatorias",
+      "error": "La URL no es una ficha oficial de materia USC",
+      "tipo_error": "UnsafeUrlError"
+    },
+    {
+      "url": "https://evil.example/gl/estudos/graos/x/20252026/materia",
+      "error": "URL no permitida por la política de destinos USC",
+      "tipo_error": "UnsafeUrlError"
+    },
+    {
+      "url": "https://www.usc.gal/gl/estudos/graos/x/20252026/materia?wstoken=x",
+      "error": "URL no permitida por la política de destinos USC",
+      "tipo_error": "UnsafeUrlError"
+    }
+  ],
+  "descubrir_endpoint": [
+    {
+      "pagina": "\n<usc-dropdown-filter><template v-slot:default=\"slotProps\">\n  <li><a class=\"use-ajax\" href=\"/gl/course/77/schedules-exams-calendar/5250\"\n        >Curso 2026/2027</a></li>\n  <li><a class=\"use-ajax\" href=\"/gl/course/76/schedules-exams-calendar/5060\"\n        >Curso 2025/2026</a></li>\n</template></usc-dropdown-filter>\n",
+      "url": "https://www.usc.gal/gl/centro/facultade-matematicas/calendarios/convocatorias",
+      "curso": "2025/2026",
+      "esperado": "https://www.usc.gal/gl/course/76/schedules-exams-calendar/5060"
+    },
+    {
+      "pagina": "\n<usc-dropdown-filter><template v-slot:default=\"slotProps\">\n  <li><a class=\"use-ajax\" href=\"/gl/course/77/schedules-exams-calendar/5250\"\n        >Curso 2026/2027</a></li>\n  <li><a class=\"use-ajax\" href=\"/gl/course/76/schedules-exams-calendar/5060\"\n        >Curso 2025/2026</a></li>\n</template></usc-dropdown-filter>\n",
+      "url": "https://www.usc.gal/gl/centro/facultade-matematicas/calendarios/convocatorias",
+      "curso": "2026/2027",
+      "esperado": "https://www.usc.gal/gl/course/77/schedules-exams-calendar/5250"
+    },
+    {
+      "pagina": "\n<usc-dropdown-filter><template v-slot:default=\"slotProps\">\n  <li><a class=\"use-ajax\" href=\"/gl/course/77/schedules-exams-calendar/5250\"\n        >Curso 2026/2027</a></li>\n  <li><a class=\"use-ajax\" href=\"/gl/course/76/schedules-exams-calendar/5060\"\n        >Curso 2025/2026</a></li>\n</template></usc-dropdown-filter>\n",
+      "url": "https://www.usc.gal/gl/centro/facultade-matematicas/calendarios/convocatorias",
+      "curso": "2027/2028",
+      "error": "Se esperaba un único enlace oficial para el curso 2027/2028; encontrados: 0",
+      "tipo_error": "ExamCalendarParseError"
+    },
+    {
+      "pagina": "\n<usc-dropdown-filter><template v-slot:default=\"slotProps\">\n  <li><a class=\"use-ajax\" href=\"/gl/course/77/schedules-exams-calendar/5250\"\n        >Curso 2026/2027</a></li>\n  <li><a class=\"use-ajax\" href=\"/gl/course/76/schedules-exams-calendar/5060\"\n        >Curso 2025/2026</a></li>\n</template></usc-dropdown-filter>\n",
+      "url": "https://www.usc.gal/gl/centro/facultade-matematicas/calendarios/convocatorias",
+      "curso": "2025/2028",
+      "error": "academic_year debe tener el formato consecutivo 2025/2026",
+      "tipo_error": "ValueError"
+    },
+    {
+      "pagina": "\n<usc-dropdown-filter><template v-slot:default=\"slotProps\">\n  <li><a class=\"use-ajax\" href=\"/gl/course/77/schedules-exams-calendar/5250\"\n        >Curso 2026/2027</a></li>\n  <li><a class=\"use-ajax\" href=\"/gl/course/76/schedules-exams-calendar/5060\"\n        >Curso 2025/2026</a></li>\n</template></usc-dropdown-filter>\n",
+      "url": "https://www.usc.gal/gl/course/76/schedules-exams-calendar/5060",
+      "curso": "2025/2026",
+      "error": "Se esperaba la URL canónica de un calendario USC",
+      "tipo_error": "UnsafeUrlError"
+    },
+    {
+      "pagina": "<a href=\"https://evil.example/gl/course/76/schedules-exams-calendar/5060\">Curso 2025/2026</a>",
+      "url": "https://www.usc.gal/gl/centro/facultade-matematicas/calendarios/convocatorias",
+      "curso": "2025/2026",
+      "error": "URL no permitida por la política de destinos USC",
+      "tipo_error": "UnsafeUrlError"
+    },
+    {
+      "pagina": "<a href=\"/gl/centro/facultade-matematicas/calendarios/convocatorias\">Curso 2025/2026</a>",
+      "url": "https://www.usc.gal/gl/centro/facultade-matematicas/calendarios/convocatorias",
+      "curso": "2025/2026",
+      "error": "El enlace de curso no apunta al endpoint de calendario USC",
+      "tipo_error": "UnsafeUrlError"
+    },
+    {
+      "pagina": "<a href=\"/gl/course/76/schedules-exams-calendar/5060\">Curso 2025/2026</a><a href=\"/gl/course/76/schedules-exams-calendar/5060\">Curso 2025/2026</a>",
+      "url": "https://www.usc.gal/gl/centro/facultade-matematicas/calendarios/convocatorias",
+      "curso": "2025/2026",
+      "error": "Se esperaba un único enlace oficial para el curso 2025/2026; encontrados: 2",
+      "tipo_error": "ExamCalendarParseError"
+    },
+    {
+      "pagina": "<a href=\"/gl/course/76/schedules-exams-calendar/5060\" aria-label=\"Curso 2025/2026\"></a>",
+      "url": "https://www.usc.gal/gl/centro/facultade-matematicas/calendarios/convocatorias",
+      "curso": "2025/2026",
+      "esperado": "https://www.usc.gal/gl/course/76/schedules-exams-calendar/5060"
+    }
+  ],
+  "extraer_inserto": [
+    {
+      "carga": "[{\"command\": \"UpdateAcademicCourse\", \"value\": \"Curso 2025/2026\"}, {\"command\": \"insert\", \"selector\": \"#schedules-exams-calendar\", \"data\": \"<div id=\\\"schedules-exams-calendar\\\"><p>Ola</p></div>\"}]",
+      "esperado": "<div id=\"schedules-exams-calendar\"><p>Ola</p></div>"
+    },
+    {
+      "carga": "[{\"command\": \"insert\", \"selector\": \"#outro-selector\", \"data\": \"<div id=\\\"schedules-exams-calendar\\\"><p>Ola</p></div>\"}]",
+      "error": "La respuesta AJAX no contiene una única inserción del calendario",
+      "tipo_error": "ExamCalendarParseError"
+    },
+    {
+      "carga": "[{\"command\": \"insert\", \"selector\": \"#schedules-exams-calendar\", \"data\": \"<div id=\\\"schedules-exams-calendar\\\"><p>Ola</p></div>\"}, {\"command\": \"insert\", \"selector\": \"#schedules-exams-calendar\", \"data\": \"<div id=\\\"schedules-exams-calendar\\\"><p>Ola</p></div>\"}, {\"command\": \"insert\", \"selector\": \"#schedules-exams-calendar\", \"data\": \"<div id=\\\"schedules-exams-calendar\\\"><p>Ola</p></div>\"}, {\"command\": \"insert\", \"selector\": \"#schedules-exams-calendar\", \"data\": \"<div id=\\\"schedules-exams-calendar\\\"><p>Ola</p></div>\"}, {\"command\": \"insert\", \"selector\": \"#schedules-exams-calendar\", \"data\": \"<div id=\\\"schedules-exams-calendar\\\"><p>Ola</p></div>\"}, {\"command\": \"insert\", \"selector\": \"#schedules-exams-calendar\", \"data\": \"<div id=\\\"schedules-exams-calendar\\\"><p>Ola</p></div>\"}, {\"command\": \"insert\", \"selector\": \"#schedules-exams-calendar\", \"data\": \"<div id=\\\"schedules-exams-calendar\\\"><p>Ola</p></div>\"}, {\"command\": \"insert\", \"selector\": \"#schedules-exams-calendar\", \"data\": \"<div id=\\\"schedules-exams-calendar\\\"><p>Ola</p></div>\"}, {\"command\": \"insert\", \"selector\": \"#schedules-exams-calendar\", \"data\": \"<div id=\\\"schedules-exams-calendar\\\"><p>Ola</p></div>\"}, {\"command\": \"insert\", \"selector\": \"#schedules-exams-calendar\", \"data\": \"<div id=\\\"schedules-exams-calendar\\\"><p>Ola</p></div>\"}, {\"command\": \"insert\", \"selector\": \"#schedules-exams-calendar\", \"data\": \"<div id=\\\"schedules-exams-calendar\\\"><p>Ola</p></div>\"}, {\"command\": \"insert\", \"selector\": \"#schedules-exams-calendar\", \"data\": \"<div id=\\\"schedules-exams-calendar\\\"><p>Ola</p></div>\"}, {\"command\": \"insert\", \"selector\": \"#schedules-exams-calendar\", \"data\": \"<div id=\\\"schedules-exams-calendar\\\"><p>Ola</p></div>\"}, {\"command\": \"insert\", \"selector\": \"#schedules-exams-calendar\", \"data\": \"<div id=\\\"schedules-exams-calendar\\\"><p>Ola</p></div>\"}, {\"command\": \"insert\", \"selector\": \"#schedules-exams-calendar\", \"data\": \"<div id=\\\"schedules-exams-calendar\\\"><p>Ola</p></div>\"}, {\"command\": \"insert\", \"selector\": \"#schedules-exams-calendar\", \"data\": \"<div id=\\\"schedules-exams-calendar\\\"><p>Ola</p></div>\"}, {\"command\": \"insert\", \"selector\": \"#schedules-exams-calendar\", \"data\": \"<div id=\\\"schedules-exams-calendar\\\"><p>Ola</p></div>\"}, {\"command\": \"insert\", \"selector\": \"#schedules-exams-calendar\", \"data\": \"<div id=\\\"schedules-exams-calendar\\\"><p>Ola</p></div>\"}, {\"command\": \"insert\", \"selector\": \"#schedules-exams-calendar\", \"data\": \"<div id=\\\"schedules-exams-calendar\\\"><p>Ola</p></div>\"}, {\"command\": \"insert\", \"selector\": \"#schedules-exams-calendar\", \"data\": \"<div id=\\\"schedules-exams-calendar\\\"><p>Ola</p></div>\"}, {\"command\": \"insert\", \"selector\": \"#schedules-exams-calendar\", \"data\": \"<div id=\\\"schedules-exams-calendar\\\"><p>Ola</p></div>\"}, {\"command\": \"insert\", \"selector\": \"#schedules-exams-calendar\", \"data\": \"<div id=\\\"schedules-exams-calendar\\\"><p>Ola</p></div>\"}, {\"command\": \"insert\", \"selector\": \"#schedules-exams-calendar\", \"data\": \"<div id=\\\"schedules-exams-calendar\\\"><p>Ola</p></div>\"}, {\"command\": \"insert\", \"selector\": \"#schedules-exams-calendar\", \"data\": \"<div id=\\\"schedules-exams-calendar\\\"><p>Ola</p></div>\"}, {\"command\": \"insert\", \"selector\": \"#schedules-exams-calendar\", \"data\": \"<div id=\\\"schedules-exams-calendar\\\"><p>Ola</p></div>\"}, {\"command\": \"insert\", \"selector\": \"#schedules-exams-calendar\", \"data\": \"<div id=\\\"schedules-exams-calendar\\\"><p>Ola</p></div>\"}, {\"command\": \"insert\", \"selector\": \"#schedules-exams-calendar\", \"data\": \"<div id=\\\"schedules-exams-calendar\\\"><p>Ola</p></div>\"}, {\"command\": \"insert\", \"selector\": \"#schedules-exams-calendar\", \"data\": \"<div id=\\\"schedules-exams-calendar\\\"><p>Ola</p></div>\"}, {\"command\": \"insert\", \"selector\": \"#schedules-exams-calendar\", \"data\": \"<div id=\\\"schedules-exams-calendar\\\"><p>Ola</p></div>\"}, {\"command\": \"insert\", \"selector\": \"#schedules-exams-calendar\", \"data\": \"<div id=\\\"schedules-exams-calendar\\\"><p>Ola</p></div>\"}, {\"command\": \"insert\", \"selector\": \"#schedules-exams-calendar\", \"data\": \"<div id=\\\"schedules-exams-calendar\\\"><p>Ola</p></div>\"}, {\"command\": \"insert\", \"selector\": \"#schedules-exams-calendar\", \"data\": \"<div id=\\\"schedules-exams-calendar\\\"><p>Ola</p></div>\"}, {\"command\": \"insert\", \"selector\": \"#schedules-exams-calendar\", \"data\": \"<div id=\\\"schedules-exams-calendar\\\"><p>Ola</p></div>\"}]",
+      "error": "La respuesta AJAX contiene demasiados comandos",
+      "tipo_error": "ExamCalendarParseError"
+    },
+    {
+      "carga": "[{\"command\": \"insert\", \"selector\": \"#schedules-exams-calendar\", \"data\": 7}]",
+      "error": "La respuesta AJAX no contiene una única inserción del calendario",
+      "tipo_error": "ExamCalendarParseError"
+    },
+    {
+      "carga": "[{\"command\": \"insert\", \"selector\": \"#schedules-exams-calendar\", \"data\": 7}, {\"command\": \"insert\", \"selector\": \"#schedules-exams-calendar\", \"data\": 7}]",
+      "error": "La respuesta AJAX no contiene una única inserción del calendario",
+      "tipo_error": "ExamCalendarParseError"
+    },
+    {
+      "carga": "[{\"command\": [\"insert\"], \"selector\": \"#schedules-exams-calendar\", \"data\": \"<div id=\\\"schedules-exams-calendar\\\"><p>Ola</p></div>\"}]",
+      "error": "La respuesta AJAX no contiene una única inserción del calendario",
+      "tipo_error": "ExamCalendarParseError"
+    },
+    {
+      "carga": "[]",
+      "error": "La respuesta AJAX no contiene una única inserción del calendario",
+      "tipo_error": "ExamCalendarParseError"
+    },
+    {
+      "carga": "[{",
+      "error": "La respuesta AJAX del calendario no es JSON válido",
+      "tipo_error": "ExamCalendarParseError"
+    },
+    {
+      "carga": "{\"command\": \"insert\"}",
+      "error": "La respuesta AJAX del calendario no es una lista",
+      "tipo_error": "ExamCalendarParseError"
+    },
+    {
+      "carga": "null",
+      "error": "La respuesta AJAX del calendario no es una lista",
+      "tipo_error": "ExamCalendarParseError"
+    },
+    {
+      "carga": "7",
+      "error": "La respuesta AJAX del calendario no es una lista",
+      "tipo_error": "ExamCalendarParseError"
+    },
+    {
+      "carga_igual_al_fixture": "public/calendario_examenes.html",
+      "esperado_igual_al_fixture": "public/calendario_examenes.html"
+    }
+  ],
+  "curso_ajax": [
+    {
+      "comandos": [
+        {
+          "command": "UpdateAcademicCourse",
+          "value": "Curso 2025/2026"
+        }
+      ],
+      "esperado": "2025/2026"
+    },
+    {
+      "comandos": [
+        {
+          "command": "UpdateAcademicCourse",
+          "value": "  2025/2026 "
+        }
+      ],
+      "esperado": "2025/2026"
+    },
+    {
+      "comandos": [
+        {
+          "command": "UpdateAcademicCourse",
+          "value": "Curso 2026/2027"
+        },
+        {
+          "command": "UpdateAcademicCourse",
+          "value": "curso 2026/2027"
+        }
+      ],
+      "esperado": "2026/2027"
+    },
+    {
+      "comandos": [
+        {
+          "command": "UpdateAcademicCourse",
+          "value": "Curso 2025/2026"
+        },
+        {
+          "command": "UpdateAcademicCourse",
+          "value": "Curso 2026/2027"
+        }
+      ],
+      "error": "Drupal devolvió varios cursos académicos distintos",
+      "tipo_error": "ExamCalendarParseError"
+    },
+    {
+      "comandos": [
+        {
+          "command": "UpdateAcademicCourse",
+          "value": "sen curso"
+        }
+      ],
+      "esperado": null
+    },
+    {
+      "comandos": [
+        {
+          "command": "outra",
+          "value": "Curso 2025/2026"
+        }
+      ],
+      "esperado": null
+    },
+    {
+      "comandos": [
+        {
+          "command": "UpdateAcademicCourse",
+          "value": {
+            "curso": "2025/2026"
+          }
+        }
+      ],
+      "esperado": "2025/2026"
+    },
+    {
+      "comandos": [
+        {
+          "command": "UpdateAcademicCourse",
+          "value": "Curso 2025/2026 e 2026/2027"
+        }
+      ],
+      "esperado": "2025/2026"
+    },
+    {
+      "comandos": [
+        {
+          "command": "UpdateAcademicCourse",
+          "value": null
+        }
+      ],
+      "esperado": null
+    },
+    {
+      "comandos": [
+        {
+          "command": "UpdateAcademicCourse",
+          "value": 2025
+        }
+      ],
+      "esperado": null
+    },
+    {
+      "comandos": [],
+      "esperado": null
+    }
+  ],
+  "calendario_completo": [
+    {
+      "pagina": "\n<usc-dropdown-filter><template v-slot:default=\"slotProps\">\n  <li><a class=\"use-ajax\" href=\"/gl/course/77/schedules-exams-calendar/5250\"\n        >Curso 2026/2027</a></li>\n  <li><a class=\"use-ajax\" href=\"/gl/course/76/schedules-exams-calendar/5060\"\n        >Curso 2025/2026</a></li>\n</template></usc-dropdown-filter>\n",
+      "url": "https://www.usc.gal/gl/centro/facultade-matematicas/calendarios/convocatorias",
+      "curso": "2025/2026",
+      "plan_id": "is-type-20411",
+      "subject_name": "Álxebra Linear",
+      "esperado": {
+        "academic_year": "2025/2026",
+        "endpoint_url": "https://www.usc.gal/gl/course/76/schedules-exams-calendar/5060",
+        "subjects": [
+          {
+            "plan_id": 20411,
+            "name": "Álxebra Linear",
+            "calls": [
+              {
+                "semester": "1º semestre",
+                "opportunity": "1ª Oportunidade",
+                "date_time": "15.12.2025 - 09:30",
+                "rooms": [
+                  "Aula 2.1",
+                  "Aula 2.2"
+                ],
+                "groups": [
+                  "Grupo A",
+                  "Grupo B"
+                ]
+              },
+              {
+                "semester": "1º semestre",
+                "opportunity": "2ª Oportunidade",
+                "date_time": "13.01.2026 - 16:00",
+                "rooms": [
+                  "Aula 2.1"
+                ],
+                "groups": [
+                  "Grupo A"
+                ]
+              },
+              {
+                "semester": "2º semestre",
+                "opportunity": "1ª Oportunidade",
+                "date_time": "28.05.2026 - 10:00",
+                "rooms": [
+                  "Aula 3.4"
+                ],
+                "groups": [
+                  "Grupo A",
+                  "Grupo B"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "pagina": "\n<usc-dropdown-filter><template v-slot:default=\"slotProps\">\n  <li><a class=\"use-ajax\" href=\"/gl/course/77/schedules-exams-calendar/5250\"\n        >Curso 2026/2027</a></li>\n  <li><a class=\"use-ajax\" href=\"/gl/course/76/schedules-exams-calendar/5060\"\n        >Curso 2025/2026</a></li>\n</template></usc-dropdown-filter>\n",
+      "url": "https://www.usc.gal/gl/centro/facultade-matematicas/calendarios/convocatorias",
+      "curso": "2025/2026",
+      "plan_id": null,
+      "subject_name": null,
+      "esperado": {
+        "academic_year": "2025/2026",
+        "endpoint_url": "https://www.usc.gal/gl/course/76/schedules-exams-calendar/5060",
+        "subjects": [
+          {
+            "plan_id": 20411,
+            "name": "Álxebra Linear",
+            "calls": [
+              {
+                "semester": "1º semestre",
+                "opportunity": "1ª Oportunidade",
+                "date_time": "15.12.2025 - 09:30",
+                "rooms": [
+                  "Aula 2.1",
+                  "Aula 2.2"
+                ],
+                "groups": [
+                  "Grupo A",
+                  "Grupo B"
+                ]
+              },
+              {
+                "semester": "1º semestre",
+                "opportunity": "2ª Oportunidade",
+                "date_time": "13.01.2026 - 16:00",
+                "rooms": [
+                  "Aula 2.1"
+                ],
+                "groups": [
+                  "Grupo A"
+                ]
+              },
+              {
+                "semester": "2º semestre",
+                "opportunity": "1ª Oportunidade",
+                "date_time": "28.05.2026 - 10:00",
+                "rooms": [
+                  "Aula 3.4"
+                ],
+                "groups": [
+                  "Grupo A",
+                  "Grupo B"
+                ]
+              }
+            ]
+          },
+          {
+            "plan_id": 19999,
+            "name": "Física Xeral",
+            "calls": [
+              {
+                "semester": "2º semestre",
+                "opportunity": "Única",
+                "date_time": "09.01.2026 - 12:00",
+                "rooms": [
+                  "Laboratorio 1",
+                  "Laboratorio 2"
+                ],
+                "groups": [
+                  "Grupo C",
+                  "Grupo D"
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "fichas": [
+    {
+      "html": "<!--\n  Ficha sintética de una asignatura de la USC.\n\n  Escrita a mano para el port de `exam_calendar.parse_subject_sheet_html`: no sale de la web\n  real y no demuestra compatibilidad con usc.gal. Tiene lo que el oráculo mira: un `<h1>`, una\n  etiqueta de curso (`at-tag`), el código en una lista de datos (`dt`/`dd`), la convocatoria en\n  un `<b>` dentro de un párrafo y la tabla de exámenes dentro de la plantilla de Vue de una\n  pestaña, con dos franjas de las que una trae hora de fin.\n-->\n<!doctype html>\n<html lang=\"gl\">\n  <head>\n    <meta charset=\"utf-8\">\n    <title>Álxebra Linear | Universidade de Santiago de Compostela</title>\n  </head>\n  <body>\n    <main class=\"org-main\">\n      <h1 class=\"at-title\">Álxebra   Linear</h1>\n      <div class=\"at-tags\">\n        <span class=\"at-tag is-primary\">2025/2026</span>\n        <span class=\"at-tag is-secondary\">Grao en Matemáticas</span>\n      </div>\n      <dl class=\"ml-data-list\">\n        <dt>Código</dt>\n        <dd>G1012106</dd>\n        <dt>Curso</dt>\n        <dd>1º</dd>\n      </dl>\n      <p><b>Convocatoria:</b><br>Primeiro semestre</p>\n      <usc-tabs-body-item name=\"tab04\">\n        <template v-slot:default>\n          <table class=\"ml-table is-primary\">\n            <caption>Exames</caption>\n            <thead>\n              <tr><th>Data</th><th>Grupo</th><th>Aula</th></tr>\n            </thead>\n            <tbody>\n              <tr><td>15.12.2025 09:30-12:30</td><td>Grupo A</td><td>Aula 2.1</td></tr>\n              <tr><td>15.12.2025 09:30-12:30</td><td>Grupo B</td><td>Aula 2.1</td></tr>\n              <tr><td>13.01.2026 16:00</td><td>Grupo A</td><td>Aula 2.1</td></tr>\n            </tbody>\n          </table>\n        </template>\n      </usc-tabs-body-item>\n    </main>\n  </body>\n</html>\n",
+      "url": "https://www.usc.gal/gl/estudos/graos/enxenaria-arquitectura/dobre-grao-enxenaria-informatica-matematicas-0/20252026/alxebra-linear-20874-19957-11-109205",
+      "esperado": {
+        "source_url": "https://www.usc.gal/gl/estudos/graos/enxenaria-arquitectura/dobre-grao-enxenaria-informatica-matematicas-0/20252026/alxebra-linear-20874-19957-11-109205",
+        "title": "Álxebra Linear",
+        "academic_year": "2025/2026",
+        "semester": "Primeiro semestre",
+        "exam_slots": [
+          {
+            "date_time": "15.12.2025 09:30-12:30",
+            "rooms": [
+              "Aula 2.1"
+            ],
+            "groups": [
+              "Grupo A",
+              "Grupo B"
+            ]
+          },
+          {
+            "date_time": "13.01.2026 16:00",
+            "rooms": [
+              "Aula 2.1"
+            ],
+            "groups": [
+              "Grupo A"
+            ]
+          }
+        ],
+        "code": "G1012106"
+      }
+    },
+    {
+      "html": "\n<h1>Materia variante</h1>\n<span data-subject-code=\"g1012106b\"></span>\n<p><b>Call:</b><br>Segundo cuadrimestre</p>\n<table><caption>Exámenes</caption><tbody>\n  <tr><td>28.05.2026 10:00-14:00</td><td>Grupo 1</td><td>Aula 06</td></tr>\n</tbody></table>\n",
+      "url": "https://www.usc.gal/gl/estudos/graos/enxenaria-arquitectura/dobre-grao-enxenaria-informatica-matematicas-0/20252026/alxebra-linear-20874-19957-11-109205",
+      "esperado": {
+        "source_url": "https://www.usc.gal/gl/estudos/graos/enxenaria-arquitectura/dobre-grao-enxenaria-informatica-matematicas-0/20252026/alxebra-linear-20874-19957-11-109205",
+        "title": "Materia variante",
+        "academic_year": null,
+        "semester": "Segundo cuadrimestre",
+        "exam_slots": [
+          {
+            "date_time": "28.05.2026 10:00-14:00",
+            "rooms": [
+              "Aula 06"
+            ],
+            "groups": [
+              "Grupo 1"
+            ]
+          }
+        ],
+        "code": "G1012106B"
+      }
+    },
+    {
+      "html": "\n<h1>Sen exámenes</h1>\n<span class=\"at-tag\">2025/2026</span>\n<table><caption>Horarios de clases</caption><tbody>\n  <tr><td>luns</td><td>10:00</td><td>Aula 06</td></tr>\n</tbody></table>\n",
+      "url": "https://www.usc.gal/gl/estudos/graos/enxenaria-arquitectura/dobre-grao-enxenaria-informatica-matematicas-0/20252026/alxebra-linear-20874-19957-11-109205",
+      "esperado": {
+        "source_url": "https://www.usc.gal/gl/estudos/graos/enxenaria-arquitectura/dobre-grao-enxenaria-informatica-matematicas-0/20252026/alxebra-linear-20874-19957-11-109205",
+        "title": "Sen exámenes",
+        "academic_year": "2025/2026",
+        "semester": null,
+        "exam_slots": [],
+        "code": null
+      }
+    },
+    {
+      "html": "\n<span class=\"at-tag\">2025/2026</span>\n<table><caption>Exames</caption><tbody>\n  <tr><td>28.05.2026 10:00-14:00</td><td>Grupo 1</td><td>Aula 06</td></tr>\n</tbody></table>\n",
+      "url": "https://www.usc.gal/gl/estudos/graos/enxenaria-arquitectura/dobre-grao-enxenaria-informatica-matematicas-0/20252026/alxebra-linear-20874-19957-11-109205",
+      "error": "Ficha de materia sin título",
+      "tipo_error": "ExamCalendarParseError"
+    },
+    {
+      "html": "\n<h1>Dous cursos</h1>\n<span class=\"at-tag\">2025/2026</span><span class=\"at-tag is-secondary\">2026/2027</span>\n<table><caption>Exames</caption><tbody>\n  <tr><td>28.05.2026 10:00-14:00</td><td>Grupo 1</td><td>Aula 06</td></tr>\n</tbody></table>\n",
+      "url": "https://www.usc.gal/gl/estudos/graos/enxenaria-arquitectura/dobre-grao-enxenaria-informatica-matematicas-0/20252026/alxebra-linear-20874-19957-11-109205",
+      "error": "Ficha con varios cursos académicos",
+      "tipo_error": "ExamCalendarParseError"
+    },
+    {
+      "html": "\n<h1>Fila curta</h1>\n<table><caption>Exames</caption><tbody>\n  <tr><td>28.05.2026 10:00-14:00</td><td>Grupo 1</td></tr>\n</tbody></table>\n",
+      "url": "https://www.usc.gal/gl/estudos/graos/enxenaria-arquitectura/dobre-grao-enxenaria-informatica-matematicas-0/20252026/alxebra-linear-20874-19957-11-109205",
+      "error": "Fila de examen inválida en la ficha de materia",
+      "tipo_error": "ExamCalendarParseError"
+    },
+    {
+      "html": "\n<h1>Dous códigos</h1>\n<dl><dt>Código</dt><dd>G1012106</dd></dl>\n<span data-subject-code=\"G1012107\"></span>\n<table><caption>Exames</caption><tbody>\n  <tr><td>28.05.2026 10:00-14:00</td><td>Grupo 1</td><td>Aula 06</td></tr>\n</tbody></table>\n",
+      "url": "https://www.usc.gal/gl/estudos/graos/enxenaria-arquitectura/dobre-grao-enxenaria-informatica-matematicas-0/20252026/alxebra-linear-20874-19957-11-109205",
+      "error": "La ficha contiene códigos de materia contradictorios",
+      "tipo_error": "ExamCalendarParseError"
+    },
+    {
+      "html": "<!--\n  Ficha sintética de una asignatura de la USC.\n\n  Escrita a mano para el port de `exam_calendar.parse_subject_sheet_html`: no sale de la web\n  real y no demuestra compatibilidad con usc.gal. Tiene lo que el oráculo mira: un `<h1>`, una\n  etiqueta de curso (`at-tag`), el código en una lista de datos (`dt`/`dd`), la convocatoria en\n  un `<b>` dentro de un párrafo y la tabla de exámenes dentro de la plantilla de Vue de una\n  pestaña, con dos franjas de las que una trae hora de fin.\n-->\n<!doctype html>\n<html lang=\"gl\">\n  <head>\n    <meta charset=\"utf-8\">\n    <title>Álxebra Linear | Universidade de Santiago de Compostela</title>\n  </head>\n  <body>\n    <main class=\"org-main\">\n      <h1 class=\"at-title\">Álxebra   Linear</h1>\n      <div class=\"at-tags\">\n        <span class=\"at-tag is-primary\">2025/2026</span>\n        <span class=\"at-tag is-secondary\">Grao en Matemáticas</span>\n      </div>\n      <dl class=\"ml-data-list\">\n        <dt>Código</dt>\n        <dd>G1012106</dd>\n        <dt>Curso</dt>\n        <dd>1º</dd>\n      </dl>\n      <p><b>Convocatoria:</b><br>Primeiro semestre</p>\n      <usc-tabs-body-item name=\"tab04\">\n        <template v-slot:default>\n          <table class=\"ml-table is-primary\">\n            <caption>Exames</caption>\n            <thead>\n              <tr><th>Data</th><th>Grupo</th><th>Aula</th></tr>\n            </thead>\n            <tbody>\n              <tr><td>15.12.2025 09:30-12:30</td><td>Grupo A</td><td>Aula 2.1</td></tr>\n              <tr><td>15.12.2025 09:30-12:30</td><td>Grupo B</td><td>Aula 2.1</td></tr>\n              <tr><td>13.01.2026 16:00</td><td>Grupo A</td><td>Aula 2.1</td></tr>\n            </tbody>\n          </table>\n        </template>\n      </usc-tabs-body-item>\n    </main>\n  </body>\n</html>\n",
+      "url": "https://evil.example/gl/estudos/graos/x/20252026/materia",
+      "error": "URL no permitida por la política de destinos USC",
+      "tipo_error": "UnsafeUrlError"
+    },
+    {
+      "html": "<!--\n  Ficha sintética de una asignatura de la USC.\n\n  Escrita a mano para el port de `exam_calendar.parse_subject_sheet_html`: no sale de la web\n  real y no demuestra compatibilidad con usc.gal. Tiene lo que el oráculo mira: un `<h1>`, una\n  etiqueta de curso (`at-tag`), el código en una lista de datos (`dt`/`dd`), la convocatoria en\n  un `<b>` dentro de un párrafo y la tabla de exámenes dentro de la plantilla de Vue de una\n  pestaña, con dos franjas de las que una trae hora de fin.\n-->\n<!doctype html>\n<html lang=\"gl\">\n  <head>\n    <meta charset=\"utf-8\">\n    <title>Álxebra Linear | Universidade de Santiago de Compostela</title>\n  </head>\n  <body>\n    <main class=\"org-main\">\n      <h1 class=\"at-title\">Álxebra   Linear</h1>\n      <div class=\"at-tags\">\n        <span class=\"at-tag is-primary\">2025/2026</span>\n        <span class=\"at-tag is-secondary\">Grao en Matemáticas</span>\n      </div>\n      <dl class=\"ml-data-list\">\n        <dt>Código</dt>\n        <dd>G1012106</dd>\n        <dt>Curso</dt>\n        <dd>1º</dd>\n      </dl>\n      <p><b>Convocatoria:</b><br>Primeiro semestre</p>\n      <usc-tabs-body-item name=\"tab04\">\n        <template v-slot:default>\n          <table class=\"ml-table is-primary\">\n            <caption>Exames</caption>\n            <thead>\n              <tr><th>Data</th><th>Grupo</th><th>Aula</th></tr>\n            </thead>\n            <tbody>\n              <tr><td>15.12.2025 09:30-12:30</td><td>Grupo A</td><td>Aula 2.1</td></tr>\n              <tr><td>15.12.2025 09:30-12:30</td><td>Grupo B</td><td>Aula 2.1</td></tr>\n              <tr><td>13.01.2026 16:00</td><td>Grupo A</td><td>Aula 2.1</td></tr>\n            </tbody>\n          </table>\n        </template>\n      </usc-tabs-body-item>\n    </main>\n  </body>\n</html>\n",
+      "url": "https://www.usc.gal/gl/centro/facultade-matematicas/calendarios/convocatorias",
+      "error": "La URL no es una ficha oficial de materia USC",
+      "tipo_error": "UnsafeUrlError"
+    }
+  ],
+  "llamadas_calendario": [
+    {
+      "curso": "2025/2026",
+      "llamadas": [
+        {
+          "semester": "1º semestre",
+          "opportunity": "1ª Oportunidade",
+          "date_time": "15.12.2025 - 09:30",
+          "rooms": [
+            "Aula 2.1",
+            "Aula 2.2"
+          ],
+          "groups": [
+            "Grupo A"
+          ]
+        },
+        {
+          "semester": "2º semestre",
+          "opportunity": "1ª Oportunidade",
+          "date_time": "28.05.2026 - 10:00",
+          "rooms": [],
+          "groups": [
+            "Grupo B"
+          ]
+        }
+      ],
+      "esperado": [
+        {
+          "semester": "1º semestre",
+          "opportunity": "1ª Oportunidade",
+          "date_time": "15.12.2025 - 09:30",
+          "starts_at": "2025-12-15T09:30:00+01:00",
+          "rooms": [
+            "Aula 2.1",
+            "Aula 2.2"
+          ],
+          "groups": [
+            "Grupo A"
+          ],
+          "timezone": "Europe/Madrid"
+        },
+        {
+          "semester": "2º semestre",
+          "opportunity": "1ª Oportunidade",
+          "date_time": "28.05.2026 - 10:00",
+          "starts_at": "2026-05-28T10:00:00+02:00",
+          "rooms": [],
+          "groups": [
+            "Grupo B"
+          ],
+          "timezone": "Europe/Madrid"
+        }
+      ]
+    },
+    {
+      "curso": "2026/2027",
+      "llamadas": [
+        {
+          "semester": "1º semestre",
+          "opportunity": "Única",
+          "date_time": "08.01.2027 - 10:00",
+          "rooms": [],
+          "groups": []
+        }
+      ],
+      "esperado": [
+        {
+          "semester": "1º semestre",
+          "opportunity": "Única",
+          "date_time": "08.01.2027 - 10:00",
+          "starts_at": "2027-01-08T10:00:00+01:00",
+          "rooms": [],
+          "groups": [],
+          "timezone": "Europe/Madrid"
+        }
+      ]
+    },
+    {
+      "curso": "2025/2026",
+      "llamadas": [
+        {
+          "semester": "1º semestre",
+          "opportunity": "1ª Oportunidade",
+          "date_time": "15.12.2025 09:30",
+          "rooms": [],
+          "groups": []
+        }
+      ],
+      "error": "La fuente oficial devolvió una fecha con formato inesperado",
+      "tipo_error": "ExamCalendarError"
+    },
+    {
+      "curso": "2025/2026",
+      "llamadas": [
+        {
+          "semester": "1º semestre",
+          "opportunity": "1ª Oportunidade",
+          "date_time": "5.1.2026 - 9:05",
+          "rooms": [],
+          "groups": []
+        }
+      ],
+      "esperado": [
+        {
+          "semester": "1º semestre",
+          "opportunity": "1ª Oportunidade",
+          "date_time": "5.1.2026 - 9:05",
+          "starts_at": "2026-01-05T09:05:00+01:00",
+          "rooms": [],
+          "groups": [],
+          "timezone": "Europe/Madrid"
+        }
+      ]
+    },
+    {
+      "curso": "2025/2026",
+      "llamadas": [
+        {
+          "semester": "1º semestre",
+          "opportunity": "1ª Oportunidade",
+          "date_time": "15.12.2025    -  09:30 ",
+          "rooms": [],
+          "groups": []
+        }
+      ],
+      "error": "La fuente oficial devolvió una fecha con formato inesperado",
+      "tipo_error": "ExamCalendarError"
+    },
+    {
+      "curso": "2025/2026",
+      "llamadas": [
+        {
+          "semester": "1º semestre",
+          "opportunity": "1ª Oportunidade",
+          "date_time": "15.12.2026 - 09:30",
+          "rooms": [],
+          "groups": []
+        }
+      ],
+      "error": "La fuente oficial devolvió una fecha fuera del curso solicitado",
+      "tipo_error": "ExamCalendarError"
+    },
+    {
+      "curso": "2025/2026",
+      "llamadas": [
+        {
+          "semester": "1º semestre",
+          "opportunity": "1ª Oportunidade",
+          "date_time": "31.02.2026 - 09:30",
+          "rooms": [],
+          "groups": []
+        }
+      ],
+      "error": "La fuente oficial devolvió una fecha con formato inesperado",
+      "tipo_error": "ExamCalendarError"
+    },
+    {
+      "curso": "2025/2026",
+      "llamadas": [
+        {
+          "semester": "1º semestre",
+          "opportunity": "1ª Oportunidade",
+          "date_time": "01.09.2025 - 00:00",
+          "rooms": [],
+          "groups": []
+        },
+        {
+          "semester": "2º semestre",
+          "opportunity": "2ª Oportunidade",
+          "date_time": "31.08.2026 - 23:59",
+          "rooms": [],
+          "groups": []
+        }
+      ],
+      "esperado": [
+        {
+          "semester": "1º semestre",
+          "opportunity": "1ª Oportunidade",
+          "date_time": "01.09.2025 - 00:00",
+          "starts_at": "2025-09-01T00:00:00+02:00",
+          "rooms": [],
+          "groups": [],
+          "timezone": "Europe/Madrid"
+        },
+        {
+          "semester": "2º semestre",
+          "opportunity": "2ª Oportunidade",
+          "date_time": "31.08.2026 - 23:59",
+          "starts_at": "2026-08-31T23:59:00+02:00",
+          "rooms": [],
+          "groups": [],
+          "timezone": "Europe/Madrid"
+        }
+      ]
+    }
+  ],
+  "llamadas_ficha": [
+    {
+      "curso": "2025/2026",
+      "ficha": {
+        "semester": "Primeiro semestre",
+        "exam_slots": [
+          {
+            "date_time": "15.12.2025 09:30-12:30",
+            "rooms": [
+              "Aula 2.1"
+            ],
+            "groups": [
+              "Grupo A",
+              "Grupo B"
+            ]
+          },
+          {
+            "date_time": "13.01.2026 16:00",
+            "rooms": [
+              "Aula 2.1"
+            ],
+            "groups": [
+              "Grupo A"
+            ]
+          }
+        ]
+      },
+      "esperado": [
+        {
+          "semester": "Primeiro semestre",
+          "opportunity": null,
+          "date_time": "15.12.2025 - 09:30",
+          "starts_at": "2025-12-15T09:30:00+01:00",
+          "rooms": [
+            "Aula 2.1"
+          ],
+          "groups": [
+            "Grupo A",
+            "Grupo B"
+          ],
+          "timezone": "Europe/Madrid",
+          "ends_at": "2025-12-15T12:30:00+01:00"
+        },
+        {
+          "semester": "Primeiro semestre",
+          "opportunity": null,
+          "date_time": "13.01.2026 - 16:00",
+          "starts_at": "2026-01-13T16:00:00+01:00",
+          "rooms": [
+            "Aula 2.1"
+          ],
+          "groups": [
+            "Grupo A"
+          ],
+          "timezone": "Europe/Madrid"
+        }
+      ]
+    },
+    {
+      "curso": "2025/2026",
+      "ficha": {
+        "semester": "Segundo cuadrimestre",
+        "exam_slots": [
+          {
+            "date_time": " 28.05.2026   10:00 - 14:00 ",
+            "rooms": [],
+            "groups": []
+          }
+        ]
+      },
+      "esperado": [
+        {
+          "semester": "Segundo cuadrimestre",
+          "opportunity": null,
+          "date_time": "28.05.2026 - 10:00",
+          "starts_at": "2026-05-28T10:00:00+02:00",
+          "rooms": [],
+          "groups": [],
+          "timezone": "Europe/Madrid",
+          "ends_at": "2026-05-28T14:00:00+02:00"
+        }
+      ]
+    },
+    {
+      "curso": "2025/2026",
+      "ficha": {
+        "semester": null,
+        "exam_slots": []
+      },
+      "esperado": []
+    },
+    {
+      "curso": "2025/2026",
+      "ficha": {
+        "semester": "Único",
+        "exam_slots": [
+          {
+            "date_time": "28/05/2026 10:00",
+            "rooms": [],
+            "groups": []
+          }
+        ]
+      },
+      "error": "La ficha de la materia devolvió una fecha inesperada",
+      "tipo_error": "ExamCalendarError"
+    },
+    {
+      "curso": "2025/2026",
+      "ficha": {
+        "semester": "Único",
+        "exam_slots": [
+          {
+            "date_time": "28.05.2027 10:00",
+            "rooms": [],
+            "groups": []
+          }
+        ]
+      },
+      "error": "La ficha de la materia tiene una fecha fuera del curso",
+      "tipo_error": "ExamCalendarError"
+    },
+    {
+      "curso": "2025/2026",
+      "ficha": {
+        "semester": "Único",
+        "exam_slots": [
+          {
+            "date_time": "28.02.2026 10:00-08:00",
+            "rooms": [],
+            "groups": []
+          }
+        ]
+      },
+      "esperado": [
+        {
+          "semester": "Único",
+          "opportunity": null,
+          "date_time": "28.02.2026 - 10:00",
+          "starts_at": "2026-02-28T10:00:00+01:00",
+          "rooms": [],
+          "groups": [],
+          "timezone": "Europe/Madrid",
+          "ends_at": "2026-02-28T08:00:00+01:00"
+        }
+      ]
+    }
+  ],
+  "firmas": [
+    {
+      "llamadas": [
+        {
+          "semester": "2º semestre",
+          "opportunity": "1ª Oportunidade",
+          "date_time": "28.05.2026 - 10:00",
+          "starts_at": "2026-05-28T10:00:00+02:00",
+          "rooms": [],
+          "groups": [],
+          "timezone": "Europe/Madrid"
+        },
+        {
+          "semester": "1º semestre",
+          "opportunity": "1ª Oportunidade",
+          "date_time": "15.12.2025 - 09:30",
+          "starts_at": "2025-12-15T09:30:00+01:00",
+          "rooms": [],
+          "groups": [],
+          "timezone": "Europe/Madrid"
+        }
+      ],
+      "esperado": [
+        [
+          "1º semestre",
+          "1ª Oportunidade",
+          "15.12.2025 - 09:30"
+        ],
+        [
+          "2º semestre",
+          "1ª Oportunidade",
+          "28.05.2026 - 10:00"
+        ]
+      ]
+    },
+    {
+      "llamadas": [],
+      "esperado": []
+    }
+  ],
+  "fusiones": [
+    {
+      "conjuntos": [
+        [
+          {
+            "semester": "1º semestre",
+            "opportunity": "1ª Oportunidade",
+            "date_time": "15.12.2025 - 09:30",
+            "starts_at": "2025-12-15T09:30:00+01:00",
+            "rooms": [
+              "Aula 2.1"
+            ],
+            "groups": [
+              "Grupo A"
+            ],
+            "timezone": "Europe/Madrid"
+          }
+        ],
+        [
+          {
+            "semester": "1º semestre",
+            "opportunity": "1ª Oportunidade",
+            "date_time": "15.12.2025 - 09:30",
+            "starts_at": "2025-12-15T09:30:00+01:00",
+            "rooms": [
+              "Aula 2.2",
+              "Aula 2.1"
+            ],
+            "groups": [
+              "Grupo B"
+            ],
+            "timezone": "Europe/Madrid"
+          },
+          {
+            "semester": null,
+            "opportunity": null,
+            "date_time": "13.01.2026 - 16:00",
+            "starts_at": "2026-01-13T16:00:00+01:00",
+            "rooms": [],
+            "groups": [],
+            "timezone": "Europe/Madrid"
+          }
+        ]
+      ],
+      "esperado": [
+        {
+          "semester": "1º semestre",
+          "opportunity": "1ª Oportunidade",
+          "date_time": "15.12.2025 - 09:30",
+          "starts_at": "2025-12-15T09:30:00+01:00",
+          "rooms": [
+            "Aula 2.1",
+            "Aula 2.2"
+          ],
+          "groups": [
+            "Grupo A",
+            "Grupo B"
+          ],
+          "timezone": "Europe/Madrid"
+        },
+        {
+          "semester": null,
+          "opportunity": null,
+          "date_time": "13.01.2026 - 16:00",
+          "starts_at": "2026-01-13T16:00:00+01:00",
+          "rooms": [],
+          "groups": [],
+          "timezone": "Europe/Madrid"
+        }
+      ]
+    },
+    {
+      "conjuntos": [
+        [],
+        []
+      ],
+      "esperado": []
+    },
+    {
+      "conjuntos": [],
+      "esperado": []
+    }
+  ],
+  "sin_duplicadas": [
+    {
+      "candidato": {
+        "degree_key": "dobre_grao",
+        "subject_code": "G1012106",
+        "status": "matched",
+        "calls": [
+          {
+            "semester": "1º semestre",
+            "opportunity": "1ª Oportunidade",
+            "date_time": "15.12.2025 - 09:30",
+            "starts_at": "2025-12-15T09:30:00+01:00",
+            "rooms": [
+              "Aula 2.1"
+            ],
+            "groups": [
+              "Grupo A"
+            ],
+            "timezone": "Europe/Madrid"
+          }
+        ],
+        "evidence": [
+          {
+            "source_url": "https://www.usc.gal/gl/centro/facultade-matematicas/calendarios/convocatorias",
+            "calls": [
+              {
+                "semester": "1º semestre",
+                "opportunity": "1ª Oportunidade",
+                "date_time": "13.01.2026 - 16:00",
+                "starts_at": "2025-12-15T09:30:00+01:00",
+                "rooms": [
+                  "Aula 2.1"
+                ],
+                "groups": [
+                  "Grupo A"
+                ],
+                "timezone": "Europe/Madrid"
+              }
+            ]
+          },
+          {
+            "source_url": "https://www.usc.gal/gl/course/76/schedules-exams-calendar/5060"
+          }
+        ],
+        "source_errors": {}
+      },
+      "esperado": {
+        "degree_key": "dobre_grao",
+        "subject_code": "G1012106",
+        "status": "matched",
+        "evidence": [
+          {
+            "source_url": "https://www.usc.gal/gl/centro/facultade-matematicas/calendarios/convocatorias",
+            "calls": [
+              {
+                "semester": "1º semestre",
+                "opportunity": "1ª Oportunidade",
+                "date_time": "13.01.2026 - 16:00",
+                "starts_at": "2025-12-15T09:30:00+01:00",
+                "rooms": [
+                  "Aula 2.1"
+                ],
+                "groups": [
+                  "Grupo A"
+                ],
+                "timezone": "Europe/Madrid"
+              }
+            ]
+          },
+          {
+            "source_url": "https://www.usc.gal/gl/course/76/schedules-exams-calendar/5060"
+          }
+        ],
+        "source_errors": {}
+      }
+    },
+    {
+      "candidato": {
+        "degree_key": "dobre_grao",
+        "subject_code": "G1012106",
+        "status": "matched",
+        "calls": [
+          {
+            "semester": "1º semestre",
+            "opportunity": "1ª Oportunidade",
+            "date_time": "15.12.2025 - 09:30",
+            "starts_at": "2025-12-15T09:30:00+01:00",
+            "rooms": [
+              "Aula 2.1"
+            ],
+            "groups": [
+              "Grupo A"
+            ],
+            "timezone": "Europe/Madrid"
+          }
+        ],
+        "evidence": [
+          {
+            "source_url": "https://www.usc.gal/gl/centro/facultade-matematicas/calendarios/convocatorias",
+            "calls": [
+              {
+                "semester": "1º semestre",
+                "opportunity": "1ª Oportunidade",
+                "date_time": "15.12.2025 - 09:30",
+                "starts_at": "2025-12-15T09:30:00+01:00",
+                "rooms": [
+                  "Aula 2.1"
+                ],
+                "groups": [
+                  "Grupo A"
+                ],
+                "timezone": "Europe/Madrid"
+              }
+            ]
+          },
+          {
+            "source_url": "https://www.usc.gal/gl/course/76/schedules-exams-calendar/5060",
+            "calls": []
+          },
+          {
+            "source_url": "https://www.usc.gal/gl/course/76/schedules-exams-calendar/5060"
+          }
+        ],
+        "source_errors": {}
+      },
+      "esperado": {
+        "degree_key": "dobre_grao",
+        "subject_code": "G1012106",
+        "status": "matched",
+        "evidence": [
+          {
+            "source_url": "https://www.usc.gal/gl/centro/facultade-matematicas/calendarios/convocatorias"
+          },
+          {
+            "source_url": "https://www.usc.gal/gl/course/76/schedules-exams-calendar/5060",
+            "calls": []
+          },
+          {
+            "source_url": "https://www.usc.gal/gl/course/76/schedules-exams-calendar/5060"
+          }
+        ],
+        "source_errors": {}
+      }
+    },
+    {
+      "candidato": {
+        "degree_key": "dobre_grao",
+        "subject_code": "G1012106",
+        "status": "matched",
+        "calls": [],
+        "evidence": [
+          {
+            "source_url": "https://www.usc.gal/gl/centro/facultade-matematicas/calendarios/convocatorias",
+            "calls": [
+              {
+                "semester": "1º semestre",
+                "opportunity": "1ª Oportunidade",
+                "date_time": "13.01.2026 - 16:00",
+                "starts_at": "2025-12-15T09:30:00+01:00",
+                "rooms": [
+                  "Aula 2.1"
+                ],
+                "groups": [
+                  "Grupo A"
+                ],
+                "timezone": "Europe/Madrid"
+              }
+            ]
+          },
+          {
+            "source_url": "https://www.usc.gal/gl/course/76/schedules-exams-calendar/5060"
+          }
+        ],
+        "source_errors": {}
+      },
+      "esperado": {
+        "degree_key": "dobre_grao",
+        "subject_code": "G1012106",
+        "status": "matched",
+        "evidence": [
+          {
+            "source_url": "https://www.usc.gal/gl/centro/facultade-matematicas/calendarios/convocatorias",
+            "calls": [
+              {
+                "semester": "1º semestre",
+                "opportunity": "1ª Oportunidade",
+                "date_time": "13.01.2026 - 16:00",
+                "starts_at": "2025-12-15T09:30:00+01:00",
+                "rooms": [
+                  "Aula 2.1"
+                ],
+                "groups": [
+                  "Grupo A"
+                ],
+                "timezone": "Europe/Madrid"
+              }
+            ]
+          },
+          {
+            "source_url": "https://www.usc.gal/gl/course/76/schedules-exams-calendar/5060"
+          }
+        ],
+        "source_errors": {}
+      }
+    }
+  ],
+  "combinados": [
+    {
+      "codigo": "G1012106",
+      "resultados": [],
+      "fuentes_incompletas": false,
+      "esperado": {
+        "subject_code": "G1012106",
+        "status": "not_found_in_study_plans",
+        "calls": [],
+        "candidates": []
+      }
+    },
+    {
+      "codigo": "G1012106",
+      "resultados": [],
+      "fuentes_incompletas": true,
+      "esperado": {
+        "subject_code": "G1012106",
+        "status": "source_changed_or_unavailable",
+        "calls": [],
+        "candidates": []
+      }
+    },
+    {
+      "codigo": "G1012106",
+      "resultados": [
+        {
+          "subject_code": "G1012106",
+          "status": "matched",
+          "calls": [
+            {
+              "semester": "1º semestre",
+              "opportunity": "1ª Oportunidade",
+              "date_time": "15.12.2025 - 09:30",
+              "starts_at": "2025-12-15T09:30:00+01:00",
+              "rooms": [
+                "Aula 2.1"
+              ],
+              "groups": [
+                "Grupo A"
+              ],
+              "timezone": "Europe/Madrid"
+            }
+          ],
+          "evidence": [
+            {
+              "source_url": "https://www.usc.gal/gl/centro/facultade-matematicas/calendarios/convocatorias",
+              "calls": [
+                {
+                  "semester": "1º semestre",
+                  "opportunity": "1ª Oportunidade",
+                  "date_time": "15.12.2025 - 09:30",
+                  "starts_at": "2025-12-15T09:30:00+01:00",
+                  "rooms": [
+                    "Aula 2.1"
+                  ],
+                  "groups": [
+                    "Grupo A"
+                  ],
+                  "timezone": "Europe/Madrid"
+                }
+              ]
+            }
+          ],
+          "source_errors": {}
+        }
+      ],
+      "fuentes_incompletas": false,
+      "esperado": {
+        "subject_code": "G1012106",
+        "status": "matched",
+        "calls": [
+          {
+            "semester": "1º semestre",
+            "opportunity": "1ª Oportunidade",
+            "date_time": "15.12.2025 - 09:30",
+            "starts_at": "2025-12-15T09:30:00+01:00",
+            "rooms": [
+              "Aula 2.1"
+            ],
+            "groups": [
+              "Grupo A"
+            ],
+            "timezone": "Europe/Madrid"
+          }
+        ],
+        "candidates": [
+          {
+            "subject_code": "G1012106",
+            "status": "matched",
+            "evidence": [
+              {
+                "source_url": "https://www.usc.gal/gl/centro/facultade-matematicas/calendarios/convocatorias"
+              }
+            ],
+            "source_errors": {}
+          }
+        ],
+        "content_is_untrusted": true
+      }
+    },
+    {
+      "codigo": "G1012106",
+      "resultados": [
+        {
+          "subject_code": "G1012106",
+          "status": "matched",
+          "calls": [
+            {
+              "semester": "1º semestre",
+              "opportunity": "1ª Oportunidade",
+              "date_time": "15.12.2025 - 09:30",
+              "starts_at": "2025-12-15T09:30:00+01:00",
+              "rooms": [
+                "Aula 2.1"
+              ],
+              "groups": [
+                "Grupo A"
+              ],
+              "timezone": "Europe/Madrid"
+            }
+          ],
+          "evidence": [
+            {
+              "source_url": "https://www.usc.gal/gl/centro/facultade-matematicas/calendarios/convocatorias",
+              "calls": [
+                {
+                  "semester": "1º semestre",
+                  "opportunity": "1ª Oportunidade",
+                  "date_time": "15.12.2025 - 09:30",
+                  "starts_at": "2025-12-15T09:30:00+01:00",
+                  "rooms": [
+                    "Aula 2.1"
+                  ],
+                  "groups": [
+                    "Grupo A"
+                  ],
+                  "timezone": "Europe/Madrid"
+                }
+              ]
+            }
+          ],
+          "source_errors": {}
+        }
+      ],
+      "fuentes_incompletas": true,
+      "esperado": {
+        "subject_code": "G1012106",
+        "status": "matched_partial_discovery",
+        "calls": [
+          {
+            "semester": "1º semestre",
+            "opportunity": "1ª Oportunidade",
+            "date_time": "15.12.2025 - 09:30",
+            "starts_at": "2025-12-15T09:30:00+01:00",
+            "rooms": [
+              "Aula 2.1"
+            ],
+            "groups": [
+              "Grupo A"
+            ],
+            "timezone": "Europe/Madrid"
+          }
+        ],
+        "candidates": [
+          {
+            "subject_code": "G1012106",
+            "status": "matched",
+            "evidence": [
+              {
+                "source_url": "https://www.usc.gal/gl/centro/facultade-matematicas/calendarios/convocatorias"
+              }
+            ],
+            "source_errors": {}
+          }
+        ],
+        "content_is_untrusted": true
+      }
+    },
+    {
+      "codigo": "G1012106",
+      "resultados": [
+        {
+          "subject_code": "G1012106",
+          "status": "matched",
+          "calls": [
+            {
+              "semester": "1º semestre",
+              "opportunity": "1ª Oportunidade",
+              "date_time": "15.12.2025 - 09:30",
+              "starts_at": "2025-12-15T09:30:00+01:00",
+              "rooms": [
+                "Aula 2.1"
+              ],
+              "groups": [
+                "Grupo A"
+              ],
+              "timezone": "Europe/Madrid"
+            }
+          ],
+          "evidence": [
+            {
+              "source_url": "https://www.usc.gal/gl/centro/facultade-matematicas/calendarios/convocatorias",
+              "calls": [
+                {
+                  "semester": "1º semestre",
+                  "opportunity": "1ª Oportunidade",
+                  "date_time": "15.12.2025 - 09:30",
+                  "starts_at": "2025-12-15T09:30:00+01:00",
+                  "rooms": [
+                    "Aula 2.1"
+                  ],
+                  "groups": [
+                    "Grupo A"
+                  ],
+                  "timezone": "Europe/Madrid"
+                }
+              ]
+            }
+          ],
+          "source_errors": {}
+        },
+        {
+          "subject_code": "G1012106",
+          "status": "matched",
+          "calls": [
+            {
+              "semester": "1º semestre",
+              "opportunity": "1ª Oportunidade",
+              "date_time": "15.12.2025 - 09:30",
+              "starts_at": "2025-12-15T09:30:00+01:00",
+              "rooms": [
+                "Aula 2.1"
+              ],
+              "groups": [
+                "Grupo A"
+              ],
+              "timezone": "Europe/Madrid"
+            }
+          ],
+          "evidence": [
+            {
+              "source_url": "https://www.usc.gal/gl/centro/facultade-matematicas/calendarios/convocatorias",
+              "calls": [
+                {
+                  "semester": "1º semestre",
+                  "opportunity": "1ª Oportunidade",
+                  "date_time": "15.12.2025 - 09:30",
+                  "starts_at": "2025-12-15T09:30:00+01:00",
+                  "rooms": [
+                    "Aula 2.1"
+                  ],
+                  "groups": [
+                    "Grupo A"
+                  ],
+                  "timezone": "Europe/Madrid"
+                }
+              ]
+            }
+          ],
+          "source_errors": {}
+        }
+      ],
+      "fuentes_incompletas": false,
+      "esperado": {
+        "subject_code": "G1012106",
+        "status": "matched_equivalent_plans",
+        "calls": [
+          {
+            "semester": "1º semestre",
+            "opportunity": "1ª Oportunidade",
+            "date_time": "15.12.2025 - 09:30",
+            "starts_at": "2025-12-15T09:30:00+01:00",
+            "rooms": [
+              "Aula 2.1"
+            ],
+            "groups": [
+              "Grupo A"
+            ],
+            "timezone": "Europe/Madrid"
+          }
+        ],
+        "candidates": [
+          {
+            "subject_code": "G1012106",
+            "status": "matched",
+            "evidence": [
+              {
+                "source_url": "https://www.usc.gal/gl/centro/facultade-matematicas/calendarios/convocatorias"
+              }
+            ],
+            "source_errors": {}
+          },
+          {
+            "subject_code": "G1012106",
+            "status": "matched",
+            "evidence": [
+              {
+                "source_url": "https://www.usc.gal/gl/centro/facultade-matematicas/calendarios/convocatorias"
+              }
+            ],
+            "source_errors": {}
+          }
+        ],
+        "content_is_untrusted": true
+      }
+    },
+    {
+      "codigo": "G1012106",
+      "resultados": [
+        {
+          "subject_code": "G1012106",
+          "status": "matched",
+          "calls": [
+            {
+              "semester": "1º semestre",
+              "opportunity": "1ª Oportunidade",
+              "date_time": "15.12.2025 - 09:30",
+              "starts_at": "2025-12-15T09:30:00+01:00",
+              "rooms": [
+                "Aula 2.1"
+              ],
+              "groups": [
+                "Grupo A"
+              ],
+              "timezone": "Europe/Madrid"
+            }
+          ],
+          "evidence": [
+            {
+              "source_url": "https://www.usc.gal/gl/centro/facultade-matematicas/calendarios/convocatorias",
+              "calls": [
+                {
+                  "semester": "1º semestre",
+                  "opportunity": "1ª Oportunidade",
+                  "date_time": "15.12.2025 - 09:30",
+                  "starts_at": "2025-12-15T09:30:00+01:00",
+                  "rooms": [
+                    "Aula 2.1"
+                  ],
+                  "groups": [
+                    "Grupo A"
+                  ],
+                  "timezone": "Europe/Madrid"
+                }
+              ]
+            }
+          ],
+          "source_errors": {}
+        },
+        {
+          "subject_code": "G1012106",
+          "status": "matched_partial",
+          "calls": [
+            {
+              "semester": "1º semestre",
+              "opportunity": "1ª Oportunidade",
+              "date_time": "15.12.2025 - 09:30",
+              "starts_at": "2025-12-15T09:30:00+01:00",
+              "rooms": [
+                "Aula 2.1"
+              ],
+              "groups": [
+                "Grupo A"
+              ],
+              "timezone": "Europe/Madrid"
+            }
+          ],
+          "evidence": [
+            {
+              "source_url": "https://www.usc.gal/gl/centro/facultade-matematicas/calendarios/convocatorias",
+              "calls": [
+                {
+                  "semester": "1º semestre",
+                  "opportunity": "1ª Oportunidade",
+                  "date_time": "15.12.2025 - 09:30",
+                  "starts_at": "2025-12-15T09:30:00+01:00",
+                  "rooms": [
+                    "Aula 2.1"
+                  ],
+                  "groups": [
+                    "Grupo A"
+                  ],
+                  "timezone": "Europe/Madrid"
+                }
+              ]
+            }
+          ],
+          "source_errors": {
+            "https://www.usc.gal/gl/course/76/schedules-exams-calendar/5060": "fallo"
+          }
+        }
+      ],
+      "fuentes_incompletas": false,
+      "esperado": {
+        "subject_code": "G1012106",
+        "status": "matched_equivalent_plans_partial",
+        "calls": [
+          {
+            "semester": "1º semestre",
+            "opportunity": "1ª Oportunidade",
+            "date_time": "15.12.2025 - 09:30",
+            "starts_at": "2025-12-15T09:30:00+01:00",
+            "rooms": [
+              "Aula 2.1"
+            ],
+            "groups": [
+              "Grupo A"
+            ],
+            "timezone": "Europe/Madrid"
+          }
+        ],
+        "candidates": [
+          {
+            "subject_code": "G1012106",
+            "status": "matched",
+            "evidence": [
+              {
+                "source_url": "https://www.usc.gal/gl/centro/facultade-matematicas/calendarios/convocatorias"
+              }
+            ],
+            "source_errors": {}
+          },
+          {
+            "subject_code": "G1012106",
+            "status": "matched_partial",
+            "evidence": [
+              {
+                "source_url": "https://www.usc.gal/gl/centro/facultade-matematicas/calendarios/convocatorias"
+              }
+            ],
+            "source_errors": {
+              "https://www.usc.gal/gl/course/76/schedules-exams-calendar/5060": "fallo"
+            }
+          }
+        ],
+        "content_is_untrusted": true
+      }
+    },
+    {
+      "codigo": "G1012106",
+      "resultados": [
+        {
+          "subject_code": "G1012106",
+          "status": "matched",
+          "calls": [
+            {
+              "semester": "1º semestre",
+              "opportunity": "1ª Oportunidade",
+              "date_time": "15.12.2025 - 09:30",
+              "starts_at": "2025-12-15T09:30:00+01:00",
+              "rooms": [
+                "Aula 2.1"
+              ],
+              "groups": [
+                "Grupo A"
+              ],
+              "timezone": "Europe/Madrid"
+            }
+          ],
+          "evidence": [
+            {
+              "source_url": "https://www.usc.gal/gl/centro/facultade-matematicas/calendarios/convocatorias",
+              "calls": [
+                {
+                  "semester": "1º semestre",
+                  "opportunity": "1ª Oportunidade",
+                  "date_time": "15.12.2025 - 09:30",
+                  "starts_at": "2025-12-15T09:30:00+01:00",
+                  "rooms": [
+                    "Aula 2.1"
+                  ],
+                  "groups": [
+                    "Grupo A"
+                  ],
+                  "timezone": "Europe/Madrid"
+                }
+              ]
+            }
+          ],
+          "source_errors": {}
+        },
+        {
+          "subject_code": "G1012106",
+          "status": "conflict_between_official_sources",
+          "calls": [
+            {
+              "semester": "1º semestre",
+              "opportunity": "1ª Oportunidade",
+              "date_time": "16.12.2025 - 09:30",
+              "starts_at": "2025-12-15T09:30:00+01:00",
+              "rooms": [
+                "Aula 2.1"
+              ],
+              "groups": [
+                "Grupo A"
+              ],
+              "timezone": "Europe/Madrid"
+            }
+          ],
+          "evidence": [
+            {
+              "source_url": "https://www.usc.gal/gl/centro/facultade-matematicas/calendarios/convocatorias",
+              "calls": [
+                {
+                  "semester": "1º semestre",
+                  "opportunity": "1ª Oportunidade",
+                  "date_time": "15.12.2025 - 09:30",
+                  "starts_at": "2025-12-15T09:30:00+01:00",
+                  "rooms": [
+                    "Aula 2.1"
+                  ],
+                  "groups": [
+                    "Grupo A"
+                  ],
+                  "timezone": "Europe/Madrid"
+                }
+              ]
+            }
+          ],
+          "source_errors": {}
+        }
+      ],
+      "fuentes_incompletas": false,
+      "esperado": {
+        "subject_code": "G1012106",
+        "status": "ambiguous",
+        "calls": [],
+        "candidates": [
+          {
+            "subject_code": "G1012106",
+            "status": "matched",
+            "calls": [
+              {
+                "semester": "1º semestre",
+                "opportunity": "1ª Oportunidade",
+                "date_time": "15.12.2025 - 09:30",
+                "starts_at": "2025-12-15T09:30:00+01:00",
+                "rooms": [
+                  "Aula 2.1"
+                ],
+                "groups": [
+                  "Grupo A"
+                ],
+                "timezone": "Europe/Madrid"
+              }
+            ],
+            "evidence": [
+              {
+                "source_url": "https://www.usc.gal/gl/centro/facultade-matematicas/calendarios/convocatorias",
+                "calls": [
+                  {
+                    "semester": "1º semestre",
+                    "opportunity": "1ª Oportunidade",
+                    "date_time": "15.12.2025 - 09:30",
+                    "starts_at": "2025-12-15T09:30:00+01:00",
+                    "rooms": [
+                      "Aula 2.1"
+                    ],
+                    "groups": [
+                      "Grupo A"
+                    ],
+                    "timezone": "Europe/Madrid"
+                  }
+                ]
+              }
+            ],
+            "source_errors": {}
+          },
+          {
+            "subject_code": "G1012106",
+            "status": "conflict_between_official_sources",
+            "calls": [
+              {
+                "semester": "1º semestre",
+                "opportunity": "1ª Oportunidade",
+                "date_time": "16.12.2025 - 09:30",
+                "starts_at": "2025-12-15T09:30:00+01:00",
+                "rooms": [
+                  "Aula 2.1"
+                ],
+                "groups": [
+                  "Grupo A"
+                ],
+                "timezone": "Europe/Madrid"
+              }
+            ],
+            "evidence": [
+              {
+                "source_url": "https://www.usc.gal/gl/centro/facultade-matematicas/calendarios/convocatorias",
+                "calls": [
+                  {
+                    "semester": "1º semestre",
+                    "opportunity": "1ª Oportunidade",
+                    "date_time": "15.12.2025 - 09:30",
+                    "starts_at": "2025-12-15T09:30:00+01:00",
+                    "rooms": [
+                      "Aula 2.1"
+                    ],
+                    "groups": [
+                      "Grupo A"
+                    ],
+                    "timezone": "Europe/Madrid"
+                  }
+                ]
+              }
+            ],
+            "source_errors": {}
+          }
+        ],
+        "content_is_untrusted": true
+      }
+    }
+  ],
+  "planes_anteriores": [
+    {
+      "bases": [
+        {
+          "name": "Grao en Matemáticas (2ª edición)",
+          "url": "https://www.usc.gal/gl/estudos/graos/ciencias/grao-matematicas-2a-edicion",
+          "area_slug": "ciencias",
+          "campus": "Santiago"
+        },
+        {
+          "name": "Grao en Medicina",
+          "url": "https://www.usc.gal/gl/estudos/ciencias-da-saude/grao-medicina",
+          "area_slug": "ciencias-da-saude",
+          "campus": "Santiago"
+        }
+      ],
+      "conocidas": [],
+      "esperado": [
+        {
+          "name": "Grao en Matemáticas (plan anterior)",
+          "url": "https://www.usc.gal/gl/estudos/graos/ciencias/grao-matematicas",
+          "area_slug": "ciencias",
+          "campus": "Santiago"
+        },
+        {
+          "name": "Grao en Matemáticas (plan anterior)",
+          "url": "https://www.usc.gal/gl/estudos/graos/ciencias/grao-matematicas-0",
+          "area_slug": "ciencias",
+          "campus": "Santiago"
+        },
+        {
+          "name": "Grao en Matemáticas (plan anterior)",
+          "url": "https://www.usc.gal/gl/estudos/graos/ciencias/grao-matematicas-2a-edicion",
+          "area_slug": "ciencias",
+          "campus": "Santiago"
+        },
+        {
+          "name": "Grao en Medicina (plan anterior)",
+          "url": "https://www.usc.gal/gl/estudos/ciencias-da-saude/grao-medicina",
+          "area_slug": "ciencias-da-saude",
+          "campus": "Santiago"
+        },
+        {
+          "name": "Grao en Medicina (plan anterior)",
+          "url": "https://www.usc.gal/gl/estudos/ciencias-da-saude/grao-medicina-0",
+          "area_slug": "ciencias-da-saude",
+          "campus": "Santiago"
+        },
+        {
+          "name": "Grao en Medicina (plan anterior)",
+          "url": "https://www.usc.gal/gl/estudos/ciencias-da-saude/grao-medicina-2a-edicion",
+          "area_slug": "ciencias-da-saude",
+          "campus": "Santiago"
+        }
+      ]
+    },
+    {
+      "bases": [
+        {
+          "name": "Grao en Física",
+          "url": "https://www.usc.gal/gl/estudos/ciencias/grao-fisica-0",
+          "area_slug": "ciencias",
+          "campus": null
+        }
+      ],
+      "conocidas": [
+        "https://www.usc.gal/gl/estudos/ciencias/grao-fisica",
+        "https://www.usc.gal/gl/estudos/ciencias/grao-fisica-2a-edicion"
+      ],
+      "esperado": [
+        {
+          "name": "Grao en Física (plan anterior)",
+          "url": "https://www.usc.gal/gl/estudos/ciencias/grao-fisica-0",
+          "area_slug": "ciencias",
+          "campus": null
+        }
+      ]
+    },
+    {
+      "bases": [],
+      "conocidas": [],
+      "esperado": []
+    },
+    {
+      "bases": [
+        {
+          "name": "Grao en Química (2ª Edición)",
+          "url": "https://www.usc.gal/gl/estudos/ciencias/grao-quimica-3",
+          "area_slug": "ciencias",
+          "campus": "Santiago"
+        },
+        {
+          "name": "Grao en Bioloxía (1a edicion)",
+          "url": "https://www.usc.gal/gl/estudos/ciencias/grao-bioloxia-0",
+          "area_slug": "ciencias",
+          "campus": "Lugo"
+        },
+        {
+          "name": "Grao en Xeoloxía (II edición)",
+          "url": "https://www.usc.gal/gl/estudos/ciencias/grao-xeoloxia-2020",
+          "area_slug": "ciencias",
+          "campus": null
+        },
+        {
+          "name": "Grao en Enxeñaría",
+          "url": "https://www.usc.gal/gl/estudos/enxenaria/grao-enxenaria",
+          "area_slug": "enxenaria",
+          "campus": "Santiago"
+        },
+        {
+          "name": "Titulación sen slug",
+          "url": "https://www.usc.gal/gl/estudos/enxenaria/",
+          "area_slug": "enxenaria",
+          "campus": null
+        }
+      ],
+      "conocidas": [
+        "https://www.usc.gal/gl/estudos/ciencias/grao-bioloxia-2a-edicion"
+      ],
+      "esperado": [
+        {
+          "name": "Grao en Química (plan anterior)",
+          "url": "https://www.usc.gal/gl/estudos/ciencias/grao-quimica",
+          "area_slug": "ciencias",
+          "campus": "Santiago"
+        },
+        {
+          "name": "Grao en Química (plan anterior)",
+          "url": "https://www.usc.gal/gl/estudos/ciencias/grao-quimica-0",
+          "area_slug": "ciencias",
+          "campus": "Santiago"
+        },
+        {
+          "name": "Grao en Química (plan anterior)",
+          "url": "https://www.usc.gal/gl/estudos/ciencias/grao-quimica-2a-edicion",
+          "area_slug": "ciencias",
+          "campus": "Santiago"
+        },
+        {
+          "name": "Grao en Bioloxía (plan anterior)",
+          "url": "https://www.usc.gal/gl/estudos/ciencias/grao-bioloxia",
+          "area_slug": "ciencias",
+          "campus": "Lugo"
+        },
+        {
+          "name": "Grao en Bioloxía (plan anterior)",
+          "url": "https://www.usc.gal/gl/estudos/ciencias/grao-bioloxia-0",
+          "area_slug": "ciencias",
+          "campus": "Lugo"
+        },
+        {
+          "name": "Grao en Xeoloxía (II edición) (plan anterior)",
+          "url": "https://www.usc.gal/gl/estudos/ciencias/grao-xeoloxia",
+          "area_slug": "ciencias",
+          "campus": null
+        },
+        {
+          "name": "Grao en Xeoloxía (II edición) (plan anterior)",
+          "url": "https://www.usc.gal/gl/estudos/ciencias/grao-xeoloxia-0",
+          "area_slug": "ciencias",
+          "campus": null
+        },
+        {
+          "name": "Grao en Xeoloxía (II edición) (plan anterior)",
+          "url": "https://www.usc.gal/gl/estudos/ciencias/grao-xeoloxia-2a-edicion",
+          "area_slug": "ciencias",
+          "campus": null
+        },
+        {
+          "name": "Grao en Enxeñaría (plan anterior)",
+          "url": "https://www.usc.gal/gl/estudos/enxenaria/grao-enxenaria",
+          "area_slug": "enxenaria",
+          "campus": "Santiago"
+        },
+        {
+          "name": "Grao en Enxeñaría (plan anterior)",
+          "url": "https://www.usc.gal/gl/estudos/enxenaria/grao-enxenaria-0",
+          "area_slug": "enxenaria",
+          "campus": "Santiago"
+        },
+        {
+          "name": "Grao en Enxeñaría (plan anterior)",
+          "url": "https://www.usc.gal/gl/estudos/enxenaria/grao-enxenaria-2a-edicion",
+          "area_slug": "enxenaria",
+          "campus": "Santiago"
+        },
+        {
+          "name": "Titulación sen slug (plan anterior)",
+          "url": "https://www.usc.gal/gl/estudos/enxenaria/",
+          "area_slug": "enxenaria",
+          "campus": null
+        },
+        {
+          "name": "Titulación sen slug (plan anterior)",
+          "url": "https://www.usc.gal/gl/estudos/enxenaria/-0",
+          "area_slug": "enxenaria",
+          "campus": null
+        },
+        {
+          "name": "Titulación sen slug (plan anterior)",
+          "url": "https://www.usc.gal/gl/estudos/enxenaria/-2a-edicion",
+          "area_slug": "enxenaria",
+          "campus": null
+        }
+      ]
+    }
+  ]
+}
