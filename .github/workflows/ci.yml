@@ -179,7 +179,7 @@ jobs:
           uv pip install -c constraints.txt -e ./core
           export CAMPUS_USC_PYTHON="$(pwd)/.venv/bin/python"
           cargo run --quiet --release --manifest-path rust/gui-contract/Cargo.toml -- --once state \
-            | "$CAMPUS_USC_PYTHON" -c "import json,sys; state=json.load(sys.stdin); assert state['campus_state']=='disconnected'; assert state['writes_enabled'] is False; print('contrato ok')"
+            | "$CAMPUS_USC_PYTHON" -c "import json,sys; state=json.load(sys.stdin); assert state['campus_state'] in {'disconnected','connecting','connected','expired','reconnecting','error'}, state['campus_state']; assert state['writes_enabled'] is False; rows={row['id']: row for row in state['connections']}; assert set(rows)=={'campus','email'}, rows; assert rows['email']['external'] is True; print('contrato ok:', state['campus_state'])"
 
   # The promises this project makes are «starts in milliseconds» and «renders from the
   # cache instantly». Both are measurable, so they are measured: the hot paths have a

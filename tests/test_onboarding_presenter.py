@@ -288,3 +288,16 @@ def test_the_package_exposes_the_same_four_pieces():
     assert onboarding.screen is presenter.screen
     assert onboarding.failure is presenter.failure
     assert onboarding.writes_state is presenter.writes_state
+
+
+def test_a_machine_with_no_window_or_no_screen_is_an_error_state_not_connected():
+    """What headless Linux reports: the launcher refuses to open, and the state says why."""
+
+    for capabilities in (
+        _capabilities(window=False, window_unavailable="no_browser"),
+        _capabilities(screen=False, window_unavailable="no_screen"),
+    ):
+        view = presenter.screen(capabilities)
+        assert view["campus_state"] == "error"
+        assert view["connections"][0]["state"] == "error"
+        assert view["connections"][1]["state"] == "unavailable"
