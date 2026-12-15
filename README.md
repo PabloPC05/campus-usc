@@ -204,6 +204,49 @@ la sesión de alumno Moodle puede no dar la descarga directa sin abrir cada acti
 `campus` lo avisa y busca solo en nombres y descripciones, sin registrar visitas. No hay índice
 persistente: cada búsqueda se hace en memoria con lo que ya está en caché.
 
+### Autocompletado (opcional)
+
+`campus completar bash` (también `zsh`, `fish` y `powershell`, o `campus autocompletar …`) imprime
+un script que completa con el tabulador las órdenes, sus alias y sus opciones, más los alias de tus
+asignaturas. No instala nada, no toca tu `~/.bashrc` ni el perfil de tu shell: lo guardas y lo
+activas tú, como dice la cabecera del propio script.
+
+```sh
+campus completar bash > ~/.campus.bash          # guárdalo donde quieras
+echo 'source ~/.campus.bash' >> ~/.bashrc       # y actívalo (esto lo haces tú, una vez)
+                                                # quitar: rm ~/.campus.bash y borra esa línea
+```
+
+| Shell | Guardar el script | Activarlo | Quitarlo |
+|---|---|---|---|
+| bash | `campus completar bash > ~/.campus.bash` | `source ~/.campus.bash` al final de `~/.bashrc` | `rm ~/.campus.bash` y borrar esa línea |
+| zsh | `campus completar zsh > ~/.campus.zsh` | `source ~/.campus.zsh` al final de `~/.zshrc` | `rm ~/.campus.zsh` y borrar esa línea |
+| fish | `campus completar fish > ~/.config/fish/completions/campus.fish` | nada: fish lo carga solo | `rm ~/.config/fish/completions/campus.fish` |
+| PowerShell | `campus completar powershell > $HOME\campus.ps1` | `. $HOME\campus.ps1` al final de `$PROFILE` | borrar el fichero y su línea |
+
+Los scripts no llevan una lista fija de palabras: en cada tabulador preguntan
+`campus completar --linea`, que lee el registro de órdenes del propio programa (el mismo que
+ejecuta `campus`). Por eso una orden nueva se completa el día que aparece, y por eso un tabulador
+cuesta unos 0,03 s y no usa la red, ni la sesión, ni el motor. Se imprimen siempre en UTF-8 y con
+saltos de línea LF, también en Windows, donde bash no acepta un fichero con `\r`
+(`$'\r': command not found`).
+
+- **Asignaturas: solo de lo guardado, y solo si se sabe de quién es.** Los alias (`ia`, `soi`,
+  `redes`…) salen de la lista de «Os meus cursos» que ya está en la caché local; nunca se pide nada
+  al Campus para completar. Y solo se ofrecen cuando la caché se puede atribuir a una cuenta: la
+  caché ya guarda de quién es cada respuesta, así que aparecen en cuanto has entrado alguna vez, y
+  sin identidad no se ofrece ninguna (no hay forma de declararlo a mano: las respuestas de una
+  caché que no dice de quién es no se le enseñan a nadie). Con `--fresco` (`-f`) en la línea no se
+  sugieren asignaturas: si no se usa lo guardado, tampoco se sugiere a partir de ello.
+- **El texto del Campus es un dato, no código.** Un alias se reduce a `[0-9a-z]` (32 caracteres),
+  se le quitan los caracteres de control y el espacio en blanco, y se entrecomilla para el shell
+  que inserta la palabra tal cual (bash, PowerShell); zsh y fish ya entrecomillan lo que insertan.
+  Nada de lo que llega del Campus se evalúa nunca. En PowerShell, un candidato entrecomillado puede
+  verse con sus comillas en la lista.
+- **Lo que no completa:** números de la lista (`campus entregar 3`), nombres de tareas, ficheros y
+  el segundo argumento de `campus curso` (la sección). `campus abrir` ofrece asignaturas y las
+  páginas del Campus (`taboleiro`, `notas`…).
+
 ### Módulo opcional: horario y exámenes
 
 El horario de clases y las fechas oficiales de examen no son del Campus: son páginas públicas de

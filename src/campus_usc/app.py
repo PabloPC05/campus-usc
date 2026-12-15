@@ -451,7 +451,28 @@ def _modulos(args: argparse.Namespace) -> int:
     return 0
 
 
+def build_parser(commands: list[Command]) -> tuple[argparse.ArgumentParser, dict[str, Any]]:
+    """The parser of every command and the function that runs each name (aliases too).
+
+    `main` parses with it and `campus completar` reads its names, options and choices from
+    it: one registry, so a new command is completed the day it is added.
+    """
+
+    parser = argparse.ArgumentParser(prog="campus", add_help=False)
+    subparsers = parser.add_subparsers(dest="command")
+    handlers = {}
+    for command in commands:
+        sub = subparsers.add_parser(command.name, aliases=list(command.aliases), help=command.help)
+        if command.configure:
+            command.configure(sub)
+        for name in (command.name, *command.aliases):
+            handlers[name] = command.run
+    return parser, handlers
+
+
 def _builtin() -> list[Command]:
+    from . import completion
+
     return [
         Command(
             "entrar",
@@ -469,6 +490,13 @@ def _builtin() -> list[Command]:
         ),
         Command("actualizar", "Trae todo del Campus ahora y lo guarda", _sync, aliases=("sync",)),
         Command("estado", "Si has entrado, y de cuándo es lo guardado", _estado),
+        Command(
+            "completar",
+            "Autocompletado para bash, zsh, fish o PowerShell (lo activas tú)",
+            completion.run,
+            completion.configure,
+            aliases=("autocompletar",),
+        ),
         Command(
             "modulos",
             "Partes que puedes añadir (horario y exámenes)",
@@ -573,15 +601,7 @@ def main(argv: list[str] | None = None) -> None:
 
         print(f"campus-usc {__version__} (motor campus-usc-core {engine})")
         raise SystemExit(0)
-    parser = argparse.ArgumentParser(prog="campus", add_help=False)
-    subparsers = parser.add_subparsers(dest="command")
-    handlers = {}
-    for command in commands:
-        sub = subparsers.add_parser(command.name, aliases=list(command.aliases), help=command.help)
-        if command.configure:
-            command.configure(sub)
-        for name in (command.name, *command.aliases):
-            handlers[name] = command.run
+    parser, handlers = build_parser(commands)
     if not argv:
         argv = ["inicio"] if "inicio" in handlers else ["pendientes"]
     args = parser.parse_args(argv)
