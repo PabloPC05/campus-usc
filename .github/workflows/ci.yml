@@ -119,7 +119,7 @@ jobs:
       - name: Install the engine and the window
         run: |
           uv venv
-          uv pip install --no-deps -e ./core
+          uv pip install -c constraints.txt -e ./core
           uv pip install "PySide6-Essentials>=6.7,<7"
           if [ -f .venv/bin/python ]; then PY="$(pwd)/.venv/bin/python"; else PY="$(pwd)/.venv/Scripts/python"; fi
           echo "PY=$PY" >> "$GITHUB_ENV"
@@ -176,7 +176,7 @@ jobs:
       - name: Rust asks Python, Python answers
         run: |
           uv venv
-          uv pip install --no-deps -e ./core
+          uv pip install -c constraints.txt -e ./core
           export CAMPUS_USC_PYTHON="$(pwd)/.venv/bin/python"
           cargo run --quiet --release --manifest-path rust/gui-contract/Cargo.toml -- --once state \
             | "$CAMPUS_USC_PYTHON" -c "import json,sys; state=json.load(sys.stdin); assert state['campus_state']=='disconnected'; assert state['writes_enabled'] is False; print('contrato ok')"
