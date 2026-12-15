@@ -1,0 +1,100 @@
+<!doctype html>
+<!--
+  Fixture SINTÉTICO del plan de estudios (fragmento `#study-plan-by-course`).
+
+  No reproduce ningún plan real de la USC: las materias, los códigos y las fichas están
+  inventados. Lo que sí reproduce es la estructura que exige el plan del oráculo: bloques
+  `usc-accordion-item` con el curso en la cabecera, y dentro de cada bloque pares de
+  `h3.at-title` (con su único enlace) seguidos de `ul.academic-subject-specs-list`, cuyo
+  primer `li` es el código.
+
+  Casos que ejercita a propósito:
+    - tres cursos, escritos como «1ro curso», «2do curso» y «Curso 3» (las dos formas del
+      patrón de cabecera);
+    - semestres escritos de tres maneras distintas y una materia sin semestre;
+    - el mismo código repetido en dos itinerarios: una ficha principal y una alternativa;
+    - una materia con sufijo de letra en el código;
+    - texto con espacios repetidos y una entidad HTML en el nombre de la materia;
+    - una materia fuera del contenedor, que el parser no debe mirar.
+-->
+<html lang="gl">
+  <head>
+    <meta charset="utf-8">
+    <title>Plan de estudos (fixture sintético)</title>
+  </head>
+  <body>
+    <main>
+      <h1>Grao en Enxeñaría Informática (fixture sintético)</h1>
+      <p>Texto da páxina que non forma parte do plan de estudos.</p>
+      <h3 class="at-title"><a href="/gl/estudos/graos/enxenaria-arquitectura/grao-enxenaria-informatica/materia/fora-do-plan">Materia fóra do plan</a></h3>
+      <div id="study-plan-by-course">
+        <usc-accordion>
+          <usc-accordion-item>
+            <a class="at-accordion-title" href="#curso-1"><span>1ro curso</span></a>
+            <div class="accordion-content">
+              <h3 class="at-title"><a href="/gl/estudos/graos/enxenaria-arquitectura/grao-enxenaria-informatica/materia/analise-matematica-i">Análise Matemática I</a></h3>
+              <ul class="academic-subject-specs-list">
+                <li>G4011101</li>
+                <li>Formación básica</li>
+                <li>9</li>
+                <li><span>Primeiro</span> semestre</li>
+              </ul>
+              <h3 class="at-title"><a href="/gl/estudos/graos/enxenaria-arquitectura/grao-enxenaria-informatica/materia/analise-matematica-i-itinerario-b">Análise Matemática I</a></h3>
+              <ul class="academic-subject-specs-list">
+                <li>G4011101</li>
+                <li>Obrigatoria</li>
+                <li>9</li>
+                <li>Primeiro semestre</li>
+              </ul>
+              <h3 class="at-title"><a href="/gl/estudos/graos/enxenaria-arquitectura/grao-enxenaria-informatica/materia/alxebra-lineal">Álxebra   Lineal</a></h3>
+              <ul class="academic-subject-specs-list">
+                <li>G4011102</li>
+                <li>Obrigatoria</li>
+                <li>6</li>
+                <li>Segundo semestre</li>
+              </ul>
+            </div>
+          </usc-accordion-item>
+          <usc-accordion-item>
+            <a class="at-accordion-title" href="#curso-2"><span>2do curso</span></a>
+            <div class="accordion-content">
+              <h3 class="at-title"><a href="/gl/estudos/graos/enxenaria-arquitectura/grao-enxenaria-informatica/materia/estruturas-de-datos">Estruturas de Datos</a></h3>
+              <ul class="academic-subject-specs-list">
+                <li>G4011203</li>
+                <li>Obrigatoria</li>
+                <li>6</li>
+                <li>1º semestre</li>
+              </ul>
+              <h3 class="at-title"><a href="/gl/estudos/graos/enxenaria-arquitectura/grao-enxenaria-informatica/materia/proxecto-de-sistemas">Proxecto de Sistemas</a></h3>
+              <ul class="academic-subject-specs-list">
+                <li>G4011204</li>
+                <li>Obrigatoria</li>
+                <li>12</li>
+                <li>Curso completo</li>
+              </ul>
+            </div>
+          </usc-accordion-item>
+          <usc-accordion-item>
+            <a class="at-accordion-title" href="#curso-3"><span>Curso 3</span></a>
+            <div class="accordion-content">
+              <h3 class="at-title"><a href="/gl/estudos/graos/enxenaria-arquitectura/grao-enxenaria-informatica/materia/enxenaria-do-software">Enxeñaría do Software</a></h3>
+              <ul class="academic-subject-specs-list">
+                <li>G4011305</li>
+                <li>Obrigatoria</li>
+                <li>6</li>
+                <li>2o semestre</li>
+              </ul>
+              <h3 class="at-title"><a href="/gl/estudos/graos/enxenaria-arquitectura/grao-enxenaria-informatica/materia/enxenaria-de-computadores">Enxeñaría de Computadores &amp; Sistemas</a></h3>
+              <ul class="academic-subject-specs-list">
+                <li>G4011306B</li>
+                <li>Obrigatoria</li>
+                <li>6</li>
+                <li>Segundo semestre</li>
+              </ul>
+            </div>
+          </usc-accordion-item>
+        </usc-accordion>
+      </div>
+    </main>
+  </body>
+</html>
