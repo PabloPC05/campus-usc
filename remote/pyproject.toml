@@ -1,0 +1,49 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "campus-usc-remote"
+version = "0.11.0"
+description = "Prototipo de base multiusuario (OAuth propio y aislamiento) para el MCP remoto de campus-usc"
+readme = "README.md"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+authors = [{ name = "PabloPC05" }]
+keywords = ["usc", "moodle", "mcp", "oauth", "multiusuario"]
+# Same engine, same version, exact pin: the remote prototype never carries a second Moodle client.
+# `mcp` is the maintained library that provides the OAuth endpoints and keeps the protocol
+# details (PKCE S256, RFC 7591 registration, RFC 7009 revocation, RFC 8414/9728 metadata).
+dependencies = [
+  "campus-usc-core==0.11.0",
+  "mcp>=1.29,<2",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.4,<9",
+  "pytest-asyncio>=1.1,<2",
+  "httpx>=0.28,<1",
+  "ruff>=0.12,<1",
+]
+# Only for somebody who ignores the README and runs it locally: the prototype is not a
+# deployment and nothing in the repository serves it.
+serve = ["uvicorn>=0.35,<1"]
+
+[tool.hatch.metadata]
+allow-direct-references = true
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/campus_usc_remote"]
+
+[tool.pytest.ini_options]
+addopts = "-q"
+testpaths = ["tests"]
+asyncio_mode = "auto"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
