@@ -7,6 +7,7 @@
 //!
 //! Módulos:
 //!
+//! - [`alcance`] — qué cursos autoriza una persona para una lectura real y qué se rechaza.
 //! - [`capacidades`] — la lista blanca de `call_student_read` y sus límites de argumentos.
 //! - [`decimal`] — los números como los escribe una persona (`7,5`) y las claves de nombre.
 //! - [`grades`] — la media ponderada de `simulate_grade`, con aritmética exacta.
@@ -18,13 +19,17 @@
 
 #![forbid(unsafe_code)]
 
+pub mod alcance;
+pub mod cambios;
 pub mod capacidades;
 pub mod decimal;
 pub mod domain;
+pub mod experiencia;
 pub mod grades;
 pub mod html;
 pub mod lecturas;
 pub mod madrid;
+pub mod proyecto;
 pub mod sanitise;
 pub mod valores;
 

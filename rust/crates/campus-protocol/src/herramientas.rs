@@ -34,7 +34,7 @@ pub const HERRAMIENTAS_ANUNCIADAS: [&str; 4] = [
 ];
 
 /// Los nombres implementados y despachables: cuatro del piloto (P0) y las P1 de la primera tanda.
-pub const HERRAMIENTAS_IMPLEMENTADAS: [&str; 21] = [
+pub const HERRAMIENTAS_IMPLEMENTADAS: [&str; 38] = [
     "auth_status",
     "call_student_read",
     "get_my_profile",
@@ -56,6 +56,24 @@ pub const HERRAMIENTAS_IMPLEMENTADAS: [&str; 21] = [
     "list_quizzes",
     "list_quiz_attempts",
     "simulate_grade",
+    // Fase 3.
+    "describe_mcp_usc",
+    "get_quiz_attempt_summary",
+    "get_submission_status",
+    "get_work_item",
+    "list_announcements",
+    "list_calendar_events",
+    "list_conversation_messages",
+    "list_course_contents",
+    "list_course_resources",
+    "list_forum_discussions",
+    "list_forums",
+    "list_messages",
+    "list_student_capabilities",
+    "list_upcoming_events",
+    "read_course_resource",
+    "search_campus_content",
+    "search_message_contacts",
 ];
 
 const AUTH_STATUS: &str = include_str!("../../../fixtures/protocol/tools/auth_status.json");
@@ -92,6 +110,39 @@ const LIST_QUIZZES: &str = include_str!("../../../fixtures/protocol/tools/list_q
 const LIST_QUIZ_ATTEMPTS: &str =
     include_str!("../../../fixtures/protocol/tools/list_quiz_attempts.json");
 const SIMULATE_GRADE: &str = include_str!("../../../fixtures/protocol/tools/simulate_grade.json");
+
+// Fase 3: las dieciséis lecturas que entran con el registro ampliado.
+const DESCRIBE_MCP_USC: &str =
+    include_str!("../../../fixtures/protocol/tools/describe_mcp_usc.json");
+const GET_QUIZ_ATTEMPT_SUMMARY: &str =
+    include_str!("../../../fixtures/protocol/tools/get_quiz_attempt_summary.json");
+const GET_SUBMISSION_STATUS: &str =
+    include_str!("../../../fixtures/protocol/tools/get_submission_status.json");
+const GET_WORK_ITEM: &str = include_str!("../../../fixtures/protocol/tools/get_work_item.json");
+const LIST_ANNOUNCEMENTS: &str =
+    include_str!("../../../fixtures/protocol/tools/list_announcements.json");
+const LIST_CALENDAR_EVENTS: &str =
+    include_str!("../../../fixtures/protocol/tools/list_calendar_events.json");
+const LIST_CONVERSATION_MESSAGES: &str =
+    include_str!("../../../fixtures/protocol/tools/list_conversation_messages.json");
+const LIST_COURSE_CONTENTS: &str =
+    include_str!("../../../fixtures/protocol/tools/list_course_contents.json");
+const LIST_COURSE_RESOURCES: &str =
+    include_str!("../../../fixtures/protocol/tools/list_course_resources.json");
+const LIST_FORUM_DISCUSSIONS: &str =
+    include_str!("../../../fixtures/protocol/tools/list_forum_discussions.json");
+const LIST_FORUMS: &str = include_str!("../../../fixtures/protocol/tools/list_forums.json");
+const LIST_MESSAGES: &str = include_str!("../../../fixtures/protocol/tools/list_messages.json");
+const LIST_STUDENT_CAPABILITIES: &str =
+    include_str!("../../../fixtures/protocol/tools/list_student_capabilities.json");
+const LIST_UPCOMING_EVENTS: &str =
+    include_str!("../../../fixtures/protocol/tools/list_upcoming_events.json");
+const SEARCH_CAMPUS_CONTENT: &str =
+    include_str!("../../../fixtures/protocol/tools/search_campus_content.json");
+const SEARCH_MESSAGE_CONTACTS: &str =
+    include_str!("../../../fixtures/protocol/tools/search_message_contacts.json");
+const READ_COURSE_RESOURCE: &str =
+    include_str!("../../../fixtures/protocol/tools/read_course_resource.json");
 
 static MANIFIESTO: &str = include_str!("../../../fixtures/golden/tools_manifest.json");
 
@@ -137,6 +188,23 @@ static IMPLEMENTADAS: LazyLock<Vec<Value>> = LazyLock::new(|| {
         LIST_QUIZZES,
         LIST_QUIZ_ATTEMPTS,
         SIMULATE_GRADE,
+        DESCRIBE_MCP_USC,
+        GET_QUIZ_ATTEMPT_SUMMARY,
+        GET_SUBMISSION_STATUS,
+        GET_WORK_ITEM,
+        LIST_ANNOUNCEMENTS,
+        LIST_CALENDAR_EVENTS,
+        LIST_CONVERSATION_MESSAGES,
+        LIST_COURSE_CONTENTS,
+        LIST_COURSE_RESOURCES,
+        LIST_FORUM_DISCUSSIONS,
+        LIST_FORUMS,
+        LIST_MESSAGES,
+        LIST_STUDENT_CAPABILITIES,
+        LIST_UPCOMING_EVENTS,
+        READ_COURSE_RESOURCE,
+        SEARCH_CAMPUS_CONTENT,
+        SEARCH_MESSAGE_CONTACTS,
     ]
     .into_iter()
     .map(|texto| {

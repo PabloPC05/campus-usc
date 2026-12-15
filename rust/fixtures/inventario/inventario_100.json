@@ -1,0 +1,918 @@
+{
+  "oraculo": {
+    "total": 100,
+    "fuente": "tools/list de #34 (fixtures/golden/tools_manifest.json)",
+    "lectura_sola": 77
+  },
+  "totales": {
+    "anunciadas": 4,
+    "ausente": 46,
+    "ausentes": 46,
+    "implementada_y_registrada": 50,
+    "implementadas": 54,
+    "registradas": 54,
+    "servida": 4
+  },
+  "herramientas": [
+    {
+      "name": "describe_mcp_usc",
+      "oraculo_lectura": true,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": false,
+      "crate": "campus-protocol",
+      "estado": "implementada_y_registrada"
+    },
+    {
+      "name": "auth_status",
+      "oraculo_lectura": true,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": false,
+      "crate": "campus-protocol",
+      "estado": "implementada_y_registrada"
+    },
+    {
+      "name": "list_student_capabilities",
+      "oraculo_lectura": true,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": false,
+      "crate": "campus-protocol",
+      "estado": "implementada_y_registrada"
+    },
+    {
+      "name": "call_student_read",
+      "oraculo_lectura": true,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": false,
+      "crate": "campus-protocol",
+      "estado": "implementada_y_registrada"
+    },
+    {
+      "name": "preview_student_action",
+      "oraculo_lectura": true,
+      "implementada": false,
+      "registrada": false,
+      "anunciada": false,
+      "crate": "",
+      "estado": "ausente"
+    },
+    {
+      "name": "execute_student_action",
+      "oraculo_lectura": false,
+      "implementada": false,
+      "registrada": false,
+      "anunciada": false,
+      "crate": "",
+      "estado": "ausente"
+    },
+    {
+      "name": "get_my_profile",
+      "oraculo_lectura": true,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": false,
+      "crate": "campus-protocol",
+      "estado": "implementada_y_registrada"
+    },
+    {
+      "name": "get_my_preferences",
+      "oraculo_lectura": true,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": false,
+      "crate": "campus-protocol",
+      "estado": "implementada_y_registrada"
+    },
+    {
+      "name": "list_course_participants",
+      "oraculo_lectura": true,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": false,
+      "crate": "campus-protocol",
+      "estado": "implementada_y_registrada"
+    },
+    {
+      "name": "list_my_groups",
+      "oraculo_lectura": true,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": false,
+      "crate": "campus-protocol",
+      "estado": "implementada_y_registrada"
+    },
+    {
+      "name": "get_my_grades",
+      "oraculo_lectura": true,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": true,
+      "crate": "campus-protocol",
+      "estado": "servida"
+    },
+    {
+      "name": "get_my_completion",
+      "oraculo_lectura": true,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": false,
+      "crate": "campus-protocol",
+      "estado": "implementada_y_registrada"
+    },
+    {
+      "name": "preview_update_activity_completion_status_manually",
+      "oraculo_lectura": true,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": false,
+      "crate": "campus-writes",
+      "estado": "implementada_y_registrada"
+    },
+    {
+      "name": "update_activity_completion_status_manually",
+      "oraculo_lectura": false,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": false,
+      "crate": "campus-writes",
+      "estado": "implementada_y_registrada"
+    },
+    {
+      "name": "preview_mark_course_self_completed",
+      "oraculo_lectura": true,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": false,
+      "crate": "campus-writes",
+      "estado": "implementada_y_registrada"
+    },
+    {
+      "name": "mark_course_self_completed",
+      "oraculo_lectura": false,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": false,
+      "crate": "campus-writes",
+      "estado": "implementada_y_registrada"
+    },
+    {
+      "name": "list_notifications",
+      "oraculo_lectura": true,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": false,
+      "crate": "campus-protocol",
+      "estado": "implementada_y_registrada"
+    },
+    {
+      "name": "list_calendar_events",
+      "oraculo_lectura": true,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": false,
+      "crate": "campus-protocol",
+      "estado": "implementada_y_registrada"
+    },
+    {
+      "name": "preview_create_personal_calendar_event",
+      "oraculo_lectura": true,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": false,
+      "crate": "campus-writes",
+      "estado": "implementada_y_registrada"
+    },
+    {
+      "name": "create_personal_calendar_event",
+      "oraculo_lectura": false,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": false,
+      "crate": "campus-writes",
+      "estado": "implementada_y_registrada"
+    },
+    {
+      "name": "preview_delete_personal_calendar_event",
+      "oraculo_lectura": true,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": false,
+      "crate": "campus-writes",
+      "estado": "implementada_y_registrada"
+    },
+    {
+      "name": "delete_personal_calendar_event",
+      "oraculo_lectura": false,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": false,
+      "crate": "campus-writes",
+      "estado": "implementada_y_registrada"
+    },
+    {
+      "name": "preview_create_forum_discussion",
+      "oraculo_lectura": true,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": false,
+      "crate": "campus-writes",
+      "estado": "implementada_y_registrada"
+    },
+    {
+      "name": "create_forum_discussion",
+      "oraculo_lectura": false,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": false,
+      "crate": "campus-writes",
+      "estado": "implementada_y_registrada"
+    },
+    {
+      "name": "preview_reply_forum_post",
+      "oraculo_lectura": true,
+      "implementada": false,
+      "registrada": false,
+      "anunciada": false,
+      "crate": "",
+      "estado": "ausente"
+    },
+    {
+      "name": "reply_forum_post",
+      "oraculo_lectura": false,
+      "implementada": false,
+      "registrada": false,
+      "anunciada": false,
+      "crate": "",
+      "estado": "ausente"
+    },
+    {
+      "name": "preview_submit_choice_response",
+      "oraculo_lectura": true,
+      "implementada": false,
+      "registrada": false,
+      "anunciada": false,
+      "crate": "",
+      "estado": "ausente"
+    },
+    {
+      "name": "submit_choice_response",
+      "oraculo_lectura": false,
+      "implementada": false,
+      "registrada": false,
+      "anunciada": false,
+      "crate": "",
+      "estado": "ausente"
+    },
+    {
+      "name": "preview_cancel_choice_response",
+      "oraculo_lectura": true,
+      "implementada": false,
+      "registrada": false,
+      "anunciada": false,
+      "crate": "",
+      "estado": "ausente"
+    },
+    {
+      "name": "cancel_choice_response",
+      "oraculo_lectura": false,
+      "implementada": false,
+      "registrada": false,
+      "anunciada": false,
+      "crate": "",
+      "estado": "ausente"
+    },
+    {
+      "name": "list_my_badges",
+      "oraculo_lectura": true,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": false,
+      "crate": "campus-protocol",
+      "estado": "implementada_y_registrada"
+    },
+    {
+      "name": "get_private_files_info",
+      "oraculo_lectura": true,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": false,
+      "crate": "campus-protocol",
+      "estado": "implementada_y_registrada"
+    },
+    {
+      "name": "get_quiz_attempt_review",
+      "oraculo_lectura": true,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": false,
+      "crate": "campus-protocol",
+      "estado": "implementada_y_registrada"
+    },
+    {
+      "name": "get_quiz_best_grade",
+      "oraculo_lectura": true,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": false,
+      "crate": "campus-protocol",
+      "estado": "implementada_y_registrada"
+    },
+    {
+      "name": "list_courses",
+      "oraculo_lectura": true,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": true,
+      "crate": "campus-protocol",
+      "estado": "servida"
+    },
+    {
+      "name": "list_pending_work",
+      "oraculo_lectura": true,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": true,
+      "crate": "campus-protocol",
+      "estado": "servida"
+    },
+    {
+      "name": "list_upcoming_events",
+      "oraculo_lectura": true,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": false,
+      "crate": "campus-protocol",
+      "estado": "implementada_y_registrada"
+    },
+    {
+      "name": "get_work_item",
+      "oraculo_lectura": true,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": false,
+      "crate": "campus-protocol",
+      "estado": "implementada_y_registrada"
+    },
+    {
+      "name": "list_announcements",
+      "oraculo_lectura": true,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": false,
+      "crate": "campus-protocol",
+      "estado": "implementada_y_registrada"
+    },
+    {
+      "name": "list_conversations",
+      "oraculo_lectura": true,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": false,
+      "crate": "campus-protocol",
+      "estado": "implementada_y_registrada"
+    },
+    {
+      "name": "list_messages",
+      "oraculo_lectura": true,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": false,
+      "crate": "campus-protocol",
+      "estado": "implementada_y_registrada"
+    },
+    {
+      "name": "list_conversation_messages",
+      "oraculo_lectura": true,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": false,
+      "crate": "campus-protocol",
+      "estado": "implementada_y_registrada"
+    },
+    {
+      "name": "list_forums",
+      "oraculo_lectura": true,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": false,
+      "crate": "campus-protocol",
+      "estado": "implementada_y_registrada"
+    },
+    {
+      "name": "list_forum_discussions",
+      "oraculo_lectura": true,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": false,
+      "crate": "campus-protocol",
+      "estado": "implementada_y_registrada"
+    },
+    {
+      "name": "list_discussion_posts",
+      "oraculo_lectura": true,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": false,
+      "crate": "campus-protocol",
+      "estado": "implementada_y_registrada"
+    },
+    {
+      "name": "preview_inspect_discussion_posts",
+      "oraculo_lectura": true,
+      "implementada": false,
+      "registrada": false,
+      "anunciada": false,
+      "crate": "",
+      "estado": "ausente"
+    },
+    {
+      "name": "inspect_discussion_posts",
+      "oraculo_lectura": false,
+      "implementada": false,
+      "registrada": false,
+      "anunciada": false,
+      "crate": "",
+      "estado": "ausente"
+    },
+    {
+      "name": "list_course_contents",
+      "oraculo_lectura": true,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": false,
+      "crate": "campus-protocol",
+      "estado": "implementada_y_registrada"
+    },
+    {
+      "name": "list_course_resources",
+      "oraculo_lectura": true,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": false,
+      "crate": "campus-protocol",
+      "estado": "implementada_y_registrada"
+    },
+    {
+      "name": "preview_download_course_files",
+      "oraculo_lectura": true,
+      "implementada": false,
+      "registrada": false,
+      "anunciada": false,
+      "crate": "",
+      "estado": "ausente"
+    },
+    {
+      "name": "download_course_files",
+      "oraculo_lectura": false,
+      "implementada": false,
+      "registrada": false,
+      "anunciada": false,
+      "crate": "",
+      "estado": "ausente"
+    },
+    {
+      "name": "read_course_resource",
+      "oraculo_lectura": true,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": false,
+      "crate": "campus-protocol",
+      "estado": "implementada_y_registrada"
+    },
+    {
+      "name": "list_assignments",
+      "oraculo_lectura": true,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": false,
+      "crate": "campus-protocol",
+      "estado": "implementada_y_registrada"
+    },
+    {
+      "name": "get_submission_status",
+      "oraculo_lectura": true,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": false,
+      "crate": "campus-protocol",
+      "estado": "implementada_y_registrada"
+    },
+    {
+      "name": "preview_inspect_submission_status",
+      "oraculo_lectura": true,
+      "implementada": false,
+      "registrada": false,
+      "anunciada": false,
+      "crate": "",
+      "estado": "ausente"
+    },
+    {
+      "name": "inspect_submission_status",
+      "oraculo_lectura": false,
+      "implementada": false,
+      "registrada": false,
+      "anunciada": false,
+      "crate": "",
+      "estado": "ausente"
+    },
+    {
+      "name": "check_submission_reopen",
+      "oraculo_lectura": true,
+      "implementada": false,
+      "registrada": false,
+      "anunciada": false,
+      "crate": "",
+      "estado": "ausente"
+    },
+    {
+      "name": "preview_save_online_submission",
+      "oraculo_lectura": true,
+      "implementada": false,
+      "registrada": false,
+      "anunciada": false,
+      "crate": "",
+      "estado": "ausente"
+    },
+    {
+      "name": "save_online_submission",
+      "oraculo_lectura": false,
+      "implementada": false,
+      "registrada": false,
+      "anunciada": false,
+      "crate": "",
+      "estado": "ausente"
+    },
+    {
+      "name": "preview_replace_submission_files",
+      "oraculo_lectura": true,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": false,
+      "crate": "campus-writes",
+      "estado": "implementada_y_registrada"
+    },
+    {
+      "name": "replace_submission_files",
+      "oraculo_lectura": false,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": false,
+      "crate": "campus-writes",
+      "estado": "implementada_y_registrada"
+    },
+    {
+      "name": "preview_delete_submission_files",
+      "oraculo_lectura": true,
+      "implementada": false,
+      "registrada": false,
+      "anunciada": false,
+      "crate": "",
+      "estado": "ausente"
+    },
+    {
+      "name": "delete_submission_files",
+      "oraculo_lectura": false,
+      "implementada": false,
+      "registrada": false,
+      "anunciada": false,
+      "crate": "",
+      "estado": "ausente"
+    },
+    {
+      "name": "preview_submit_assignment",
+      "oraculo_lectura": true,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": false,
+      "crate": "campus-writes",
+      "estado": "implementada_y_registrada"
+    },
+    {
+      "name": "submit_assignment",
+      "oraculo_lectura": false,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": false,
+      "crate": "campus-writes",
+      "estado": "implementada_y_registrada"
+    },
+    {
+      "name": "preview_remove_submission",
+      "oraculo_lectura": true,
+      "implementada": false,
+      "registrada": false,
+      "anunciada": false,
+      "crate": "",
+      "estado": "ausente"
+    },
+    {
+      "name": "remove_submission",
+      "oraculo_lectura": false,
+      "implementada": false,
+      "registrada": false,
+      "anunciada": false,
+      "crate": "",
+      "estado": "ausente"
+    },
+    {
+      "name": "list_exam_sources",
+      "oraculo_lectura": true,
+      "implementada": false,
+      "registrada": false,
+      "anunciada": false,
+      "crate": "",
+      "estado": "ausente"
+    },
+    {
+      "name": "search_exam_dates",
+      "oraculo_lectura": true,
+      "implementada": false,
+      "registrada": false,
+      "anunciada": false,
+      "crate": "",
+      "estado": "ausente"
+    },
+    {
+      "name": "list_usc_degrees",
+      "oraculo_lectura": true,
+      "implementada": false,
+      "registrada": false,
+      "anunciada": false,
+      "crate": "",
+      "estado": "ausente"
+    },
+    {
+      "name": "list_degree_timetables",
+      "oraculo_lectura": true,
+      "implementada": false,
+      "registrada": false,
+      "anunciada": false,
+      "crate": "",
+      "estado": "ausente"
+    },
+    {
+      "name": "get_degree_class_timetable",
+      "oraculo_lectura": true,
+      "implementada": false,
+      "registrada": false,
+      "anunciada": false,
+      "crate": "",
+      "estado": "ausente"
+    },
+    {
+      "name": "get_my_class_timetable",
+      "oraculo_lectura": true,
+      "implementada": false,
+      "registrada": false,
+      "anunciada": false,
+      "crate": "",
+      "estado": "ausente"
+    },
+    {
+      "name": "get_my_subjects_timetable",
+      "oraculo_lectura": true,
+      "implementada": false,
+      "registrada": false,
+      "anunciada": false,
+      "crate": "",
+      "estado": "ausente"
+    },
+    {
+      "name": "locate_usc_subject_codes",
+      "oraculo_lectura": true,
+      "implementada": false,
+      "registrada": false,
+      "anunciada": false,
+      "crate": "",
+      "estado": "ausente"
+    },
+    {
+      "name": "list_official_exam_degrees",
+      "oraculo_lectura": true,
+      "implementada": false,
+      "registrada": false,
+      "anunciada": false,
+      "crate": "",
+      "estado": "ausente"
+    },
+    {
+      "name": "list_official_exam_subjects",
+      "oraculo_lectura": true,
+      "implementada": false,
+      "registrada": false,
+      "anunciada": false,
+      "crate": "",
+      "estado": "ausente"
+    },
+    {
+      "name": "get_official_exam_dates",
+      "oraculo_lectura": true,
+      "implementada": false,
+      "registrada": false,
+      "anunciada": false,
+      "crate": "",
+      "estado": "ausente"
+    },
+    {
+      "name": "get_my_official_exam_schedule",
+      "oraculo_lectura": true,
+      "implementada": false,
+      "registrada": false,
+      "anunciada": false,
+      "crate": "",
+      "estado": "ausente"
+    },
+    {
+      "name": "search_message_contacts",
+      "oraculo_lectura": true,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": false,
+      "crate": "campus-protocol",
+      "estado": "implementada_y_registrada"
+    },
+    {
+      "name": "preview_message",
+      "oraculo_lectura": true,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": false,
+      "crate": "campus-writes",
+      "estado": "implementada_y_registrada"
+    },
+    {
+      "name": "send_message",
+      "oraculo_lectura": false,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": false,
+      "crate": "campus-writes",
+      "estado": "implementada_y_registrada"
+    },
+    {
+      "name": "list_quizzes",
+      "oraculo_lectura": true,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": false,
+      "crate": "campus-protocol",
+      "estado": "implementada_y_registrada"
+    },
+    {
+      "name": "list_quiz_attempts",
+      "oraculo_lectura": true,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": false,
+      "crate": "campus-protocol",
+      "estado": "implementada_y_registrada"
+    },
+    {
+      "name": "get_quiz_attempt_page",
+      "oraculo_lectura": true,
+      "implementada": false,
+      "registrada": false,
+      "anunciada": false,
+      "crate": "",
+      "estado": "ausente"
+    },
+    {
+      "name": "get_quiz_attempt_summary",
+      "oraculo_lectura": true,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": false,
+      "crate": "campus-protocol",
+      "estado": "implementada_y_registrada"
+    },
+    {
+      "name": "preview_inspect_quiz_attempt",
+      "oraculo_lectura": true,
+      "implementada": false,
+      "registrada": false,
+      "anunciada": false,
+      "crate": "",
+      "estado": "ausente"
+    },
+    {
+      "name": "inspect_quiz_attempt",
+      "oraculo_lectura": false,
+      "implementada": false,
+      "registrada": false,
+      "anunciada": false,
+      "crate": "",
+      "estado": "ausente"
+    },
+    {
+      "name": "preview_start_quiz",
+      "oraculo_lectura": true,
+      "implementada": false,
+      "registrada": false,
+      "anunciada": false,
+      "crate": "",
+      "estado": "ausente"
+    },
+    {
+      "name": "start_quiz",
+      "oraculo_lectura": false,
+      "implementada": false,
+      "registrada": false,
+      "anunciada": false,
+      "crate": "",
+      "estado": "ausente"
+    },
+    {
+      "name": "preview_save_quiz_answers",
+      "oraculo_lectura": true,
+      "implementada": false,
+      "registrada": false,
+      "anunciada": false,
+      "crate": "",
+      "estado": "ausente"
+    },
+    {
+      "name": "save_quiz_answers",
+      "oraculo_lectura": false,
+      "implementada": false,
+      "registrada": false,
+      "anunciada": false,
+      "crate": "",
+      "estado": "ausente"
+    },
+    {
+      "name": "preview_finish_quiz",
+      "oraculo_lectura": true,
+      "implementada": false,
+      "registrada": false,
+      "anunciada": false,
+      "crate": "",
+      "estado": "ausente"
+    },
+    {
+      "name": "finish_quiz",
+      "oraculo_lectura": false,
+      "implementada": false,
+      "registrada": false,
+      "anunciada": false,
+      "crate": "",
+      "estado": "ausente"
+    },
+    {
+      "name": "search_campus_content",
+      "oraculo_lectura": true,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": false,
+      "crate": "campus-protocol",
+      "estado": "implementada_y_registrada"
+    },
+    {
+      "name": "list_campus_changes",
+      "oraculo_lectura": true,
+      "implementada": false,
+      "registrada": false,
+      "anunciada": false,
+      "crate": "",
+      "estado": "ausente"
+    },
+    {
+      "name": "preview_save_campus_snapshot",
+      "oraculo_lectura": true,
+      "implementada": false,
+      "registrada": false,
+      "anunciada": false,
+      "crate": "",
+      "estado": "ausente"
+    },
+    {
+      "name": "save_campus_snapshot",
+      "oraculo_lectura": false,
+      "implementada": false,
+      "registrada": false,
+      "anunciada": false,
+      "crate": "",
+      "estado": "ausente"
+    },
+    {
+      "name": "simulate_grade",
+      "oraculo_lectura": true,
+      "implementada": true,
+      "registrada": true,
+      "anunciada": true,
+      "crate": "campus-protocol",
+      "estado": "servida"
+    },
+    {
+      "name": "export_calendar_ics",
+      "oraculo_lectura": true,
+      "implementada": false,
+      "registrada": false,
+      "anunciada": false,
+      "crate": "",
+      "estado": "ausente"
+    }
+  ]
+}

@@ -16,6 +16,8 @@
 //!   bloqueados por diseño ([`acciones::cuestionarios`]).
 //! - [`registro`] — los descriptores `tools/list` copiados del oráculo y el despacho, para que el
 //!   integrador los conecte donde decida. Este crate **no** registra nada en el servidor global.
+//! - [`validacion`] — la allowlist estricta de 2025/2026 de la validación real: solo cursos
+//!   identificados antes, solo ese curso académico y solo las acciones del procedimiento.
 //!
 //! Lo que este crate no hace, a propósito: no abre conexiones (no hay `reqwest` ni `hyper`), no
 //! lee llaveros, no guarda credenciales, no toca ficheros, no habla con la USC y no ejecuta
@@ -38,5 +40,6 @@ pub mod motor;
 pub mod proveedor;
 pub mod registro;
 pub mod reloj;
+pub mod validacion;
 
 pub use error::ErrorEscritura;

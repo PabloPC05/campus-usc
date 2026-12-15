@@ -1,0 +1,89 @@
+{
+  "lastattempt": {
+    "submission": {
+      "id": 77,
+      "userid": 4242,
+      "attemptnumber": 1,
+      "status": "submitted",
+      "timemodified": 1765002000,
+      "wstoken": "no-debe-salir",
+      "plugins": [
+        {
+          "type": "file",
+          "name": "Archivos enviados",
+          "fileareas": [
+            {
+              "area": "submission_files",
+              "files": [
+                {
+                  "filename": "informe.pdf",
+                  "fileurl": "https://cv.usc.es/webservice/pluginfile.php/900/assignsubmission_file/submission_files/77/informe.pdf?forcedownload=1",
+                  "filesize": 4096,
+                  "sesskey": "no-debe-salir"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "type": "onlinetext",
+          "name": "Texto en línea",
+          "editorfields": [
+            {
+              "name": "onlinetext",
+              "description": "<p>Mi <b>respuesta</b></p>",
+              "text": "<p>Mi <b>respuesta</b></p>",
+              "format": "1"
+            }
+          ]
+        }
+      ]
+    },
+    "canedit": true,
+    "cansubmit": false,
+    "submissionsenabled": true,
+    "locked": false,
+    "graded": true,
+    "extensionduedate": 0
+  },
+  "feedback": {
+    "grade": {
+      "id": 5,
+      "grade": "8.00000",
+      "gradefordisplay": "8,00"
+    },
+    "gradefordisplay": "8,00",
+    "gradeddate": 1765003000,
+    "plugins": [
+      {
+        "type": "comments",
+        "name": "Comentarios",
+        "editorfields": [
+          {
+            "name": "comments",
+            "description": "<b>Bien hecho</b>",
+            "format": "1"
+          }
+        ]
+      }
+    ]
+  },
+  "previousattempts": [
+    {
+      "attemptnumber": 0,
+      "submission": {
+        "status": "draft",
+        "userid": 4242,
+        "sesskey": "no-debe-salir"
+      }
+    }
+  ],
+  "warnings": [
+    {
+      "item": "informe.pdf",
+      "itemid": 77,
+      "warningcode": "revisado",
+      "message": "<i>Ojo</i>"
+    }
+  ]
+}

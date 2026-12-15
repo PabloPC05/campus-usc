@@ -38,6 +38,12 @@ enum Trabajo {
         argumentos: Value,
         respuesta: Sender<Result<Value, TransporteError>>,
     },
+    /// Descargar los bytes de un fichero.
+    Descargar {
+        url: String,
+        max_bytes: usize,
+        respuesta: Sender<Result<super::cliente::BytesDescargados, TransporteError>>,
+    },
 }
 
 /// El transporte HTTP con la cara síncrona que espera el dominio.
@@ -132,6 +138,25 @@ impl TransporteCampus for TransporteHttp {
         })?;
         recibir(&recepcion)
     }
+
+    fn descargar(
+        &self,
+        url: &str,
+        max_bytes: usize,
+    ) -> Result<super::cliente::BytesDescargados, TransporteError> {
+        let (envio, recepcion) = std::sync::mpsc::channel();
+        self.enviar(Trabajo::Descargar {
+            url: url.to_owned(),
+            max_bytes,
+            respuesta: envio,
+        })?;
+        match recepcion.recv() {
+            Ok(resultado) => resultado,
+            Err(_) => Err(TransporteError::Configuracion(
+                "el hilo del transporte no devolvió nada".to_owned(),
+            )),
+        }
+    }
 }
 
 impl Drop for TransporteHttp {
@@ -183,6 +208,14 @@ fn atender(cliente: &ClienteHttp, recepcion: &Receiver<Trabajo>) {
                 respuesta,
             } => {
                 let resultado = runtime.block_on(cliente.invocar(&funcion, &argumentos));
+                let _ = respuesta.send(resultado);
+            }
+            Trabajo::Descargar {
+                url,
+                max_bytes,
+                respuesta,
+            } => {
+                let resultado = runtime.block_on(cliente.descargar(&url, max_bytes));
                 let _ = respuesta.send(resultado);
             }
         }

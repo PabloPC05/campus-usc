@@ -1,0 +1,31 @@
+{
+  "messages": [
+    {
+      "id": 101,
+      "conversationid": 55,
+      "useridfrom": 7,
+      "useridto": 4242,
+      "text": "Hola <b>clase</b>",
+      "timecreated": 1765000000,
+      "isread": false
+    },
+    {
+      "id": 102,
+      "conversationid": 55,
+      "useridfrom": 4242,
+      "useridto": 7,
+      "smallmessage": "Hasta <i>luego</i>",
+      "timecreated": 1765003600,
+      "isread": true,
+      "wstoken": "no-debe-salir"
+    }
+  ],
+  "warnings": [
+    {
+      "warningcode": "x",
+      "message": "<b>ojo</b>",
+      "item": "1",
+      "itemid": 1
+    }
+  ]
+}

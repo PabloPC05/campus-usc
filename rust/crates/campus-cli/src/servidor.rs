@@ -52,10 +52,18 @@ pub(crate) fn instrucciones() -> &'static str {
     }
 }
 
-/// El servidor: transporte inyectado y reloj inyectado.
+/// El servidor: transporte inyectado y reloj leído **por llamada**.
+///
+/// El reloj no se guarda. Congelarlo al arrancar dejaba sin efecto la caducidad de las referencias
+/// firmadas (`resource_token`, diez minutos) en un servidor de vida larga: el vencimiento se
+/// compara contra «ahora» y, si «ahora» es el instante de arranque, no llega nunca. La puerta sigue
+/// siendo `reloj::ahora()`, así que `CAMPUS_USC_RS_AHORA` continúa congelando lo que necesiten las
+/// pruebas y el arnés de paridad; la diferencia es que ahora se pregunta en cada llamada.
 pub(crate) struct ServidorCampus {
     transporte: Arc<dyn TransporteCampus>,
-    ahora: i64,
+    /// De dónde sale «ahora» en cada llamada: `reloj::ahora` en producción, y una fuente que la
+    /// prueba puede adelantar sin tocar el entorno del proceso.
+    reloj: Arc<dyn Fn() -> i64 + Send + Sync>,
 }
 
 impl ServidorCampus {
@@ -64,7 +72,7 @@ impl ServidorCampus {
     pub(crate) fn nuevo() -> Self {
         Self {
             transporte: acceso::transporte(),
-            ahora: reloj::ahora(),
+            reloj: Arc::new(reloj::ahora),
         }
     }
 
@@ -73,8 +81,18 @@ impl ServidorCampus {
     /// Un fallo de la herramienta se devuelve como resultado de error de la herramienta
     /// (`isError: true`), que es lo que hace el oráculo: el cliente enseña el mensaje.
     fn llamar(&self, nombre: &str, argumentos: &Value) -> (CallToolResult, Respuesta) {
+        self.llamar_a(nombre, argumentos, (self.reloj)())
+    }
+
+    /// La misma llamada con un reloj explícito, que es lo que permite probar el vencimiento.
+    fn llamar_a(
+        &self,
+        nombre: &str,
+        argumentos: &Value,
+        ahora: i64,
+    ) -> (CallToolResult, Respuesta) {
         let pedido = Pedido { nombre, argumentos };
-        match invocar(&pedido, self.transporte.as_ref(), self.ahora) {
+        match invocar(&pedido, self.transporte.as_ref(), ahora) {
             Ok(respuesta) => {
                 let mut resultado =
                     CallToolResult::success(vec![ContentBlock::text(respuesta.texto.clone())]);
@@ -101,7 +119,6 @@ impl std::fmt::Debug for ServidorCampus {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("ServidorCampus")
-            .field("ahora", &self.ahora)
             .finish_non_exhaustive()
     }
 }
@@ -198,4 +215,106 @@ fn anotaciones(valor: &Value) -> ToolAnnotations {
         valor.get("idempotentHint").and_then(Value::as_bool),
         valor.get("openWorldHint").and_then(Value::as_bool),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::atomic::{AtomicI64, Ordering};
+
+    use campus_auth::ficheros::VIGENCIA;
+    use campus_auth::{Identidad, TransporteError};
+
+    /// Un Campus de mentira con los contenidos del fixture y sin ficheros que descargar.
+    #[derive(Debug)]
+    struct Contenidos;
+
+    impl TransporteCampus for Contenidos {
+        fn identidad(&self) -> Result<Identidad, TransporteError> {
+            Ok(Identidad { user_id: 4242 })
+        }
+
+        fn invocar(&self, funcion: &str, _argumentos: &Value) -> Result<Value, TransporteError> {
+            if funcion != "core_course_get_contents" {
+                return Err(TransporteError::FuncionNoDisponible {
+                    funcion: funcion.to_owned(),
+                });
+            }
+            let ruta = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("../../fixtures/moodle/core_course_get_contents.json");
+            let texto = std::fs::read_to_string(ruta).expect("el fixture de contenidos se lee");
+            let valor: Value =
+                serde_json::from_str(&texto).expect("el fixture de contenidos es JSON");
+            Ok(valor)
+        }
+    }
+
+    /// Un servidor con el Campus de mentira y un reloj que la prueba mueve a mano.
+    fn servidor(reloj: Arc<AtomicI64>) -> ServidorCampus {
+        ServidorCampus {
+            transporte: Arc::new(Contenidos),
+            reloj: Arc::new(move || reloj.load(Ordering::SeqCst)),
+        }
+    }
+
+    /// El primer `resource_token` de la respuesta de `list_course_resources`.
+    fn un_token(texto: &str) -> String {
+        let valor: Value = serde_json::from_str(texto).expect("la respuesta es JSON");
+        let mut pila = vec![&valor];
+        while let Some(actual) = pila.pop() {
+            match actual {
+                Value::Object(mapa) => {
+                    if let Some(Value::String(token)) = mapa.get("resource_token") {
+                        return token.clone();
+                    }
+                    pila.extend(mapa.values());
+                }
+                Value::Array(items) => pila.extend(items),
+                _ => {}
+            }
+        }
+        panic!("la lista no trajo ninguna referencia: {texto}");
+    }
+
+    /// El reloj se pregunta en cada llamada, no al arrancar.
+    ///
+    /// Con el reloj congelado en `nuevo()` —el defecto que encontró la revisión— una referencia
+    /// emitida al arrancar seguía valiendo para siempre: la caducidad se compara contra ese mismo
+    /// instante y no llega nunca. La prueba llama por la puerta de verdad (`llamar`), que es la que
+    /// consulta el reloj, y adelanta el reloj entre las dos llamadas.
+    #[test]
+    fn una_referencia_caduca_porque_el_reloj_avanza_entre_llamadas() {
+        let t0 = 1_760_000_000_i64;
+        let reloj = Arc::new(AtomicI64::new(t0));
+        let servidor = servidor(Arc::clone(&reloj));
+
+        let (_, lista) = servidor.llamar(
+            "list_course_resources",
+            &serde_json::json!({"course_id": 778}),
+        );
+        let token = un_token(&lista.texto);
+
+        // En t0 la referencia resuelve: el fallo que llega es el del transporte, que no descarga.
+        let (_, vigente) = servidor.llamar(
+            "read_course_resource",
+            &serde_json::json!({"resource_token": token}),
+        );
+        assert!(
+            vigente.texto.contains("no puede descargar"),
+            "en t0 la referencia tiene que resolver: {}",
+            vigente.texto
+        );
+
+        // Diez minutos y un segundo después, la misma referencia ya no vale.
+        reloj.store(t0 + VIGENCIA + 1, Ordering::SeqCst);
+        let (_, caducada) = servidor.llamar(
+            "read_course_resource",
+            &serde_json::json!({"resource_token": token}),
+        );
+        assert!(
+            caducada.texto.contains("referencia ha caducado"),
+            "la referencia caducada tiene que rechazarse: {}",
+            caducada.texto
+        );
+    }
 }
