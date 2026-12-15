@@ -40,38 +40,35 @@ def _run(capsys, *argv: str) -> tuple[int, str, str]:
 
 
 def test_login_is_silent_when_the_browser_remembers_you(capsys, monkeypatch):
+    """The order of attempts is the engine's; `campus entrar` only says how it went."""
+
     from campus_usc import auth
 
-    windows = []
-    monkeypatch.setattr(auth, "available", lambda: True)
-    monkeypatch.setattr(auth, "has_screen", lambda: True)
-    monkeypatch.setattr(auth, "silent", lambda settings=None: True)
-    monkeypatch.setattr(auth, "remembers_someone", lambda settings=None: True)
-    monkeypatch.setattr(auth, "window", lambda *a, **k: windows.append(a))
-    monkeypatch.setattr(auth, "_settings", lambda: object())
+    attempts: list[dict] = []
+    monkeypatch.setattr(auth, "window_unavailable", lambda: None)
+    monkeypatch.setattr(auth, "ensure", lambda **options: attempts.append(options) or True)
     code, output, error = _run(capsys, "login")
-    assert code == 0 and windows == []
+    assert code == 0 and attempts == [{"interactive": True, "minutes": 15, "safari": False}]
     assert "Sesión iniciada como Ana Proba" in output and "contraseña" not in error
 
 
-def test_login_opens_the_window_when_microsoft_needs_you(capsys, monkeypatch):
+def test_the_minutes_reach_the_attempt_and_the_safari_opt_in_too(capsys, monkeypatch):
     from campus_usc import auth
 
-    timeouts = []
+    attempts: list[dict] = []
+    monkeypatch.setattr(auth, "window_unavailable", lambda: None)
+    monkeypatch.setattr(auth, "ensure", lambda **options: attempts.append(options) or True)
+    code, _, _ = _run(capsys, "login", "--minutos", "5", "--safari")
+    assert code == 0 and attempts == [{"interactive": True, "minutes": 5, "safari": True}]
 
-    async def fake_login(settings, timeout):
-        timeouts.append(timeout)
-        return {"authenticated": True}
 
-    monkeypatch.setattr(auth, "available", lambda: True)
-    monkeypatch.setattr(auth, "has_screen", lambda: True)
-    monkeypatch.setattr(auth, "silent", lambda settings=None: False)
-    monkeypatch.setattr(auth, "_settings", lambda: object())
-    monkeypatch.setattr("campus_usc_core.campus.interactive_login", fake_login)
-    code, output, error = _run(capsys, "login", "--minutos", "5")
-    assert code == 0 and timeouts == [300]
-    assert "cuenta de la USC" in error and "«Sí»" in error
-    assert "Sesión iniciada como Ana Proba" in output
+def test_a_login_that_did_not_happen_is_one_line_and_a_code(capsys, monkeypatch):
+    from campus_usc import auth
+
+    monkeypatch.setattr(auth, "window_unavailable", lambda: None)
+    monkeypatch.setattr(auth, "ensure", lambda **options: False)
+    code, output, _ = _run(capsys, "login")
+    assert code == 1 and "Sesión iniciada" not in output
 
 
 def test_without_a_browser_it_asks_for_the_session_right_away(capsys, monkeypatch):
@@ -161,9 +158,8 @@ def test_without_a_screen_it_asks_for_the_session_right_away(capsys, monkeypatch
         return {"authenticated": True}
 
     monkeypatch.setattr(auth, "available", lambda: True)
-    monkeypatch.setattr(auth, "has_screen", lambda: False)
-    monkeypatch.setattr(auth, "silent", lambda settings=None: False)
-    monkeypatch.setattr(auth, "_settings", lambda: object())
+    monkeypatch.setattr(auth, "window_unavailable", lambda: auth.NO_SCREEN_PASTE)
+    monkeypatch.setattr(auth, "ensure", lambda **options: False)  # nothing remembered here
     monkeypatch.setattr("sys.stdin", _Terminal())
     monkeypatch.setattr(app, "_secret", lambda prompt: "desde-otro-equipo")
     monkeypatch.setattr("campus_usc_core.session_auth.import_session_cookie", fake_import)
@@ -175,10 +171,8 @@ def test_without_a_screen_a_remembered_account_needs_nothing(capsys, monkeypatch
     from campus_usc import auth
 
     monkeypatch.setattr(auth, "available", lambda: True)
-    monkeypatch.setattr(auth, "has_screen", lambda: False)
-    monkeypatch.setattr(auth, "silent", lambda settings=None: True)
-    monkeypatch.setattr(auth, "remembers_someone", lambda settings=None: True)
-    monkeypatch.setattr(auth, "_settings", lambda: object())
+    monkeypatch.setattr(auth, "window_unavailable", lambda: auth.NO_SCREEN_PASTE)
+    monkeypatch.setattr(auth, "ensure", lambda **options: True)  # the account was remembered
     monkeypatch.setattr(app, "_secret", lambda prompt: pytest.fail("no debía pedir nada"))
     code, output, _ = _run(capsys, "entrar")
     assert code == 0 and "MoodleSession" not in output
