@@ -151,11 +151,24 @@ un directorio de perfil **por alumno** que es, en la práctica, la cookie de ese
 disco. Eso es lo que la hoja de ruta y `ACCESO-MOVIL.md` descartan, y por eso B no se implementa:
 no por falta de tiempo, sino porque el único camino que existe pasa por guardar sesiones ajenas.
 
-Y la puerta de atrás tiene que estar **cerrada en el código**, no solo descrita: el prototipo
+Y la puerta de atrás tiene que estar **cerrada en el código**, no solo descrita. El prototipo
 responde 400 `credential_header_not_accepted` a cualquier petición que traiga
-`x-usc-moodle-session` o `x-usc-moodle-token`, sin repetir el valor, y una prueba lo exige para
-las tres formas de escribir la cabecera. Si algún día se levanta un remoto de verdad, ese test es
-el que impide que la ruta «pega tu sesión» vuelva por descuido.
+`x-usc-moodle-session` o `x-usc-moodle-token` (detección por nombre en `casefold()`, así que
+también `X-USC-Moodle-Session`), sin repetir el valor y antes de tocar la credencial de la
+cuenta. Eso cierra **la ruta documentada**, que es justo la que el motor sugiere y la que un
+usuario cansado elegiría.
+
+La propiedad que de verdad lo sostiene es otra, y es la que se puede afirmar sin adornos:
+**ningún camino del servidor lee una credencial de la petición**. Lo que se comprueba son dos
+mitades de eso: la cabecera se rechaza, y ninguna herramienta de la superficie remota declara un
+parámetro que acepte sesión, cookie, `sesskey` o contraseña. `resource_token` y
+`confirmation_token` no están en esa lista a propósito: son referencias que emite el propio
+servidor, no secretos que traiga el cliente.
+
+Lo que esto **no** es: un filtro que adivine si un valor «parece una cookie». No lo necesita y
+no debe prometerlo; si un día apareciera un camino nuevo (una herramienta con un argumento
+opaco, como el `arguments` genérico de `call_student_read`, que hoy no autentica nada), hay que
+revisarlo como hueco nuevo en vez de confiar en que el test de la cabecera lo cubra.
 
 ### Lo que sí está construido y probado aquí
 
@@ -401,8 +414,10 @@ reescribir el motor sin necesidad.
 
 - `remote_prototype.py`: aislamiento por cuenta bajo concurrencia, revocación inmediata, cuotas
   por cuenta, **rechazo explícito de una cookie pegada en la cabecera** (400, sin repetir el
-  valor, en las tres formas de escribirla), metadatos RFC 9728, token ausente de salud y de
-  metadatos, credencial desligada al terminar la petición, y la superficie de solo lectura.
+  valor, en las tres formas de escribirla), **ninguna herramienta de la superficie declara un
+  parámetro de credencial** (127 parámetros revisados), metadatos RFC 9728, token ausente de
+  salud y de metadatos, credencial desligada al terminar la petición, y la superficie de solo
+  lectura.
 - `public_deployment.py`: la lista de herramientas públicas existe, es de solo lectura, no
   incluye ninguna herramienta privada, no toca el servidor local y es la misma por HTTP.
 - Medidas locales de CPU (7,67 ms para 50 KB, 1,31 ms por `tools/list`) en este Mac.
@@ -412,7 +427,11 @@ reescribir el motor sin necesidad.
 - Ningún cliente real (Claude, ChatGPT) ha hablado con este servidor: no hay cuenta ni
   despliegue. Los flujos de alta y los tiempos del apartado 6 son documentación, no medición.
 - Lo que este documento afirma de `auth_flow` (`capabilities()`, `log_in()`, `renew()`) está
-  **leído en el código de #20**, no ejecutado: esa rama no está en la base de este PR.
+  **leído en el código de #20** —y verificado por su autor ejecutándolo—, no ejecutado en esta
+  rama.
+- El rechazo de la cabecera **no es un detector de cookies**: cierra la ruta documentada y la
+  que un usuario elegiría, no cualquier valor que se parezca a una sesión. Un camino nuevo habría
+  que revisarlo aparte.
 - No se ha probado Pyodide ni Durable Objects: las cifras de CPU en Workers son una estimación
   con factor 4.
 - No hay prueba de que el conector de Claude en modo «API key» pueda enviar `Authorization`.

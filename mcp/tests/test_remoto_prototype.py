@@ -331,3 +331,41 @@ def test_the_prototype_server_is_not_the_local_one() -> None:
 
     assert "whoami" in prototype_names
     assert "whoami" not in local_names
+
+
+# The names a Campus credential could arrive under as a *tool argument* instead of a header.
+# ``resource_token`` and ``confirmation_token`` are deliberately absent: they are references
+# the server issues itself, not secrets the caller brings.
+_CREDENTIAL_ARGUMENT_NAMES = frozenset(
+    {
+        "session",
+        "moodle_session",
+        "cookie",
+        "cookies",
+        "sesskey",
+        "password",
+        "moodle_token",
+        "ws_token",
+    }
+)
+
+
+def test_no_tool_in_the_prototype_surface_accepts_a_campus_credential_as_argument() -> None:
+    """The design property, stated where it can be checked.
+
+    Rejecting the header closes the route the engine itself suggests when there is no browser.
+    This is the other half: no tool of the remote surface declares a parameter that would let a
+    caller pass a session, a cookie or a password either. It is deliberately not a filter that
+    guesses whether some value «looks like» a cookie — a service is safe here because there is
+    no path that reads a credential from a request, not because it recognises one.
+    """
+
+    server = build_prototype_server(AccountRegistry(), RateLimits())
+    offenders = [
+        (tool.name, name)
+        for tool in server._tool_manager.list_tools()  # noqa: SLF001
+        for name in set((tool.parameters or {}).get("properties") or {})
+        if name in _CREDENTIAL_ARGUMENT_NAMES
+    ]
+
+    assert offenders == []
