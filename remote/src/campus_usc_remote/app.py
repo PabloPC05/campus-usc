@@ -72,6 +72,7 @@ _CACHE_CONTROL = {"Cache-Control": "no-store", "Pragma": "no-cache"}
 # Campus session, so the answer is a refusal before anything else runs.
 _CREDENTIAL_HEADERS = {b"x-usc-moodle-session", b"x-usc-moodle-token"}
 _MAX_ARGUMENT_BYTES = 4_096
+_MAX_REVOCATION_BYTES = 64 * 1_024
 
 
 class RejectCredentialHeaders:
@@ -141,6 +142,23 @@ class PublicClientRevocation:
         while more:
             message = await receive()
             body += message.get("body", b"")
+            if len(body) > _MAX_REVOCATION_BYTES:
+                # Reading a body to patch it means buffering it: the ADAPTER must not become the
+                # unbounded allocation the route was protecting against.
+                too_large = json.dumps({"error": "peticion_demasiado_grande"}).encode("utf-8")
+                await send(
+                    {
+                        "type": "http.response.start",
+                        "status": 413,
+                        "headers": [
+                            (b"content-type", b"application/json; charset=utf-8"),
+                            (b"content-length", str(len(too_large)).encode("ascii")),
+                            (b"cache-control", b"no-store"),
+                        ],
+                    }
+                )
+                await send({"type": "http.response.body", "body": too_large})
+                return
             more = message.get("more_body", False)
         if b"client_secret" not in body:
             body = body + (b"&" if body else b"") + b"client_secret="
@@ -312,7 +330,12 @@ def _principal_of(request: Request) -> Principal | None:
     token = user.access_token if isinstance(user, AuthenticatedUser) else None
     if token is None or not token.subject:
         return None
-    return Principal(principal_id=token.subject, display_name=token.subject)
+    try:
+        # A subject is ours, but a defensive parse keeps a malformed one an answer (401) instead
+        # of an exception on the way to one.
+        return Principal(principal_id=token.subject, display_name=token.subject)
+    except ValueError:
+        return None
 
 
 def _scopes_of(request: Request) -> frozenset[str]:

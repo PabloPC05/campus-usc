@@ -18,7 +18,7 @@ from campus_usc_remote.app import create_app
 from campus_usc_remote.config import READ_SCOPE, WRITE_SCOPE, RemoteConfig
 from campus_usc_remote.contract import Principal, WriteIntent
 
-from .conftest import ISSUER, RESOURCE, bearer, call_tool, tokens_for
+from .conftest import ISSUER, RESOURCE, bearer, call_tool, register, tokens_for
 
 
 class RecordingWrites:
@@ -175,3 +175,16 @@ async def test_missing_arguments_for_content_are_a_bad_request(client) -> None:
     tokens = await tokens_for(client)
     response = await call_tool(client, tokens["access_token"], "contenido")
     assert response.status_code == 400
+
+
+async def test_a_huge_revocation_body_is_refused_not_buffered(client) -> None:
+    registered = await register(client)
+    response = await client.post(
+        "/revoke",
+        content=b"token=ars_x&client_id="
+        + registered["client_id"].encode()
+        + b"&pad="
+        + b"x" * 70_000,
+        headers={"content-type": "application/x-www-form-urlencoded"},
+    )
+    assert response.status_code == 413
