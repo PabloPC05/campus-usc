@@ -8,7 +8,7 @@
 //!
 //! # El transporte
 //!
-//! Entra un objeto por línea, `{"command": "…"}`. Las órdenes son cinco y no hay más:
+//! Entra un objeto por línea, `{"command": "…"}`. Las órdenes son siete y no hay más:
 //!
 //! | orden             | qué hace                                                        |
 //! |-------------------|-----------------------------------------------------------------|
@@ -17,6 +17,14 @@
 //! | `reconnect`       | [`Gestor::renovar`]: la cuenta recordada                          |
 //! | `log_out`         | [`Gestor::olvidar`]: borra la copia local                         |
 //! | `install_browser` | no: esta distribución no descarga navegadores                     |
+//! | `read_preflight`  | la asignatura declarada y la sesión, **sin red** (`course_id`)     |
+//! | `read_course`     | la lectura vertical de esa asignatura, con la allowlist delante    |
+//!
+//! Las dos de lectura necesitan `{"command": "read_course", "course_id": 91001}`. La primera
+//! contesta `{"type":"read","phase":"preflight","preflight":{…}}` y no toca la red; la segunda,
+//! `{"type":"read","phase":"read","lectura":{…}}`. En los dos casos, un fallo es
+//! `{"type":"error","code":…,"message":…,"action":…}` con el código estable de
+//! [`crate::vertical::ErrorLectura`], y ninguna de las dos devuelve una credencial.
 //!
 //! Sale una línea por orden, siempre JSON compacto y siempre válido:
 //!
@@ -79,6 +87,7 @@ use crate::sesion::{
     Ambito, Consentimiento, Disponibilidad, ErrorSesion, Estado, FlujoOficial, Gestor,
     SesionAutorizada,
 };
+use crate::vertical::{ErrorLectura, LecturaVertical};
 
 /// La versión del protocolo de líneas, la que viaja en cada respuesta `state`.
 pub const PROTOCOLO: i64 = 1;
@@ -86,16 +95,36 @@ pub const PROTOCOLO: i64 = 1;
 /// La clave de la orden en la línea de entrada.
 const CLAVE_ORDEN: &str = "command";
 
-/// Las cinco órdenes del contrato de #51.
+/// Las cinco órdenes del contrato de #51, más las dos de la lectura vertical.
 const ORDEN_ESTADO: &str = "state";
 const ORDEN_ENTRAR: &str = "log_in";
 const ORDEN_RECONECTAR: &str = "reconnect";
 const ORDEN_SALIR: &str = "log_out";
 const ORDEN_INSTALAR_NAVEGADOR: &str = "install_browser";
+const ORDEN_PREFLIGHT: &str = "read_preflight";
+const ORDEN_LEER: &str = "read_course";
 
 /// El `type` de una respuesta, que es lo que #51 mira para decidir qué hacer con la línea.
 const TIPO_ESTADO: &str = "state";
 const TIPO_ERROR: &str = "error";
+const TIPO_LECTURA: &str = "read";
+
+/// La clave del argumento de las dos órdenes de lectura.
+const CLAVE_CURSO: &str = "course_id";
+
+/// La fase de una respuesta de lectura: el preflight (sin red) o la lectura (con red).
+const FASE_PREFLIGHT: &str = "preflight";
+const FASE_LECTURA: &str = "read";
+
+/// Lo que se contesta cuando la lectura no está montada en este motor.
+const CODIGO_SIN_ALCANCE: &str = "sin_alcance";
+const TEXTO_LECTURA_SIN_ALCANCE: &str = "Este motor no tiene ninguna autorización de alcance \
+cargada, así que no puede leer ninguna asignatura. No se ha hecho nada.";
+
+/// Lo que se contesta cuando la orden no trae un `course_id` entero y positivo.
+const CODIGO_CURSO_INVALIDO: &str = "curso_invalido";
+const TEXTO_CURSO_INVALIDO: &str = "La orden de lectura necesita un «course_id» entero y positivo. \
+No se ha hecho nada.";
 
 /// Los dos códigos estables de las líneas que no llegan al gestor.
 const CODIGO_ORDEN_DESCONOCIDA: &str = "orden_desconocida";
@@ -147,6 +176,16 @@ const TEXTO_ORDEN_DESCONOCIDA: &str = "No conozco esa orden. Las que hablan este
 pub trait Atender {
     /// La respuesta a una orden, ya como documento JSON.
     fn atender(&mut self, orden: &str) -> Value;
+
+    /// La respuesta a una orden que además trae argumentos.
+    ///
+    /// Tiene implementación por defecto —la de [`Atender::atender`]— para que un motor que no lee
+    /// argumentos siga compilando y contestando igual. El que sí los usa (la lectura vertical)
+    /// reimplementa esta y no la otra.
+    fn atender_con(&mut self, orden: &str, documento: &Value) -> Value {
+        let _ = documento;
+        self.atender(orden)
+    }
 }
 
 /// Atiende órdenes por líneas hasta que la entrada se cierra.
@@ -179,20 +218,20 @@ pub fn atender_lineas<R: BufRead, W: Write>(
 
 /// La respuesta a una línea: a la orden, o el error de que aquello no era una orden.
 fn responder(atender: &mut dyn Atender, linea: &str) -> Value {
-    let Some(orden) = orden_de(linea) else {
+    let Some((orden, documento)) = orden_de(linea) else {
         return error_propio(CODIGO_ORDEN_INVALIDA, TEXTO_ORDEN_INVALIDA);
     };
-    atender.atender(&orden)
+    atender.atender_con(&orden, &documento)
 }
 
-/// La orden de una línea, o `None` si la línea no es una orden.
-fn orden_de(linea: &str) -> Option<String> {
+/// La orden de una línea y su documento, o `None` si la línea no es una orden.
+fn orden_de(linea: &str) -> Option<(String, Value)> {
     let documento: Value = serde_json::from_str(linea.trim()).ok()?;
     let orden = documento.get(CLAVE_ORDEN)?.as_str()?.trim();
     if orden.is_empty() {
         return None;
     }
-    Some(orden.to_owned())
+    Some((orden.to_owned(), documento))
 }
 
 /// Un fallo con la forma del contrato de #40 más el `type` del protocolo de #51.
@@ -225,18 +264,32 @@ fn respuesta_de_error(error: &ErrorSesion) -> Value {
     con_tipo_error(contrato::error_json(error))
 }
 
+/// El fallo de una lectura como respuesta del protocolo: `{code, message, action}` con su `type`.
+fn lectura_de_error(error: &ErrorLectura) -> Value {
+    con_tipo_error(error.como_json())
+}
+
+/// El `course_id` de una orden de lectura, si lo trae entero y positivo.
+fn curso_de(documento: &Value) -> Option<i64> {
+    documento
+        .get(CLAVE_CURSO)
+        .and_then(Value::as_i64)
+        .filter(|curso| *curso > 0)
+}
+
 /// Una acción que la ventana puede pedir y lo que se lee en el botón.
 fn accion(clave: &str, texto: &str) -> Value {
     json!({ "action": clave, "text": texto })
 }
 
-/// El motor de la sesión: el gestor, el flujo oficial, el correo y quién consintió.
+/// El motor de la sesión: el gestor, el flujo oficial, el correo, quién consintió y la lectura.
 pub struct MotorDeSesion {
     gestor: Arc<Gestor>,
     flujo: Arc<dyn FlujoOficial>,
     correo: EstadoCorreo,
     por: String,
     intento_en_curso: bool,
+    lectura: Option<Arc<LecturaVertical>>,
 }
 
 impl std::fmt::Debug for MotorDeSesion {
@@ -269,6 +322,7 @@ impl MotorDeSesion {
             correo,
             por: por.trim().to_owned(),
             intento_en_curso: false,
+            lectura: None,
         }
     }
 
@@ -276,6 +330,16 @@ impl MotorDeSesion {
     #[must_use]
     pub fn con_correo(mut self, correo: EstadoCorreo) -> Self {
         self.correo = correo;
+        self
+    }
+
+    /// El mismo motor con la lectura vertical montada: el alcance escrito a mano y su transporte.
+    ///
+    /// Sin esto, el motor sigue contestando `state` y las cinco órdenes de la ventana, y las dos de
+    /// lectura fallan con [`TEXTO_LECTURA_SIN_ALCANCE`]: no hay ninguna asignatura declarada.
+    #[must_use]
+    pub fn con_lectura(mut self, lectura: Arc<LecturaVertical>) -> Self {
+        self.lectura = Some(lectura);
         self
     }
 
@@ -314,7 +378,65 @@ impl MotorDeSesion {
             "writes": json!({ "enabled": false }),
             "campus_state": estado.como_texto(),
             "connections": conexiones,
+            // La sección de lectura vertical, tal y como la pinta la ventana: cuántas asignaturas hay
+            // declaradas, cuál es el tope de curso académico y qué falta si no se puede leer. Sin
+            // lectura montada se dice eso mismo, en vez de un `false` que parecería otra cosa.
+            "lectura": self.resumen_de_lectura(),
         })
+    }
+
+    /// Lo que la ventana necesita de la lectura, sin red: el resumen del alcance o el motivo por el
+    /// que este motor no lee.
+    fn resumen_de_lectura(&self) -> Value {
+        match self.lectura.as_ref() {
+            Some(lectura) => lectura.resumen(),
+            None => json!({
+                "declarados": 0,
+                "curso_maximo": Value::Null,
+                "listo": false,
+                "pendiente": TEXTO_LECTURA_SIN_ALCANCE,
+            }),
+        }
+    }
+
+    /// La respuesta de un preflight: el documento del contrato con su fase delante.
+    fn respuesta_de_preflight(&self, documento: &Value) -> Value {
+        let Some(lectura) = self.lectura.as_ref() else {
+            return error_propio(CODIGO_SIN_ALCANCE, TEXTO_LECTURA_SIN_ALCANCE);
+        };
+        let Some(curso) = curso_de(documento) else {
+            return error_propio(CODIGO_CURSO_INVALIDO, TEXTO_CURSO_INVALIDO);
+        };
+        match lectura.preflight(curso) {
+            Ok(preflight) => json!({
+                "type": TIPO_LECTURA,
+                "phase": FASE_PREFLIGHT,
+                "preflight": preflight.como_json(),
+            }),
+            Err(error) => lectura_de_error(&error),
+        }
+    }
+
+    /// La respuesta de una lectura: el documento con el contenido, o el fallo con su código.
+    fn respuesta_de_lectura(&mut self, documento: &Value) -> Value {
+        let Some(lectura) = self.lectura.as_ref().map(Arc::clone) else {
+            return error_propio(CODIGO_SIN_ALCANCE, TEXTO_LECTURA_SIN_ALCANCE);
+        };
+        let Some(curso) = curso_de(documento) else {
+            return error_propio(CODIGO_CURSO_INVALIDO, TEXTO_CURSO_INVALIDO);
+        };
+        // Leer es un intento más: mientras dura, el documento que se pidiera sería `busy`.
+        self.intento_en_curso = true;
+        let resultado = lectura.leer(curso);
+        self.intento_en_curso = false;
+        match resultado {
+            Ok(leido) => json!({
+                "type": TIPO_LECTURA,
+                "phase": FASE_LECTURA,
+                "lectura": leido,
+            }),
+            Err(error) => lectura_de_error(&error),
+        }
     }
 
     /// La pantalla: `busy` si hay un intento, la que pida el flujo si no puede abrirse, `ready`.
@@ -435,6 +557,14 @@ impl MotorDeSesion {
 }
 
 impl Atender for MotorDeSesion {
+    fn atender_con(&mut self, orden: &str, documento: &Value) -> Value {
+        match orden {
+            ORDEN_PREFLIGHT => self.respuesta_de_preflight(documento),
+            ORDEN_LEER => self.respuesta_de_lectura(documento),
+            _ => self.atender(orden),
+        }
+    }
+
     fn atender(&mut self, orden: &str) -> Value {
         match orden {
             ORDEN_ESTADO => self.respuesta_de_estado(),

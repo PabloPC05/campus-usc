@@ -11,6 +11,12 @@ use reqwest::Url;
 
 use crate::TransporteError;
 
+/// El destino del producto: el Campus Virtual de la USC, y nada más.
+///
+/// Vive aquí porque el dueño de «a quién se puede pedir» es esta política, y un binario que construya
+/// el transporte no debería escribir la URL a mano en otro sitio.
+pub const DESTINO_CAMPUS: &str = "https://cv.usc.es";
+
 /// Qué puertos admite una política.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Puertos {

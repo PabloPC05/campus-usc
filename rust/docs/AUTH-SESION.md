@@ -712,7 +712,10 @@ lo que se ha probado.
 ## Pendientes y bloqueos
 
 1. **El proveedor oficial real**: bloqueado por los tres motivos de arriba. Mientras no exista,
-   `ProveedorBloqueado` da `no_flow` y `campus-motor` no abre nada.
+   `ProveedorBloqueado` da `no_flow` y `campus-motor` no abre nada. El único camino que la aplicación
+   sí ofrece hoy —un token REST que el sitio emite para la propia cuenta, guardado en el llavero y
+   usado en `webservice/rest/server.php`— está en [`ACCESO-SOPORTADO.md`](ACCESO-SOPORTADO.md) y no
+   cambia este punto: sigue sin haber ventana, y el token lo tiene que poder emitir el sitio.
 2. **El lector del perfil dedicado por sistema operativo**: no escrito, y es el camino B. Es código
    nativo por plataforma y exige su auditoría.
 3. **La autorización de Pablo para el acceso real**: no concedida.

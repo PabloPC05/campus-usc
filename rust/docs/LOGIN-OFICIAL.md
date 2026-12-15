@@ -129,6 +129,8 @@ ubicación —nunca el valor— y dos filas en `connections`, la del Campus y la
 
 ## Dónde sigue todo esto
 
+- Qué mecanismo de acceso existe de verdad, qué usa esta aplicación y qué falta para la primera
+  lectura real: [`ACCESO-SOPORTADO.md`](ACCESO-SOPORTADO.md).
 - Estado técnico, invariantes y qué está probado: [`AUTH-SESION.md`](AUTH-SESION.md).
 - Lo que el piloto no toca y cómo se garantiza: [`SECURITY.md`](SECURITY.md).
 - La ejecución real de la suite y los hallazgos de la auditoría, con su severidad y lo que no se pudo

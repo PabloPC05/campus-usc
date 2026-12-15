@@ -50,6 +50,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod acceso;
 pub mod almacen;
 mod archivo;
 mod azar;
@@ -78,6 +79,7 @@ pub mod servicio;
 pub mod sesion;
 pub mod sin_credencial;
 pub mod sintetico;
+pub mod vertical;
 
 use serde_json::Value;
 
