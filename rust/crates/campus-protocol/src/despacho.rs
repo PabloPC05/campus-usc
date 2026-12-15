@@ -14,6 +14,7 @@
 
 use campus_auth::TransporteCampus;
 use campus_auth::servicio::{ServicioError, listar_cursos, listar_eventos, notas};
+use campus_core::alcance::Alcance;
 use campus_core::decimal::{clave, numero};
 use campus_core::grades::{MAX_DECIMALES, Parte, parte_desde_json, simular};
 use campus_core::valores::{como_entero, truthy};
@@ -123,6 +124,27 @@ pub fn invocar(
     transporte: &dyn TransporteCampus,
     ahora: i64,
 ) -> Result<Respuesta, ErrorInvocacion> {
+    invocar_con_alcance(pedido, transporte, ahora, None)
+}
+
+/// Ejecuta una herramienta con la guarda de alcance puesta.
+///
+/// Es la misma tabla y el mismo despacho que [`invocar`]; lo que cambia es que el [`Contexto`] lleva
+/// la lista de cursos autorizados, y el registro comprueba la llamada contra ella **antes** de tocar
+/// el transporte. `None` es el modo del piloto (sin declaraciones, sin guarda); un `Some` con la
+/// lista vacía no deja pasar nada, que es lo que debe hacer una validación a la que nadie le dio
+/// cursos.
+///
+/// # Errors
+///
+/// Las de [`invocar`], más [`ErrorInvocacion::Fallo`] cuando la llamada no cabe en el alcance: ese
+/// error sale sin que el transporte haya visto la petición.
+pub fn invocar_con_alcance(
+    pedido: &Pedido<'_>,
+    transporte: &dyn TransporteCampus,
+    ahora: i64,
+    alcance: Option<&Alcance>,
+) -> Result<Respuesta, ErrorInvocacion> {
     // Una sola tabla para anunciar y para despachar. `por_entorno` añade la herramienta
     // opt-in del correo cuando su interruptor está encendido; apagada, son las mismas de
     // siempre y su nombre no existe para el cliente.
@@ -131,7 +153,7 @@ pub fn invocar(
     let contexto = crate::registro::Contexto {
         transporte,
         ahora,
-        alcance: None,
+        alcance,
     };
     REGISTRO.invocar(pedido, &contexto)
 }

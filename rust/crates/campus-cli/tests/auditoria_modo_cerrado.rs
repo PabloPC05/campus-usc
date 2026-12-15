@@ -94,6 +94,7 @@ impl Sesion {
         orden
             .env("CAMPUS_USC_RS_AHORA", AHORA)
             .env_remove(CORREO)
+            .env_remove("CAMPUS_USC_RS_ALCANCE")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
@@ -213,7 +214,8 @@ fn ejecutar_orden(argumentos: &[&str], fixtures: Option<&str>) -> (String, Strin
     orden
         .args(argumentos)
         .env("CAMPUS_USC_RS_AHORA", AHORA)
-        .env_remove(CORREO);
+        .env_remove(CORREO)
+        .env_remove("CAMPUS_USC_RS_ALCANCE");
     match fixtures {
         Some(valor) => orden.env(FIXTURES, valor),
         None => orden.env_remove(FIXTURES),

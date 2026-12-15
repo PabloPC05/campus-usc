@@ -6,6 +6,8 @@
 //!
 //! - Una herramienta de [`SIN_CURSO`] no depende de ninguna asignatura: su respuesta es la misma
 //!   con un curso declarado o sin él, y pasa.
+//! - Una herramienta de [`ESCAPES`] nombra la función webservice que quiere el cliente, así que
+//!   ninguna lista de cursos la acota: se rechaza siempre, lleve el curso que lleve.
 //! - Cualquier otra tiene que llevar el identificador de un curso declarado, en `course_id`,
 //!   `course_ids`, `courseid` o dentro de los `arguments` de `call_student_read`. Si no lo lleva,
 //!   se rechaza: una lectura sin curso leería la matrícula que está en marcha.
@@ -41,9 +43,23 @@ pub const SIN_CURSO: [&str; 10] = [
 /// Las claves donde una llamada puede traer el identificador de un curso.
 const CLAVES_DE_CURSO: [&str; 3] = ["course_id", "course_ids", "courseid"];
 
+/// Las herramientas que piden una función webservice por su nombre.
+///
+/// `call_student_read` lleva la función que el cliente quiera en `function` y sus argumentos en
+/// `arguments`, así que ninguna lista de cursos puede acotar lo que pide: el curso declarado que
+/// lleve dentro es la excusa, no el alcance. En validación no se atiende, y no hay argumento que la
+/// desbloquee. La lista es de código para que una herramienta nueva de este tipo se clasifique a
+/// propósito y no entre por olvido.
+pub const ESCAPES: [&str; 1] = ["call_student_read"];
+
 /// Por qué una llamada no se atiende en modo validación.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum FueraDeAlcanceLlamada {
+    /// La herramienta nombra la función webservice que quiere el cliente: es un escape del alcance.
+    Escape {
+        /// La herramienta que se pidió.
+        herramienta: String,
+    },
     /// La herramienta no dice a qué curso se refiere y leería toda la matrícula.
     SinCurso {
         /// La herramienta que se pidió.
@@ -56,6 +72,12 @@ pub enum FueraDeAlcanceLlamada {
 impl std::fmt::Display for FueraDeAlcanceLlamada {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Self::Escape { herramienta } => write!(
+                formatter,
+                "en modo validación, {herramienta} no se atiende: nombra la función webservice que \
+                 quiere el cliente, así que ninguna lista de cursos acota lo que pide; usa la \
+                 herramienta de la lectura que necesites"
+            ),
             Self::SinCurso { herramienta } => write!(
                 formatter,
                 "en modo validación, {herramienta} necesita el identificador de un curso \
@@ -120,6 +142,7 @@ pub fn cursos_de_la_llamada(argumentos: &Value) -> Vec<i64> {
 ///
 /// # Errors
 ///
+/// [`FueraDeAlcanceLlamada::Escape`] si la herramienta pide una función webservice por su nombre,
 /// [`FueraDeAlcanceLlamada::SinCurso`] si la herramienta no es de [`SIN_CURSO`] y no trae ningún
 /// curso, y [`FueraDeAlcanceLlamada::Alcance`] si trae alguno que no esté declarado.
 pub fn comprobar(
@@ -127,6 +150,11 @@ pub fn comprobar(
     argumentos: &Value,
     alcance: &Alcance,
 ) -> Result<(), FueraDeAlcanceLlamada> {
+    if ESCAPES.contains(&herramienta) {
+        return Err(FueraDeAlcanceLlamada::Escape {
+            herramienta: herramienta.to_owned(),
+        });
+    }
     if no_depende_de_curso(herramienta) {
         return Ok(());
     }
@@ -191,5 +219,26 @@ mod tests {
             comprobar("list_courses", &json!({}), &alcance),
             Err(FueraDeAlcanceLlamada::SinCurso { .. })
         ));
+    }
+
+    #[test]
+    fn la_herramienta_que_nombra_la_funcion_no_pasa_ni_llevando_curso() {
+        // El curso declarado dentro de `arguments` no acota nada: la función la elige el cliente.
+        let error = comprobar(
+            "call_student_read",
+            &json!({
+                "function": "core_course_get_contents",
+                "arguments": {"courseid": 9},
+            }),
+            &Alcance::vacio(),
+        )
+        .expect_err("un escape no se atiende");
+        assert_eq!(
+            error,
+            FueraDeAlcanceLlamada::Escape {
+                herramienta: "call_student_read".to_owned()
+            }
+        );
+        assert!(error.to_string().contains("ninguna lista de cursos acota"));
     }
 }

@@ -15,7 +15,7 @@ use std::sync::Mutex;
 use campus_auth::{Identidad, MetodoAcceso, TransporteCampus, TransporteError};
 use campus_core::alcance::{Alcance, ErrorAlcance, FueraDeAlcance};
 use campus_protocol::Registro;
-use campus_protocol::alcance::SIN_CURSO;
+use campus_protocol::alcance::{ESCAPES, SIN_CURSO};
 use campus_protocol::despacho::Pedido;
 use campus_protocol::registro::Contexto;
 use serde_json::{Value, json};
@@ -225,6 +225,7 @@ fn cada_herramienta_del_registro_esta_clasificada_o_pide_curso() {
     let registro = Registro::del_piloto();
     for nombre in registro.nombres() {
         let sin_curso = SIN_CURSO.contains(&nombre);
+        let escape = ESCAPES.contains(&nombre);
         // Sin argumentos: es el caso más permisivo que puede llegar de un cliente, y el que tiene
         // que quedar parado cuando la herramienta no está en `SIN_CURSO`.
         let argumentos = json!({});
@@ -235,7 +236,15 @@ fn cada_herramienta_del_registro_esta_clasificada_o_pide_curso() {
             },
             &contexto,
         );
-        if sin_curso {
+        if escape {
+            // Un escape no pasa nunca, ni con curso ni sin él.
+            let error = resultado.expect_err("un escape no se atiende");
+            assert!(
+                error.texto_wire().contains("ninguna lista de cursos acota"),
+                "{nombre}: {}",
+                error.texto_wire()
+            );
+        } else if sin_curso {
             // Puede fallar por otras razones (el espía no sirve todas las funciones), pero nunca
             // por la guarda.
             if let Err(error) = resultado {
@@ -261,5 +270,79 @@ fn cada_herramienta_del_registro_esta_clasificada_o_pide_curso() {
             Err(FueraDeAlcance::CursoNoDeclarado { .. })
         ),
         "el curso en marcha no puede estar declarado"
+    );
+}
+
+/// La guarda, por el despacho que usa el binario: `invocar_con_alcance`.
+///
+/// Las pruebas de arriba montan el `Contexto` a mano; esta comprueba la costura pública que
+/// conecta la CLI y el servidor MCP con el registro, que es la que puede quedarse sin poner.
+#[test]
+fn el_despacho_con_alcance_para_la_llamada_antes_de_tocar_el_campus() {
+    use campus_protocol::despacho::invocar_con_alcance;
+
+    let alcance = alcance_de_validacion();
+    let espia = Espia::default();
+
+    // Un curso declarado: la guarda deja pasar y la petición sale hacia el transporte (el espía no
+    // sirve `core_course_get_contents`, así que la lectura falla después, ya con la petición hecha).
+    let _ = invocar_con_alcance(
+        &Pedido {
+            nombre: "list_course_contents",
+            argumentos: &json!({"course_id": 91001}),
+        },
+        &espia,
+        0,
+        Some(&alcance),
+    );
+    assert_eq!(
+        espia.pedidas(),
+        vec!["core_course_get_contents".to_owned()],
+        "la lectura del curso declarado tiene que llegar al transporte"
+    );
+
+    // Un curso que no está declarado —el que está en marcha (2026/2027)— no llega ni a pedirse.
+    let antes = espia.pedidas().len();
+    let error = invocar_con_alcance(
+        &Pedido {
+            nombre: "list_course_contents",
+            argumentos: &json!({"course_id": 92001}),
+        },
+        &espia,
+        0,
+        Some(&alcance),
+    )
+    .expect_err("92001 no está declarado");
+    assert!(
+        error.texto_wire().contains("no está declarado"),
+        "{}",
+        error.texto_wire()
+    );
+
+    // Y el escape tampoco, aunque lleve un curso declarado dentro.
+    let escape = invocar_con_alcance(
+        &Pedido {
+            nombre: "call_student_read",
+            argumentos: &json!({
+                "function": "core_course_get_contents",
+                "arguments": {"courseid": 91001},
+            }),
+        },
+        &espia,
+        0,
+        Some(&alcance),
+    )
+    .expect_err("un escape no se atiende");
+    assert!(
+        escape
+            .texto_wire()
+            .contains("ninguna lista de cursos acota"),
+        "{}",
+        escape.texto_wire()
+    );
+    assert_eq!(
+        espia.pedidas().len(),
+        antes,
+        "ni el curso no declarado ni el escape pueden tocar el transporte"
     );
 }

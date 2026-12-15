@@ -17,6 +17,8 @@ fn fixture(nombre: &str) -> PathBuf {
 fn ejecutar(argumentos: &[&str]) -> (i32, String, String) {
     let salida = Command::new(env!("CARGO_BIN_EXE_campus-mcp-rs"))
         .args(argumentos)
+        // La lista se pasa siempre por `--alcance`; que no venga también del entorno.
+        .env_remove("CAMPUS_USC_RS_ALCANCE")
         .output()
         .expect("no se pudo ejecutar el binario");
     (

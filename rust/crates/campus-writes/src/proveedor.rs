@@ -282,6 +282,12 @@ fn traducir(error: TransporteError) -> FalloProveedor {
         TransporteError::Configuracion(detalle) => {
             FalloProveedor::nuevo(ClaseFallo::Rechazado, detalle)
         }
+        // La sesión cambió con la escritura en el aire: la respuesta se descartó y no se sabe si el
+        // Campus la aplicó, así que el efecto es incierto y no se reintenta a ciegas.
+        TransporteError::GeneracionCambiada => FalloProveedor::nuevo(
+            ClaseFallo::Incierto,
+            "La sesión cambió mientras se escribía: no se sabe si el Campus aplicó la operación.",
+        ),
     }
 }
 
