@@ -1,0 +1,35 @@
+{
+  "contacts": [
+    {
+      "id": 7,
+      "fullname": "Otra <b>Persona</b>",
+      "iscontact": true
+    },
+    {
+      "userid": 8,
+      "name": "  Sin   espacios  ",
+      "iscontact": false
+    },
+    {
+      "id": 7,
+      "fullname": "Duplicada",
+      "iscontact": true
+    }
+  ],
+  "noncontacts": [
+    {
+      "id": 9,
+      "fullname": "No contacto"
+    }
+  ],
+  "users": [
+    {
+      "id": 0,
+      "fullname": "Cero"
+    },
+    {
+      "id": 10,
+      "fullname": "Usuario 10"
+    }
+  ]
+}

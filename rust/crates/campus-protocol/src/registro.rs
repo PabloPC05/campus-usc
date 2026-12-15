@@ -18,8 +18,10 @@ use std::collections::BTreeMap;
 use std::fmt;
 
 use campus_auth::TransporteCampus;
+use campus_core::alcance::Alcance;
 use serde_json::Value;
 
+use crate::alcance::FueraDeAlcanceLlamada;
 use crate::despacho::{ErrorInvocacion, Pedido, Respuesta};
 use crate::p1;
 
@@ -29,6 +31,12 @@ pub struct Contexto<'a> {
     pub transporte: &'a dyn TransporteCampus,
     /// La marca de tiempo UTC en segundos, inyectada para que las pruebas sean deterministas.
     pub ahora: i64,
+    /// El alcance autorizado, si esto es una validación contra el Campus de verdad.
+    ///
+    /// `None` es el modo sintético del piloto: las pruebas y el binario contra fixtures no
+    /// consultan la lista. Un `Some` con la lista vacía no deja pasar nada, que es lo que debe
+    /// hacer una validación a la que nadie le ha dado cursos.
+    pub alcance: Option<&'a Alcance>,
 }
 
 impl fmt::Debug for Contexto<'_> {
@@ -36,6 +44,7 @@ impl fmt::Debug for Contexto<'_> {
         formatter
             .debug_struct("Contexto")
             .field("ahora", &self.ahora)
+            .field("en_validacion", &self.alcance.is_some())
             .finish_non_exhaustive()
     }
 }
@@ -185,6 +194,16 @@ impl Registro {
                 nombre: pedido.nombre.to_owned(),
             });
         };
+        // La guarda de alcance va aquí y no en cada herramienta: así ninguna puede olvidarse de
+        // llamarla, y una tool nueva queda cubierta el día que se registra.
+        if let Some(alcance) = contexto.alcance {
+            crate::alcance::comprobar(pedido.nombre, pedido.argumentos, alcance).map_err(
+                |error: FueraDeAlcanceLlamada| ErrorInvocacion::Fallo {
+                    nombre: pedido.nombre.to_owned(),
+                    mensaje: error.to_string(),
+                },
+            )?;
+        }
         let valor = herramienta
             .invocar(pedido.argumentos, contexto)
             .map_err(|mensaje| ErrorInvocacion::Fallo {
@@ -218,9 +237,14 @@ mod tests {
     fn el_registro_del_piloto_anuncia_lo_que_el_oraculo_ordena() {
         let registro = Registro::del_piloto();
         let nombres = registro.nombres();
-        assert_eq!(nombres.len(), 21);
-        assert_eq!(nombres.first(), Some(&"auth_status"));
-        assert_eq!(nombres.last(), Some(&"simulate_grade"));
+        // El número no se escribe: sale de la tabla, y la tabla sale del manifiesto del oráculo.
+        assert_eq!(nombres.len(), crate::HERRAMIENTAS_IMPLEMENTADAS.len());
+        // `describe_mcp_usc` es la primera del manifiesto del oráculo, no la primera que se escribió.
+        assert_eq!(nombres.first(), Some(&"describe_mcp_usc"));
+        // Las cuatro del piloto tienen que estar entre las que se despachan.
+        for piloto in crate::HERRAMIENTAS_ANUNCIADAS {
+            assert!(nombres.contains(&piloto), "{piloto} no está en el registro");
+        }
     }
 
     #[test]
@@ -230,6 +254,7 @@ mod tests {
         let contexto = Contexto {
             transporte: &transporte,
             ahora: 0,
+            alcance: None,
         };
         let error = registro
             .invocar(
@@ -252,6 +277,7 @@ mod tests {
         let contexto = Contexto {
             transporte: &transporte,
             ahora: 0,
+            alcance: None,
         };
         let error = registro
             .invocar(

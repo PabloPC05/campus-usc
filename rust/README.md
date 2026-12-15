@@ -45,7 +45,7 @@ los dorados, y eso está documentado en cada script.
 ## Lo que este directorio no es
 
 La fase 2 está empezando en este mismo workspace: `campus-auth::http` es el transporte HTTP real
-(REST y AJAX, con techo de bytes y política de destinos) y el registro despacha 17 lecturas P1 más
+(REST y AJAX, con techo de bytes y política de destinos) y el registro despacha 33 lecturas P1 más
 las cuatro del piloto. El **binario sigue anunciando cuatro**, porque su transporte es sintético.
 El contrato, el delta de dependencias y lo que falta están en
 [`docs/HTTP-TRANSPORT.md`](docs/HTTP-TRANSPORT.md).

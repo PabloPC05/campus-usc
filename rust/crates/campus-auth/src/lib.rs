@@ -29,9 +29,16 @@
 
 #![forbid(unsafe_code)]
 
+pub mod busqueda;
+pub mod calendario;
+pub mod capacidades;
+pub mod contenidos;
 pub mod credencial;
+pub mod ficheros;
+pub mod historial;
 pub mod http;
 pub mod lecturas;
+pub mod mensajeria;
 pub mod redaccion;
 pub mod servicio;
 pub mod sintetico;

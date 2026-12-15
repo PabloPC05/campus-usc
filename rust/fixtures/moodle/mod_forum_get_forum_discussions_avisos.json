@@ -1,0 +1,26 @@
+{
+  "discussions": [
+    {
+      "discussion": 401,
+      "forum": 12,
+      "course": 9,
+      "name": "Cambio de <b>aula</b>",
+      "message": "La clase del viernes se mueve al aula 3",
+      "userfullname": "Profesorado",
+      "userid": 55,
+      "created": 1764827200,
+      "timemodified": 1764913600
+    },
+    {
+      "discussion": 402,
+      "forum": 12,
+      "course": 9,
+      "name": "Aviso viejo",
+      "message": "De hace más de un mes",
+      "userfullname": "Profesorado",
+      "created": 1760680000,
+      "timemodified": 1761544000
+    }
+  ],
+  "warnings": []
+}

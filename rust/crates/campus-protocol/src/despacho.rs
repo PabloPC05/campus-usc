@@ -87,7 +87,11 @@ pub fn invocar(
 ) -> Result<Respuesta, ErrorInvocacion> {
     static REGISTRO: std::sync::LazyLock<crate::registro::Registro> =
         std::sync::LazyLock::new(crate::registro::Registro::del_piloto);
-    let contexto = crate::registro::Contexto { transporte, ahora };
+    let contexto = crate::registro::Contexto {
+        transporte,
+        ahora,
+        alcance: None,
+    };
     REGISTRO.invocar(pedido, &contexto)
 }
 

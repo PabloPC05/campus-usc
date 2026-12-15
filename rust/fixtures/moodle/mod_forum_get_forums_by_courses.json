@@ -1,0 +1,41 @@
+{
+  "forums": [
+    {
+      "id": 11,
+      "course": 9,
+      "cmid": 77,
+      "type": "general",
+      "name": "Foro de <b>dudas</b>",
+      "intro": "<p>Pregunta aquí</p>",
+      "cancreatediscussions": true,
+      "wstoken": "no-debe-salir"
+    },
+    {
+      "id": 12,
+      "course": 9,
+      "courseid": 9,
+      "cmid": 78,
+      "type": "news",
+      "name": "Novedades",
+      "intro": "",
+      "cancreatediscussions": 0
+    },
+    {
+      "id": 13,
+      "courseid": 10,
+      "cmid": 79,
+      "type": "general",
+      "name": "Avisos de <i>Álgebra</i>",
+      "intro": null,
+      "cancreatediscussions": 1
+    }
+  ],
+  "warnings": [
+    {
+      "warningcode": "noforum",
+      "message": "<b>ojo</b>",
+      "item": "13",
+      "itemid": 13
+    }
+  ]
+}

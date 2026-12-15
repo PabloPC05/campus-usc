@@ -46,6 +46,23 @@ IMPLEMENTADAS_P1 = {
     "list_notifications": "campus-auth::lecturas",
     "list_quiz_attempts": "campus-auth::lecturas",
     "list_quizzes": "campus-auth::lecturas",
+    # Fase 3: calendario, mensajería, contenidos, búsqueda y las dos de texto.
+    "describe_mcp_usc": "campus-core::proyecto",
+    "get_quiz_attempt_summary": "campus-auth::calendario (falla cerrada)",
+    "get_submission_status": "campus-auth::contenidos",
+    "get_work_item": "campus-auth::calendario",
+    "list_announcements": "campus-auth::mensajeria",
+    "list_calendar_events": "campus-auth::calendario",
+    "list_conversation_messages": "campus-auth::mensajeria",
+    "list_course_contents": "campus-auth::contenidos",
+    "list_course_resources": "campus-auth::contenidos",
+    "list_forum_discussions": "campus-auth::mensajeria",
+    "list_forums": "campus-auth::mensajeria",
+    "list_messages": "campus-auth::mensajeria",
+    "list_student_capabilities": "campus-auth::capacidades",
+    "list_upcoming_events": "campus-auth::calendario",
+    "search_campus_content": "campus-auth::busqueda",
+    "search_message_contacts": "campus-auth::mensajeria",
 }
 
 # Lecturas que caben en el mismo transporte que el piloto ya tiene: REST de Moodle, sin
@@ -186,8 +203,46 @@ def clasificar(nombre: str) -> tuple[str, str]:
     raise SystemExit(f"la herramienta {nombre} no tiene destino asignado: decide y anótalo aquí")
 
 
+def comprobar_conjuntos(nombres: set[str]) -> None:
+    """Falla si alguna decisión de este fichero habla de una herramienta que el oráculo no tiene.
+
+    Sin esto, renombrar una herramienta en el oráculo dejaba una fila huérfana aquí y el ledger
+    seguía contando como si existiera.
+    """
+    for conjunto, etiqueta in (
+        (set(IMPLEMENTADAS), "IMPLEMENTADAS"),
+        (set(IMPLEMENTADAS_P1), "IMPLEMENTADAS_P1"),
+        (LECTURAS_P1, "LECTURAS_P1"),
+        (ESCRITURAS_P2, "ESCRITURAS_P2"),
+        (set(MODULOS_P3), "MODULOS_P3"),
+    ):
+        desconocidas = sorted(conjunto - nombres)
+        if desconocidas:
+            raise SystemExit(
+                f"{etiqueta} menciona herramientas que el oráculo no anuncia: "
+                + ", ".join(desconocidas)
+            )
+    fuera_de_p1 = sorted(set(IMPLEMENTADAS_P1) - LECTURAS_P1)
+    if fuera_de_p1:
+        raise SystemExit(
+            "hay lecturas marcadas como implementadas que no están en LECTURAS_P1: "
+            + ", ".join(fuera_de_p1)
+        )
+    solapadas = sorted(set(IMPLEMENTADAS) & LECTURAS_P1)
+    if solapadas:
+        raise SystemExit(
+            "una herramienta no puede ser P0 y P1 a la vez: " + ", ".join(solapadas)
+        )
+    if len(LECTURAS_P1) + len(ESCRITURAS_P2) + len(MODULOS_P3) + len(IMPLEMENTADAS) != len(
+        nombres
+    ):
+        raise SystemExit("los cuatro conjuntos de prioridad no cubren el manifiesto entero")
+
+
+
 def main() -> int:
     manifiesto = json.loads(MANIFIESTO.read_text(encoding="utf-8"))
+    comprobar_conjuntos({herramienta["name"] for herramienta in manifiesto})
     filas = []
     for herramienta in manifiesto:
         nombre = herramienta["name"]
@@ -217,6 +272,14 @@ def main() -> int:
     for fila in filas:
         por_prioridad[fila["prioridad"]].append(fila)
 
+    # Los tres números que este documento repite salen de contar, no de escribirlos a mano: la
+    # versión anterior restaba las 21 implementadas a las 34 P1 y publicaba «13 restantes» cuando
+    # quedaban 17, porque las cuatro del piloto no son P1.
+    implementadas = len(por_prioridad["P0"]) + len(IMPLEMENTADAS_P1)
+    pendientes_p1 = len(LECTURAS_P1) - len(IMPLEMENTADAS_P1)
+    if pendientes_p1 < 0:
+        raise SystemExit("hay más lecturas P1 implementadas que lecturas P1 en el ledger")
+
     lineas = [
         "# Ledger de paridad: las 100 herramientas del oráculo",
         "",
@@ -226,7 +289,7 @@ def main() -> int:
         "una herramienta, este script falla y obliga a decidir su destino.",
         "",
         f"Total: **{len(filas)}** herramientas. Implementadas y despachadas: **"
-        f"{len(por_prioridad['P0']) + len(IMPLEMENTADAS_P1)}** "
+        f"{implementadas}** "
         f"({len(por_prioridad['P0'])} del piloto y {len(IMPLEMENTADAS_P1)} lecturas P1 de la "
         f"fase 2).",
         "",
@@ -246,12 +309,19 @@ def main() -> int:
             "- El **binario del piloto** anuncia cuatro herramientas, porque su transporte es",
             "  sintético y solo conoce seis funciones webservice. Anunciar más sería prometer lo que",
             "  ese transporte no puede servir.",
-            "- El **registro** (`campus-protocol::registro`) despacha las 21 implementadas. Un",
+            "- El **registro** (`campus-protocol::registro`) despacha las "
+            f"{implementadas} implementadas. Un",
             "  servidor con el transporte HTTP de la fase 2 las anuncia todas con una línea; ver",
             "  `docs/HTTP-TRANSPORT.md`.",
             "",
-            "Las 13 lecturas P1 restantes siguen aquí para que la migración total tenga un plan",
-            "contable, no para prometerlas: no tienen código todavía.",
+            f"Las {pendientes_p1} lecturas P1 restantes siguen aquí para que la migración total"
+            if pendientes_p1 != 1
+            else "La única lectura P1 que queda sigue aquí para que la migración total",
+            (
+                "tenga un plan contable, no para prometerlas: no tienen código todavía."
+                if pendientes_p1 != 1
+                else "tenga un plan contable, no para prometerla: no tiene código todavía."
+            ),
             "",
         ]
     )
