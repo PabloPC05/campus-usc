@@ -76,8 +76,14 @@ impl ServidorCampus {
         let pedido = Pedido { nombre, argumentos };
         match invocar(&pedido, self.transporte.as_ref(), self.ahora) {
             Ok(respuesta) => {
-                let mut resultado =
-                    CallToolResult::success(vec![ContentBlock::text(respuesta.texto.clone())]);
+                // Un bloque por elemento cuando la herramienta devuelve una lista, como el
+                // oráculo: es lo que hace que `content[0].text` signifique lo mismo en los dos.
+                let bloques: Vec<ContentBlock> = respuesta
+                    .bloques
+                    .iter()
+                    .map(|bloque| ContentBlock::text(bloque.clone()))
+                    .collect();
+                let mut resultado = CallToolResult::success(bloques);
                 // Las herramientas que declaran `outputSchema` contestan además
                 // `structuredContent`, validando contra su esquema, como el oráculo.
                 resultado
@@ -90,6 +96,7 @@ impl ServidorCampus {
                 Respuesta {
                     valor: Value::Null,
                     texto: error.texto_wire(),
+                    bloques: vec![error.texto_wire()],
                     estructurado: None,
                 },
             ),

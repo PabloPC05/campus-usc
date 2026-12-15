@@ -1,4 +1,8 @@
-//! El despacho de una llamada: argumentos JSON dentro, texto de `content[0].text` fuera.
+//! El despacho de una llamada: argumentos JSON dentro, bloques de `content` fuera.
+//!
+//! Los bloques se cuentan como los cuenta FastMCP: uno por elemento cuando la herramienta
+//! devuelve una lista y uno solo cuando devuelve un objeto ([`bloques_de`]). El valor entero va
+//! además en [`Respuesta::texto`], que es lo que imprime la CLI y lo que guardan los dorados.
 //!
 //! Los mensajes de error se copian del oráculo **incluido el prefijo** que pone FastMCP
 //! (`Error executing tool <nombre>: …` y `Unknown tool: …`), porque un cliente que muestre el
@@ -30,8 +34,20 @@ pub struct Pedido<'a> {
 pub struct Respuesta {
     /// El valor estructurado, por si la interfaz quiere pintarlo.
     pub valor: Value,
-    /// El texto exacto que hay que poner en `content[0].text`.
+    /// El valor entero en JSON, con dos espacios de sangrado.
+    ///
+    /// Es lo que imprime `campus-mcp-rs call` y lo que guardan los dorados, pero **no** es «el
+    /// texto de `content[0].text`» cuando la herramienta devuelve una lista: ahí el cable lleva un
+    /// bloque por elemento. Para el cable, [`Respuesta::bloques`].
     pub texto: String,
+    /// Los textos que van en `content`, en orden.
+    ///
+    /// El oráculo no serializa una lista en un solo bloque: FastMCP la reparte en uno por elemento
+    /// (`_convert_to_content`), de modo que `content[0].text` es el primer elemento y una lista
+    /// vacía no manda ningún bloque. Los objetos, en cambio, van en un único bloque. Medido, no
+    /// supuesto: `rust/tools/python-oracle/capturar_cable.py` arranca el servidor Python por stdio
+    /// y guarda la respuesta literal en `fixtures/golden/cable_listas.json`.
+    pub bloques: Vec<String>,
     /// Lo que va en `structuredContent`, si la herramienta declara `outputSchema`.
     ///
     /// El oráculo envuelve el resultado en `{"result": …}` porque su esquema de salida lo exige, y
@@ -39,6 +55,21 @@ pub struct Respuesta {
     /// los dorados. Las dos cosas a la vez es lo que pide el protocolo: el `structuredContent`
     /// valida contra el esquema y el texto queda para clientes que no lo lean.
     pub estructurado: Option<Value>,
+}
+
+/// Los textos de `content` que el oráculo manda para un valor.
+///
+/// Un elemento por bloque si el valor es una lista (`[]` si está vacía) y un bloque único con el
+/// valor entero si es un objeto, que es exactamente lo que hace [`Respuesta::bloques`].
+///
+/// # Errors
+///
+/// El error de `serde_json` si el valor no se puede serializar, que con un `Value` no pasa.
+pub fn bloques_de(valor: &Value) -> Result<Vec<String>, serde_json::Error> {
+    match valor {
+        Value::Array(elementos) => elementos.iter().map(serde_json::to_string_pretty).collect(),
+        otro => Ok(vec![serde_json::to_string_pretty(otro)?]),
+    }
 }
 
 /// Por qué no se pudo contestar.

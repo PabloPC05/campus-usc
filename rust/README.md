@@ -58,10 +58,12 @@ tal cual; sin la variable, las cuatro herramientas de siempre.
 
 ## Los dorados
 
-`fixtures/golden/` lo escribe el oráculo Python con
-`tools/python-oracle/make_golden.py` y `make_micro_goldens.py`. Las pruebas de Rust los comparan byte
-a byte, así que no hace falta Python para correr `cargo test`: hace falta Python para **regenerar**
-los dorados, y eso está documentado en cada script.
+`fixtures/golden/` lo escribe el oráculo Python con `tools/python-oracle/make_golden.py`,
+`make_micro_goldens.py` y `capturar_cable.py`. Las pruebas de Rust los comparan byte a byte, así que
+no hace falta Python para correr `cargo test`: hace falta Python para **regenerar** los dorados, y
+eso está documentado en cada script. `cable_listas.json` no sale de una función del oráculo sino de
+su cable: el script arranca el servidor Python por stdio y guarda el `tools/call` literal, que es lo
+que dice cuántos bloques de `content` manda una herramienta que devuelve una lista.
 
 ## Lo que este directorio no es
 

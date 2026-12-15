@@ -372,21 +372,31 @@ fn con_el_interruptor_de_fixtures_las_lecturas_contestan_el_campus_inventado() {
         &json!({"name": "list_courses", "arguments": {}}),
     );
     assert_eq!(respuesta["result"]["isError"], false);
-    let valor: Value =
-        serde_json::from_str(texto(&respuesta)).expect("la respuesta es el JSON del oráculo");
-    // `content[0].text` es el valor **sin** envolver, como en los dorados.
-    let cursos = valor
+    // Un bloque por elemento, como el oráculo: `content[0].text` es el primer curso, no el array
+    // entero. Lo mide `fixtures/golden/cable_listas.json`.
+    let bloques = respuesta["result"]["content"]
         .as_array()
-        .expect("el texto de content[0].text es la lista de cursos");
-    assert!(!cursos.is_empty(), "el Campus sintético tiene cursos");
-    // Y el texto de `content[0].text` sigue siendo el del oráculo, sin envolver.
-    let propiedades = respuesta["result"]["structuredContent"]["result"]
+        .expect("content es una lista de bloques");
+    let cursos: Vec<Value> = bloques
+        .iter()
+        .map(|bloque| {
+            assert_eq!(bloque["type"], "text", "los bloques son de texto");
+            serde_json::from_str(bloque["text"].as_str().expect("cada bloque trae texto"))
+                .expect("cada bloque es el JSON de un curso")
+        })
+        .collect();
+    assert!(
+        cursos.len() > 1,
+        "el Campus sintético tiene más de un curso, así que hay más de un bloque"
+    );
+    assert_eq!(cursos[0]["short_name"], "G2021V01");
+    // Y `structuredContent` lleva la lista entera, que es lo que valida contra `outputSchema`.
+    let estructurado = respuesta["result"]["structuredContent"]["result"]
         .as_array()
-        .map(Vec::len);
+        .expect("structuredContent.result es la lista de cursos");
     assert_eq!(
-        propiedades,
-        Some(cursos.len()),
-        "structuredContent lleva el mismo resultado que el texto"
+        estructurado, &cursos,
+        "structuredContent lleva el mismo resultado que los bloques"
     );
     cliente.cerrar_entrada();
     assert!(cliente.esperar_salida(Duration::from_secs(10)).success());

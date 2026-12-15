@@ -1,8 +1,13 @@
 //! Paridad de las cuatro herramientas contra los dorados del oráculo Python.
 //!
-//! `rust/tools/python-oracle/make_golden.py` guarda, para cada caso, el texto exacto que el
-//! servidor Python pone en `content[0].text`. Aquí se ejecuta el despacho de Rust con el mismo
-//! transporte sintético y el mismo reloj, y se compara byte a byte.
+//! `rust/tools/python-oracle/make_golden.py` guarda, para cada caso, el valor del oráculo
+//! serializado en JSON (`texto`), y aquí se ejecuta el despacho de Rust con el mismo transporte
+//! sintético y el mismo reloj para compararlo byte a byte.
+//!
+//! `texto` no es el cable de una herramienta que devuelve una lista: FastMCP reparte la lista en
+//! un bloque por elemento. Eso lo mide `rust/tools/python-oracle/capturar_cable.py` arrancando el
+//! servidor Python por stdio y guardándolo en `fixtures/golden/cable_listas.json`, y lo comprueba
+//! la prueba `el_cable_lleva_un_bloque_por_elemento_como_el_oraculo` de este mismo fichero.
 
 use std::path::PathBuf;
 
@@ -12,8 +17,13 @@ use campus_protocol::herramientas;
 use serde_json::Value;
 
 fn dorado() -> Value {
-    let ruta =
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/golden/pilot_cases.json");
+    leer_golden("pilot_cases.json")
+}
+
+fn leer_golden(nombre: &str) -> Value {
+    let ruta = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/golden")
+        .join(nombre);
     let texto = std::fs::read_to_string(&ruta)
         .unwrap_or_else(|error| panic!("no se pudo leer {}: {error}", ruta.display()));
     serde_json::from_str(&texto).expect("el dorado no es JSON válido")
@@ -55,6 +65,74 @@ fn las_cuatro_herramientas_reproducen_el_texto_del_oraculo() {
         "{} casos no coinciden:\n\n{}",
         fallos.len(),
         fallos.join("\n\n")
+    );
+}
+
+#[test]
+fn el_cable_lleva_un_bloque_por_elemento_como_el_oraculo() {
+    let documento = leer_golden("cable_listas.json");
+    let ahora = documento["ahora"]
+        .as_i64()
+        .expect("la captura trae el reloj con el que se hizo");
+    let transporte = Sintetico::nuevo();
+    let casos = documento["casos"]
+        .as_array()
+        .expect("los casos de la captura son una lista");
+    assert!(casos.len() >= 5, "la captura tiene muy pocos casos");
+    let mut con_varios_bloques = 0;
+    let mut con_lista_vacia = 0;
+    for caso in casos {
+        let nombre = caso["nombre"].as_str().expect("cada caso tiene nombre");
+        let herramienta = caso["herramienta"]
+            .as_str()
+            .expect("cada caso tiene herramienta");
+        let esperado = caso["resultado"]["content"]
+            .as_array()
+            .unwrap_or_else(|| panic!("{nombre} no trae los bloques del cable"));
+        let textos: Vec<&str> = esperado
+            .iter()
+            .map(|bloque| {
+                assert_eq!(
+                    bloque["type"], "text",
+                    "{nombre} solo manda bloques de texto"
+                );
+                bloque["text"].as_str().expect("cada bloque trae texto")
+            })
+            .collect();
+        assert_eq!(
+            caso["resultado"]["isError"], false,
+            "{nombre} es un caso sin error"
+        );
+        let pedido = Pedido {
+            nombre: herramienta,
+            argumentos: &caso["argumentos"],
+        };
+        let respuesta = invocar(&pedido, &transporte, ahora)
+            .unwrap_or_else(|error| panic!("{nombre}: {}", error.texto_wire()));
+        assert_eq!(
+            respuesta.bloques, textos,
+            "los bloques de content no son los del oráculo en {nombre}"
+        );
+        assert_eq!(
+            respuesta.estructurado,
+            caso["resultado"].get("structuredContent").cloned(),
+            "structuredContent no es el del oráculo en {nombre}"
+        );
+        if textos.len() > 1 {
+            con_varios_bloques += 1;
+        }
+        if textos.is_empty() {
+            con_lista_vacia += 1;
+        }
+    }
+    // Si esto se quedara en cero, la prueba no estaría midiendo el reparto en bloques.
+    assert!(
+        con_varios_bloques >= 2,
+        "la captura tiene que traer casos de varios bloques"
+    );
+    assert_eq!(
+        con_lista_vacia, 1,
+        "la captura trae el caso de lista vacía, que no manda ningún bloque"
     );
 }
 
