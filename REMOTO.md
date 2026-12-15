@@ -110,15 +110,16 @@ dependen de código nuevo, solo de lo que ya hay en §1.
 | #15 | `3ccd1dd` | abierto, listo | **integrado** en esta actualización (documentación) |
 | #16 | `9c9e6e7` | borrador | prototipo remoto: **no se integra hasta la auditoría (8)** |
 | #17 | `2e36e4d` | borrador | revisión; depende del contrato de login (§3.1) |
-| #18 | `c5ab8f2` | borrador, **en conflicto**, CI en rojo en Windows 3.11/3.14: `test_the_file_is_readable_only_by_its_owner` compara modos POSIX (438 vs 384) | rebase sobre #13, ese test adaptado a Windows, CI verde y revisión |
+| #18 | `c5ab8f2` | **integrado** en `stabilize/core-integration` (PR #34), con la prueba de permisos adaptada a Windows: 0600 exacto en POSIX y «escribible por su dueño» donde no hay bits | revisión del PR #34 antes de `main` |
 | #19 | `e06e825` | borrador | revisión; no es prototipo remoto, pero no se integra sin ella |
-| #20 | `97b6ea4` | borrador, **en conflicto**, sin CI (GitHub no lanza workflows con conflictos) | rebase, CI verde y revisión |
+| #20 | `896c609` (rebaseado; `97b6ea4` es la versión anterior y **no** debe fusionarse) | **integrado** en PR #34: autenticación única en `core.auth_flow` y el Tab sin `asyncio` | revisión del PR #34 antes de `main` |
 | #21 | `28b3cda` | borrador | revisión; es documentación de la vía móvil |
 
-Motivo del «no» a #18 y #20 en esta integración: son borradores **sin revisión**, en conflicto con
-la base, y #18 tiene CI en rojo. Integrarlos hoy sería fusionar ~4.900 líneas sin puerta y sin
-poder resolver `app.py`/`auth.py` con garantías. Condición de entrada, para las dos: rebase sobre el
-head de #13, CI completo en verde, revisión aprobada y las suites de §6 ejecutadas en el rebase.
+Motivo del «no» a #18 y #20 en *aquella* integración: eran borradores **sin revisión**, en conflicto
+con la base, y #18 tenía CI en rojo. La condición de entrada era, para las dos: rebase sobre el head
+de #13, CI completo en verde, revisión aprobada y las suites de §6 ejecutadas en el rebase. Esa
+condición se cumplió en la fase de estabilización y hoy viven en `stabilize/core-integration`
+(PR #34, todavía draft): aquí se sigue sin fusionar nada a `main`.
 
 ## 6. Qué ejecuta el que integre (no negociable)
 
