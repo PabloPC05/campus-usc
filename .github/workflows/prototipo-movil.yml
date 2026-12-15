@@ -57,4 +57,5 @@ jobs:
           "$PY" -m ruff format --check prototipos/movil
 
       - name: Test the prototype
-        run: "$PY" -m pytest prototipos/movil/pruebas
+        run: |
+          "$PY" -m pytest prototipos/movil/pruebas
