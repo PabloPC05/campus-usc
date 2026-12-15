@@ -143,9 +143,11 @@ Campus. Para cambiar las partes más tarde, vuelve a ejecutarlo (`campus modulos
 cómo). Instala también [uv](https://docs.astral.sh/uv/), que es quien instala y pone al día
 programas de Python.
 
-A mano, sin menú: `uv tool install "campus-usc @ https://github.com/PabloPC05/campus-usc/archive/refs/heads/main.zip"`,
-con `campus-usc[horarios]`, `campus-usc[navegador]` o `campus-usc[horarios,navegador]` para
-añadir partes.
+A mano, sin menú, se instala una **versión publicada** con sus hashes: descarga los wheels de esa
+release (el CLI, el motor y, si quieres, el módulo) y pásalos con `--constraint` y `--find-links`;
+`campus modulos` imprime la línea exacta de la versión que tengas. Para volver a una versión
+anterior: `… | sh -s -- --version 0.10.0`. Cómo se empaqueta y qué garantiza cada hash está en
+[DISTRIBUCION.md](DISTRIBUCION.md).
 
 ## Entrar en tu cuenta
 
@@ -391,32 +393,44 @@ nunca tocan la red.
 
 **Versiones fijadas y build reproducible.** Los `pyproject.toml` piden rangos (`httpx>=0.28,<1`)
 para no pelearse con lo que ya tengas instalado; `constraints.txt` fija la combinación exacta que
-se prueba y se publica, y CI instala con `-c constraints.txt`. `tests/test_dependencias_fijadas.py`
-falla si alguien añade una dependencia sin fijarla. El build es determinista: con
-`SOURCE_DATE_EPOCH` fijo, `ci/comprobar_reproducibilidad.py` construye los cuatro paquetes dos
-veces y comprueba que el wheel y el sdist son idénticos byte a byte (hoy lo son).
+se prueba y se publica (también las cuatro piezas), y CI instala con `-c constraints.txt`.
+`tests/test_dependencias_fijadas.py` falla si alguien añade una dependencia sin fijarla. El build
+es determinista: con `SOURCE_DATE_EPOCH` fijo, `ci/comprobar_reproducibilidad.py` construye la
+release entera dos veces y comprueba que el wheel, el sdist, el manifiesto y los hashes son
+idénticos byte a byte (hoy lo son).
 
-**Publicar una versión.** Las cuatro piezas se declaran entre sí por URL, y una rama (`main`)
-es un blanco móvil: el mismo wheel instalaría un motor distinto en enero y en junio. Por eso un
-ref publicado es una **etiqueta**: una `v<versión>` por release, la misma en las cuatro
-referencias. El árbol de desarrollo sigue apuntando a `main` mientras no haya ninguna versión
-publicada (si no, `pip install -e .` pediría una etiqueta que aún no existe); en cuanto existe
-una `v*`, CI falla si alguna referencia sigue siendo una rama. Para publicar:
+**Las cuatro piezas, una versión.** `campus-usc`, `campus-usc-core`, `mcp-usc` y
+`campus-usc-horarios` se publican juntas y se declaran entre sí con una versión exacta
+(`campus-usc-core==0.11.0`), nunca con el zip de una rama ni el de un commit: una rama se mueve, y
+el zip de un commit lleva el `pyproject.toml` de ese commit, así que un upgrade desde un SHA
+arrastraría lo que dijera ese árbol. `ci/distribucion.py` comprueba que las cuatro dicen la misma
+versión, que la etiqueta es `v<versión>` y que apunta al commit que se construye; CI falla si
+alguna referencia interna no es exacta.
+
+**Publicar una versión.** La etiqueta es la autorización y el commit etiquetado es lo que se
+construye:
 
 ```sh
 git tag -a v0.11.0 -m "campus 0.11.0"           # la etiqueta es la autorización
 git push origin v0.11.0                          # dispara .github/workflows/publicar.yml
 ```
 
-Ese flujo comprueba que el ref es una etiqueta, fija las cuatro referencias en ese árbol
-(`ci/fijar_dependencias_internas.py --ref v0.11.0 --apply`, que también reescribe `REPO_ZIP` de
-`instalar.py`), verifica que todas coinciden con la etiqueta, pasa las tres suites, construye los
-cuatro paquetes con `SOURCE_DATE_EPOCH` (bytes reproducibles), los firma con `SHA256SUMS` y crea
-la release. A mano, sin publicar nada, se puede ver el plan con
-`python3 ci/fijar_dependencias_internas.py --ref v0.11.0` (sin `--apply` no escribe) y comprobar
-el árbol con `python3 ci/comprobar_dependencias_internas.py --ref v0.11.0`.
-`tests/test_dependencias_internas.py` cubre las reglas con listas de etiquetas inventadas, sin
-necesitar git ni red.
+Ese flujo hace checkout del commit etiquetado (también con `workflow_dispatch`, donde el `ref`
+entra como dato por el entorno), comprueba etiqueta/versión/commit y los pines internos, pasa las
+tres suites, construye los cuatro wheels y los cuatro sdists con `SOURCE_DATE_EPOCH` en `dist/`,
+escribe el manifiesto (`artefactos.json`, con el sha256 de cada fichero) y `SHA256SUMS`, **se
+instala a sí misma desde esos ficheros en un entorno limpio** y crea la release. El árbol no se
+reescribe: lo que dice la etiqueta es lo que dice la release. A mano, sin publicar nada:
+
+```sh
+python3 ci/distribucion.py version --ref v0.11.0
+python3 ci/comprobar_dependencias_internas.py
+python3 ci/comprobar_reproducibilidad.py
+python3 ci/probar_instalacion.py
+```
+
+El detalle —qué verifica uv y qué no, cómo se vuelve a una versión y qué no arregla un
+rollback— está en [DISTRIBUCION.md](DISTRIBUCION.md).
 
 **Rendimiento medido, no supuesto.** `benchmarks/rutas_calientes.py` mide las rutas que espera
 una persona (lectura y escritura de caché, bloqueo de refresco, `--json` ligero, `sources.load`

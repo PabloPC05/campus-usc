@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "campus-usc-horarios"
-version = "0.1.0"
+version = "0.11.0"
 description = "Módulo de campus-usc: horario de clases y fechas oficiales de examen, de usc.gal"
 requires-python = ">=3.11"
 license = { text = "MIT" }
