@@ -23,7 +23,7 @@ campus-ui-desktop ────────────┴   (la ventana: egui/ef
 | `campus-core` | `serde_json`, `rust_decimal`, `unicode-normalization`, `caseless` | nada del workspace, ni red, ni async, ni `rmcp` | dominio: texto, fechas, cursos, eventos, notas, simulación, saneado |
 | `campus-auth` | `campus-core`, `serde_json`, `thiserror`, `reqwest` (rustls), `tokio` | `rmcp`, `campus-protocol` | el trait `TransporteCampus`, el transporte sintético, el transporte HTTP y la capa que sabe *cómo* se pide (paginación, clasificaciones, envoltorio de lectura, lecturas P1) |
 | `campus-mail` | `campus-core`, `serde_json`, `thiserror` | `rmcp`, `tokio`, `campus-protocol`, cualquier cliente HTTP o de sockets | el contrato del motor de correo, los adaptadores IMAP/Graph sobre sus costuras, el saneado y el registro opt-in |
-| `campus-protocol` | `campus-core`, `campus-auth`, `campus-mail`, `serde_json`, `rust_decimal`, `thiserror` | `rmcp`, `tokio` | el registro de herramientas, las cuatro entradas de `tools/list` del piloto (más la del correo, opt-in), las 17 lecturas P1, el despacho y los mensajes de error del cable |
+| `campus-protocol` | `campus-core`, `campus-auth`, `campus-mail`, `serde_json`, `rust_decimal`, `thiserror` | `rmcp`, `tokio` | el registro de herramientas, las cuatro entradas de `tools/list` del piloto (más la del correo, opt-in), las 17 lecturas P1, el despacho y los mensajes de error del cable; y el contrato de `resources/list`, `resources/read`, `prompts/list` y `prompts/get` |
 | `campus-ui` | `serde_json` | todo lo demás | bloques y filas para pintar una respuesta; es la costura de la futura ventana |
 | `campus-cli` | los cuatro anteriores, `rmcp`, `tokio`, `serde_json` | — | el binario: adaptador `rmcp`, órdenes (`serve`, `manifest`, `call`, `doctor`) y el reloj inyectable |
 | `campus-writes` | `campus-core`, `campus-auth`, `serde_json`, `thiserror`, `sha2`, `getrandom` | `rmcp`, `tokio`, `campus-protocol` | modelo de confirmación, aprobación humana, idempotencia y las ocho herramientas del lote 1 de P2; **no** está conectado al servidor |
@@ -78,6 +78,8 @@ La columna «oráculo» es el fichero de `core/src/campus_usc_core/` que se est�
 | `session_auth.py`, `auth_flow.py`, `credentials.py`, `safari_*`, `system_browser.py` | `campus-auth` | — | **fase 2**: navegador, llavero y cookies |
 | `session_state.py`, `disk_cache.py`, `private_file.py`, `settings.py` | `campus-auth` | — | **fase 2**: estado en disco |
 | `mcp_usc/server.py` (esquemas y despacho) | `campus-protocol` | `herramientas`, `despacho`, `registro`, `p1` | despacho por registro; 21 herramientas registradas, 4 anunciadas por el binario sintético |
+| `mcp_usc/server.py` (`resources/list`, `resources/read`) | `campus-protocol` | `recursos` | 2 de los 4 recursos del oráculo, copiados; los otros 2, excluidos con motivo en `docs/RECURSOS-PROMPTS.md` |
+| `mcp_usc/server.py` (`prompts/list`, `prompts/get`) | `campus-protocol` | `prompts` | los 4 prompts, con sus argumentos, sus defectos y sus validaciones |
 | `mcp_usc/server.py` (resto de herramientas) | `campus-protocol` | — | ver `PARITY-LEDGER.md` |
 | `mcp_usc/cli.py`, `diagnostics.py` | `campus-cli` | `ordenes` | parcial: `serve`, `manifest`, `call`, `doctor` |
 | `confirmations.py` | `campus-writes` | `confirmacion`, `digesto` | portado, con digestos del oráculo |

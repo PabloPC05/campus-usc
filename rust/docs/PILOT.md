@@ -20,6 +20,20 @@ Implementadas, con los mismos nombres, esquemas, resultados y mensajes de error 
 servidor ve cuatro herramientas y nada más. `docs/PARITY-LEDGER.md` lleva la cuenta de las 100
 con su prioridad y su crate destino.
 
+Además de herramientas, el servidor anuncia las otras dos capacidades MCP del oráculo:
+
+| Superficie | Oráculo | Piloto | Cuáles |
+| --- | --- | --- | --- |
+| Recursos | 4 | 2 | `usc://safety` y `usc://workflows` |
+| Prompts | 4 | 4 | `daily_briefing`, `exam_planning`, `assignment_review`, `prepare_assignment_submission` |
+
+Son texto local con el texto del oráculo copiado carácter a carácter: no leen una sesión, no miran
+una caché en disco y no ejecutan nada, así que contestan igual con el Campus sintético y sin él. Los
+dos recursos que faltan —`usc://about` y `usc://compatibility`— se quedan **fuera a propósito**:
+sus cuerpos son el inventario del proyecto Python, con sus 100 herramientas y su SDK `mcp-python`,
+y servirlos desde aquí afirmaría cosas que este binario no hace. La razón larga y la consecuencia
+está en `docs/RECURSOS-PROMPTS.md`.
+
 Tampoco hay:
 
 - autenticación real: ni inicio de sesión en el navegador, ni token REST, ni llavero, ni cookies;
@@ -86,7 +100,7 @@ El piloto merece la pena si, y solo si:
    contra 36 casos generados por el oráculo, y `crates/campus-core/tests/micro_paridad.rs` contra
    los dorados de las piezas sueltas (HTML, horas de Madrid, claves, números, saneado).
 2. **Protocolo correcto por stdio**: saludo, `tools/list`, `tools/call`, stdout limpio y salida
-   ordenada al cerrar la entrada. Lo comprueban las siete pruebas de `crates/campus-cli/tests/stdio.rs`
+   ordenada al cerrar la entrada. Lo comprueban las dieciséis pruebas de `crates/campus-cli/tests/stdio.rs`
    contra el binario compilado, incluida la negociación de versión con las tres revisiones del
    protocolo con las que hablan los clientes actuales.
 3. **Coste medido**: arranque, latencia, memoria y tamaño, comparados con el Python.
@@ -113,6 +127,8 @@ Están anotadas también en `docs/PARITY-LEDGER.md`. Ninguna afecta a los casos 
 ## Mapa de la documentación
 
 - `PARITY-LEDGER.md` — las 100 herramientas, una a una, con prioridad y crate destino.
+- `RECURSOS-PROMPTS.md` — los recursos y prompts MCP: qué se copia del oráculo, qué se queda fuera
+  y por qué.
 - `CRATE-BOUNDARIES.md` — qué puede depender de qué, y a qué crate va cada módulo Python.
 - `PARITY-CONTRACT.md` — el contrato con `rust/parity-harness`.
 - `MIGRATION-PRIORITIES.md` — por dónde seguir si el piloto se aprueba.
