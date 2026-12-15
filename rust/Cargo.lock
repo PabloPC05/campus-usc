@@ -108,6 +108,7 @@ version = "0.1.0"
 dependencies = [
  "campus-core",
  "caseless",
+ "rust_decimal",
  "serde_json",
  "unicode-normalization",
 ]

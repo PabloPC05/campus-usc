@@ -239,16 +239,24 @@ fn leer_hora(bytes: &[u8], inicio: usize) -> Option<(i64, i64, i64, usize)> {
         if bytes.get(indice) == Some(&b':') {
             segundo = numero(indice + 1)?;
             indice += 3;
-            if bytes.get(indice) == Some(&b'.') {
-                indice += 1;
-                let desde = indice;
-                while bytes.get(indice).is_some_and(u8::is_ascii_digit) {
-                    indice += 1;
-                }
-                if indice == desde {
-                    return None;
-                }
-            }
+        }
+    } else if bytes.get(indice).is_some_and(u8::is_ascii_digit) {
+        // Formato básico: `HHMM` y `HHMMSS`, que `fromisoformat` también acepta.
+        minuto = numero(indice)?;
+        indice += 2;
+        if bytes.get(indice).is_some_and(u8::is_ascii_digit) {
+            segundo = numero(indice)?;
+            indice += 2;
+        }
+    }
+    if bytes.get(indice) == Some(&b'.') {
+        indice += 1;
+        let desde = indice;
+        while bytes.get(indice).is_some_and(u8::is_ascii_digit) {
+            indice += 1;
+        }
+        if indice == desde {
+            return None;
         }
     }
     if minuto > 59 || segundo > 59 {
@@ -454,7 +462,9 @@ pub fn url_segura(valor: &str) -> String {
 pub fn uid(tipo: &str, partes: &[&str]) -> String {
     let semilla = partes.join("\u{1f}");
     let digest = sha1::hex(&semilla);
-    let plegado = plegar(tipo.trim());
+    // `str.casefold()` sí, pero **sin** quitar tildes: `[^a-z0-9]` no incluye `ñ` ni `ú`, así
+    // que «ñandú» da «and» y no «nandu».
+    let plegado = caseless::default_case_fold_str(tipo.trim());
     let mut nombre = String::new();
     let mut ultimo_guion = false;
     for caracter in plegado.chars() {
@@ -548,9 +558,11 @@ fn ultimo_domingo(anio: i64, mes: i64) -> i64 {
         dias_de_civil(anio, mes + 1, 1)
     };
     let ultimo = siguiente - 1;
-    // 1970-01-01 fue jueves: con lunes = 0, el jueves es 3.
+    // 1970-01-01 fue jueves: con lunes = 0, el jueves es 3. Desde el último día hay que
+    // retroceder hasta el domingo anterior, que está `weekday + 1` días atrás (y ninguno si
+    // el último día ya es domingo).
     let dia_semana = (ultimo + 3).rem_euclid(7);
-    ultimo - dia_semana
+    ultimo - (dia_semana + 1) % 7
 }
 
 /// Un reloj de pared de Madrid como instante UTC.
@@ -571,7 +583,9 @@ pub fn a_utc(local: Instante) -> i64 {
 
 // --- escribir ---------------------------------------------------------------------------
 
-fn marca(utc: i64) -> String {
+/// Un instante UTC como la marca `YYYYMMDDTHHMMSSZ` de la RFC 5545.
+#[must_use]
+pub fn marca_utc(utc: i64) -> String {
     let instante = Instante::de_utc(utc);
     let (anio, mes, dia) = instante.fecha();
     let (hora, minuto, segundo) = instante.hora();
@@ -631,7 +645,7 @@ pub fn deduplicar(eventos: &[Evento]) -> Vec<Evento> {
 /// El fichero `text/calendar` completo: duplicados colapsados y ordenados por inicio.
 #[must_use]
 pub fn calendario(eventos: &[Evento], nombre: &str, descripcion: &str, ahora_utc: i64) -> String {
-    let sello = marca(ahora_utc);
+    let sello = marca_utc(ahora_utc);
     let mut ordenados = deduplicar(eventos);
     ordenados.sort_by(|primero, segundo| {
         (
@@ -677,9 +691,9 @@ fn lineas_de_evento(evento: &Evento, sello: &str) -> Vec<String> {
         // El final de un evento de día completo es exclusivo (RFC 5545).
         lineas.push(format!("DTEND;VALUE=DATE:{}", dia_de(ultimo + 1)));
     } else {
-        lineas.push(format!("DTSTART:{}", marca(a_utc(evento.inicio))));
+        lineas.push(format!("DTSTART:{}", marca_utc(a_utc(evento.inicio))));
         if let Some(fin) = evento.fin.filter(|fin| *fin > evento.inicio) {
-            lineas.push(format!("DTEND:{}", marca(a_utc(fin))));
+            lineas.push(format!("DTEND:{}", marca_utc(a_utc(fin))));
         }
     }
     lineas.push(format!("SUMMARY:{}", escapar_texto(&evento.resumen)));
@@ -731,10 +745,10 @@ mod pruebas {
     fn convierte_a_utc_con_la_regla_europea() {
         // 2026-06-15 12:00 en Madrid es 10:00 UTC.
         let local = momento_de_texto("2026-06-15T12:00:00").expect("fecha válida");
-        assert_eq!(marca(a_utc(local)), "20260615T100000Z");
+        assert_eq!(marca_utc(a_utc(local)), "20260615T100000Z");
         // 2026-12-15 12:00 en Madrid es 11:00 UTC.
         let invierno = momento_de_texto("2026-12-15T12:00:00").expect("fecha válida");
-        assert_eq!(marca(a_utc(invierno)), "20261215T110000Z");
+        assert_eq!(marca_utc(a_utc(invierno)), "20261215T110000Z");
     }
 
     #[test]

@@ -18,6 +18,7 @@ workspace = true
 
 [dependencies]
 campus-core = { path = "../campus-core" }
+rust_decimal.workspace = true
 serde_json.workspace = true
 unicode-normalization.workspace = true
 caseless.workspace = true
