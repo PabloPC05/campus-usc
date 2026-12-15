@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="gl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Nun ordenador: instalar e entrar na túa conta · campus-usc</title>
+<meta name="description" content="O camiño do ordenador: como instalar o programa campus, entrar no Campus Virtual da USC coa túa conta e pechar a sesión despois.">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../../iconos/apple-touch-icon.png">
+<meta name="theme-color" content="#0f6b62">
+<link rel="manifest" href="../../manifest.json">
+<link rel="stylesheet" href="../../estilos/estilo.css">
+</head>
+<body>
+<a class="salto" href="#contenido">Ir ao contido</a>
+
+<header class="cabecera">
+  <div class="envoltorio cabecera__interior">
+    <a class="marca" href="../../gl/index.html">
+      <img src="../../favicon.svg" alt="" width="24" height="24">
+      campus-usc <span>non oficial</span>
+    </a>
+    <nav class="navegacion" aria-label="Principal">
+      <ul>
+        <li><a href="../../gl/index.html">Inicio</a></li>
+        <li><a href="../../gl/movil/">No móbil</a></li>
+        <li><a href="../../gl/ordenador/" aria-current="page">Ordenador</a></li>
+        <li><a href="../../gl/claude/">Claude</a></li>
+        <li><a href="../../gl/chatgpt/">ChatGPT</a></li>
+        <li><a href="../../gl/cli/">CLI</a></li>
+        <li><a href="../../gl/descargas/">Descargas</a></li>
+        <li><a href="../../gl/faq/">FAQ</a></li>
+        <li><a href="../../gl/privacidade/">Privacidade</a></li>
+      </ul>
+    </nav>
+    <nav class="idioma" aria-label="Idioma">
+      <a href="../../ordenador/" lang="es" hreflang="es">ES<span class="oculto-visual"> Castelán</span></a>
+      <a href="../../gl/ordenador/" aria-current="true" lang="gl" hreflang="gl">GL<span class="oculto-visual"> Galego</span></a>
+    </nav>
+  </div>
+</header>
+
+<main id="contenido" class="envoltorio">
+<h1>Nun ordenador</h1>
+  <p class="entradilla">Este é o camiño secundario, e o único que hoxe pode ler datos do Campus: un
+    programa de terminal en macOS, Linux ou Windows. No móbil o que hai é a
+    <a href="../movil/">guía</a>, sen acceso ao Campus.</p>
+
+  <div class="aviso">
+    <p><strong>Aínda non hai versión publicada.</strong> Mentres non exista unha etiqueta de
+      versión, a instalación toma o código da rama <code>main</code>, que se move. Se prefires
+      agardar por algo fixo, mira <a href="../descargas/">descargas</a>.</p>
+  </div>
+
+  <h2>O que necesitas</h2>
+  <ul>
+    <li>Un ordenador con macOS, Linux ou Windows. Nun iPhone ou iPad non se pode.</li>
+    <li>A túa conta do Campus e o móbil para o aviso de Microsoft.</li>
+    <li>Un navegador de Chromium —Chrome, Edge, Brave, Chromium ou Helium— para a ventá de entrar.
+      Se non tes ningún, o instalador pode engadir un propio.</li>
+    <li>Non fai falta saber Python: o instalador encárgase.</li>
+  </ul>
+
+  <h2>Instalar</h2>
+  <p>En macOS ou Linux, abre a aplicación Terminal e pega isto:</p>
+  <pre><code>curl -LsSf https://raw.githubusercontent.com/PabloPC05/campus-usc/main/instalar.sh | sh</code></pre>
+  <p>En Windows, abre PowerShell e pega isto:</p>
+  <pre><code>powershell -ExecutionPolicy ByPass -c "irm https://raw.githubusercontent.com/PabloPC05/campus-usc/main/instalar.ps1 | iex"</code></pre>
+  <p>Antes de instalar nada, o instalador mira o ordenador e explica as partes, o que ocupa cada
+    unha e que cambia se a engades. Recoméndache unha combinación, pregunta e, ao final, ofrécete
+    entrar no Campus.</p>
+
+  <div class="tabla-desplazable" role="region" aria-label="Partes que ofrece o instalador" tabindex="0">
+    <table>
+      <caption>As tres partes que ofrece o instalador</caption>
+      <thead>
+        <tr>
+          <th scope="col">Parte</th>
+          <th scope="col">Para que</th>
+          <th scope="col">Ocupa</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row">O Campus (sempre)</th>
+          <td>Entregas, cualificacións, avisos, foros, mensaxes, cuestionarios, materiais.</td>
+          <td>~40 MB</td>
+        </tr>
+        <tr>
+          <th scope="row">Horario e exames (opcional)</th>
+          <td><code>campus horario</code>, <code>hoy</code>, <code>mañana</code> e
+            <code>examenes</code>, lidos de <code>usc.gal</code>. A primeira vez tarda un ou dous
+            minutos.</td>
+          <td>+0,3 MB</td>
+        </tr>
+        <tr>
+          <th scope="row">Navegador incluído (opcional)</th>
+          <td>Só se non hai ningún dos navegadores de arriba, por exemplo un Mac só con Safari.</td>
+          <td>+160 MB</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>Para cambiar as partes máis tarde, volve executar o mesmo comando:
+    <code>campus modulos</code> recórdache cal é. A man, sen menú, con
+    <a href="https://docs.astral.sh/uv/">uv</a> xa instalado:</p>
+  <pre><code>uv tool install "campus-usc @ https://github.com/PabloPC05/campus-usc/archive/refs/heads/main.zip"</code></pre>
+  <p>Engade <code>campus-usc[horarios]</code>, <code>campus-usc[navegador]</code> ou
+    <code>campus-usc[horarios,navegador]</code> para as partes opcionais.</p>
+
+  <h2>Entrar na túa conta</h2>
+  <p>A primeira vez que escribes <code>campus</code> abrese unha ventá do teu navegador coa páxina
+    da USC. Esa ventá usa un perfil aparte: non toca as túas lapelas, os teus marcadores nin os
+    contrasinais gardados.</p>
+  <ol>
+    <li>Entras como na web: o teu correo da USC, o teu contrasinal e o aviso do móbil.</li>
+    <li>Cando Microsoft pregunte «Manter a sesión iniciada?», pulsa «Si». Así a renovación
+      posterior non precisa ventá.</li>
+    <li>A ventá péchase soa. O que se garda é a cookie de sesión do Campus, no chaveiro do sistema.
+      O contrasinal non se garda nunca.</li>
+  </ol>
+  <p>Cando a sesión caduca —pasa unhas horas sen usala— o programa renévaa só, nuns segundos e sen
+    ventá. Só volve pedirche algo se Microsoft cambia as condicións, por exemplo tras cambiar o
+    contrasinal. <code>campus entrar</code> fai o mesmo cando ti queiras.</p>
+
+  <h3>Un Linux sen escritorio</h3>
+  <p>Nun servidor ou nunha máquina virtual por SSH non hai ventá que abrir. O programa detéctao e
+    dícho: entras co navegador doutro equipo e pegas alí a sesión con
+    <code>campus entrar pegar</code>. Eses sistemas non teñen chaveiro, así que a sesión gárdase
+    nun ficheiro privado que só pode ler o teu usuario.</p>
+
+  <h2>Pechar a sesión</h2>
+  <p><code>campus salir</code> pecha a sesión no propio Campus —esa sesión deixa de valer en
+    calquera sitio—, fai que a ventá de entrar esqueza a túa conta de Microsoft e borra os teus
+    datos gardados nese ordenador. Úsao sempre nun equipo que non sexa teu.
+    <code>campus salir --solo-aqui</code> esquéceo só neste ordenador.</p>
+
+  <h2>Comprobar que está ben</h2>
+  <p><code>campus estado</code> di se entraste e de cando é o que hai gardado.
+    <code>campus ayuda</code> lista o resto de ordes. Se algo falla,
+    <a href="../faq/">as preguntas frecuentes</a> teñen os casos habituais.</p>
+</main>
+
+<footer class="pie">
+  <div class="envoltorio">
+    <ul>
+      <li><a href="../../gl/accesibilidade/">Accesibilidade</a></li>
+      <li><a href="../../gl/beta/">Beta voluntaria</a></li>
+      <li><a href="../../gl/app/">App sen conexión</a></li>
+      <li><a href="https://github.com/PabloPC05/campus-usc">Repositorio</a></li>
+      <li><a href="https://github.com/PabloPC05/campus-usc/issues">Incidencias</a></li>
+    </ul>
+    <p>Proxecto non oficial, feito por un estudante. Non está vencellado á Universidade de Santiago de Compostela nin conta co seu aval. «Campus Virtual» e «USC» nómbranse só para dicir de que web fala. Licenza MIT.</p>
+    <p>Estas páxinas non usan cookies, analítica nin recursos externos.</p>
+  </div>
+</footer>
+<script src="../../pwa.js" data-sw="../../sw.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ChatGPT: requisitos pendientes, sin fecha · campus-usc</title>
+<meta name="description" content="Por qué hoy no hay integración con ChatGPT, qué habría que resolver antes y por qué no hay botón de «próximamente».">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../iconos/apple-touch-icon.png">
+<meta name="theme-color" content="#0f6b62">
+<link rel="manifest" href="../manifest.json">
+<link rel="stylesheet" href="../estilos/estilo.css">
+</head>
+<body>
+<a class="salto" href="#contenido">Saltar al contenido</a>
+
+<header class="cabecera">
+  <div class="envoltorio cabecera__interior">
+    <a class="marca" href="../index.html">
+      <img src="../favicon.svg" alt="" width="24" height="24">
+      campus-usc <span>no oficial</span>
+    </a>
+    <nav class="navegacion" aria-label="Principal">
+      <ul>
+        <li><a href="../index.html">Inicio</a></li>
+        <li><a href="../movil/">En el móvil</a></li>
+        <li><a href="../ordenador/">Ordenador</a></li>
+        <li><a href="../claude/">Claude</a></li>
+        <li><a href="../chatgpt/" aria-current="page">ChatGPT</a></li>
+        <li><a href="../cli/">CLI</a></li>
+        <li><a href="../descargas/">Descargas</a></li>
+        <li><a href="../faq/">FAQ</a></li>
+        <li><a href="../privacidad/">Privacidad</a></li>
+      </ul>
+    </nav>
+    <nav class="idioma" aria-label="Idioma">
+      <a href="../chatgpt/" aria-current="true" lang="es" hreflang="es">ES<span class="oculto-visual"> Castellano</span></a>
+      <a href="../gl/chatgpt/" lang="gl" hreflang="gl">GL<span class="oculto-visual"> Galego</span></a>
+    </nav>
+  </div>
+</header>
+
+<main id="contenido" class="envoltorio">
+<h1>ChatGPT y el Campus</h1>
+  <p class="entradilla">No hay integración. Ni local, ni remota, ni en pruebas públicas. Esta
+    página existe para decir eso con claridad y para explicar qué habría que resolver antes de que
+    la hubiera.</p>
+
+  <div class="aviso">
+    <p><strong>Requisitos pendientes.</strong> No hay fecha, ni lista de espera, ni enlace de
+      acceso anticipado. Si ves algo así fuera de esta web, no es de este proyecto.</p>
+  </div>
+
+  <h2>Por qué no es cuestión de añadir un botón</h2>
+  <p>El servidor que hoy existe se ejecuta en un ordenador y habla por la entrada y salida
+    estándar. Un navegador no puede lanzar ese programa, y una web en otro dominio no puede leer la
+    sesión del Campus. Para que un asistente en la nube viera tus datos haría falta un servidor
+    público, con su propio inicio de sesión y sus propias reglas.</p>
+  <p>Eso no está hecho, y hacerlo bien exige más que código:</p>
+  <ul>
+    <li>Confirmar qué planes y qué modalidades de conexión admitiría el proveedor, y si permite
+      publicar una integración de este tipo.</li>
+    <li>Un servidor remoto con aislamiento entre cuentas, límites de uso y un coste que no recaiga
+      en el mantenimiento de una sola persona.</li>
+    <li>Un consentimiento que se entienda: qué se envía, a quién, cuánto tiempo se guarda y cómo se
+      revoca.</li>
+    <li>Revisión de seguridad y de protección de datos, y decidir qué pasa con la sesión del
+      Campus. La posición de partida es que no se centraliza en un servidor.</li>
+  </ul>
+
+  <h2>Qué sí puedes hacer hoy con ChatGPT o con cualquier asistente</h2>
+  <ul>
+    <li>Usar el programa de terminal en un ordenador y pegar en el asistente lo que tú decidas.
+      Sale de tu equipo porque lo copias tú, no porque una web lo lea.</li>
+    <li>Usar el servidor local con el cliente que lo soporte en tu ordenador, como se explica en
+      <a href="../claude/">Claude</a>.</li>
+    <li>En el móvil, la <a href="../movil/">guía y la lista</a>, que no tocan el Campus.</li>
+  </ul>
+
+  <h2>Si cambia algo</h2>
+  <p>El estado se actualizará aquí y en <a href="../descargas/">descargas</a>, y el trabajo se verá
+    en <a href="https://github.com/PabloPC05/campus-usc">el repositorio</a> antes que en ninguna
+    otra parte. Mientras no diga «disponible», no lo está.</p>
+</main>
+
+<footer class="pie">
+  <div class="envoltorio">
+    <ul>
+      <li><a href="../accesibilidad/">Accesibilidad</a></li>
+      <li><a href="../beta/">Beta voluntaria</a></li>
+      <li><a href="../app/">App sin conexión</a></li>
+      <li><a href="https://github.com/PabloPC05/campus-usc">Repositorio</a></li>
+      <li><a href="https://github.com/PabloPC05/campus-usc/issues">Incidencias</a></li>
+    </ul>
+    <p>Proyecto no oficial, hecho por un estudiante. No está afiliado a la Universidade de Santiago de Compostela ni cuenta con su respaldo. «Campus Virtual» y «USC» se nombran solo para decir de qué web habla. Licencia MIT.</p>
+    <p>Estas páginas no usan cookies, analítica ni recursos externos.</p>
+  </div>
+</footer>
+<script src="../pwa.js" data-sw="../sw.js" defer></script>
+</body>
+</html>

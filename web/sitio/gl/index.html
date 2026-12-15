@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="gl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>O Campus da USC no móbil · campus-usc</title>
+<meta name="description" content="Proxecto non oficial e gratuíto para o Campus Virtual da USC, pensado primeiro para iPhone e iPad: guía, app lixeira sen conexión e beta voluntaria.">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../iconos/apple-touch-icon.png">
+<meta name="theme-color" content="#0f6b62">
+<link rel="manifest" href="../manifest.json">
+<link rel="stylesheet" href="../estilos/estilo.css">
+</head>
+<body>
+<a class="salto" href="#contenido">Ir ao contido</a>
+
+<header class="cabecera">
+  <div class="envoltorio cabecera__interior">
+    <a class="marca" href="../gl/index.html">
+      <img src="../favicon.svg" alt="" width="24" height="24">
+      campus-usc <span>non oficial</span>
+    </a>
+    <nav class="navegacion" aria-label="Principal">
+      <ul>
+        <li><a href="../gl/index.html" aria-current="page">Inicio</a></li>
+        <li><a href="../gl/movil/">No móbil</a></li>
+        <li><a href="../gl/ordenador/">Ordenador</a></li>
+        <li><a href="../gl/claude/">Claude</a></li>
+        <li><a href="../gl/chatgpt/">ChatGPT</a></li>
+        <li><a href="../gl/cli/">CLI</a></li>
+        <li><a href="../gl/descargas/">Descargas</a></li>
+        <li><a href="../gl/faq/">FAQ</a></li>
+        <li><a href="../gl/privacidade/">Privacidade</a></li>
+      </ul>
+    </nav>
+    <nav class="idioma" aria-label="Idioma">
+      <a href="../index.html" lang="es" hreflang="es">ES<span class="oculto-visual"> Castelán</span></a>
+      <a href="../gl/index.html" aria-current="true" lang="gl" hreflang="gl">GL<span class="oculto-visual"> Galego</span></a>
+    </nav>
+  </div>
+</header>
+
+<main id="contenido" class="envoltorio">
+<div class="portada">
+    <h1>O Campus da USC, no móbil</h1>
+    <p class="entradilla">Proxecto non oficial e gratuíto, pensado primeiro para iPhone e iPad.
+      Desde Safari, sen instalar nada máis, hoxe podes ter a guía e unha app lixeira que funciona
+      sen conexión. Ler os teus datos do Campus desde o móbil aínda non está: é o que a beta
+      voluntaria ten que facer posible, e non se promete antes de estar.</p>
+  </div>
+
+  <div class="aviso">
+    <p><strong>Non é oficial.</strong> Faino e mantéño un estudante. A Universidade de Santiago de
+      Compostela non avala este proxecto nin ten relación con estas páxinas.</p>
+  </div>
+
+  <p><a class="boton" href="movil/">Empezar desde Safari</a></p>
+
+  <h2>Que hai hoxe, sen adornos</h2>
+  <p>Esta táboa é o resumo honesto de todo o proxecto. O que aparece como pendente non está
+    publicado, e non hai botóns que o simulen.</p>
+
+  <div class="tabla-desplazable" role="region" aria-label="Estado do proxecto" tabindex="0">
+    <table>
+      <caption>Estado real de cada forma de usalo, a día de hoxe</caption>
+      <thead>
+        <tr>
+          <th scope="col">Forma de usalo</th>
+          <th scope="col">Estado</th>
+          <th scope="col">Que significa</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <th scope="row"><a href="movil/">Guía e app en iPhone ou iPad</a></th>
+          <td><span class="estado estado--hoy">Dispoñible</span></td>
+          <td>Ábrese desde Safari e pódese engadir á pantalla de inicio. Funciona sen conexión e
+            non pide conta.</td>
+        </tr>
+        <tr>
+          <th scope="row">Ler o Campus desde o móbil</th>
+          <td><span class="estado estado--pendiente">Non dispoñible</span></td>
+          <td>Ningunha web pode ler a túa sesión do Campus desde outro dominio. Necesita outra vía,
+            e está en estudo: é o obxectivo da beta.</td>
+        </tr>
+        <tr>
+          <th scope="row"><a href="claude/">Claude co Campus</a></th>
+          <td><span class="estado estado--hoy">No repositorio, nun ordenador</span></td>
+          <td>O servidor local funciona nun ordenador. A versión remota, a que serviría a un
+            iPhone, non está despregada.</td>
+        </tr>
+        <tr>
+          <th scope="row"><a href="chatgpt/">ChatGPT</a></th>
+          <td><span class="estado estado--pendiente">Requisitos pendentes</span></td>
+          <td>Non hai integración, nin local nin remota.</td>
+        </tr>
+        <tr>
+          <th scope="row"><a href="cli/">CLI <code>campus</code></a></th>
+          <td><span class="estado estado--hoy">No repositorio, nun ordenador</span></td>
+          <td>Funciona en macOS, Linux e Windows. Nun iPhone ou iPad non se pode executar.</td>
+        </tr>
+        <tr>
+          <th scope="row"><a href="descargas/">Descargar unha versión</a></th>
+          <td><span class="estado estado--pendiente">Sen publicar</span></td>
+          <td>Non se publicou ningunha versión. Non hai ficheiros que descargar.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h2>O que si podes facer agora, co móbil</h2>
+  <ul class="rejilla">
+    <li>
+      <a class="tarjeta" href="movil/">
+        <span class="tarjeta__titulo">Engadila á pantalla de inicio</span>
+        <p>Un toque en Compartir e outro en «Engadir á pantalla de inicio». Queda como unha app e
+          abre sen conexión.</p>
+      </a>
+    </li>
+    <li>
+      <a class="tarjeta" href="app/">
+        <span class="tarjeta__titulo">A túa lista da semana</span>
+        <p>Anotas o que tes que entregar ou estudar e queda no teu dispositivo. Nin conta nin
+          servidor: é un caderno, non unha integración.</p>
+      </a>
+    </li>
+    <li>
+      <a class="tarjeta" href="faq/">
+        <span class="tarjeta__titulo">As dúbidas de sempre</span>
+        <p>Por que non se pode ler o Campus desde unha web, que se garda e que non, e que pasa se a
+          USC cambia o seu Campus.</p>
+      </a>
+    </li>
+  </ul>
+
+  <h2>E nun ordenador</h2>
+  <p>A parte que le o Campus —entregas, cualificacións, avisos, materiais, horario— existe e
+    funciona, pero só en macOS, Linux e Windows, co comando <code>campus</code> ou como servidor
+    para un asistente de IA. Está en <a href="ordenador/">Ordenador</a> e en <a href="cli/">CLI</a>.
+    Non fai falta para usar o do móbil, e nada disto require darlle o teu contrasinal ao programa.</p>
+
+  <h2>Beta voluntaria con alumnado de só iPad ou iPhone</h2>
+  <p>Buscamos estudantes de Medicina, Enfermaría, Dereito e outras titulacións que usen o móbil ou
+    a tableta como único equipo, para medir se o camiño sen terminal serve de verdade. Sen
+    recoller cualificacións, materiais nin credenciais. As condicións están no
+    <a href="beta/">plan da beta</a>.</p>
+</main>
+
+<footer class="pie">
+  <div class="envoltorio">
+    <ul>
+      <li><a href="../gl/accesibilidade/">Accesibilidade</a></li>
+      <li><a href="../gl/beta/">Beta voluntaria</a></li>
+      <li><a href="../gl/app/">App sen conexión</a></li>
+      <li><a href="https://github.com/PabloPC05/campus-usc">Repositorio</a></li>
+      <li><a href="https://github.com/PabloPC05/campus-usc/issues">Incidencias</a></li>
+    </ul>
+    <p>Proxecto non oficial, feito por un estudante. Non está vencellado á Universidade de Santiago de Compostela nin conta co seu aval. «Campus Virtual» e «USC» nómbranse só para dicir de que web fala. Licenza MIT.</p>
+    <p>Estas páxinas non usan cookies, analítica nin recursos externos.</p>
+  </div>
+</footer>
+<script src="../pwa.js" data-sw="../sw.js" defer></script>
+</body>
+</html>

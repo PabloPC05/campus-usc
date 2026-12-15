@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Accesibilidad del sitio y de los programas · campus-usc</title>
+<meta name="description" content="Qué se ha hecho para que el sitio funcione con lector de pantalla, texto grande y sin ratón, y qué límites siguen abiertos.">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="../iconos/apple-touch-icon.png">
+<meta name="theme-color" content="#0f6b62">
+<link rel="manifest" href="../manifest.json">
+<link rel="stylesheet" href="../estilos/estilo.css">
+</head>
+<body>
+<a class="salto" href="#contenido">Saltar al contenido</a>
+
+<header class="cabecera">
+  <div class="envoltorio cabecera__interior">
+    <a class="marca" href="../index.html">
+      <img src="../favicon.svg" alt="" width="24" height="24">
+      campus-usc <span>no oficial</span>
+    </a>
+    <nav class="navegacion" aria-label="Principal">
+      <ul>
+        <li><a href="../index.html">Inicio</a></li>
+        <li><a href="../movil/">En el móvil</a></li>
+        <li><a href="../ordenador/">Ordenador</a></li>
+        <li><a href="../claude/">Claude</a></li>
+        <li><a href="../chatgpt/">ChatGPT</a></li>
+        <li><a href="../cli/">CLI</a></li>
+        <li><a href="../descargas/">Descargas</a></li>
+        <li><a href="../faq/">FAQ</a></li>
+        <li><a href="../privacidad/">Privacidad</a></li>
+      </ul>
+    </nav>
+    <nav class="idioma" aria-label="Idioma">
+      <a href="../accesibilidad/" aria-current="true" lang="es" hreflang="es">ES<span class="oculto-visual"> Castellano</span></a>
+      <a href="../gl/accesibilidade/" lang="gl" hreflang="gl">GL<span class="oculto-visual"> Galego</span></a>
+    </nav>
+  </div>
+</header>
+
+<main id="contenido" class="envoltorio">
+<h1>Accesibilidad</h1>
+  <p class="entradilla">El objetivo es WCAG 2.2 nivel AA en estas páginas, y que el programa de
+    terminal sea legible sin color. Hay cosas hechas y cosas pendientes, y las dos se cuentan.</p>
+
+  <h2>Lo que ya está en el sitio</h2>
+  <ul>
+    <li>Idioma declarado en cada página (<code>lang</code>), y cada enlace al otro idioma lo declara
+      también.</li>
+    <li>Estructura con cabecera, navegación, contenido principal y pie; un solo <code>h1</code> por
+      página y encabezados en orden.</li>
+    <li>Enlace de «saltar al contenido» como primera parada del teclado.</li>
+    <li>Foco visible en todos los elementos interactivos, con un contorno de tres píxeles.</li>
+    <li>Áreas de toque de al menos 44 píxeles de alto, pensadas para el dedo.</li>
+    <li>Tamaños en unidades relativas: si subes el texto en los ajustes del sistema, el texto sube.</li>
+    <li>Modo claro y oscuro según el sistema, con contraste por encima de 4,5:1.</li>
+    <li>Los estados no se distinguen solo por el color: cada uno lleva su palabra escrita.</li>
+    <li>Tablas con título, encabezados y una región desplazable a la que se puede llegar con el
+      teclado.</li>
+    <li>La página actual de la navegación se anuncia con <code>aria-current</code>.</li>
+    <li>Respeto de «reducir movimiento»: no hay animaciones ni desplazamientos suaves.</li>
+    <li>Sin imágenes de contenido, así que no hay texto alternativo que pueda faltar; el icono
+      decorativo lleva <code>alt</code> vacío.</li>
+    <li>El sitio funciona sin JavaScript. La app de la lista es la única parte que lo usa, y sin él
+      la página explica qué se pierde.</li>
+  </ul>
+
+  <h2>Lo que falta, y se dice</h2>
+  <ul>
+    <li>No hay todavía una auditoría formal ni pruebas con VoiceOver y TalkBack en dispositivos
+      reales. Es lo primero que pide la beta.</li>
+    <li>En una pantalla muy estrecha, las tablas se desplazan en horizontal dentro de su caja. Es
+      legible, pero incómodo con texto muy grande.</li>
+    <li>El programa de terminal depende del lector de pantalla del terminal que uses; el proyecto
+      evita depender del color y ofrece <code>--plano</code> y <code>--sin-color</code>.</li>
+    <li>La app sin conexión no tiene todavía atajos de teclado ni gestión de foco al añadir
+      elementos.</li>
+  </ul>
+
+  <h2>Cómo avisar de un problema</h2>
+  <p>Cuéntalo en <a href="https://github.com/PabloPC05/campus-usc/issues">las incidencias</a>, con
+    el dispositivo, la versión del sistema y qué esperabas que pasara. Si prefieres no escribir en
+    público, dilo en la <a href="../beta/">beta</a> y se busca otra forma.</p>
+</main>
+
+<footer class="pie">
+  <div class="envoltorio">
+    <ul>
+      <li><a href="../accesibilidad/">Accesibilidad</a></li>
+      <li><a href="../beta/">Beta voluntaria</a></li>
+      <li><a href="../app/">App sin conexión</a></li>
+      <li><a href="https://github.com/PabloPC05/campus-usc">Repositorio</a></li>
+      <li><a href="https://github.com/PabloPC05/campus-usc/issues">Incidencias</a></li>
+    </ul>
+    <p>Proyecto no oficial, hecho por un estudiante. No está afiliado a la Universidade de Santiago de Compostela ni cuenta con su respaldo. «Campus Virtual» y «USC» se nombran solo para decir de qué web habla. Licencia MIT.</p>
+    <p>Estas páginas no usan cookies, analítica ni recursos externos.</p>
+  </div>
+</footer>
+<script src="../pwa.js" data-sw="../sw.js" defer></script>
+</body>
+</html>

@@ -1,0 +1,732 @@
+/* Hoja de estilo única del sitio de presentación de campus-usc.
+
+   Escrita primero para un iPhone o un iPad en vertical y luego ampliada con
+   `min-width`: si algo se parece a un sitio de escritorio estrechado, está mal.
+   Sin fuentes, iconos, hojas ni scripts externos: nada se carga de otro servidor. */
+
+:root {
+  color-scheme: light dark;
+
+  --tinta: #16181c;
+  --tinta-suave: #4b5159;
+  --fondo: #faf9f6;
+  --papel: #ffffff;
+  --borde: #d7d2c8;
+  --borde-fuerte: #a8a29a;
+  --acento: #0f6b62;
+  --acento-texto: #0b544d;
+  --acento-fondo: #e2f0ed;
+  --aviso: #8a4b00;
+  --aviso-fondo: #fdf0dd;
+  --futuro: #4a4f8a;
+  --futuro-fondo: #e9e9f6;
+  --medida: 64ch;
+  --radio: 8px;
+  /* Un dedo, no un ratón: nada por debajo de esto. */
+  --toque: 2.75rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --tinta: #e9e6e0;
+    --tinta-suave: #b6b1a8;
+    --fondo: #14161a;
+    --papel: #1c1f25;
+    --borde: #33383f;
+    --borde-fuerte: #5a616b;
+    --acento: #6fd3c6;
+    --acento-texto: #8ee0d5;
+    --acento-fondo: #1b2f2c;
+    --aviso: #f0bd7a;
+    --aviso-fondo: #33260f;
+    --futuro: #b6b9e8;
+    --futuro-fondo: #23243a;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  /* 17px: el tamaño que iOS usa por defecto y no amplía al girar. */
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  background: var(--fondo);
+  color: var(--tinta);
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Cantarell,
+    "Helvetica Neue", Arial, sans-serif;
+  text-rendering: optimizeLegibility;
+  -webkit-text-size-adjust: 100%;
+}
+
+:focus-visible {
+  outline: 3px solid var(--acento);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.salto {
+  position: absolute;
+  left: -9999px;
+  top: 0;
+}
+
+/* Texto para lectores de pantalla: sigue en el documento, no se ve. */
+.oculto-visual {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.salto:focus {
+  left: 0.75rem;
+  top: 0.75rem;
+  padding: 0.7rem 1rem;
+  background: var(--papel);
+  color: var(--tinta);
+  border: 2px solid var(--acento);
+  z-index: 20;
+}
+
+.envoltorio {
+  width: 100%;
+  max-width: 58rem;
+  margin-inline: auto;
+  padding-inline: 1.15rem;
+}
+
+/* Cabecera: en el móvil, marca arriba y navegación en una sola fila que se
+   desplaza en horizontal en vez de romper en cinco líneas. ---------------- */
+
+.cabecera {
+  background: var(--papel);
+  border-bottom: 1px solid var(--borde);
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.cabecera__interior {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 1rem;
+  padding-block: 0.6rem;
+}
+
+.marca {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: var(--toque);
+  font-weight: 660;
+  font-size: 1.06rem;
+  color: var(--tinta);
+  text-decoration: none;
+}
+
+.marca img {
+  width: 1.5rem;
+  height: 1.5rem;
+  display: block;
+}
+
+.marca span {
+  font-weight: 400;
+  font-size: 0.85rem;
+  color: var(--tinta-suave);
+}
+
+.idioma {
+  display: flex;
+  gap: 0.35rem;
+  margin-left: auto;
+  font-size: 0.95rem;
+}
+
+.idioma a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--toque);
+  padding-inline: 0.7rem;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  color: var(--tinta-suave);
+  text-decoration: none;
+}
+
+.idioma a[aria-current="true"] {
+  background: var(--acento-fondo);
+  border-color: var(--acento);
+  color: var(--acento-texto);
+  font-weight: 650;
+}
+
+.navegacion {
+  order: 3;
+  width: 100%;
+  border-top: 1px solid var(--borde);
+}
+
+.navegacion ul {
+  display: flex;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0.25rem 0 0;
+  list-style: none;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.navegacion ul::-webkit-scrollbar {
+  display: none;
+}
+
+.navegacion a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--toque);
+  padding-inline: 0.7rem;
+  color: var(--tinta-suave);
+  text-decoration: none;
+  white-space: nowrap;
+  border-bottom: 3px solid transparent;
+}
+
+.navegacion a[aria-current="page"] {
+  color: var(--acento-texto);
+  border-bottom-color: var(--acento);
+  font-weight: 650;
+}
+
+/* Contenido ------------------------------------------------------------- */
+
+main {
+  display: block;
+  padding-block: 1.75rem 2.5rem;
+}
+
+.portada {
+  padding-block: 0.5rem 1.5rem;
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.22;
+  letter-spacing: -0.015em;
+  margin: 0 0 0.6rem;
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: 1.75rem;
+  font-weight: 680;
+}
+
+h2 {
+  font-size: 1.3rem;
+  font-weight: 650;
+  margin-top: 2.2rem;
+}
+
+h3 {
+  font-size: 1.08rem;
+  font-weight: 650;
+  margin-top: 1.6rem;
+}
+
+h2 + h3 {
+  margin-top: 0.9rem;
+}
+
+p,
+li {
+  max-width: var(--medida);
+  overflow-wrap: break-word;
+}
+
+p {
+  margin: 0 0 1rem;
+}
+
+.entradilla {
+  font-size: 1.1rem;
+  color: var(--tinta-suave);
+  max-width: 40ch;
+}
+
+a {
+  color: var(--acento-texto);
+  text-underline-offset: 0.18em;
+}
+
+ul,
+ol {
+  margin: 0 0 1.1rem;
+  padding-left: 1.25rem;
+}
+
+li {
+  margin-bottom: 0.5rem;
+}
+
+li > ul,
+li > ol {
+  margin-top: 0.5rem;
+}
+
+code {
+  font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+  font-size: 0.9em;
+  background: var(--acento-fondo);
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+  overflow-wrap: anywhere;
+}
+
+pre {
+  background: var(--papel);
+  border: 1px solid var(--borde);
+  border-left: 3px solid var(--acento);
+  border-radius: var(--radio);
+  padding: 0.8rem 0.9rem;
+  overflow-x: auto;
+  margin: 0 0 1.2rem;
+  font-size: 0.86rem;
+  line-height: 1.5;
+}
+
+pre code {
+  background: none;
+  padding: 0;
+  font-size: inherit;
+}
+
+/* Tablas: semánticas y con scroll propio; nunca rompen el ancho del móvil.
+   El envoltorio lleva tabindex para poder desplazarlo con el teclado. ----- */
+
+.tabla-desplazable {
+  overflow-x: auto;
+  margin: 0 0 1.4rem;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--papel);
+  max-width: var(--medida);
+}
+
+.tabla-desplazable:focus-visible {
+  outline: 3px solid var(--acento);
+  outline-offset: 2px;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 30rem;
+  font-size: 0.95rem;
+}
+
+caption {
+  text-align: left;
+  padding: 0.7rem 0.8rem 0.3rem;
+  color: var(--tinta-suave);
+  font-size: 0.92rem;
+}
+
+th,
+td {
+  text-align: left;
+  padding: 0.6rem 0.8rem;
+  border-bottom: 1px solid var(--borde);
+  vertical-align: top;
+}
+
+thead th {
+  border-bottom: 2px solid var(--borde-fuerte);
+  font-weight: 650;
+}
+
+tbody th {
+  font-weight: 600;
+}
+
+tr:last-child th,
+tr:last-child td {
+  border-bottom: none;
+}
+
+/* Avisos y estados ------------------------------------------------------ */
+
+.aviso {
+  border: 1px solid var(--aviso);
+  border-left-width: 4px;
+  background: var(--aviso-fondo);
+  border-radius: var(--radio);
+  padding: 0.8rem 0.9rem;
+  margin: 0 0 1.4rem;
+  max-width: var(--medida);
+}
+
+.aviso p:last-child,
+.aviso ul:last-child {
+  margin-bottom: 0;
+}
+
+.aviso strong {
+  color: var(--aviso);
+}
+
+.estado {
+  display: inline-block;
+  font-size: 0.78rem;
+  font-weight: 680;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  padding: 0.12rem 0.45rem;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+/* Cada estado lleva su palabra escrita: el color no es el único aviso. */
+.estado--hoy {
+  background: var(--acento-fondo);
+  color: var(--acento-texto);
+  border: 1px solid var(--acento);
+}
+
+.estado--futuro {
+  background: var(--futuro-fondo);
+  color: var(--futuro);
+  border: 1px solid var(--futuro);
+}
+
+.estado--pendiente {
+  background: var(--aviso-fondo);
+  color: var(--aviso);
+  border: 1px solid var(--aviso);
+}
+
+/* Tarjetas: en el móvil, a lo ancho y con el área de toque completa. ----- */
+
+.rejilla {
+  display: grid;
+  gap: 0.7rem;
+  margin: 0 0 1.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.rejilla > li {
+  margin: 0;
+  max-width: none;
+}
+
+.tarjeta {
+  display: block;
+  min-height: var(--toque);
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--papel);
+  color: var(--tinta);
+  text-decoration: none;
+}
+
+a.tarjeta:hover,
+a.tarjeta:focus-visible {
+  border-color: var(--acento);
+}
+
+.tarjeta__titulo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.6rem;
+  align-items: center;
+  font-weight: 650;
+  margin-bottom: 0.3rem;
+}
+
+.tarjeta p {
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--tinta-suave);
+}
+
+/* Botón de acción: el «Añadir a pantalla de inicio» y compañía. --------- */
+
+.boton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--toque);
+  padding: 0.5rem 1.1rem;
+  border-radius: var(--radio);
+  border: 2px solid var(--acento);
+  background: var(--acento);
+  color: #ffffff;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  .boton {
+    color: #10201e;
+  }
+}
+
+.boton:hover {
+  filter: brightness(1.08);
+}
+
+/* Pie ------------------------------------------------------------------ */
+
+.pie {
+  border-top: 1px solid var(--borde);
+  background: var(--papel);
+  padding-block: 1.5rem 2rem;
+  font-size: 0.94rem;
+  color: var(--tinta-suave);
+}
+
+.pie ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.1rem 1rem;
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+}
+
+.pie li {
+  margin: 0;
+}
+
+.pie a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--toque);
+}
+
+/* A partir de aquí, pantallas grandes: no se reordena nada, solo se
+   aprovecha el ancho. --------------------------------------------------- */
+
+@media (min-width: 34rem) {
+  .navegacion {
+    order: 0;
+    width: auto;
+    border-top: none;
+    flex: 1 1 auto;
+  }
+
+  .navegacion ul {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    padding-top: 0;
+  }
+
+  .idioma {
+    margin-left: 0;
+  }
+
+  .rejilla {
+    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  }
+
+  .entradilla {
+    max-width: 52ch;
+  }
+}
+
+@media (min-width: 48rem) {
+  body {
+    font-size: 1.09rem;
+  }
+
+  .envoltorio {
+    padding-inline: 1.75rem;
+  }
+
+  main {
+    padding-block: 2.5rem 3.5rem;
+  }
+
+  h1 {
+    font-size: 2.4rem;
+  }
+
+  h2 {
+    font-size: 1.55rem;
+  }
+
+  .portada {
+    padding-block: 1rem 2rem;
+  }
+}
+
+/* La lista de la app: un formulario y una lista de la compra, en móvil. --- */
+
+.lista {
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  background: var(--papel);
+  padding: 1rem;
+  margin: 0 0 1.5rem;
+  max-width: var(--medida);
+}
+
+.lista h2 {
+  margin-top: 0;
+}
+
+.lista__alta {
+  display: grid;
+  gap: 0.55rem;
+  margin-bottom: 0.5rem;
+}
+
+.lista label {
+  display: block;
+  font-weight: 620;
+}
+
+.lista input[type="text"] {
+  width: 100%;
+  min-height: var(--toque);
+  padding: 0.5rem 0.7rem;
+  font: inherit;
+  color: var(--tinta);
+  background: var(--fondo);
+  border: 1px solid var(--borde-fuerte);
+  border-radius: var(--radio);
+}
+
+.lista button {
+  min-height: var(--toque);
+  padding: 0.5rem 1rem;
+  font: inherit;
+  font-weight: 620;
+  color: var(--tinta);
+  background: var(--fondo);
+  border: 1px solid var(--borde-fuerte);
+  border-radius: var(--radio);
+  cursor: pointer;
+}
+
+.lista button[type="submit"] {
+  background: var(--acento);
+  border-color: var(--acento);
+  color: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  .lista button[type="submit"] {
+    color: #10201e;
+  }
+}
+
+.lista button:hover {
+  filter: brightness(1.07);
+}
+
+.lista__aviso {
+  min-height: 1.5em;
+  margin: 0 0 0.4rem;
+  font-weight: 620;
+  color: var(--acento-texto);
+}
+
+.lista__elementos {
+  list-style: none;
+  margin: 0 0 0.6rem;
+  padding: 0;
+}
+
+.lista__elementos li {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid var(--borde);
+  margin: 0;
+  max-width: none;
+}
+
+.lista__elementos li:last-child {
+  border-bottom: none;
+}
+
+.lista__elementos label {
+  flex: 1 1 auto;
+  margin: 0;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.lista__elementos input[type="checkbox"] {
+  width: 1.5rem;
+  height: 1.5rem;
+  flex: 0 0 auto;
+}
+
+.lista__elementos li[data-hecho="si"] label {
+  text-decoration: line-through;
+  color: var(--tinta-suave);
+}
+
+.lista__vacia {
+  color: var(--tinta-suave);
+  font-style: italic;
+}
+
+.lista__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+@media (min-width: 34rem) {
+  .lista__alta {
+    grid-template-columns: 1fr auto;
+    align-items: end;
+  }
+
+  .lista__alta label {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Impresión: sin navegación ni adornos. */
+@media print {
+  .cabecera,
+  .pie,
+  .salto,
+  .boton {
+    display: none;
+  }
+
+  body {
+    background: #fff;
+    color: #000;
+    font-size: 11pt;
+  }
+
+  .tabla-desplazable {
+    border: none;
+  }
+}
