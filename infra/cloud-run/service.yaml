@@ -1,0 +1,75 @@
+# Cloud Run: ejemplo de servicio para la vía «contenedor ASGI», sin desplegar.
+#
+#   gcloud run services replace infra/cloud-run/service.yaml --region europe-west1
+#
+# No lleva secretos: el token y el secreto de estado se leen de Secret Manager. Antes de
+# ejecutarlo hay que crear los secretos y la cuenta de servicio, y construir la imagen:
+#
+#   gcloud secrets create mcp-auth --replication-policy=automatic
+#   printf '%s' "$(python -c 'import hashlib,secrets;print(hashlib.sha256(secrets.token_urlsafe(32).encode()).hexdigest())')" \
+#     | gcloud secrets versions add mcp-auth --data-file=-
+#   gcloud secrets create mcp-state --replication-policy=automatic
+#   printf '%s' "$(python -c 'import secrets;print(secrets.token_urlsafe(32))')" \
+#     | gcloud secrets versions add mcp-state --data-file=-
+#
+# Con `minScale: "0"` no se paga nada mientras nadie usa el conector, a cambio de un arranque
+# en frío en la primera petición. El modelo de coste de `infra/costes/modelo.py` supone esto.
+apiVersion: serving.knative.dev/v1
+kind: Service
+metadata:
+  name: mcp-usc-remoto
+  labels:
+    proyecto: campus-usc
+    no-oficial: "true"
+  annotations:
+    run.googleapis.com/ingress: all
+spec:
+  template:
+    metadata:
+      annotations:
+        autoscaling.knative.dev/minScale: "0"
+        autoscaling.knative.dev/maxScale: "3"
+        run.googleapis.com/cpu-throttling: "true"
+        run.googleapis.com/execution-environment: gen2
+    spec:
+      containerConcurrency: 8
+      timeoutSeconds: 60
+      serviceAccountName: mcp-usc-remoto
+      containers:
+        - name: mcp
+          # Placeholder: la imagen se construye desde infra/Dockerfile.
+          image: europe-west1-docker.pkg.dev/PROYECTO/mcp-usc/mcp-usc:0.11.0
+          ports:
+            - name: http1
+              containerPort: 8000
+          resources:
+            limits:
+              cpu: "1"
+              memory: 512Mi
+          env:
+            - name: MCP_AUTH_TOKEN_SHA256
+              valueFrom:
+                secretKeyRef:
+                  name: mcp-auth
+                  key: latest
+            - name: MCP_USC_STATE_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: mcp-state
+                  key: latest
+            # Solo lectura: ninguna confirmación de escritura sobrevive a otra instancia.
+            - name: MCP_USC_ALLOW_WRITES
+              value: "false"
+            - name: USC_CACHE_DIR
+              value: /tmp/cache
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: 8000
+            periodSeconds: 3
+            failureThreshold: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8000
+            periodSeconds: 30

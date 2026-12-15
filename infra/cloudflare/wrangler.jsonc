@@ -1,0 +1,26 @@
+// Ejemplo de configuración de Workers para la vía WASM. NO desplegado y sin rutas públicas:
+// mientras no haya revisión de seguridad y autorización, este archivo solo documenta la forma.
+//
+//   cd infra/cloudflare && uv run pywrangler dev
+//
+// Lo que falta para que sea real (y no está resuelto aquí):
+//   - un transporte de `httpx` sobre `fetch`, porque en WASM no hay sockets;
+//   - comprobar que `MCP_AUTH_TOKEN_SHA256` llega al proceso al importar el módulo;
+//   - un almacén para la caché pública (KV o Durable Object): el sistema de archivos de WASM
+//     no persiste entre invocaciones.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "mcp-usc-remoto",
+  "main": "worker.py",
+  "compatibility_date": "2026-12-15",
+  "compatibility_flags": ["python_workers"],
+  "observability": {
+    "enabled": true
+  },
+  // Sin `routes` ni `custom_domains`: nada de exponer esto hasta que haya revisión.
+  "vars": {
+    "MCP_USC_ALLOW_WRITES": "false",
+    "MCP_USC_SERVERLESS": "true"
+  }
+  // El token va como secreto (`pywrangler secret put MCP_AUTH_TOKEN_SHA256`), nunca aquí.
+}
