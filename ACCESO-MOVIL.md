@@ -115,6 +115,11 @@ Campus» y la expectativa es lo que se rompe.
 público como **segunda fuente** y no necesitará sesión para él: lo privado por la sesión del
 dispositivo, lo público por donde ya funciona. Por eso A no bloquea B0 ni al revés.
 
+**Cuando exista un mecanismo autorizado, A y C cambian de forma, no de sitio.** Lo que tendría que
+pasar —tokens personales, cliente OAuth 2 público con PKCE, o servicio web acotado, con quién lo
+habilita y qué pediríamos— está en `ACCESO-DELEGADO.md` (línea 1 del remoto, PR #22), con el
+contrato del proveedor simulado que habrá que implementar antes.
+
 ## Qué se conserva de la autenticación local (fase 2)
 
 El contrato de `campus_usc_core.auth_flow` está pensado para no atarse a una plataforma, y la app
