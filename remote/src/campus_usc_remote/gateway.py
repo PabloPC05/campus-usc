@@ -169,6 +169,23 @@ TOOLS: dict[str, ToolSpec] = {
 }
 
 
+# One message per declared refusal code: ours, fixed, and free of anything a provider said.
+_MESSAGE_FOR: dict[str, str] = {
+    "unknown_action": "esa acción no existe en este catálogo",
+    "action_not_available_remotely": "esa acción no se puede hacer en remoto",
+    "payload_invalid": "el contenido no cumple el esquema de la acción",
+    "permission_denied": "no hay permiso para esta acción sobre este recurso",
+    "resource_conflict": "el recurso cambió: vuelve a revisar la vista previa",
+    "idempotency_key_reused": "esa clave de idempotencia ya se usó para otra escritura",
+    "approval_required": "esta escritura necesita una aprobación humana que no existe",
+    "confirmation_invalid": "la confirmación no es válida para esta escritura",
+    "confirmation_revoked": "la confirmación fue revocada",
+    "writes_not_available": "esta superficie no puede completar la escritura ahora mismo",
+    "real_writes_disabled": "esta superficie no escribe nada real",
+    "write_error": "la escritura fue rechazada",
+}
+
+
 class Gateway:
     """One dispatch point for every tool, with the principal as the first argument."""
 
@@ -213,11 +230,17 @@ class Gateway:
                 return self._write(principal, tool, arguments)
             return self._read(principal, tool, arguments)
         except WriteError as exc:
-            raise GatewayError(exc.code, str(exc)) from exc
-        except ResourceNotFound as exc:
-            raise GatewayError("no_encontrado", str(exc)) from exc
-        except PrincipalNotFound as exc:
-            raise GatewayError("invalid_token", str(exc)) from exc
+            # The code travels; the message does not. A provider's own `WriteError` can quote a
+            # path or a row, and this text ends up in a tool result, which ends up in a model.
+            raise GatewayError(
+                exc.code, _MESSAGE_FOR.get(exc.code, "la escritura fue rechazada")
+            ) from exc
+        except ResourceNotFound:
+            raise GatewayError("no_encontrado", "ese recurso no está entre los tuyos") from None
+        except PrincipalNotFound:
+            raise GatewayError(
+                "invalid_token", "ese sujeto no corresponde a ninguna identidad"
+            ) from None
 
     # -- reads -----------------------------------------------------------------------------
 

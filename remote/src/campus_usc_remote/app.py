@@ -385,15 +385,21 @@ def create_app(
     metadata_url = build_resource_metadata_url(AnyHttpUrl(cfg.resource_url))
 
     async def healthz(_: Request) -> Response:
-        return JSONResponse(
-            {
-                "status": "ok",
-                "surface": "mcp-remoto",
-                "writes": "on" if write_service is not None else "off",
-                "state": shared_state.describe()["backend"],
-            },
-            headers=_CACHE_CONTROL,
-        )
+        # It answers for the thing that can fail: a read and a write round trip in the store. A
+        # report that says "ok" without touching it is decoration, not a health check.
+        try:
+            with shared_state.transaction() as transaction:
+                transaction.put("health", "probe", {"at": now()})
+                healthy = transaction.get("health", "probe") is not None
+        except Exception:
+            healthy = False
+        body = {
+            "status": "ok" if healthy else "degraded",
+            "surface": "mcp-remoto",
+            "writes": "on" if write_service is not None else "off",
+            "state": "desconocido" if not healthy else shared_state.describe()["backend"],
+        }
+        return JSONResponse(body, status_code=200 if healthy else 503, headers=_CACHE_CONTROL)
 
     async def consent_page(request: Request) -> Response:
         pending = server.pending(request.query_params.get("request_id", ""))

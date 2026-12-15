@@ -124,6 +124,7 @@ class WriteService:
         grants: Mapping[str, Sequence[Grant]],
         enabled: bool = True,
         transactional_provider: bool | None = None,
+        allow_unverified_writes: bool = False,
         clock: Callable[[], float] = time.time,
     ) -> None:
         self._state = state
@@ -150,6 +151,14 @@ class WriteService:
                 "transactional_provider=True prometería una atomicidad que no existe"
             )
         self._transactional_provider = proved and transactional_provider is not False
+        if not self._transactional_provider and not allow_unverified_writes:
+            # A provider that does not share this store cannot have its writes verified from here:
+            # all this surface can do is ask and record the answer. That is a mode for a future
+            # reconciliation, not a default, and it is refused loudly instead of being assumed.
+            raise ValueError(
+                f"{type(provider).__name__} no escribe en este almacén: sin verificación, "
+                "las escrituras exigen allow_unverified_writes explícito (no para un despliegue)"
+            )
         self._clock = clock
         for principal_key, per_principal in self._grants.items():
             for grant in per_principal:
@@ -438,10 +447,11 @@ class WriteService:
                 attachments=files,
                 expected_version=claims.resource_version,
             )
-        except Unavailable:
-            # The provider did not answer for itself, and here that is not a 503: the reservation
-            # is already `unknown`, so the honest answer is "do not retry" rather than an error
-            # that invites one. Its message never travels: `_unknown` is built from our own codes.
+        except Exception:
+            # The provider did not answer for itself — or answered something that is not a
+            # write — and here that is not a 503: the reservation is already `unknown`, so the
+            # honest answer is "do not retry" rather than an error that invites one. Its message
+            # never travels: `_unknown` is built from our own codes.
             return self._unknown(
                 request_id=request_id,
                 principal=principal,
@@ -450,8 +460,9 @@ class WriteService:
                 claims=claims,
                 idempotency_key=idempotency_key,
             )
-        detail = self._detail(principal, action, resource, result, request_id, idempotency_key)
         try:
+            self._require_advanced(claims, result)
+            detail = self._detail(principal, action, resource, result, request_id, idempotency_key)
             with self._state.transaction() as transaction:
                 self.approvals.consume(transaction, claims)
                 self.previews.drop(transaction, claims.ticket_id)
@@ -466,9 +477,10 @@ class WriteService:
                     idempotency_key=idempotency_key,
                     detail={"resource_version": result.version},
                 )
-        except Unavailable:
-            # The provider's write is already out of our hands and the trail cannot record it:
-            # the only true answer left is "unknown, do not retry", not a 503 that invites one.
+        except Exception:
+            # Anything at all after the call — a version that did not advance, a settle that
+            # failed, a trail that cannot record — leaves one true answer: the outcome is
+            # unknown to us, and the client must not retry. A 500 here would invite exactly that.
             return self._unknown(
                 request_id=request_id,
                 principal=principal,
@@ -501,11 +513,31 @@ class WriteService:
         # the store has to show that same version, and it has to be *later* than the one a person
         # approved. Without the last one, a provider that reports the version the store already
         # had — because it wrote somewhere else — passes as if it had written here.
-        unchanged = approved_version is None or seen is None or seen <= int(approved_version)
+        # Exactly one version later, and no other answer: the contract's `apply` is a
+        # compare-and-set from the approved version, so `approved + 1` is what a write looks like,
+        # a jump means the provider changed more than it was asked, and the same number means it
+        # did not write here at all.
+        expected_next = None if approved_version is None else int(approved_version) + 1
+        unchanged = expected_next is None or seen is None or seen != expected_next
         if claimed is None or unchanged or seen != int(claimed):
             raise Unavailable(
                 "el proveedor no escribió en el almacén que declaró: "
                 "la escritura no se da por hecha"
+            )
+
+    def _require_advanced(self, claims: TicketClaims, result: Any) -> None:
+        """The one thing a remote provider can still be held to: the version it reports.
+
+        Nothing here can prove that a provider outside our store wrote anything — that is a limit
+        of this mode, said in ``README.md`` and gated by ``allow_unverified_writes``. What it can
+        refuse is an answer that contradicts the compare-and-set it was given.
+        """
+
+        claimed = getattr(result, "version", None)
+        approved = claims.resource_version
+        if approved is None or claimed is None or int(claimed) != int(approved) + 1:
+            raise Unavailable(
+                "el proveedor no confirmó un avance de una versión: el resultado no se afirma"
             )
 
     def _require_consent(

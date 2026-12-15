@@ -157,7 +157,7 @@ el cuerpo: este documento es el contrato, y cambiarlo sin decirlo rompe a quien 
 
 ## 8. Estado de la consolidación remota (rama `stabilize/remote-unified`)
 
-Lo que hay, comprobado en local con `pytest remote/tests` (**241 pruebas**) y `ruff` limpio:
+Lo que hay, comprobado en local con `pytest remote/tests` (**246 pruebas**) y `ruff` limpio:
 
 | Propiedad | Cómo se sostiene |
 |---|---|
@@ -166,9 +166,9 @@ Lo que hay, comprobado en local con `pytest remote/tests` (**241 pruebas**) y `r
 | Sin credenciales del Campus | Contrato sin parámetros de credencial, 400 por cabecera, rechazo de argumentos con forma de credencial, y ningún import del motor real (prueba por AST) |
 | Sin modo `engine` | `config.reject_engine_environment`: el arranque falla con las variables de #26 o con `USC_MOODLE_*` en el entorno |
 | Consentimiento que el modelo no puede fabricar | `/humano/entrar` exige una frase por principal configurada fuera del servidor; la aprobación la escribe `/humano/aprobar` (cookie + CSRF) y las rutas humanas rechazan el bearer con 400 |
-| Sin TOCTOU | `provider.apply(expected_version=…)` compara e incrementa en la misma transacción |
+| Sin TOCTOU | `provider.apply(expected_version=…)` compara e incrementa en la misma transacción, y el resultado se contrasta: el almacén debe mostrar **exactamente +1** sobre lo aprobado |
 | Idempotencia que no miente | La clave cubre payload **y** adjuntos; un rechazo previo al proveedor la deja usable |
-| Atomicidad sólo donde se demuestra | El modo atómico exige que el proveedor declare el almacén por el que muta (`state_store`); si no, se sirve por `unknown` con `do_not_retry`, y forzarlo es un `ValueError` |
+| Atomicidad sólo donde se demuestra | El modo atómico exige que el proveedor declare el almacén por el que muta (`state_store`) y que el almacén muestre exactamente una versión más; el modo no verificable exige `allow_unverified_writes` explícito y está documentado como no desplegable |
 | Fallos con código y sin fuga | Un proveedor que se cae o una auditoría llena responden `writes_not_available`; lo que escape al despacho responde `internal_error`; nunca viaja el mensaje interno, y la fila de auditoría entra en la misma transacción que la escritura |
 | Límites que no se vuelven contra quien aprueba | **Sin bloqueo de intentos** (medido: los dos intentos de límite negaban la aprobación al dueño 357 de 360 veces), topes de auditoría **e** idempotencia por principal, página de entrada sin directorio |
 | Estado honesto | Una interfaz transaccional con expiración; memoria o SQLite de un nodo; `instancias: 1` |

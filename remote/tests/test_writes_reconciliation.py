@@ -70,6 +70,7 @@ def _service(state, clock, provider, *, transactional: bool) -> WriteService:
         audit=AuditTrail(state, clock=clock),
         grants=grants_from_config(directory.known()),
         transactional_provider=transactional,
+        allow_unverified_writes=True,
         clock=clock,
     )
 
@@ -331,6 +332,7 @@ def test_a_provider_that_does_not_declare_the_store_is_served_the_unknown_path(
         approvals=ApprovalRegistry(state, clock=clock, ttl_seconds=120),
         audit=AuditTrail(state, clock=clock),
         grants=grants_from_config(default_principal_map().values()),
+        allow_unverified_writes=True,
         clock=clock,
     )
     principal = _principal()

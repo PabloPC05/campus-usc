@@ -37,7 +37,7 @@ su interruptor se rechaza en el arranque (ver «Lo que se rechaza»).
    crea consentimiento.
 2. **La persona entra** en `/humano/entrar` con una **frase por principal** que el operador
    configura fuera del servidor (`REMOTE_HUMAN_PASSWORDS`, 12+ caracteres, comparada en tiempo
-   constante, con límite de intentos). El token del conector no la lleva y no sirve aquí: sin la
+   constante). El token del conector no la lleva y no sirve aquí: sin la
    frase no hay sesión, y sin sesión no hay aprobación. La página de entrada **no enumera** quién
    puede aprobar (la identidad se escribe), la sesión queda ligada al digest de la frase con la que
    se abrió —rotarla cierra las sesiones vivas— y **no hay bloqueo por intentos**: cualquier límite
@@ -72,10 +72,13 @@ que conviene leer juntas:
 - volver a aprobar con **clave nueva** sí vuelve a aplicar, porque es una escritura nueva: por eso
   el reintento correcto es *no* reintentar;
 - `transactional_provider=True` sobre un proveedor que no demuestra compartir el almacén es un
-  `ValueError` en la construcción, no una promesa silenciosa;
-- la declaración se **revisa en cada escritura** y, dentro de la transacción, se comprueba que la
-  versión que el proveedor dice haber escrito es la que este almacén ve: un proveedor que declara
-  el almacén y escribe en otro no se da por bueno.
+  `ValueError` en la construcción, no una promesa silenciosa; y un proveedor que no comparte el
+  almacén exige `allow_unverified_writes=True` explícito, porque ahí este servidor **no puede
+  comprobar** que la escritura ocurrió: sólo preguntar y anotar la respuesta;
+- la declaración se **revisa en cada escritura** y, dentro de la transacción, se comprueba que el
+  almacén muestra **exactamente una versión más** que la que aprobó una persona: ni la misma
+  (no hubo escritura aquí) ni dos más (se cambió más de lo pedido). En el modo no verificado la
+  misma regla se aplica a lo que el proveedor declara.
 
 No hay ninguna herramienta, argumento ni ruta accesible al modelo que pueda aprobar: la
 aprobación sólo la escribe un formulario con una cookie que se abrió probando una frase. Esa es
@@ -95,11 +98,12 @@ encontró la revisión independiente y está cerrado con las pruebas de
 | Permisos que se autoconceden | No existe `grant(...)` en ejecución: los permisos son configuración y un prefijo de recurso vacío es un error de construcción |
 | Escrituras por defecto | `writes_enabled=False`; activarlas exige `ticket_secret` de 32+ caracteres **y** al menos una frase en `human_passwords` |
 | Aprobar con el token | Las rutas `/humano/*` responden 400 a cualquier `Authorization` (no lo ignoran: lo rechazan) |
+| Mensajes de un proveedor en el resultado | El límite del despacho sustituye el texto por uno propio, fijo por código: el código viaja, la frase no |
 
 ## Pruebas
 
 ```bash
-.venv/bin/python -m pytest remote/tests          # 241 pruebas
+.venv/bin/python -m pytest remote/tests          # 246 pruebas
 .venv/bin/python -m ruff check remote/src remote/tests
 .venv/bin/python -m ruff format --check remote/src remote/tests
 ```
@@ -115,7 +119,7 @@ ASGI en proceso: `initialize`, `tools/list` y `tools/call` de verdad, sin abrir 
 | `test_writes_idempotency.py` | reuso de clave con otros adjuntos u otro payload; clave liberada tras rechazo; espacio de claves por principal |
 | `test_human_surface.py` | frase obligatoria, mismo mensaje para todos los fallos, frase de otro principal, **ningún bloqueo que excluya al dueño**, rotación que cierra sesiones, página sin directorio, caducidad, bearer rechazado, cookie sin acceso a `/mcp` |
 | `test_writes_reconciliation.py` | resultado incierto de un proveedor remoto (`unknown`, no reintento), atomicidad del simulado **y de quién la declara**, topes por principal en auditoría e idempotencia, historia por principal |
-| `test_error_surface.py` | lo que ve el cliente del SDK cuando el proveedor falla, miente, no dice qué versión escribió, o la auditoría está llena: `writes_not_available` o `internal_error`, sin mensaje interno y sin escritura a medias |
+| `test_error_surface.py` | lo que ve el cliente del SDK cuando el proveedor falla, miente, no dice qué versión escribió, o la auditoría está llena: `writes_not_available` o `internal_error`, sin mensaje interno y sin escritura a medias; `/healthz` responde 503 cuando el almacén falla |
 | `test_state.py` | commit/rollback, anidamiento, expiración en lectura, barrido, persistencia real de SQLite, `instancias: 1` |
 | `test_no_engine.py` | los cuatro niveles de rechazo del motor y de un host con credenciales |
 | `test_oauth_flow.py`, `test_audience.py`, `test_expiration.py`, `test_revocation.py`, `test_isolation.py`, `test_concurrency.py`, `test_sensitive_logs.py`, `test_config.py`, `test_contract.py` | el contrato OAuth de #24, con el sujeto ahora `proveedor/principal` |

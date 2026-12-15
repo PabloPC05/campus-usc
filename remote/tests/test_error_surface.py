@@ -14,6 +14,7 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 import httpx
+import pytest
 
 from campus_usc_remote.app import create_app
 from campus_usc_remote.approvals import ApprovalRegistry, PreviewRegistry
@@ -72,6 +73,7 @@ def _service(state, clock, *, provider=None, audit=None) -> WriteService:
         approvals=ApprovalRegistry(state, clock=clock, ttl_seconds=120),
         audit=audit or AuditTrail(state, clock=clock),
         grants=grants_from_config(directory.known()),
+        allow_unverified_writes=True,
         clock=clock,
     )
 
@@ -372,3 +374,122 @@ async def test_a_provider_that_reports_the_version_we_already_had_has_not_writte
         assert row is not None and int(row["version"]) == 3
         assert transaction.count("writes.approvals") == 1
         assert transaction.count("writes.nonces") == 0
+
+
+class RudeRefusal(SimulatedWrites):
+    """A declared refusal that quotes a path, which is what a provider's own message looks like."""
+
+    def apply(self, *_: Any, **__: Any) -> Any:
+        from campus_usc_remote.inventory import Unavailable
+
+        raise Unavailable(f"no se pudo abrir /Users/pablo/{INTERNAL}.json")
+
+
+async def test_a_declared_refusal_does_not_publish_the_provider_words(
+    writable_config, state, clock
+) -> None:
+    """The code travels, the message does not: it is our text, fixed per code."""
+
+    service = _service(state, clock, provider=RudeRefusal(state, clock=clock))
+    async with _client(writable_config, state, clock, service) as client:
+        token = await write_token(client, ALFA)
+        body = await _approved(client, token)
+        reply = await execute(
+            client,
+            token,
+            action="foro.responder",
+            payload=POST,
+            confirmation_token=body["confirmation_token"],
+            idempotency_key="clave-grosera-0001",
+        )
+    assert reply.status_code == 503
+    assert (reply.body or {}).get("code") == "writes_not_available"
+    assert INTERNAL not in reply.text
+    assert "/Users/pablo" not in reply.text
+
+
+async def test_the_unverified_mode_has_to_be_asked_for(writable_config, state, clock) -> None:
+    """A provider outside our store cannot be checked: enabling it is a decision, not a default."""
+
+    from campus_usc_remote.approvals import ApprovalRegistry, PreviewRegistry
+    from campus_usc_remote.isolation import PrincipalRegistry
+    from campus_usc_remote.provider import SimulatedWrites
+    from campus_usc_remote.simulated import SimulatedReadProvider
+    from campus_usc_remote.tickets import TicketAuthority
+    from campus_usc_remote.writes import WriteService, grants_from_config
+
+    provider = SimulatedWrites(state, clock=clock)
+    provider.state_store = None
+    with pytest.raises(ValueError, match="allow_unverified_writes"):
+        WriteService(
+            state=state,
+            directory=PrincipalRegistry(SimulatedReadProvider(), default_principal_map()),
+            provider=provider,
+            tickets=TicketAuthority(
+                state, secret=TICKET_SECRET.encode("utf-8"), clock=clock, ttl_seconds=120
+            ),
+            previews=PreviewRegistry(state, clock=clock),
+            approvals=ApprovalRegistry(state, clock=clock, ttl_seconds=120),
+            audit=AuditTrail(state, clock=clock),
+            grants=grants_from_config(default_principal_map().values()),
+            clock=clock,
+        )
+
+
+async def test_a_version_that_does_not_advance_is_unknown_not_a_five_hundred(
+    writable_config, state, clock
+) -> None:
+    """N15: after a write that happened elsewhere, any failure must still say "do not retry"."""
+
+    from campus_usc_remote.state import InMemoryStateStore
+
+    provider = SameVersionLie(state, InMemoryStateStore(clock=clock), clock=clock)
+    provider.state_store = None  # the reconciliation mode: nothing here can be checked
+    service = _service(state, clock, provider=provider)
+    async with _client(writable_config, state, clock, service) as client:
+        token = await write_token(client, ALFA)
+        body = await _approved(client, token)
+        reply = await execute(
+            client,
+            token,
+            action="foro.responder",
+            payload=POST,
+            confirmation_token=body["confirmation_token"],
+            idempotency_key="clave-no-avanza-0001",
+        )
+    assert reply.status_code == 200, reply.text
+    assert (reply.body or {})["outcome"] == "unknown"
+    assert (reply.body or {})["do_not_retry"] is True
+
+
+async def test_healthz_answers_for_the_store(writable_config, state, clock) -> None:
+    """A health check that never touches the thing that fails is decoration."""
+
+    from campus_usc_remote.state import InMemoryStateStore, StateError
+
+    class FlakyStore(InMemoryStateStore):
+        broken = False
+
+        def transaction(self, *args: Any, **kwargs: Any) -> Any:
+            if self.broken:
+                raise StateError(f"no se pudo abrir /Users/pablo/{INTERNAL}.db")
+            return super().transaction(*args, **kwargs)
+
+    store = FlakyStore(clock=clock)
+    application = create_app(
+        config=writable_config,
+        state=store,
+        register_log_filter=False,
+        check_environment=False,
+    )
+    transport = httpx.ASGITransport(app=application)
+    async with httpx.AsyncClient(transport=transport, base_url=ISSUER) as client:
+        healthy = await client.get("/healthz")
+        assert healthy.status_code == 200
+        assert healthy.json()["status"] == "ok"
+        # The store breaks after start-up, which is when a health check earns its place.
+        store.broken = True
+        degraded = await client.get("/healthz")
+    assert degraded.status_code == 503
+    assert degraded.json()["status"] == "degraded"
+    assert INTERNAL not in degraded.text

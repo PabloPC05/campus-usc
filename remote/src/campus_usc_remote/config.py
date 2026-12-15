@@ -180,12 +180,16 @@ class RemoteConfig:
                     "writes_enabled exige human_passwords: sin superficie humana autenticada "
                     "las escrituras quedan deshabilitadas"
                 )
-        if self.human_passwords and not (self.ticket_secret or "").strip():
+        if self.human_passwords and len((self.ticket_secret or "").strip()) < (
+            MIN_TICKET_SECRET_CHARS
+        ):
             # The passphrases are stored as HMACs keyed with this secret, so a copy of the state
             # is not a phrase oracle. Configuring phrases without it used to validate and then
             # fail at construction with a ValueError, which is a diagnostic that lies.
             raise ConfigError(
-                "human_passwords exige ticket_secret: es la clave con la que se guardan las frases"
+                "human_passwords exige un ticket_secret de al menos "
+                f"{MIN_TICKET_SECRET_CHARS} caracteres: es la clave con la que se guardan las "
+                "frases, y una clave corta no protege nada"
             )
         for principal_key, passphrase in self.human_passwords.items():
             if not isinstance(principal_key, str) or principal_key.count("/") != 1:

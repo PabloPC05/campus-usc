@@ -48,8 +48,6 @@ FAILURE_WINDOW = 15 * 60
 # atacante gasta el turno en cada refresco—. Adivinar la frase se limita donde se puede limitar sin
 # daño: longitud mínima, comparación en tiempo constante y entrega fuera de banda (ver README); un
 # despliegue real pone además el límite por origen en su proxy, que sí distingue a quien pregunta.
-# Kept as the documented threshold for whoever watches the counter; nothing closes on it.
-MAX_FAILURES = 5
 # Failures are keyed by principal, but the form names the principal and nothing is authenticated
 # yet. So a name that is not configured is counted in **one shared bucket**: an attacker cannot
 # create rows without limit, and cannot push a real principal's counter out of the way either —
@@ -184,9 +182,22 @@ class HumanSessions:
             expires_at=self._clock() + self.ttl_seconds,
         )
         with self._state.transaction() as transaction:
-            if transaction.count(SESSIONS) >= MAX_SESSIONS:
+            # Per principal, for the same reason every other ceiling is: a global one would let
+            # one person's open tabs refuse the approvals of everybody else — including, with
+            # enough of them, its own.
+            mine = sum(
+                1
+                for _, row in transaction.items(SESSIONS)
+                if row.get("principal_key") == principal_key
+            )
+            if mine >= MAX_SESSIONS:
                 transaction.sweep_expired()
-                if transaction.count(SESSIONS) >= MAX_SESSIONS:
+                mine = sum(
+                    1
+                    for _, row in transaction.items(SESSIONS)
+                    if row.get("principal_key") == principal_key
+                )
+                if mine >= MAX_SESSIONS:
                     raise AuthenticationRefused("demasiadas sesiones humanas abiertas")
             transaction.put(
                 SESSIONS,
@@ -283,7 +294,6 @@ class HumanSessions:
 
 __all__ = [
     "FAILURES",
-    "MAX_FAILURES",
     "SESSION_COOKIE",
     "SESSION_TTL",
     "AuthenticationRefused",

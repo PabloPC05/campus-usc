@@ -321,3 +321,30 @@ def test_the_human_surface_refuses_to_run_without_a_pepper(state, clock) -> None
 
     with pytest.raises(ValueError, match="pepper"):
         HumanSessions(state, passwords={subject_of(ALFA): PASSPHRASE}, clock=clock)
+
+
+def test_the_session_ceiling_is_per_principal(state, clock, monkeypatch) -> None:
+    """A global ceiling lets one person's open tabs refuse everybody's approvals."""
+
+    from campus_usc_remote import human as human_module
+
+    monkeypatch.setattr(human_module, "MAX_SESSIONS", 2)
+    sessions = HumanSessions(
+        state,
+        passwords={subject_of(ALFA): PASSPHRASE, subject_of(BETA): passphrase_for(BETA)},
+        pepper=TICKET_SECRET,
+        clock=clock,
+    )
+    for _ in range(2):
+        sessions.authenticate(
+            principal_key=subject_of(ALFA), passphrase=PASSPHRASE, same_origin=True
+        )
+    with pytest.raises(AuthenticationRefused):
+        sessions.authenticate(
+            principal_key=subject_of(ALFA), passphrase=PASSPHRASE, same_origin=True
+        )
+    # Beta is not affected by Alfa's tabs, which is the point of the per-principal ceiling.
+    cookie = sessions.authenticate(
+        principal_key=subject_of(BETA), passphrase=passphrase_for(BETA), same_origin=True
+    )
+    assert sessions.resolve(cookie) is not None
