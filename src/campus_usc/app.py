@@ -20,6 +20,7 @@ VIEW_MODULES = (  # the order of `campus ayuda`: what a student uses most comes 
     "entregas",
     "entregar",
     "cronograma",
+    "cambios",
     "notas",
     "foros",
     "mensajes",
