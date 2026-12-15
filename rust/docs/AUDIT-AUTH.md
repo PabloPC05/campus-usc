@@ -380,3 +380,35 @@ H-6 (un aviso de rustdoc en `campus-core/src/html.rs:9`) y R-1 (con la política
 lectura puede reescribir la cookie fuera del cerrojo; `almacen.rs:522` y `:537`). **Aceptados** A-1
 a A-4. Los bloqueos de integración de la sección 8 —política `security-framework`/`rustls` contra
 #47, dos `Secreto` y la fusión de módulos— siguen siendo ciertos y no los resuelve esta fase.
+
+## Incidencia: pruebas contra el llavero real
+
+Esta sección la escribe el integrador de la fase 2 y va **sin secretos**: no hay ningún valor,
+nombre de cuenta ni ruta de nadie. Se cuenta para que no vuelva a pasar.
+
+**Qué pasó.** Una tanda de pruebas del backend nativo (`LlaveroSistema`) se ejecutó sin que el
+almacén de mentira de `keyring` estuviera instalado. Las pruebas del backend nativo escriben, leen y
+borran a propósito —es su contrato—, así que la credencial **sintética** de la prueba acabó en el
+Keychain real del sistema, bajo el servicio `mcp-usc`, y la misma tanda la borró después. No se
+leyó ni se escribió ningún dato de la persona que lanzó `cargo test`, y la entrada que se creó fue
+la de la prueba, con su nombre de sintética.
+
+**Qué no se hace.** No se ha inspeccionado el llavero, ni se ha borrado ni restaurado ninguna
+entrada personal, ni se ha repetido ninguna prueba que pudiera tocar el almacén del sistema.
+
+**Qué impide que se repita.** Tres cosas, en capas:
+
+1. `LlaveroSistema::nuevo_de_prueba()` es el único constructor que una prueba puede usar. Consulta
+   la sonda de `keyring` —el constructor que hay instalado de verdad, no el `cfg` de la plataforma—
+   y devuelve `None` cuando detrás hay un Keychain, un Credential Manager, un Secret Service o
+   `keyutils`. La prueba falla en vez de escribir.
+2. `crates/campus-auth/tests/sin_llavero_real.rs` recorre los `tests/` de todos los crates y falla
+   si alguien vuelve a escribir `LlaveroSistema::nuevo()` o `Almacen::desde_entorno()` en una
+   prueba. La lista de lo prohibido está en el propio fichero.
+3. `tests/almacen.rs` inyecta `LlaveroMemoria` en vez de construir el adaptador del sistema, y
+   `tests/llavero.rs` instala el almacén de mentira antes de tocar nada.
+
+**Lo que sigue siendo verdad.** Un llavero es del sistema operativo y no de una prueba: cualquier
+prueba nueva que quiera ejercitar el adaptador nativo tiene que instalar el almacén de mentira
+primero y usar el constructor de prueba. Si una prueba necesita un backend en memoria, el camino es
+`LlaveroMemoria`, no el llavero de la máquina.
