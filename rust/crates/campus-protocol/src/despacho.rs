@@ -32,6 +32,13 @@ pub struct Respuesta {
     pub valor: Value,
     /// El texto exacto que hay que poner en `content[0].text`.
     pub texto: String,
+    /// Lo que va en `structuredContent`, si la herramienta declara `outputSchema`.
+    ///
+    /// El oráculo envuelve el resultado en `{"result": …}` porque su esquema de salida lo exige, y
+    /// el texto de `content[0].text` sigue siendo el valor **sin** envolver, que es lo que guardan
+    /// los dorados. Las dos cosas a la vez es lo que pide el protocolo: el `structuredContent`
+    /// valida contra el esquema y el texto queda para clientes que no lo lean.
+    pub estructurado: Option<Value>,
 }
 
 /// Por qué no se pudo contestar.
@@ -71,6 +78,11 @@ impl ErrorInvocacion {
 /// `ahora` es la marca de tiempo UTC en segundos: entra como argumento para que el
 /// comportamiento sea reproducible y no dependa del reloj de la máquina al probarlo.
 ///
+/// El despacho sale del registro ([`crate::registro::Registro`]), no de un `match` aquí: así las
+/// herramientas de escritura, la interfaz y los módulos externos pueden añadir las suyas sin
+/// tocar este fichero. Las cuatro del piloto siguen implementadas más abajo, con su lógica y sus
+/// pruebas intactas.
+///
 /// # Errors
 ///
 /// [`ErrorInvocacion::Desconocida`] si el nombre no está implementado,
@@ -80,26 +92,32 @@ pub fn invocar(
     transporte: &dyn TransporteCampus,
     ahora: i64,
 ) -> Result<Respuesta, ErrorInvocacion> {
-    let valor = match pedido.nombre {
-        "simulate_grade" => simulate_grade(pedido.argumentos),
-        "list_courses" => list_courses(pedido.argumentos, transporte),
-        "list_pending_work" => list_pending_work(pedido.argumentos, transporte, ahora),
-        "get_my_grades" => get_my_grades(pedido.argumentos, transporte),
-        otro => {
-            return Err(ErrorInvocacion::Desconocida {
-                nombre: otro.to_owned(),
-            });
-        }
+    // Una sola tabla para anunciar y para despachar. `por_entorno` añade la herramienta
+    // opt-in del correo cuando su interruptor está encendido; apagada, son las mismas de
+    // siempre y su nombre no existe para el cliente.
+    static REGISTRO: std::sync::LazyLock<crate::registro::Registro> =
+        std::sync::LazyLock::new(crate::registro::Registro::por_entorno);
+    let contexto = crate::registro::Contexto { transporte, ahora };
+    REGISTRO.invocar(pedido, &contexto)
+}
+
+/// La lógica de una de las cuatro herramientas del piloto, para el registro.
+///
+/// Se queda aquí, y no en el registro, porque es dominio de estas cuatro: el registro solo
+/// envuelve. Si una herramienta deja de ser del piloto, se mueve con sus pruebas.
+pub(crate) fn ejecutar_del_piloto(
+    nombre: &str,
+    argumentos: &Value,
+    transporte: &dyn TransporteCampus,
+    ahora: i64,
+) -> Result<Value, String> {
+    match nombre {
+        "simulate_grade" => simulate_grade(argumentos),
+        "list_courses" => list_courses(argumentos, transporte),
+        "list_pending_work" => list_pending_work(argumentos, transporte, ahora),
+        "get_my_grades" => get_my_grades(argumentos, transporte),
+        otro => Err(format!("Unknown tool: {otro}")),
     }
-    .map_err(|mensaje| ErrorInvocacion::Fallo {
-        nombre: pedido.nombre.to_owned(),
-        mensaje,
-    })?;
-    let texto = serde_json::to_string_pretty(&valor).map_err(|error| ErrorInvocacion::Fallo {
-        nombre: pedido.nombre.to_owned(),
-        mensaje: error.to_string(),
-    })?;
-    Ok(Respuesta { valor, texto })
 }
 
 fn simulate_grade(argumentos: &Value) -> Result<Value, String> {
@@ -171,7 +189,10 @@ fn list_pending_work(
         .get("include_overdue")
         .is_none_or(|valor| truthy(Some(valor)));
     let limite = entero(argumentos.get("limit"), 50, "limit")?;
-    let ids = lista_de_enteros(argumentos.get("course_ids"))?;
+    // `course_ids: []` no filtra: el oráculo hace `wanted = set(course_ids or [])` y solo mira
+    // `if wanted:`, así que la lista vacía es lo mismo que no pasarla. Un `Some(vec![])` aquí
+    // filtraba a nada y contestaba una lista vacía que el oráculo nunca devuelve.
+    let ids = lista_de_enteros(argumentos.get("course_ids"))?.filter(|ids| !ids.is_empty());
     let eventos = listar_eventos(
         transporte,
         ahora,

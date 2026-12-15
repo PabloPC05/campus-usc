@@ -1,0 +1,23 @@
+{
+  "name": "get_quiz_best_grade",
+  "description": "Consulta la mejor calificación propia que Moodle permite mostrar para un cuestionario.",
+  "inputSchema": {
+    "properties": {
+      "quiz_id": {
+        "title": "Quiz Id",
+        "type": "integer"
+      }
+    },
+    "required": [
+      "quiz_id"
+    ],
+    "title": "get_quiz_best_gradeArguments",
+    "type": "object"
+  },
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": true
+  }
+}

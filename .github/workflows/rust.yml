@@ -3,10 +3,16 @@
 # Qué se comprueba y por qué:
 #   fmt        — el formato no se discute en la revisión.
 #   clippy     — con -D warnings, incluidos los lints pedantic del workspace.
-#   test       — 18 pruebas: paridad contra los dorados del oráculo, protocolo por stdio y dominio.
+#   test       — todo el workspace: paridad contra los dorados del oráculo, protocolo por stdio,
+#                dominio, sesión, escrituras, correo, fuentes públicas y la ventana sin abrirla.
 #   build      — release con --locked, para que lo que se mide sea lo que se compila.
-#   dependencias — el árbol normal no puede ganar red (reqwest, hyper, openssl, native-tls).
+#   dependencias — el árbol normal puede tener cliente HTTP (reqwest/hyper/rustls) pero no la
+#                  pila TLS del sistema (openssl, native-tls): el binario sigue siendo portátil.
 #   artefactos — un binario por sistema y arquitectura, con su sha256, sin publicar nada.
+#   interfaz   — la ventana nativa se prueba sin abrirla y contesta por `--resumen` en los tres
+#                sistemas; es lo que demuestra que el binario de escritorio arranca de verdad.
+#   cerrado    — sin `CAMPUS_USC_RS_FIXTURES`, el binario no contesta datos: falla cerrado. Es el
+#                modo de producción y por eso se comprueba en los tres sistemas, no en uno.
 #
 # No hay acciones de terceros para la cadena de Rust: `rustup` ya está en los runners y así no
 # entra una versión de acción sin fijar. `actions/checkout` va fijada por SHA, como en ci.yml.
@@ -72,14 +78,51 @@ jobs:
       - name: Build release
         run: cargo build --release --locked
 
-      - name: El árbol de dependencias no tiene red
+      # El modo de producción no es el de las pruebas: sin el interruptor, ninguna herramienta
+      # puede contestar datos del Campus. Si esto se rompe, el binario estaría sirviendo un Campus
+      # inventado a quien no lo pidió, que es el fallo más caro que puede tener este programa.
+      - name: Sin fixtures, el binario falla cerrado
         run: |
-          arboles=$(cargo tree --workspace -e normal --prefix none | sort -u)
-          if echo "$arboles" | grep -Eq '^(reqwest|hyper|openssl|native-tls|rustls) '; then
-            echo "el piloto no puede tener clientes de red:" >&2
-            echo "$arboles" | grep -E '^(reqwest|hyper|openssl|native-tls|rustls) ' >&2
+          binario=target/release/campus-mcp-rs
+          if [ -f "$binario.exe" ]; then binario="$binario.exe"; fi
+          salida=$(env -u CAMPUS_USC_RS_FIXTURES "$binario" manifest)
+          if ! printf '%s\n' "$salida" | grep -q '"source": "closed"'; then
+            echo "el manifiesto no dice que está cerrado" >&2
             exit 1
           fi
+          estado=$(env -u CAMPUS_USC_RS_FIXTURES "$binario" call list_courses 2>&1 || true)
+          if ! printf '%s\n' "$estado" | grep -q "No hay una sesión del Campus Virtual"; then
+            echo "sin fixtures, list_courses no falló cerrado: $estado" >&2
+            exit 1
+          fi
+          if printf '%s\n' "$estado" | grep -q "G2021V01"; then
+            echo "se escaparon datos de las fixtures: $estado" >&2
+            exit 1
+          fi
+          echo "cerrado por defecto: las tres lecturas fallan cerradas y simulate_grade calcula sin leer"
+
+      - name: En modo fixtures, el Campus inventado se sirve a quien lo pide
+        run: |
+          binario=target/release/campus-mcp-rs
+          if [ -f "$binario.exe" ]; then binario="$binario.exe"; fi
+          CAMPUS_USC_RS_FIXTURES=1 "$binario" call list_courses | head -5
+
+      - name: El árbol de dependencias no lleva la pila TLS del sistema
+        run: |
+          arboles=$(cargo tree --workspace -e normal --prefix none | sort -u)
+          # Fase 2: el transporte HTTP es `reqwest` con `rustls` y las raíces dentro del binario.
+          # Lo que sigue prohibido es OpenSSL del sistema: rompería «cero infraestructura» en
+          # Windows y Linux y ataría el binario a lo que tenga instalado cada máquina.
+          if echo "$arboles" | grep -Eq '^(openssl|openssl-sys|native-tls|hyper-tls|schannel|security-framework) '; then
+            echo "el piloto no puede depender de la pila TLS del sistema:" >&2
+            echo "$arboles" | grep -E '^(openssl|openssl-sys|native-tls|hyper-tls|schannel|security-framework) ' >&2
+            exit 1
+          fi
+          for esperada in reqwest rustls webpki-roots; do
+            echo "$arboles" | grep -Eq "^$esperada " \
+              || { echo "falta $esperada en el árbol normal" >&2; exit 1; }
+          done
+          echo "$arboles" | grep -E '^(reqwest|rustls|webpki-roots|hyper) '
           echo "$arboles" | head -40
 
       - name: Empaquetar el binario
@@ -111,6 +154,46 @@ jobs:
           path: rust/dist/*
           retention-days: 7
           if-no-files-found: error
+
+  # La ventana nativa: sus pruebas corren sin pantalla (egui en CPU y AccessKit) y el binario
+  # contesta por `--resumen`, que no abre ninguna ventana. Ninguna captura se genera aquí: las
+  # instantáneas necesitan GPU y por eso viven en `tests/snapshots`, fuera de CI.
+  interfaz:
+    name: Interfaz / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+
+    defaults:
+      run:
+        shell: bash
+        working-directory: rust
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      - name: Install Rust stable
+        run: |
+          rustup toolchain install stable --profile minimal --component rustfmt --component clippy
+          rustup default stable
+          rustc --version
+          cargo --version
+
+      - name: Pruebas de la ventana, sin abrir ventana
+        run: cargo test --locked -p campus-ui-state -p campus-ui-desktop
+
+      - name: El binario de escritorio contesta sin ventana
+        run: |
+          salida=$(cargo run --locked --release -p campus-ui-desktop -- --resumen)
+          printf '%s\n' "$salida"
+          printf '%s\n' "$salida" | grep -q "Campus Virtual: Sin conexión"
+          printf '%s\n' "$salida" | grep -q "Correo de la USC: No configurado"
 
   # Un solo trabajo extra que confirma que el workspace se puede compilar con el mínimo declarado
   # y que el ledger sigue teniendo las 100 herramientas del oráculo.

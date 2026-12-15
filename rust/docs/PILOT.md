@@ -44,6 +44,29 @@ Un cliente MCP lo lanza igual que lanza el servidor Python: sin argumentos, por 
 `CAMPUS_USC_RS_AHORA` congela el reloj en segundos UTC; existe para las pruebas y para el arnés de
 paridad, no para el uso normal.
 
+## Dos modos, y el de por defecto está cerrado
+
+| `CAMPUS_USC_RS_FIXTURES` | Transporte | Qué contesta |
+| --- | --- | --- |
+| ausente (o cualquier cosa que no sea un sí) | `campus-auth::sin_credencial::SinCredencial` | `SinSesion` en **todas** las llamadas, con el texto del oráculo |
+| `1`, `si`, `sí`, `true`, `yes` | `campus-auth::sintetico::Sintetico` | el Campus inventado de las fixtures |
+
+El defecto es el cerrado por una razón concreta: **no hay caída a datos sintéticos**. Si el binario
+contestara el Campus de mentira sin que nadie lo pida, un cliente no tendría forma de distinguir
+esos cursos de los suyos, y un «no hay sesión» se convertiría en una respuesta con datos. Las cuatro
+herramientas se siguen anunciando —el oráculo también las anuncia sin sesión—, y las tres que leen
+del Campus (`list_courses`, `list_pending_work`, `get_my_grades`) fallan cerradas con el mensaje del
+oráculo hasta que hay credencial o hasta que alguien enciende el modo fixtures a propósito.
+
+`simulate_grade` es la excepción, y no es un descuido: no lee nada. Calcula la media ponderada sobre
+los números que le pasan, sin cuenta y sin red, igual que en el oráculo. Negarle eso no protegería
+ningún dato; lo que no puede hacer en modo cerrado es leer del Campus, y no lo hace.
+
+`campus-mcp-rs doctor` dice cuál está puesto, `campus-mcp-rs manifest` lo publica en
+`server.source` (`closed` o `synthetic`), y las instrucciones del servidor cambian con el modo: en
+producción dicen que no hay sesión, no que haya un Campus sintético. Hay pruebas de las dos ramas en
+`crates/campus-cli/tests/stdio.rs`, contra el binario, por stdio.
+
 ## El Campus sintético
 
 El piloto elige **inyección de transporte** entre las dos opciones que admite el encargo, en vez de
@@ -73,7 +96,7 @@ El piloto merece la pena si, y solo si:
    protocolo con las que hablan los clientes actuales.
 3. **Coste medido**: arranque, latencia, memoria y tamaño, comparados con el Python.
    Ver `docs/BENCHMARKS.md`: 2,29 ms frente a 257 ms de arranque, 4 MiB frente a 91 MiB de memoria.
-4. **Riesgo acotado**: `#![forbid(unsafe_code)]` en los cinco crates, dependencias fijadas y
+4. **Riesgo acotado**: `#![forbid(unsafe_code)]` en los seis crates, dependencias fijadas y
    contadas, sin red y sin credenciales. Ver `docs/CRATE-BOUNDARIES.md`.
 
 Lo que el piloto **no** puede demostrar todavía: que la autenticación real, las sesiones y las

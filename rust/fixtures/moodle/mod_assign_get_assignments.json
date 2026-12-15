@@ -1,0 +1,27 @@
+{
+  "courses": [
+    {
+      "id": 9,
+      "fullname": "Cálculo <b>I</b>",
+      "shortname": "CALC1",
+      "assignments": [
+        {
+          "id": 1,
+          "name": "Hoja 1",
+          "intro": "<p>Hazla</p>",
+          "duedate": 1765000000,
+          "nosubmissions": 0,
+          "wstoken": "no-debe-salir"
+        }
+      ]
+    }
+  ],
+  "warnings": [
+    {
+      "item": "Hoja 1",
+      "itemid": 1,
+      "warningcode": "x",
+      "message": "<b>ojo</b>"
+    }
+  ]
+}

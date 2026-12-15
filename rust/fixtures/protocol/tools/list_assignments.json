@@ -1,0 +1,31 @@
+{
+  "name": "list_assignments",
+  "description": "Lista tareas configuradas en Moodle, incluidos plazos y tipos de entrega.",
+  "inputSchema": {
+    "properties": {
+      "course_ids": {
+        "anyOf": [
+          {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Course Ids"
+      }
+    },
+    "title": "list_assignmentsArguments",
+    "type": "object"
+  },
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": true
+  }
+}

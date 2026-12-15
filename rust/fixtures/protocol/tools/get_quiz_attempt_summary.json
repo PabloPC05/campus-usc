@@ -1,0 +1,38 @@
+{
+  "name": "get_quiz_attempt_summary",
+  "description": "Bloqueada: Moodle puede procesar un timeout; usa el flujo inspect confirmado.",
+  "inputSchema": {
+    "properties": {
+      "attempt_id": {
+        "title": "Attempt Id",
+        "type": "integer"
+      },
+      "preflight_data": {
+        "anyOf": [
+          {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Preflight Data"
+      }
+    },
+    "required": [
+      "attempt_id"
+    ],
+    "title": "get_quiz_attempt_summaryArguments",
+    "type": "object"
+  },
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": true
+  }
+}

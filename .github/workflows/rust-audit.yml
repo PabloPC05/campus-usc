@@ -1,0 +1,157 @@
+# CI de la auditoría independiente: el arnés de #44 contra el binario real de #43.
+#
+# Es un workflow propio y no publica nada: ni release, ni despliegue, ni artefacto más allá
+# del informe JSON de cada sistema. Existe porque la auditoría sólo vale si se puede repetir
+# en Linux, macOS y Windows; en macOS a mano se comprueba una vez, y las diferencias de
+# plataforma (rutas, `resource`, `ps`, codificación) aparecen justo donde no se mira.
+#
+# Qué se ejecuta:
+#   1. las pruebas del arnés y de la auditoría (unitarias, sin red fuera de 127.0.0.1);
+#   2. el contrato del oráculo, que es lo que fija la referencia;
+#   3. la prueba diferencial: los dos servidores, el mismo Campus sintético;
+#   4. la superficie (4 de 100, recursos, prompts) y la fidelidad de los fixtures;
+#   5. el banco de proceso completo de #42, que es el que fallaba en Windows.
+#
+# Lo que este workflow **no** hace: hablar con cv.usc.es, leer credenciales reales, abrir un
+# llavero o publicar el binario. Los tokens son `fixture-…` y el Campus vive en 127.0.0.1.
+
+name: Rust audit
+
+on:
+  pull_request:
+    paths:
+      - "benchmarks/rust_parity/**"
+      - "rust/**"
+      - ".github/workflows/rust-audit.yml"
+  push:
+    branches: [main]
+    paths:
+      - "benchmarks/rust_parity/**"
+      - "rust/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rust-audit-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  auditoria:
+    name: Auditoría / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            etiqueta: linux-x64
+          - os: macos-latest
+            etiqueta: macos-arm64
+          - os: windows-latest
+            etiqueta: windows-x64
+
+    defaults:
+      run:
+        shell: bash
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+
+      # `rustup` ya está en los runners: no entra una acción de terceros para la cadena de Rust.
+      - name: Install Rust stable
+        run: |
+          rustup toolchain install stable --profile minimal
+          rustup default stable
+          rustc --version
+
+      # El binario del piloto es el que se audita: sin él, la auditoría diría «no medido».
+      - name: Build the pilot (release, locked)
+        working-directory: rust
+        run: cargo build --release --locked
+
+      - name: Install uv and Python
+        uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+        with:
+          python-version: "3.14"
+
+      - name: Install the oracle (editable, pinned)
+        run: |
+          uv venv
+          uv pip install -c constraints.txt -e "./core[dev]"
+          uv pip install -c constraints.txt "mcp>=1.29,<2"
+          uv pip install -c constraints.txt --no-deps -e ./mcp -e . -e ./modulos/horarios
+          if [ -f .venv/bin/python ]; then PY="$(pwd)/.venv/bin/python"; else PY="$(pwd)/.venv/Scripts/python.exe"; fi
+          echo "PY=$PY" >> "$GITHUB_ENV"
+
+      - name: Lint the audit
+        run: |
+          "$PY" -m ruff check benchmarks/rust_parity
+          "$PY" -m ruff format --check benchmarks/rust_parity
+
+      # Incluye el arnés de #44 y la auditoría. Las pruebas del binario se saltan si no está
+      # compilado; como aquí se compila antes, no se saltan.
+      - name: Tests (harness + audit)
+        run: '"$PY" -m pytest benchmarks/rust_parity/tests -q'
+
+      - name: The frozen contract still matches the oracle
+        working-directory: benchmarks/rust_parity
+        run: '"$PY" -m arnes.cli contrato'
+
+      # El núcleo de la auditoría. Con el binario presente, esto no puede salir «no medido»:
+      # si sale, el adaptador dejó de encontrar el ejecutable y hay que mirarlo.
+      # `diferencial` sale con 1 cuando encuentra diferencias graves: eso es el resultado de
+      # la medición, no un fallo del trabajo. Lo que sí es un fallo es que no mida nada, y
+      # por eso el paso comprueba el documento, no el código de salida.
+      - name: Differential (oracle vs pilot, same synthetic campus)
+        run: |
+          mkdir -p informes
+          cd benchmarks/rust_parity
+          "$PY" -m auditoria.cli diferencial --json > "../../informes/diferencial-${{ matrix.etiqueta }}.json" || true
+          "$PY" -c "import json,sys; d=json.load(open('../../informes/diferencial-${{ matrix.etiqueta }}.json')); r=d.get('resumen') or {}; print('veredicto:', d.get('veredicto'), '| casos:', r.get('casos'), '| graves:', r.get('diferencias_graves'), '| avisos:', r.get('avisos')); sys.exit('el piloto no se encontró: la auditoría no midió nada' if d.get('veredicto')=='no_medido' else 0)"
+
+      # Superficie y fixtures salen con 1 cuando encuentran algo: sus hallazgos son el
+      # objetivo del paso, y el informe se guarda igual.
+      - name: Surface, fixtures and measurements
+        run: |
+          cd benchmarks/rust_parity
+          "$PY" -m auditoria.cli superficie || true
+          "$PY" -m auditoria.cli fixtures || true
+          "$PY" -m auditoria.cli medir --repeticiones 2
+          cp resultados/auditoria/*.json "../../informes/" 2>/dev/null || true
+
+      # El banco de #42, que es el que fallaba en Windows por `import resource`.
+      - name: Full-process benchmark (#42)
+        run: |
+          "$PY" benchmarks/mcp_proceso.py --solo-importaciones 2 --etiqueta "auditoría ${{ matrix.etiqueta }}"
+          "$PY" benchmarks/mcp_proceso.py --etiqueta "auditoría ${{ matrix.etiqueta }}" \
+            --reposo 5 --repeticiones 5 --descarga-mb 1 --check --json \
+            > "informes/proceso-${{ matrix.etiqueta }}.json"
+
+      # El informe se sube siempre: sin el número no se puede ajustar un tope con datos.
+      - name: Upload the reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: auditoria-${{ matrix.etiqueta }}
+          path: informes/
+          if-no-files-found: warn
+          retention-days: 30
+
+      # La integración se calcula sólo si el clon trae las referencias de las otras ramas; en
+      # un PR normal no están, y un «no existe la referencia» no es un fallo del código.
+      - name: Integration conflicts (if the refs are present)
+        run: |
+          cd benchmarks/rust_parity
+          if git rev-parse --verify --quiet origin/rust/pilot-core >/dev/null; then
+            "$PY" -m auditoria.cli integracion
+            cp resultados/auditoria/integracion.json ../../informes/ 2>/dev/null || true
+          else
+            echo "sin referencias de las otras ramas: la integración se calcula al integrar"
+          fi

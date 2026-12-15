@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<!--
+  Fixture SINTÉTICO: página de titulación con la forma de Drupal que lee
+  `parse_degree_page_html`. No copia ninguna página real de la USC: los centros, la
+  titulación y las rutas están inventados y solo existen para fijar el contrato del parser.
+
+  Trae a propósito:
+    - dos títulos candidatos (`main h1.at-title` y `main #block-page-title-block`), para que
+      se elija el más largo;
+    - dos centros válidos, uno escrito con barra final;
+    - un enlace a un host ajeno y otro repetido, que se descartan sin romper la página.
+-->
+<html lang="gl">
+  <head>
+    <meta charset="utf-8">
+    <title>Grao en Enxeñaría de Fixtures · fixture sintético</title>
+  </head>
+  <body>
+    <header class="page-header">
+      <p class="site-name">Universidade Sintética de Fixtures</p>
+    </header>
+    <main>
+      <div class="page-title">
+        <h1 class="at-title">Grao en Enxeñaría de Fixtures <span class="subtitle">(3ª edición)</span></h1>
+      </div>
+      <div id="block-page-title-block">Enxeñaría de Fixtures</div>
+      <div class="degree-info">
+        <p>Texto de relleno de una titulación que no existe.</p>
+      </div>
+      <div class="center-address-info">
+        <h2 class="at-title">Centros que imparten a titulación</h2>
+        <ul>
+          <li><a href="/gl/centro/escola-sintetica-de-enxenaria">Escola Sintética de Enxeñaría</a></li>
+          <li><a href="/gl/centro/facultade-sintetica-de-ciencias/">Facultade Sintética de Ciencias</a></li>
+          <li><a href="https://ejemplo.test/gl/centro/centro-ajeno">Centro dun host que non é a USC</a></li>
+          <li><a href="https://www.usc.gal/gl/centro/escola-sintetica-de-enxenaria">Escola Sintética de Enxeñaría</a></li>
+        </ul>
+      </div>
+    </main>
+  </body>
+</html>

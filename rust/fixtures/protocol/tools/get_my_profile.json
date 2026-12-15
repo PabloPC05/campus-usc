@@ -1,0 +1,15 @@
+{
+  "name": "get_my_profile",
+  "description": "Lee el perfil de la cuenta autenticada sin registrar una visita al perfil.",
+  "inputSchema": {
+    "properties": {},
+    "title": "get_my_profileArguments",
+    "type": "object"
+  },
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": true
+  }
+}

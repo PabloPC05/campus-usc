@@ -1,0 +1,45 @@
+{
+  "name": "list_course_contents",
+  "description": "Lista secciones, actividades, páginas, enlaces y archivos visibles de una materia.",
+  "inputSchema": {
+    "properties": {
+      "course_id": {
+        "title": "Course Id",
+        "type": "integer"
+      },
+      "section_id": {
+        "anyOf": [
+          {
+            "type": "integer"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Section Id"
+      },
+      "offset": {
+        "default": 0,
+        "title": "Offset",
+        "type": "integer"
+      },
+      "limit": {
+        "default": 50,
+        "title": "Limit",
+        "type": "integer"
+      }
+    },
+    "required": [
+      "course_id"
+    ],
+    "title": "list_course_contentsArguments",
+    "type": "object"
+  },
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": true
+  }
+}

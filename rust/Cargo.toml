@@ -5,11 +5,18 @@ members = [
   "crates/campus-auth",
   "crates/campus-protocol",
   "crates/campus-ui",
+  "crates/campus-ui-state",
+  "crates/campus-ui-desktop",
   "crates/campus-cli",
+  "crates/campus-writes",
+  "crates/campus-public",
+  "crates/campus-mail",
 ]
-# The parity harness lives on its own branch and its own workspace. Excluding it here
-# keeps this file from claiming its members: see docs/PARITY-CONTRACT.md.
-exclude = ["parity-harness"]
+# `empaquetado` is the distribution tool: it has its own workspace and its own lock, so this file
+# and its Cargo.lock stay exactly as the product left them. See docs/DISTRIBUTION.md § «Contrato de
+# integración». El arnés de paridad ya no vive en `rust/`: está en `benchmarks/rust_parity`, fuera
+# del workspace, así que no hay nada que excluir por su nombre.
+exclude = ["empaquetado"]
 
 [workspace.package]
 version = "0.1.0"
@@ -28,7 +35,24 @@ rust_decimal = { version = "=1.43.0", default-features = false, features = ["ser
 unicode-normalization = { version = "=0.1.26", default-features = false }
 caseless = "=0.2.2"
 tokio = { version = "=1.54.2", features = ["rt", "macros", "io-std", "io-util", "sync", "time"] }
+# campus-writes: el digesto del token y la entropía del token. Las dos versiones ya estaban en el
+# grafo (las arrastra `rmcp`), así que el delta del lock es de aristas, no de paquetes nuevos.
+sha2 = "=0.11.3"
+getrandom = "=0.3.4"
 rmcp = { version = "=3.14.0", default-features = false, features = ["server", "transport-io"] }
+# `rustls-tls-webpki-roots` es lo único que se pide: TLS con las raíces dentro del binario y sin
+# OpenSSL del sistema. El motor de Moodle manda los argumentos como formulario con notación de
+# corchetes (`options[0][name]`), y `.form()` viene sin feature en esta versión. Sin `json`: la
+# respuesta se parsea con `serde_json`, que ya está; sin `gzip` ni `http2`: el Campus no los usa.
+reqwest = { version = "=0.12.28", default-features = false, features = ["rustls-tls-webpki-roots"] }
+# La ventana nativa: `glow` (OpenGL) en vez de `wgpu`, y sin WebView de ninguna clase.
+eframe = { version = "=0.38.1", default-features = false, features = [
+  "accesskit",
+  "default_fonts",
+  "glow",
+  "wayland",
+  "x11",
+] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

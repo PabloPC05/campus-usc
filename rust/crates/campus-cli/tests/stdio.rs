@@ -15,6 +15,16 @@ use serde_json::{Value, json};
 /// El reloj congelado que usan los dorados del oráculo.
 const AHORA: &str = "1765000000";
 
+/// El interruptor del módulo de correo, que estas pruebas tienen que dejar **apagado**.
+///
+/// Sin esto, un desarrollador con `CAMPUS_USC_RS_CORREO=1` en su entorno vería cinco herramientas
+/// donde estas pruebas esperan cuatro, y el árbol se pondría rojo por la configuración de una
+/// persona. Una prueba que afirma el catálogo por defecto tiene que fijar el entorno por defecto.
+const CORREO: &str = "CAMPUS_USC_RS_CORREO";
+
+/// El interruptor del Campus sintético. Sin él, el binario **no tiene datos** y falla cerrado.
+const FIXTURES: &str = "CAMPUS_USC_RS_FIXTURES";
+
 struct Cliente {
     hijo: Child,
     entrada: Option<ChildStdin>,
@@ -23,9 +33,26 @@ struct Cliente {
 }
 
 impl Cliente {
+    /// El binario tal y como lo arranca un cliente en producción: **sin** Campus sintético.
     fn arrancar() -> Self {
-        let mut hijo = Command::new(env!("CARGO_BIN_EXE_campus-mcp-rs"))
-            .env("CAMPUS_USC_RS_AHORA", AHORA)
+        Self::arrancar_con(None)
+    }
+
+    /// El binario en modo fixtures: el único que sirve los datos del Campus inventado.
+    fn arrancar_con_fixtures() -> Self {
+        Self::arrancar_con(Some("1"))
+    }
+
+    fn arrancar_con(fixtures: Option<&str>) -> Self {
+        let mut orden = Command::new(env!("CARGO_BIN_EXE_campus-mcp-rs"));
+        orden.env("CAMPUS_USC_RS_AHORA", AHORA).env_remove(CORREO);
+        // El entorno se fija en los dos sentidos: una prueba no puede depender de si quien la
+        // lanza tiene la variable puesta en su propia sesión.
+        match fixtures {
+            Some(valor) => orden.env(FIXTURES, valor),
+            None => orden.env_remove(FIXTURES),
+        };
+        let mut hijo = orden
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -267,19 +294,102 @@ fn sin_peticiones_no_escribe_nada_y_sale_al_cerrar_la_entrada() {
 
 #[test]
 fn la_orden_manifest_imprime_solo_las_cuatro_herramientas() {
-    let salida = Command::new(env!("CARGO_BIN_EXE_campus-mcp-rs"))
-        .arg("manifest")
-        .env("CAMPUS_USC_RS_AHORA", AHORA)
-        .output()
-        .expect("no se pudo ejecutar manifest");
-    assert!(salida.status.success());
-    let manifiesto: Value = serde_json::from_slice(&salida.stdout).expect("el manifiesto es JSON");
+    let manifiesto = manifiesto_con(None);
     assert_eq!(
         manifiesto["tools"].as_array().map(Vec::len),
         Some(4),
         "no se anuncian las 100 herramientas del oráculo"
     );
-    assert_eq!(manifiesto["server"]["source"], "synthetic");
+    assert_eq!(
+        manifiesto["server"]["source"], "closed",
+        "sin fixtures no hay datos sintéticos que anunciar"
+    );
+    let con_fixtures = manifiesto_con(Some("1"));
+    assert_eq!(
+        con_fixtures["tools"].as_array().map(Vec::len),
+        Some(4),
+        "el modo fixtures anuncia las mismas cuatro"
+    );
+    assert_eq!(con_fixtures["server"]["source"], "synthetic");
+}
+
+fn manifiesto_con(fixtures: Option<&str>) -> Value {
+    let mut orden = Command::new(env!("CARGO_BIN_EXE_campus-mcp-rs"));
+    orden
+        .arg("manifest")
+        .env("CAMPUS_USC_RS_AHORA", AHORA)
+        .env_remove(CORREO);
+    match fixtures {
+        Some(valor) => orden.env(FIXTURES, valor),
+        None => orden.env_remove(FIXTURES),
+    };
+    let salida = orden.output().expect("no se pudo ejecutar manifest");
+    assert!(salida.status.success());
+    serde_json::from_slice(&salida.stdout).expect("el manifiesto es JSON")
+}
+
+#[test]
+fn sin_el_interruptor_de_fixtures_toda_llamada_falla_cerrada() {
+    let mut cliente = Cliente::arrancar();
+    cliente.inicializar();
+    // Las cuatro se anuncian —el oráculo también las anuncia sin sesión—, pero las tres que leen
+    // del Campus no contestan datos: no hay credencial y el programa no inventa un Campus para
+    // disimularlo. `simulate_grade` no está aquí porque no lee nada: calcula sobre sus argumentos.
+    for (indice, herramienta) in ["list_courses", "list_pending_work", "get_my_grades"]
+        .into_iter()
+        .enumerate()
+    {
+        let respuesta = cliente.peticion(
+            10 + i64::try_from(indice).expect("índice pequeño"),
+            "tools/call",
+            &json!({"name": herramienta, "arguments": {}}),
+        );
+        assert_eq!(
+            respuesta["result"]["isError"], true,
+            "{herramienta} no puede contestar datos sin sesión"
+        );
+        let texto = texto(&respuesta);
+        assert!(
+            texto.contains("No hay una sesión del Campus Virtual"),
+            "{herramienta} tiene que fallar con el mensaje del oráculo: {texto}"
+        );
+        assert!(
+            !texto.contains("G2021V01") && !texto.contains("event_id"),
+            "{herramienta} no puede dejar escapar datos de las fixtures: {texto}"
+        );
+    }
+    cliente.cerrar_entrada();
+    assert!(cliente.esperar_salida(Duration::from_secs(10)).success());
+}
+
+#[test]
+fn con_el_interruptor_de_fixtures_las_lecturas_contestan_el_campus_inventado() {
+    let mut cliente = Cliente::arrancar_con_fixtures();
+    cliente.inicializar();
+    let respuesta = cliente.peticion(
+        20,
+        "tools/call",
+        &json!({"name": "list_courses", "arguments": {}}),
+    );
+    assert_eq!(respuesta["result"]["isError"], false);
+    let valor: Value =
+        serde_json::from_str(texto(&respuesta)).expect("la respuesta es el JSON del oráculo");
+    // `content[0].text` es el valor **sin** envolver, como en los dorados.
+    let cursos = valor
+        .as_array()
+        .expect("el texto de content[0].text es la lista de cursos");
+    assert!(!cursos.is_empty(), "el Campus sintético tiene cursos");
+    // Y el texto de `content[0].text` sigue siendo el del oráculo, sin envolver.
+    let propiedades = respuesta["result"]["structuredContent"]["result"]
+        .as_array()
+        .map(Vec::len);
+    assert_eq!(
+        propiedades,
+        Some(cursos.len()),
+        "structuredContent lleva el mismo resultado que el texto"
+    );
+    cliente.cerrar_entrada();
+    assert!(cliente.esperar_salida(Duration::from_secs(10)).success());
 }
 
 #[test]

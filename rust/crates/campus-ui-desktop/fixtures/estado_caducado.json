@@ -1,0 +1,53 @@
+{
+  "title": "Entrar en el Campus",
+  "state": "ready",
+  "explanation": "La contraseña y el aviso del móvil se escriben en la web oficial de la USC, nunca aquí. Al terminar, la sesión queda en el llavero de este equipo.",
+  "primary": {
+    "action": "log_in",
+    "text": "Entrar en el Campus"
+  },
+  "secondary": [
+    {
+      "action": "log_out",
+      "text": "Cerrar la sesión de este equipo"
+    },
+    {
+      "action": "reconnect",
+      "text": "Probar la cuenta recordada"
+    }
+  ],
+  "notices": [
+    "Este equipo ya entró antes: primero se prueba sin abrir ventana."
+  ],
+  "methods": [
+    "browser_window",
+    "silent_renewal"
+  ],
+  "session": {
+    "present": false,
+    "credential": "none",
+    "generation": {}
+  },
+  "writes": {
+    "enabled": false
+  },
+  "campus_state": "expired",
+  "connections": [
+    {
+      "id": "campus",
+      "title": "Campus Virtual",
+      "state": "expired",
+      "value": "Sesión caducada",
+      "detail": "La sesión guardada ya no vale. Vuelve a entrar para renovarla.",
+      "external": false
+    },
+    {
+      "id": "email",
+      "title": "Correo de la USC",
+      "state": "unavailable",
+      "value": "No configurado (opcional)",
+      "detail": "El correo de la USC se conecta desde tu asistente de correo, con su propio consentimiento. Esta ventana nunca pide ni guarda esa contraseña.",
+      "external": true
+    }
+  ]
+}

@@ -61,9 +61,11 @@ que su salida es texto y su caché es lo único con estado.
   (dónde vive el archivo, permisos, qué se guarda) antes de escribir una línea de Rust.
 - `campus-files`: descargas al disco del alumno, con permisos y nombres saneados.
 - `campus-cli` + `campus-ui`: la terminal actual y la ventana futura. `campus-ui` ya tiene los
-  modelos de vista; la ventana necesita una decisión de toolkit (Tauri reutiliza web; egui es más
-  pequeño y no arrastra WebView) y de firma/notarización en macOS y Windows, que es un problema de
-  distribución, no de código.
+  modelos de vista. **La decisión de toolkit ya está tomada y medida** en `UI-NATIVA.md`: egui/
+  eframe, porque es el único con árbol de accesibilidad probado, no arrastra WebView y es
+  MIT/Apache-2.0; Slint queda fuera por licencia e Iced por no tener accesibilidad. La ventana
+  nativa existe como binario aparte (`campus-usc-ui`) y lo que falta es firma y notarización en
+  macOS y Windows, que es un problema de distribución, no de código.
 
 ## Qué se puede quedar en Python para siempre
 

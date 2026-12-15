@@ -9,7 +9,7 @@ puede dar por hechos el arnés. **Nada de aquí autoriza a tocar la otra rama.**
 | Ruta | Dueño | Notas |
 | --- | --- | --- |
 | `rust/Cargo.toml`, `rust/Cargo.lock` | piloto | `members = ["crates/*"]`, `exclude = ["parity-harness"]` |
-| `rust/crates/**` | piloto | cinco crates |
+| `rust/crates/**` | piloto | seis crates; el sexto, `campus-writes`, no está conectado al servidor |
 | `rust/fixtures/**` | piloto | fixtures sintéticos, dorados y contratos de herramientas |
 | `rust/docs/**` | piloto | esta documentación |
 | `rust/tools/**` | piloto | generadores de dorados y de medidas (solo desarrollo) |

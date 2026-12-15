@@ -1,0 +1,1189 @@
+{
+  "oraculo": "Python campus-usc",
+  "generado_con": "rust/tools/python-oracle/make_public_horarios_goldens.py",
+  "fixtures": {
+    "grado": "fixtures/public/horario_grado.html",
+    "indice": "fixtures/public/horario_indice.html",
+    "semana": "fixtures/public/horario_semana.html"
+  },
+  "plegado": [
+    {
+      "entrada": "Luns",
+      "esperado": "luns"
+    },
+    {
+      "entrada": "MÉRCORES",
+      "esperado": "mercores"
+    },
+    {
+      "entrada": "1º curso",
+      "esperado": "1o curso"
+    },
+    {
+      "entrada": "3ª edición",
+      "esperado": "3a edicion"
+    },
+    {
+      "entrada": "  Redes   Sintéticas ",
+      "esperado": "  redes   sinteticas "
+    },
+    {
+      "entrada": "Straße",
+      "esperado": "strasse"
+    },
+    {
+      "entrada": "ÑANDÚ",
+      "esperado": "nandu"
+    },
+    {
+      "entrada": "",
+      "esperado": ""
+    }
+  ],
+  "nombres_titulacion": [
+    {
+      "entrada": "Grao en Enxeñaría de Fixtures (3ª edición)",
+      "esperado": "grado enxenaria fixtures"
+    },
+    {
+      "entrada": "Dobre Grao en Física [S]",
+      "esperado": "doble grado fisica"
+    },
+    {
+      "entrada": "Grao en Química (en extinción)",
+      "esperado": "grado quimica"
+    },
+    {
+      "entrada": "Máster en Fixtures Sintéticos",
+      "esperado": "master fixtures sinteticos"
+    },
+    {
+      "entrada": "Grao en Enxeñaría (adscrita)",
+      "esperado": "grado enxenaria"
+    },
+    {
+      "entrada": "Grao en Física (2º ciclo)",
+      "esperado": "grado fisica 2o ciclo"
+    },
+    {
+      "entrada": "Grao en X (1 edition)",
+      "esperado": "grado x"
+    },
+    {
+      "entrada": "Grao en Redes (red)",
+      "esperado": "grado redes"
+    },
+    {
+      "entrada": "Grao en Enxeñaría [en tramitación]",
+      "esperado": "grado enxenaria"
+    },
+    {
+      "entrada": "Dobre Grao en Física e Matemáticas (S)",
+      "esperado": "doble grado fisica matematicas"
+    },
+    {
+      "entrada": "  Grao   en   Enxeñaría  ",
+      "esperado": "grado enxenaria"
+    },
+    {
+      "entrada": "",
+      "esperado": ""
+    }
+  ],
+  "ediciones": [
+    {
+      "entrada": "Grao en Enxeñaría de Fixtures (3ª edición)",
+      "esperado": 3
+    },
+    {
+      "entrada": "Grao en Física (1 edition)",
+      "esperado": 1
+    },
+    {
+      "entrada": "Grao en Física (2º ciclo)",
+      "esperado": null
+    },
+    {
+      "entrada": "Grao en Física (12 ed)",
+      "esperado": 12
+    },
+    {
+      "entrada": "Grao en Física (ed)",
+      "esperado": null
+    },
+    {
+      "entrada": "Grao en Física (3ªEdición)",
+      "esperado": 3
+    },
+    {
+      "entrada": "",
+      "esperado": null
+    }
+  ],
+  "rangos_horas": [
+    {
+      "entrada": "09:00 - 10:30",
+      "esperado": [
+        "09:00",
+        "10:30"
+      ]
+    },
+    {
+      "entrada": "09:00-10:30",
+      "esperado": [
+        "09:00",
+        "10:30"
+      ]
+    },
+    {
+      "entrada": "de 16:00 a 17:30",
+      "esperado": null
+    },
+    {
+      "entrada": "23:59 - 00:00",
+      "esperado": [
+        "23:59",
+        "00:00"
+      ]
+    },
+    {
+      "entrada": "24:00 - 01:00",
+      "esperado": null
+    },
+    {
+      "entrada": "9:00 - 10:30",
+      "esperado": null
+    },
+    {
+      "entrada": "10:00",
+      "esperado": null
+    },
+    {
+      "entrada": "08:30-10:00 (aula 2)",
+      "esperado": [
+        "08:30",
+        "10:00"
+      ]
+    },
+    {
+      "entrada": "",
+      "esperado": null
+    }
+  ],
+  "numeros_semestre": [
+    {
+      "entrada": "1º semestre",
+      "esperado": 1
+    },
+    {
+      "entrada": "2º semestre",
+      "esperado": 2
+    },
+    {
+      "entrada": "Segundo semestre",
+      "esperado": 2
+    },
+    {
+      "entrada": "Primeiro semestre",
+      "esperado": 1
+    },
+    {
+      "entrada": "1",
+      "esperado": 1
+    },
+    {
+      "entrada": "2",
+      "esperado": 2
+    },
+    {
+      "entrada": "Semestre 1",
+      "esperado": 1
+    },
+    {
+      "entrada": "Anual",
+      "esperado": null
+    },
+    {
+      "entrada": "12",
+      "esperado": null
+    },
+    {
+      "entrada": "",
+      "esperado": null
+    }
+  ],
+  "codigos_grupo": [
+    {
+      "entrada": "Grupo A",
+      "esperado": "A"
+    },
+    {
+      "entrada": "grupo b",
+      "esperado": "b"
+    },
+    {
+      "entrada": "Grupo/CLE_01",
+      "esperado": "CLE_01"
+    },
+    {
+      "entrada": "Grupo /CLE_01",
+      "esperado": "CLE_01"
+    },
+    {
+      "entrada": "Grupo: A",
+      "esperado": null
+    },
+    {
+      "entrada": "GROUPS /X-1",
+      "esperado": "S"
+    },
+    {
+      "entrada": "grupo-tarde",
+      "esperado": "-tarde"
+    },
+    {
+      "entrada": "Aula 2.4",
+      "esperado": null
+    },
+    {
+      "entrada": "",
+      "esperado": null
+    }
+  ],
+  "tipos_url": [
+    {
+      "entrada": "https://www.usc.gal/gl/estudos/graos/titulacions/enxenaria-de-fixtures",
+      "esperado": "degree"
+    },
+    {
+      "entrada": "https://www.usc.gal/gl/estudos/graos/titulacions/enxenaria-de-fixtures/",
+      "esperado": "degree"
+    },
+    {
+      "entrada": "https://www.usc.gal/gl/centro/escola-sintetica-de-enxenaria/horarios/cursos",
+      "esperado": "index"
+    },
+    {
+      "entrada": "https://www.usc.gal/gl/centro/escola-sintetica-de-enxenaria/horarios/cursos/",
+      "esperado": "index"
+    },
+    {
+      "entrada": "https://www.usc.gal/gl/centro/escola-sintetica-de-enxenaria/schedules/courses",
+      "esperado": "index"
+    },
+    {
+      "entrada": "https://www.usc.gal/gl/centro/escola-sintetica-de-enxenaria/horarios/cursos/enxenaria-de-fixtures-614-1",
+      "esperado": "timetable"
+    },
+    {
+      "entrada": "https://www.usc.gal/gl/centro/escola-sintetica-de-enxenaria/horarios/cursos/enxenaria-de-fixtures-614-1/",
+      "esperado": "timetable"
+    },
+    {
+      "entrada": "https://www.usc.gal/gl/course/2025/course-detail-controller/33/614-1",
+      "esperado": "year_ajax"
+    },
+    {
+      "entrada": "https://www.usc.gal/gl/course/widget/2025/course-detail-controller-call-filter/33/614-1/2",
+      "esperado": "semester_ajax"
+    },
+    {
+      "entrada": "https://www.usc.gal/gl/course/widget/2025/course-detail-controller-week-filter/33/614-1/2/10",
+      "esperado": "week_ajax"
+    },
+    {
+      "entrada": "https://www.usc.gal/gl/plan/614/course/1/subject/redes-sinteticas",
+      "esperado": "subject"
+    },
+    {
+      "entrada": "https://www.usc.gal/es/estudios/grados/titulacions/enxenaria-de-fixtures",
+      "esperado": "degree"
+    },
+    {
+      "entrada": "https://www.usc.gal/en/studies/degrees/titulacions/enxenaria-de-fixtures",
+      "esperado": "degree"
+    },
+    {
+      "entrada": "https://www.usc.gal/en/center/escola-sintetica-de-enxenaria/schedules/courses",
+      "esperado": "index"
+    },
+    {
+      "entrada": "http://www.usc.gal/gl/estudos/graos/titulacions/enxenaria-de-fixtures",
+      "error": "URL no permitida por la política de destinos USC",
+      "categoria": "url"
+    },
+    {
+      "entrada": "https://ejemplo.test/gl/estudos/graos/titulacions/enxenaria-de-fixtures",
+      "error": "URL no permitida por la política de destinos USC",
+      "categoria": "url"
+    },
+    {
+      "entrada": "https://www.usc.gal/gl/centro/escola-sintetica-de-enxenaria",
+      "error": "La URL no es una ruta oficial de horarios USC permitida",
+      "categoria": "url"
+    },
+    {
+      "entrada": "https://www.usc.gal/gl/estudos/graos/titulacions",
+      "error": "La URL no es una ruta oficial de horarios USC permitida",
+      "categoria": "url"
+    },
+    {
+      "entrada": "https://www.usc.gal/gl/estudos/graos/titulacions/enxenaria-de-fixtures?page=2",
+      "error": "URL no permitida para horarios públicos USC",
+      "categoria": "url"
+    },
+    {
+      "entrada": "https://www.usc.gal/gl/estudos/graos/titulacions/enxenaria-de-fixtures#frag",
+      "error": "URL no permitida para horarios públicos USC",
+      "categoria": "url"
+    },
+    {
+      "entrada": "https://www.usc.gal/gl/centro/escola%2dsintetica/horarios/cursos",
+      "esperado": "index"
+    },
+    {
+      "entrada": "https://www.usc.gal/gl/centro/escola-sintetica/horarios/../../etc",
+      "error": "URL no permitida para horarios públicos USC",
+      "categoria": "url"
+    },
+    {
+      "entrada": "https://www.usc.gal/gl/centro/escola-sintetica/horarios/cursos/a-1-1-1",
+      "esperado": "timetable"
+    },
+    {
+      "entrada": "https://www.usc.gal/gl/centro/escola-sintetica/Horarios/cursos",
+      "error": "La URL no es una ruta oficial de horarios USC permitida",
+      "categoria": "url"
+    }
+  ],
+  "rutas_seguras": [
+    {
+      "entrada": "https://www.usc.gal/gl/estudos/graos/titulacions/enxenaria-de-fixtures",
+      "esperado": "/gl/estudos/graos/titulacions/enxenaria-de-fixtures"
+    },
+    {
+      "entrada": "https://www.usc.gal/gl/estudos/graos/titulacions/enxenaria-de-fixtures/",
+      "esperado": "/gl/estudos/graos/titulacions/enxenaria-de-fixtures/"
+    },
+    {
+      "entrada": "https://www.usc.gal/gl/centro/escola-sintetica-de-enxenaria/horarios/cursos",
+      "esperado": "/gl/centro/escola-sintetica-de-enxenaria/horarios/cursos"
+    },
+    {
+      "entrada": "https://www.usc.gal/gl/centro/escola-sintetica-de-enxenaria/horarios/cursos/",
+      "esperado": "/gl/centro/escola-sintetica-de-enxenaria/horarios/cursos/"
+    },
+    {
+      "entrada": "https://www.usc.gal/gl/centro/escola-sintetica-de-enxenaria/schedules/courses",
+      "esperado": "/gl/centro/escola-sintetica-de-enxenaria/schedules/courses"
+    },
+    {
+      "entrada": "https://www.usc.gal/gl/centro/escola-sintetica-de-enxenaria/horarios/cursos/enxenaria-de-fixtures-614-1",
+      "esperado": "/gl/centro/escola-sintetica-de-enxenaria/horarios/cursos/enxenaria-de-fixtures-614-1"
+    },
+    {
+      "entrada": "https://www.usc.gal/gl/centro/escola-sintetica-de-enxenaria/horarios/cursos/enxenaria-de-fixtures-614-1/",
+      "esperado": "/gl/centro/escola-sintetica-de-enxenaria/horarios/cursos/enxenaria-de-fixtures-614-1/"
+    },
+    {
+      "entrada": "https://www.usc.gal/gl/course/2025/course-detail-controller/33/614-1",
+      "esperado": "/gl/course/2025/course-detail-controller/33/614-1"
+    },
+    {
+      "entrada": "https://www.usc.gal/gl/course/widget/2025/course-detail-controller-call-filter/33/614-1/2",
+      "esperado": "/gl/course/widget/2025/course-detail-controller-call-filter/33/614-1/2"
+    },
+    {
+      "entrada": "https://www.usc.gal/gl/course/widget/2025/course-detail-controller-week-filter/33/614-1/2/10",
+      "esperado": "/gl/course/widget/2025/course-detail-controller-week-filter/33/614-1/2/10"
+    },
+    {
+      "entrada": "https://www.usc.gal/gl/plan/614/course/1/subject/redes-sinteticas",
+      "esperado": "/gl/plan/614/course/1/subject/redes-sinteticas"
+    },
+    {
+      "entrada": "https://www.usc.gal/es/estudios/grados/titulacions/enxenaria-de-fixtures",
+      "esperado": "/es/estudios/grados/titulacions/enxenaria-de-fixtures"
+    },
+    {
+      "entrada": "https://www.usc.gal/en/studies/degrees/titulacions/enxenaria-de-fixtures",
+      "esperado": "/en/studies/degrees/titulacions/enxenaria-de-fixtures"
+    },
+    {
+      "entrada": "https://www.usc.gal/en/center/escola-sintetica-de-enxenaria/schedules/courses",
+      "esperado": "/en/center/escola-sintetica-de-enxenaria/schedules/courses"
+    },
+    {
+      "entrada": "http://www.usc.gal/gl/estudos/graos/titulacions/enxenaria-de-fixtures",
+      "error": "URL no permitida por la política de destinos USC",
+      "categoria": "url"
+    },
+    {
+      "entrada": "https://ejemplo.test/gl/estudos/graos/titulacions/enxenaria-de-fixtures",
+      "error": "URL no permitida por la política de destinos USC",
+      "categoria": "url"
+    },
+    {
+      "entrada": "https://www.usc.gal/gl/centro/escola-sintetica-de-enxenaria",
+      "esperado": "/gl/centro/escola-sintetica-de-enxenaria"
+    },
+    {
+      "entrada": "https://www.usc.gal/gl/estudos/graos/titulacions",
+      "esperado": "/gl/estudos/graos/titulacions"
+    },
+    {
+      "entrada": "https://www.usc.gal/gl/estudos/graos/titulacions/enxenaria-de-fixtures?page=2",
+      "error": "URL no permitida para horarios públicos USC",
+      "categoria": "url"
+    },
+    {
+      "entrada": "https://www.usc.gal/gl/estudos/graos/titulacions/enxenaria-de-fixtures#frag",
+      "error": "URL no permitida para horarios públicos USC",
+      "categoria": "url"
+    },
+    {
+      "entrada": "https://www.usc.gal/gl/centro/escola%2dsintetica/horarios/cursos",
+      "esperado": "/gl/centro/escola-sintetica/horarios/cursos"
+    },
+    {
+      "entrada": "https://www.usc.gal/gl/centro/escola-sintetica/horarios/../../etc",
+      "error": "URL no permitida para horarios públicos USC",
+      "categoria": "url"
+    },
+    {
+      "entrada": "https://www.usc.gal/gl/centro/escola-sintetica/horarios/cursos/a-1-1-1",
+      "esperado": "/gl/centro/escola-sintetica/horarios/cursos/a-1-1-1"
+    },
+    {
+      "entrada": "https://www.usc.gal/gl/centro/escola-sintetica/Horarios/cursos",
+      "esperado": "/gl/centro/escola-sintetica/Horarios/cursos"
+    }
+  ],
+  "indices_centro": [
+    {
+      "entrada": "https://www.usc.gal/gl/centro/escola-sintetica-de-enxenaria",
+      "esperado": "https://www.usc.gal/gl/centro/escola-sintetica-de-enxenaria/horarios/cursos"
+    },
+    {
+      "entrada": "https://www.usc.gal/gl/centro/escola-sintetica-de-enxenaria/",
+      "esperado": "https://www.usc.gal/gl/centro/escola-sintetica-de-enxenaria/horarios/cursos"
+    },
+    {
+      "entrada": "https://www.usc.gal/es/centro/escola-sintetica-de-enxenaria",
+      "esperado": "https://www.usc.gal/es/centro/escola-sintetica-de-enxenaria/horarios/cursos"
+    },
+    {
+      "entrada": "https://www.usc.gal/en/center/escola-sintetica-de-enxenaria/",
+      "esperado": "https://www.usc.gal/en/center/escola-sintetica-de-enxenaria/schedules/courses"
+    },
+    {
+      "entrada": "https://www.usc.gal/gl/centro/escola-sintetica-de-enxenaria/horarios/cursos",
+      "error": "La URL no es la página oficial de un centro USC",
+      "categoria": "url"
+    },
+    {
+      "entrada": "https://ejemplo.test/gl/centro/escola-sintetica-de-enxenaria",
+      "error": "URL no permitida por la política de destinos USC",
+      "categoria": "url"
+    }
+  ],
+  "cursos_academicos": [
+    {
+      "entrada": "2025/2026",
+      "esperado": "2025/2026"
+    },
+    {
+      "entrada": " 2025/2026 ",
+      "esperado": "2025/2026"
+    },
+    {
+      "entrada": "2025/2027",
+      "error": "academic_year debe contener dos años consecutivos",
+      "categoria": "valor"
+    },
+    {
+      "entrada": "25/26",
+      "error": "academic_year debe tener el formato 2025/2026",
+      "categoria": "valor"
+    },
+    {
+      "entrada": "",
+      "error": "academic_year debe tener el formato 2025/2026",
+      "categoria": "valor"
+    },
+    {
+      "entrada": "2025-2026",
+      "error": "academic_year debe tener el formato 2025/2026",
+      "categoria": "valor"
+    }
+  ],
+  "pagina_titulacion": {
+    "url": "https://www.usc.gal/gl/estudos/graos/titulacions/enxenaria-de-fixtures",
+    "esperado": [
+      "Grao en Enxeñaría de Fixtures (3ª edición)",
+      [
+        {
+          "name": "Escola Sintética de Enxeñaría",
+          "url": "https://www.usc.gal/gl/centro/escola-sintetica-de-enxenaria",
+          "timetable_index_url": "https://www.usc.gal/gl/centro/escola-sintetica-de-enxenaria/horarios/cursos",
+          "content_is_untrusted": true
+        },
+        {
+          "name": "Facultade Sintética de Ciencias",
+          "url": "https://www.usc.gal/gl/centro/facultade-sintetica-de-ciencias/",
+          "timetable_index_url": "https://www.usc.gal/gl/centro/facultade-sintetica-de-ciencias/horarios/cursos",
+          "content_is_untrusted": true
+        }
+      ]
+    ],
+    "errores": [
+      {
+        "nombre": "sin_titulo",
+        "html": "<main><h1 class=\"at-title\"> </h1></main>",
+        "caso": {
+          "error": "La página de la titulación no contiene un título",
+          "categoria": "esquema"
+        }
+      },
+      {
+        "nombre": "sin_centros",
+        "html": "<!DOCTYPE html>\n<!--\n  Fixture SINTÉTICO: página de titulación con la forma de Drupal que lee\n  `parse_degree_page_html`. No copia ninguna página real de la USC: los centros, la\n  titulación y las rutas están inventados y solo existen para fijar el contrato del parser.\n\n  Trae a propósito:\n    - dos títulos candidatos (`main h1.at-title` y `main #block-page-title-block`), para que\n      se elija el más largo;\n    - dos centros válidos, uno escrito con barra final;\n    - un enlace a un host ajeno y otro repetido, que se descartan sin romper la página.\n-->\n<html lang=\"gl\">\n  <head>\n    <meta charset=\"utf-8\">\n    <title>Grao en Enxeñaría de Fixtures · fixture sintético</title>\n  </head>\n  <body>\n    <header class=\"page-header\">\n      <p class=\"site-name\">Universidade Sintética de Fixtures</p>\n    </header>\n    <main>\n      <div class=\"page-title\">\n        <h1 class=\"at-title\">Grao en Enxeñaría de Fixtures <span class=\"subtitle\">(3ª edición)</span></h1>\n      </div>\n      <div id=\"block-page-title-block\">Enxeñaría de Fixtures</div>\n      <div class=\"degree-info\">\n        <p>Texto de relleno de una titulación que no existe.</p>\n      </div>\n      <div class=\"otra-cosa\">\n        <h2 class=\"at-title\">Centros que imparten a titulación</h2>\n        <ul>\n          <li><a href=\"/gl/centro/escola-sintetica-de-enxenaria\">Escola Sintética de Enxeñaría</a></li>\n          <li><a href=\"/gl/centro/facultade-sintetica-de-ciencias/\">Facultade Sintética de Ciencias</a></li>\n          <li><a href=\"https://ejemplo.test/gl/centro/centro-ajeno\">Centro dun host que non é a USC</a></li>\n          <li><a href=\"https://www.usc.gal/gl/centro/escola-sintetica-de-enxenaria\">Escola Sintética de Enxeñaría</a></li>\n        </ul>\n      </div>\n    </main>\n  </body>\n</html>\n",
+        "caso": {
+          "error": "La titulación no anuncia un número válido de centros oficiales",
+          "categoria": "esquema"
+        }
+      },
+      {
+        "nombre": "centro_sin_nombre",
+        "html": "<!DOCTYPE html>\n<!--\n  Fixture SINTÉTICO: página de titulación con la forma de Drupal que lee\n  `parse_degree_page_html`. No copia ninguna página real de la USC: los centros, la\n  titulación y las rutas están inventados y solo existen para fijar el contrato del parser.\n\n  Trae a propósito:\n    - dos títulos candidatos (`main h1.at-title` y `main #block-page-title-block`), para que\n      se elija el más largo;\n    - dos centros válidos, uno escrito con barra final;\n    - un enlace a un host ajeno y otro repetido, que se descartan sin romper la página.\n-->\n<html lang=\"gl\">\n  <head>\n    <meta charset=\"utf-8\">\n    <title>Grao en Enxeñaría de Fixtures · fixture sintético</title>\n  </head>\n  <body>\n    <header class=\"page-header\">\n      <p class=\"site-name\">Universidade Sintética de Fixtures</p>\n    </header>\n    <main>\n      <div class=\"page-title\">\n        <h1 class=\"at-title\">Grao en Enxeñaría de Fixtures <span class=\"subtitle\">(3ª edición)</span></h1>\n      </div>\n      <div id=\"block-page-title-block\">Enxeñaría de Fixtures</div>\n      <div class=\"degree-info\">\n        <p>Texto de relleno de una titulación que no existe.</p>\n      </div>\n      <div class=\"center-address-info\">\n        <h2 class=\"at-title\">Centros que imparten a titulación</h2>\n        <ul>\n          <li><a href=\"/gl/centro/escola-sintetica-de-enxenaria\">   </a></li>\n          <li><a href=\"/gl/centro/facultade-sintetica-de-ciencias/\">Facultade Sintética de Ciencias</a></li>\n          <li><a href=\"https://ejemplo.test/gl/centro/centro-ajeno\">Centro dun host que non é a USC</a></li>\n          <li><a href=\"https://www.usc.gal/gl/centro/escola-sintetica-de-enxenaria\">Escola Sintética de Enxeñaría</a></li>\n        </ul>\n      </div>\n    </main>\n  </body>\n</html>\n",
+        "caso": {
+          "error": "Un centro no conserva un nombre válido",
+          "categoria": "esquema"
+        }
+      },
+      {
+        "nombre": "once_centros",
+        "html": "<main><h1 class=\"at-title\">Grao</h1><div class=\"center-address-info\"><a href=\"/gl/centro/centro-0\">Centro 0</a><a href=\"/gl/centro/centro-1\">Centro 1</a><a href=\"/gl/centro/centro-2\">Centro 2</a><a href=\"/gl/centro/centro-3\">Centro 3</a><a href=\"/gl/centro/centro-4\">Centro 4</a><a href=\"/gl/centro/centro-5\">Centro 5</a><a href=\"/gl/centro/centro-6\">Centro 6</a><a href=\"/gl/centro/centro-7\">Centro 7</a><a href=\"/gl/centro/centro-8\">Centro 8</a><a href=\"/gl/centro/centro-9\">Centro 9</a><a href=\"/gl/centro/centro-10\">Centro 10</a></div></main>",
+        "caso": {
+          "error": "La titulación no anuncia un número válido de centros oficiales",
+          "categoria": "esquema"
+        }
+      }
+    ],
+    "url_incorrecta": {
+      "url": "https://www.usc.gal/gl/centro/escola-sintetica-de-enxenaria/horarios/cursos",
+      "caso": {
+        "error": "Se esperaba una página oficial de titulación USC",
+        "categoria": "url"
+      }
+    }
+  },
+  "indice_horarios": {
+    "url": "https://www.usc.gal/gl/centro/escola-sintetica-de-enxenaria/horarios/cursos",
+    "esperado": [
+      {
+        "degree_name": "Grao en Enxeñaría de Fixtures (3ª edición)",
+        "edition": 3,
+        "course_number": 1,
+        "program_id": 614,
+        "timetable_url": "https://www.usc.gal/gl/centro/escola-sintetica-de-enxenaria/horarios/cursos/enxenaria-de-fixtures-614-1",
+        "index_url": "https://www.usc.gal/gl/centro/escola-sintetica-de-enxenaria/horarios/cursos",
+        "center_slug": "escola-sintetica-de-enxenaria",
+        "content_is_untrusted": true
+      },
+      {
+        "degree_name": "Grao en Enxeñaría de Fixtures (3ª edición)",
+        "edition": 3,
+        "course_number": 2,
+        "program_id": 614,
+        "timetable_url": "https://www.usc.gal/gl/centro/escola-sintetica-de-enxenaria/horarios/cursos/enxenaria-de-fixtures-614-2",
+        "index_url": "https://www.usc.gal/gl/centro/escola-sintetica-de-enxenaria/horarios/cursos",
+        "center_slug": "escola-sintetica-de-enxenaria",
+        "content_is_untrusted": true
+      },
+      {
+        "degree_name": "Máster en Fixtures Sintéticos",
+        "edition": null,
+        "course_number": 1,
+        "program_id": 715,
+        "timetable_url": "https://www.usc.gal/gl/centro/escola-sintetica-de-enxenaria/horarios/cursos/master-fixtures-sinteticos-715-1",
+        "index_url": "https://www.usc.gal/gl/centro/escola-sintetica-de-enxenaria/horarios/cursos",
+        "center_slug": "escola-sintetica-de-enxenaria",
+        "content_is_untrusted": true
+      },
+      {
+        "degree_name": "Máster en Fixtures Sintéticos",
+        "edition": null,
+        "course_number": 2,
+        "program_id": 715,
+        "timetable_url": "https://www.usc.gal/gl/centro/escola-sintetica-de-enxenaria/horarios/cursos/master-fixtures-sinteticos-715-2",
+        "index_url": "https://www.usc.gal/gl/centro/escola-sintetica-de-enxenaria/horarios/cursos",
+        "center_slug": "escola-sintetica-de-enxenaria",
+        "content_is_untrusted": true
+      }
+    ],
+    "errores": [
+      {
+        "nombre": "dos_enlaces",
+        "html": "<!DOCTYPE html>\n<!--\n  Fixture SINTÉTICO: índice de horarios de un centro (página con secciones `org-tier`), la\n  entrada de `parse_timetable_index_html`. Los cursos, los códigos de plan y las rutas están\n  inventados.\n\n  Trae a propósito:\n    - dos secciones con tarjetas (una de grado con dos ediciones de curso, otra de máster);\n    - una tercera sección sin `.tier-title`, que se ignora sin romper la página;\n    - una tarjeta anidada fuera de `.tier-content`, que no cuenta como tarjeta.\n-->\n<html lang=\"gl\">\n  <head>\n    <meta charset=\"utf-8\">\n    <title>Horarios do centro · fixture sintético</title>\n  </head>\n  <body>\n    <main>\n      <h1 class=\"at-title\">Horarios do Escola Sintética de Enxeñaría</h1>\n\n      <section class=\"org-tier\">\n        <div class=\"tier-header\">\n          <h2 class=\"tier-title\">Grao en Enxeñaría de Fixtures (3ª edición)</h2>\n        </div>\n        <div class=\"tier-content\">\n          <article class=\"ml-banner is-studies\">\n            <a class=\"banner-link\" href=\"cursos/enxenaria-de-fixtures-614-1\">\n              <h2 class=\"at-title\">1º curso</h2>\n              <p class=\"banner-text\">Horarios do primeiro curso.</p>\n            </a>\n          </article>\n          <article class=\"ml-banner is-studies\"><a class=\"banner-link\" href=\"cursos/enxenaria-de-fixtures-614-2\"><h2 class=\"at-title\">2º curso</h2></a><a class=\"banner-link\" href=\"cursos/enxenaria-de-fixtures-614-3\"><h2 class=\"at-title\">3º curso</h2></a></article>\n        </div>\n        <div class=\"banner-extra\">\n          <article class=\"ml-banner\">\n            <a class=\"banner-link\" href=\"cursos/enxenaria-de-fixtures-614-3\">\n              <h2 class=\"at-title\">3º curso</h2>\n            </a>\n          </article>\n        </div>\n      </section>\n\n      <section class=\"org-tier\">\n        <div class=\"tier-header\">\n          <h2 class=\"tier-title\">Máster en Fixtures <span>Sintéticos</span></h2>\n        </div>\n        <div class=\"tier-content\">\n          <article class=\"ml-banner\">\n            <a class=\"banner-link\" href=\"cursos/master-fixtures-sinteticos-715-1\">\n              <h2 class=\"at-title\">1º Curso</h2>\n            </a>\n          </article>\n          <article class=\"ml-banner\">\n            <a class=\"banner-link\" href=\"cursos/master-fixtures-sinteticos-715-2\">\n              <h2 class=\"at-title\">2º curso</h2>\n            </a>\n          </article>\n        </div>\n      </section>\n\n      <section class=\"org-tier\">\n        <div class=\"tier-content\">\n          <article class=\"ml-banner\">\n            <a class=\"banner-link\" href=\"cursos/sen-titulo-900-1\">\n              <h2 class=\"at-title\">1º curso</h2>\n            </a>\n          </article>\n        </div>\n      </section>\n    </main>\n  </body>\n</html>\n",
+        "caso": {
+          "error": "Una tarjeta de horario no tiene un enlace único",
+          "categoria": "esquema"
+        }
+      },
+      {
+        "nombre": "otro_indice",
+        "html": "<!DOCTYPE html>\n<!--\n  Fixture SINTÉTICO: índice de horarios de un centro (página con secciones `org-tier`), la\n  entrada de `parse_timetable_index_html`. Los cursos, los códigos de plan y las rutas están\n  inventados.\n\n  Trae a propósito:\n    - dos secciones con tarjetas (una de grado con dos ediciones de curso, otra de máster);\n    - una tercera sección sin `.tier-title`, que se ignora sin romper la página;\n    - una tarjeta anidada fuera de `.tier-content`, que no cuenta como tarjeta.\n-->\n<html lang=\"gl\">\n  <head>\n    <meta charset=\"utf-8\">\n    <title>Horarios do centro · fixture sintético</title>\n  </head>\n  <body>\n    <main>\n      <h1 class=\"at-title\">Horarios do Escola Sintética de Enxeñaría</h1>\n\n      <section class=\"org-tier\">\n        <div class=\"tier-header\">\n          <h2 class=\"tier-title\">Grao en Enxeñaría de Fixtures (3ª edición)</h2>\n        </div>\n        <div class=\"tier-content\">\n          <article class=\"ml-banner is-studies\">\n            <a class=\"banner-link\" href=\"cursos/enxenaria-de-fixtures-614-1\">\n              <h2 class=\"at-title\">1º curso</h2>\n              <p class=\"banner-text\">Horarios do primeiro curso.</p>\n            </a>\n          </article>\n          <article class=\"ml-banner is-studies\">\n            <a class=\"banner-link\" href=\"cursos/enxenaria-de-fixtures-614-2\">\n              <h2 class=\"at-title\">2º curso</h2>\n            </a>\n          </article>\n        </div>\n        <div class=\"banner-extra\">\n          <article class=\"ml-banner\">\n            <a class=\"banner-link\" href=\"cursos/enxenaria-de-fixtures-614-3\">\n              <h2 class=\"at-title\">3º curso</h2>\n            </a>\n          </article>\n        </div>\n      </section>\n\n      <section class=\"org-tier\">\n        <div class=\"tier-header\">\n          <h2 class=\"tier-title\">Máster en Fixtures <span>Sintéticos</span></h2>\n        </div>\n        <div class=\"tier-content\">\n          <article class=\"ml-banner\">\n            <a class=\"banner-link\" href=\"/gl/centro/outro-centro/horarios/cursos/master-715-1\">\n              <h2 class=\"at-title\">1º Curso</h2>\n            </a>\n          </article>\n          <article class=\"ml-banner\">\n            <a class=\"banner-link\" href=\"cursos/master-fixtures-sinteticos-715-2\">\n              <h2 class=\"at-title\">2º curso</h2>\n            </a>\n          </article>\n        </div>\n      </section>\n\n      <section class=\"org-tier\">\n        <div class=\"tier-content\">\n          <article class=\"ml-banner\">\n            <a class=\"banner-link\" href=\"cursos/sen-titulo-900-1\">\n              <h2 class=\"at-title\">1º curso</h2>\n            </a>\n          </article>\n        </div>\n      </section>\n    </main>\n  </body>\n</html>\n",
+        "caso": {
+          "error": "Una tarjeta de horario apunta a otro índice de centro",
+          "categoria": "esquema"
+        }
+      },
+      {
+        "nombre": "otro_host",
+        "html": "<!DOCTYPE html>\n<!--\n  Fixture SINTÉTICO: índice de horarios de un centro (página con secciones `org-tier`), la\n  entrada de `parse_timetable_index_html`. Los cursos, los códigos de plan y las rutas están\n  inventados.\n\n  Trae a propósito:\n    - dos secciones con tarjetas (una de grado con dos ediciones de curso, otra de máster);\n    - una tercera sección sin `.tier-title`, que se ignora sin romper la página;\n    - una tarjeta anidada fuera de `.tier-content`, que no cuenta como tarjeta.\n-->\n<html lang=\"gl\">\n  <head>\n    <meta charset=\"utf-8\">\n    <title>Horarios do centro · fixture sintético</title>\n  </head>\n  <body>\n    <main>\n      <h1 class=\"at-title\">Horarios do Escola Sintética de Enxeñaría</h1>\n\n      <section class=\"org-tier\">\n        <div class=\"tier-header\">\n          <h2 class=\"tier-title\">Grao en Enxeñaría de Fixtures (3ª edición)</h2>\n        </div>\n        <div class=\"tier-content\">\n          <article class=\"ml-banner is-studies\">\n            <a class=\"banner-link\" href=\"cursos/enxenaria-de-fixtures-614-1\">\n              <h2 class=\"at-title\">1º curso</h2>\n              <p class=\"banner-text\">Horarios do primeiro curso.</p>\n            </a>\n          </article>\n          <article class=\"ml-banner is-studies\">\n            <a class=\"banner-link\" href=\"cursos/enxenaria-de-fixtures-614-2\">\n              <h2 class=\"at-title\">2º curso</h2>\n            </a>\n          </article>\n        </div>\n        <div class=\"banner-extra\">\n          <article class=\"ml-banner\">\n            <a class=\"banner-link\" href=\"cursos/enxenaria-de-fixtures-614-3\">\n              <h2 class=\"at-title\">3º curso</h2>\n            </a>\n          </article>\n        </div>\n      </section>\n\n      <section class=\"org-tier\">\n        <div class=\"tier-header\">\n          <h2 class=\"tier-title\">Máster en Fixtures <span>Sintéticos</span></h2>\n        </div>\n        <div class=\"tier-content\">\n          <article class=\"ml-banner\">\n            <a class=\"banner-link\" href=\"https://ejemplo.test/mirror/master-715-1\">\n              <h2 class=\"at-title\">1º Curso</h2>\n            </a>\n          </article>\n          <article class=\"ml-banner\">\n            <a class=\"banner-link\" href=\"cursos/master-fixtures-sinteticos-715-2\">\n              <h2 class=\"at-title\">2º curso</h2>\n            </a>\n          </article>\n        </div>\n      </section>\n\n      <section class=\"org-tier\">\n        <div class=\"tier-content\">\n          <article class=\"ml-banner\">\n            <a class=\"banner-link\" href=\"cursos/sen-titulo-900-1\">\n              <h2 class=\"at-title\">1º curso</h2>\n            </a>\n          </article>\n        </div>\n      </section>\n    </main>\n  </body>\n</html>\n",
+        "caso": {
+          "error": "URL no permitida por la política de destinos USC",
+          "categoria": "url"
+        }
+      },
+      {
+        "nombre": "curso_contradicho",
+        "html": "<!DOCTYPE html>\n<!--\n  Fixture SINTÉTICO: índice de horarios de un centro (página con secciones `org-tier`), la\n  entrada de `parse_timetable_index_html`. Los cursos, los códigos de plan y las rutas están\n  inventados.\n\n  Trae a propósito:\n    - dos secciones con tarjetas (una de grado con dos ediciones de curso, otra de máster);\n    - una tercera sección sin `.tier-title`, que se ignora sin romper la página;\n    - una tarjeta anidada fuera de `.tier-content`, que no cuenta como tarjeta.\n-->\n<html lang=\"gl\">\n  <head>\n    <meta charset=\"utf-8\">\n    <title>Horarios do centro · fixture sintético</title>\n  </head>\n  <body>\n    <main>\n      <h1 class=\"at-title\">Horarios do Escola Sintética de Enxeñaría</h1>\n\n      <section class=\"org-tier\">\n        <div class=\"tier-header\">\n          <h2 class=\"tier-title\">Grao en Enxeñaría de Fixtures (3ª edición)</h2>\n        </div>\n        <div class=\"tier-content\">\n          <article class=\"ml-banner is-studies\">\n            <a class=\"banner-link\" href=\"cursos/enxenaria-de-fixtures-614-1\">\n              <h2 class=\"at-title\">1º curso</h2>\n              <p class=\"banner-text\">Horarios do primeiro curso.</p>\n            </a>\n          </article>\n          <article class=\"ml-banner is-studies\">\n            <a class=\"banner-link\" href=\"cursos/enxenaria-de-fixtures-614-2\">\n              <h2 class=\"at-title\">3º curso</h2>\n            </a>\n          </article>\n        </div>\n        <div class=\"banner-extra\">\n          <article class=\"ml-banner\">\n            <a class=\"banner-link\" href=\"cursos/enxenaria-de-fixtures-614-3\">\n              <h2 class=\"at-title\">3º curso</h2>\n            </a>\n          </article>\n        </div>\n      </section>\n\n      <section class=\"org-tier\">\n        <div class=\"tier-header\">\n          <h2 class=\"tier-title\">Máster en Fixtures <span>Sintéticos</span></h2>\n        </div>\n        <div class=\"tier-content\">\n          <article class=\"ml-banner\">\n            <a class=\"banner-link\" href=\"cursos/master-fixtures-sinteticos-715-1\">\n              <h2 class=\"at-title\">1º Curso</h2>\n            </a>\n          </article>\n          <article class=\"ml-banner\">\n            <a class=\"banner-link\" href=\"cursos/master-fixtures-sinteticos-715-2\">\n              <h2 class=\"at-title\">2º curso</h2>\n            </a>\n          </article>\n        </div>\n      </section>\n\n      <section class=\"org-tier\">\n        <div class=\"tier-content\">\n          <article class=\"ml-banner\">\n            <a class=\"banner-link\" href=\"cursos/sen-titulo-900-1\">\n              <h2 class=\"at-title\">1º curso</h2>\n            </a>\n          </article>\n        </div>\n      </section>\n    </main>\n  </body>\n</html>\n",
+        "caso": {
+          "error": "La tarjeta contradice el curso indicado por su URL",
+          "categoria": "esquema"
+        }
+      },
+      {
+        "nombre": "sin_entradas",
+        "html": "<!DOCTYPE html>\n<!--\n  Fixture SINTÉTICO: índice de horarios de un centro (página con secciones `org-tier`), la\n  entrada de `parse_timetable_index_html`. Los cursos, los códigos de plan y las rutas están\n  inventados.\n\n  Trae a propósito:\n    - dos secciones con tarjetas (una de grado con dos ediciones de curso, otra de máster);\n    - una tercera sección sin `.tier-title`, que se ignora sin romper la página;\n    - una tarjeta anidada fuera de `.tier-content`, que no cuenta como tarjeta.\n-->\n<html lang=\"gl\">\n  <head>\n    <meta charset=\"utf-8\">\n    <title>Horarios do centro · fixture sintético</title>\n  </head>\n  <body>\n    <main>\n      <h1 class=\"at-title\">Horarios do Escola Sintética de Enxeñaría</h1>\n\n      <section class=\"org-tier\">\n        <div class=\"tier-header\">\n          <h2 class=\"tier-titulo\">Grao en Enxeñaría de Fixtures (3ª edición)</h2>\n        </div>\n        <div class=\"tier-content\">\n          <article class=\"ml-banner is-studies\">\n            <a class=\"banner-link\" href=\"cursos/enxenaria-de-fixtures-614-1\">\n              <h2 class=\"at-title\">1º curso</h2>\n              <p class=\"banner-text\">Horarios do primeiro curso.</p>\n            </a>\n          </article>\n          <article class=\"ml-banner is-studies\">\n            <a class=\"banner-link\" href=\"cursos/enxenaria-de-fixtures-614-2\">\n              <h2 class=\"at-title\">2º curso</h2>\n            </a>\n          </article>\n        </div>\n        <div class=\"banner-extra\">\n          <article class=\"ml-banner\">\n            <a class=\"banner-link\" href=\"cursos/enxenaria-de-fixtures-614-3\">\n              <h2 class=\"at-title\">3º curso</h2>\n            </a>\n          </article>\n        </div>\n      </section>\n\n      <section class=\"org-tier\">\n        <div class=\"tier-header\">\n          <h2 class=\"tier-titulo\">Máster en Fixtures <span>Sintéticos</span></h2>\n        </div>\n        <div class=\"tier-content\">\n          <article class=\"ml-banner\">\n            <a class=\"banner-link\" href=\"cursos/master-fixtures-sinteticos-715-1\">\n              <h2 class=\"at-title\">1º Curso</h2>\n            </a>\n          </article>\n          <article class=\"ml-banner\">\n            <a class=\"banner-link\" href=\"cursos/master-fixtures-sinteticos-715-2\">\n              <h2 class=\"at-title\">2º curso</h2>\n            </a>\n          </article>\n        </div>\n      </section>\n\n      <section class=\"org-tier\">\n        <div class=\"tier-content\">\n          <article class=\"ml-banner\">\n            <a class=\"banner-link\" href=\"cursos/sen-titulo-900-1\">\n              <h2 class=\"at-title\">1º curso</h2>\n            </a>\n          </article>\n        </div>\n      </section>\n    </main>\n  </body>\n</html>\n",
+        "caso": {
+          "error": "Número de horarios fuera de los límites esperados",
+          "categoria": "esquema"
+        }
+      },
+      {
+        "nombre": "duplicado",
+        "html": "<!DOCTYPE html>\n<!--\n  Fixture SINTÉTICO: índice de horarios de un centro (página con secciones `org-tier`), la\n  entrada de `parse_timetable_index_html`. Los cursos, los códigos de plan y las rutas están\n  inventados.\n\n  Trae a propósito:\n    - dos secciones con tarjetas (una de grado con dos ediciones de curso, otra de máster);\n    - una tercera sección sin `.tier-title`, que se ignora sin romper la página;\n    - una tarjeta anidada fuera de `.tier-content`, que no cuenta como tarjeta.\n-->\n<html lang=\"gl\">\n  <head>\n    <meta charset=\"utf-8\">\n    <title>Horarios do centro · fixture sintético</title>\n  </head>\n  <body>\n    <main>\n      <h1 class=\"at-title\">Horarios do Escola Sintética de Enxeñaría</h1>\n\n      <section class=\"org-tier\">\n        <div class=\"tier-header\">\n          <h2 class=\"tier-title\">Grao en Enxeñaría de Fixtures (3ª edición)</h2>\n        </div>\n        <div class=\"tier-content\">\n          <article class=\"ml-banner is-studies\">\n            <a class=\"banner-link\" href=\"cursos/enxenaria-de-fixtures-614-1\">\n              <h2 class=\"at-title\">1º curso</h2>\n              <p class=\"banner-text\">Horarios do primeiro curso.</p>\n            </a>\n          </article>\n          <article class=\"ml-banner is-studies\">\n            <a class=\"banner-link\" href=\"cursos/enxenaria-de-fixtures-614-2\">\n              <h2 class=\"at-title\">2º curso</h2>\n            </a>\n          </article>\n        </div>\n        <div class=\"banner-extra\">\n          <article class=\"ml-banner\">\n            <a class=\"banner-link\" href=\"cursos/enxenaria-de-fixtures-614-3\">\n              <h2 class=\"at-title\">3º curso</h2>\n            </a>\n          </article>\n        </div>\n      </section>\n\n      <section class=\"org-tier\">\n        <div class=\"tier-header\">\n          <h2 class=\"tier-title\">Máster en Fixtures <span>Sintéticos</span></h2>\n        </div>\n        <div class=\"tier-content\">\n          <article class=\"ml-banner\">\n            <a class=\"banner-link\" href=\"cursos/master-fixtures-sinteticos-715-1\">\n              <h2 class=\"at-title\">1º Curso</h2>\n            </a>\n          </article>\n          <article class=\"ml-banner\">\n            <a class=\"banner-link\" href=\"cursos/enxenaria-de-fixtures-614-1\">\n              <h2 class=\"at-title\">2º curso</h2>\n            </a>\n          </article>\n        </div>\n      </section>\n\n      <section class=\"org-tier\">\n        <div class=\"tier-content\">\n          <article class=\"ml-banner\">\n            <a class=\"banner-link\" href=\"cursos/sen-titulo-900-1\">\n              <h2 class=\"at-title\">1º curso</h2>\n            </a>\n          </article>\n        </div>\n      </section>\n    </main>\n  </body>\n</html>\n",
+        "caso": {
+          "error": "El índice contiene horarios duplicados",
+          "categoria": "esquema"
+        }
+      }
+    ],
+    "url_incorrecta": {
+      "url": "https://www.usc.gal/gl/estudos/graos/titulacions/enxenaria-de-fixtures",
+      "caso": {
+        "error": "Se esperaba un índice oficial de horarios USC",
+        "categoria": "url"
+      }
+    }
+  },
+  "semana": {
+    "url": "https://www.usc.gal/gl/course/widget/2025/course-detail-controller-call-filter/33/614-1/2",
+    "referencia": {
+      "label": "Do 9 ao 13 de febreiro",
+      "start_date": "2026-02-09",
+      "end_date": "2026-02-13",
+      "endpoint_url": "https://www.usc.gal/gl/course/widget/2025/course-detail-controller-call-filter/33/614-1/2",
+      "content_is_untrusted": true
+    },
+    "esperado": [
+      {
+        "date": "2026-02-09",
+        "weekday": "Luns",
+        "start_time": "09:00",
+        "end_time": "10:30",
+        "subject_name": "Redes Sintéticas",
+        "subject_url": "https://www.usc.gal/gl/plan/614/course/1/subject/redes-sinteticas",
+        "activity_type": "laboratory",
+        "group_code": "/A",
+        "room": "Aula 2.4",
+        "content_is_untrusted": true
+      },
+      {
+        "date": "2026-02-09",
+        "weekday": "Luns",
+        "start_time": "11:00",
+        "end_time": "12:30",
+        "subject_name": "Prácticas Clínicas",
+        "subject_url": null,
+        "activity_type": "clinical",
+        "group_code": "/B",
+        "room": "Laboratorio 3",
+        "content_is_untrusted": true
+      },
+      {
+        "date": "2026-02-10",
+        "weekday": "Martes",
+        "start_time": "16:00",
+        "end_time": "17:30",
+        "subject_name": "Estatística Sintética",
+        "subject_url": "https://www.usc.gal/gl/plan/614/course/1/subject/estatistica-sintetica",
+        "activity_type": "unspecified",
+        "group_code": "/CLE_01",
+        "room": null,
+        "content_is_untrusted": true
+      },
+      {
+        "date": "2026-02-10",
+        "weekday": "Martes",
+        "start_time": "16:00",
+        "end_time": "17:30",
+        "subject_name": "Estatística Sintética",
+        "subject_url": "https://www.usc.gal/gl/plan/614/course/1/subject/estatistica-sintetica",
+        "activity_type": "unspecified",
+        "group_code": null,
+        "room": null,
+        "content_is_untrusted": true
+      },
+      {
+        "date": "2026-02-11",
+        "weekday": "Mércores",
+        "start_time": "10:30",
+        "end_time": "12:00",
+        "subject_name": "Análise Sintética II",
+        "subject_url": "https://www.usc.gal/gl/plan/614/course/2/subject/analise-sintetica",
+        "activity_type": "expository+seminar",
+        "group_code": "/A1",
+        "room": null,
+        "content_is_untrusted": true
+      },
+      {
+        "date": "2026-02-11",
+        "weekday": "Mércores",
+        "start_time": "10:30",
+        "end_time": "12:00",
+        "subject_name": "Análise Sintética II",
+        "subject_url": "https://www.usc.gal/gl/plan/614/course/2/subject/analise-sintetica",
+        "activity_type": "expository+seminar",
+        "group_code": null,
+        "room": "Aula 0.2",
+        "content_is_untrusted": true
+      }
+    ],
+    "errores": [
+      {
+        "nombre": "dos_raices",
+        "html": "<!--\n  Fixture SINTÉTICO: una semana lectiva tal y como la devuelve el AJAX del horario (el\n  fragmento que `extract_timetable_insert` saca de la respuesta y que lee\n  `parse_timetable_html`). Materias, aulas y grupos inventados.\n\n  Trae a propósito:\n    - cuatro días, uno de ellos (`Venres`) sin ninguna sesión: la fila vacía;\n    - un rango de horas partido en tres trozos (`16:00`, `-`, `17:30`), que solo casa\n      cuando el texto se une con espacios;\n    - un grupo con letra y barra (`Grupo /CLE_01`), que se normaliza a `/CLE_01`;\n    - un grupo escrito en minúsculas (`grupo b`), que se normaliza a `/B`;\n    - una celda de especificaciones vacía, que produce una sesión sin grupo ni aula;\n    - un tipo de actividad conocido (`laboratory-group`), uno desconocido (`clinical-group`),\n      uno ausente (`is-group-tutorship` a secas) y dos a la vez (expository + seminar).\n-->\n<div id=\"course-detail-controller\" class=\"course-detail-controller\">\n  <h2 class=\"at-title\">Horario semanal · fixture sintético</h2>\n\n  <article class=\"calendar-day\">\n    <header class=\"calendar-day-header\">\n      <h3 class=\"at-title\">Luns</h3>\n    </header>\n    <ul class=\"academic-subject-list\">\n      <li class=\"is-group-laboratory laboratory-group\">\n        <article class=\"ml-academic-subject\">\n          <h3 class=\"at-title\"><a href=\"/gl/plan/614/course/1/subject/redes-sinteticas\">Redes Sintéticas</a></h3>\n          <ul class=\"academic-subject-specs-list\">\n            <li>09:00 - 10:30</li>\n            <li><span class=\"spec-group\">Grupo A</span><span class=\"spec-room\">Aula 2.4</span></li>\n          </ul>\n        </article>\n      </li>\n      <li class=\"is-group-clinical clinical-group\">\n        <article class=\"ml-academic-subject\">\n          <h3 class=\"at-title\">Prácticas Clínicas</h3>\n          <ul class=\"academic-subject-specs-list\">\n            <li>11:00 - 12:30</li>\n            <li><span class=\"spec-group\">grupo b</span><span class=\"spec-room\">Laboratorio 3</span></li>\n          </ul>\n        </article>\n      </li>\n    </ul>\n  </article>\n\n  <article class=\"calendar-day\">\n    <header class=\"calendar-day-header\">\n      <h3 class=\"at-title\">Martes</h3>\n    </header>\n    <ul class=\"academic-subject-list\">\n      <li class=\"is-group-tutorship\">\n        <article class=\"ml-academic-subject\">\n          <h3 class=\"at-title\"><a href=\"/gl/plan/614/course/1/subject/estatistica-sintetica\">Estatística Sintética</a></h3>\n          <ul class=\"academic-subject-specs-list\">\n            <li><span>16:00</span> <span>-</span> <span>17:30</span></li>\n            <li>Grupo /CLE_01</li>\n            <li> </li>\n          </ul>\n        </article>\n      </li>\n    </ul>\n  </article>\n\n  <article class=\"calendar-day\">\n    <header class=\"calendar-day-header\">\n      <h3 class=\"at-title\">Mércores</h3>\n    </header>\n    <ul class=\"academic-subject-list\">\n      <li class=\"is-group-expository expository-group seminar-group\">\n        <article class=\"ml-academic-subject\">\n          <h3 class=\"at-title\"><a href=\"/gl/plan/614/course/2/subject/analise-sintetica\">Análise Sintética II</a></h3>\n          <ul class=\"academic-subject-specs-list\">\n            <li>Grupo A1</li>\n            <li>10:30 - 12:00</li>\n            <li><span class=\"spec-room\">Aula 0.2</span></li>\n          </ul>\n        </article>\n      </li>\n    </ul>\n  </article>\n\n  <article class=\"calendar-day\">\n    <header class=\"calendar-day-header\">\n      <h3 class=\"at-title\">Venres</h3>\n    </header>\n    <p class=\"calendar-day-empty\">Sen docencia esta xornada.</p>\n  </article>\n</div>\n\n<!--\n  Fixture SINTÉTICO: una semana lectiva tal y como la devuelve el AJAX del horario (el\n  fragmento que `extract_timetable_insert` saca de la respuesta y que lee\n  `parse_timetable_html`). Materias, aulas y grupos inventados.\n\n  Trae a propósito:\n    - cuatro días, uno de ellos (`Venres`) sin ninguna sesión: la fila vacía;\n    - un rango de horas partido en tres trozos (`16:00`, `-`, `17:30`), que solo casa\n      cuando el texto se une con espacios;\n    - un grupo con letra y barra (`Grupo /CLE_01`), que se normaliza a `/CLE_01`;\n    - un grupo escrito en minúsculas (`grupo b`), que se normaliza a `/B`;\n    - una celda de especificaciones vacía, que produce una sesión sin grupo ni aula;\n    - un tipo de actividad conocido (`laboratory-group`), uno desconocido (`clinical-group`),\n      uno ausente (`is-group-tutorship` a secas) y dos a la vez (expository + seminar).\n-->\n<div id=\"course-detail-controller\" class=\"course-detail-controller\">\n  <h2 class=\"at-title\">Horario semanal · fixture sintético</h2>\n\n  <article class=\"calendar-day\">\n    <header class=\"calendar-day-header\">\n      <h3 class=\"at-title\">Luns</h3>\n    </header>\n    <ul class=\"academic-subject-list\">\n      <li class=\"is-group-laboratory laboratory-group\">\n        <article class=\"ml-academic-subject\">\n          <h3 class=\"at-title\"><a href=\"/gl/plan/614/course/1/subject/redes-sinteticas\">Redes Sintéticas</a></h3>\n          <ul class=\"academic-subject-specs-list\">\n            <li>09:00 - 10:30</li>\n            <li><span class=\"spec-group\">Grupo A</span><span class=\"spec-room\">Aula 2.4</span></li>\n          </ul>\n        </article>\n      </li>\n      <li class=\"is-group-clinical clinical-group\">\n        <article class=\"ml-academic-subject\">\n          <h3 class=\"at-title\">Prácticas Clínicas</h3>\n          <ul class=\"academic-subject-specs-list\">\n            <li>11:00 - 12:30</li>\n            <li><span class=\"spec-group\">grupo b</span><span class=\"spec-room\">Laboratorio 3</span></li>\n          </ul>\n        </article>\n      </li>\n    </ul>\n  </article>\n\n  <article class=\"calendar-day\">\n    <header class=\"calendar-day-header\">\n      <h3 class=\"at-title\">Martes</h3>\n    </header>\n    <ul class=\"academic-subject-list\">\n      <li class=\"is-group-tutorship\">\n        <article class=\"ml-academic-subject\">\n          <h3 class=\"at-title\"><a href=\"/gl/plan/614/course/1/subject/estatistica-sintetica\">Estatística Sintética</a></h3>\n          <ul class=\"academic-subject-specs-list\">\n            <li><span>16:00</span> <span>-</span> <span>17:30</span></li>\n            <li>Grupo /CLE_01</li>\n            <li> </li>\n          </ul>\n        </article>\n      </li>\n    </ul>\n  </article>\n\n  <article class=\"calendar-day\">\n    <header class=\"calendar-day-header\">\n      <h3 class=\"at-title\">Mércores</h3>\n    </header>\n    <ul class=\"academic-subject-list\">\n      <li class=\"is-group-expository expository-group seminar-group\">\n        <article class=\"ml-academic-subject\">\n          <h3 class=\"at-title\"><a href=\"/gl/plan/614/course/2/subject/analise-sintetica\">Análise Sintética II</a></h3>\n          <ul class=\"academic-subject-specs-list\">\n            <li>Grupo A1</li>\n            <li>10:30 - 12:00</li>\n            <li><span class=\"spec-room\">Aula 0.2</span></li>\n          </ul>\n        </article>\n      </li>\n    </ul>\n  </article>\n\n  <article class=\"calendar-day\">\n    <header class=\"calendar-day-header\">\n      <h3 class=\"at-title\">Venres</h3>\n    </header>\n    <p class=\"calendar-day-empty\">Sen docencia esta xornada.</p>\n  </article>\n</div>\n",
+        "caso": {
+          "error": "El horario no contiene un contenedor único",
+          "categoria": "esquema"
+        }
+      },
+      {
+        "nombre": "sin_raiz",
+        "html": "<div id=\"course-detail-controller\"><article class=\"calendar-day\"><header class=\"calendar-day-header\"><h3 class=\"at-title\">Luns</h3></header></article></div><div id=\"course-detail-controller\"><article class=\"calendar-day\"><header class=\"calendar-day-header\"><h3 class=\"at-title\">Martes</h3></header></article></div>",
+        "caso": {
+          "error": "El horario no contiene un contenedor único",
+          "categoria": "esquema"
+        }
+      },
+      {
+        "nombre": "dia_desconocido",
+        "html": "<!--\n  Fixture SINTÉTICO: una semana lectiva tal y como la devuelve el AJAX del horario (el\n  fragmento que `extract_timetable_insert` saca de la respuesta y que lee\n  `parse_timetable_html`). Materias, aulas y grupos inventados.\n\n  Trae a propósito:\n    - cuatro días, uno de ellos (`Venres`) sin ninguna sesión: la fila vacía;\n    - un rango de horas partido en tres trozos (`16:00`, `-`, `17:30`), que solo casa\n      cuando el texto se une con espacios;\n    - un grupo con letra y barra (`Grupo /CLE_01`), que se normaliza a `/CLE_01`;\n    - un grupo escrito en minúsculas (`grupo b`), que se normaliza a `/B`;\n    - una celda de especificaciones vacía, que produce una sesión sin grupo ni aula;\n    - un tipo de actividad conocido (`laboratory-group`), uno desconocido (`clinical-group`),\n      uno ausente (`is-group-tutorship` a secas) y dos a la vez (expository + seminar).\n-->\n<div id=\"course-detail-controller\" class=\"course-detail-controller\">\n  <h2 class=\"at-title\">Horario semanal · fixture sintético</h2>\n\n  <article class=\"calendar-day\">\n    <header class=\"calendar-day-header\">\n      <h3 class=\"at-title\">Luns de fixtures</h3>\n    </header>\n    <ul class=\"academic-subject-list\">\n      <li class=\"is-group-laboratory laboratory-group\">\n        <article class=\"ml-academic-subject\">\n          <h3 class=\"at-title\"><a href=\"/gl/plan/614/course/1/subject/redes-sinteticas\">Redes Sintéticas</a></h3>\n          <ul class=\"academic-subject-specs-list\">\n            <li>09:00 - 10:30</li>\n            <li><span class=\"spec-group\">Grupo A</span><span class=\"spec-room\">Aula 2.4</span></li>\n          </ul>\n        </article>\n      </li>\n      <li class=\"is-group-clinical clinical-group\">\n        <article class=\"ml-academic-subject\">\n          <h3 class=\"at-title\">Prácticas Clínicas</h3>\n          <ul class=\"academic-subject-specs-list\">\n            <li>11:00 - 12:30</li>\n            <li><span class=\"spec-group\">grupo b</span><span class=\"spec-room\">Laboratorio 3</span></li>\n          </ul>\n        </article>\n      </li>\n    </ul>\n  </article>\n\n  <article class=\"calendar-day\">\n    <header class=\"calendar-day-header\">\n      <h3 class=\"at-title\">Martes</h3>\n    </header>\n    <ul class=\"academic-subject-list\">\n      <li class=\"is-group-tutorship\">\n        <article class=\"ml-academic-subject\">\n          <h3 class=\"at-title\"><a href=\"/gl/plan/614/course/1/subject/estatistica-sintetica\">Estatística Sintética</a></h3>\n          <ul class=\"academic-subject-specs-list\">\n            <li><span>16:00</span> <span>-</span> <span>17:30</span></li>\n            <li>Grupo /CLE_01</li>\n            <li> </li>\n          </ul>\n        </article>\n      </li>\n    </ul>\n  </article>\n\n  <article class=\"calendar-day\">\n    <header class=\"calendar-day-header\">\n      <h3 class=\"at-title\">Mércores</h3>\n    </header>\n    <ul class=\"academic-subject-list\">\n      <li class=\"is-group-expository expository-group seminar-group\">\n        <article class=\"ml-academic-subject\">\n          <h3 class=\"at-title\"><a href=\"/gl/plan/614/course/2/subject/analise-sintetica\">Análise Sintética II</a></h3>\n          <ul class=\"academic-subject-specs-list\">\n            <li>Grupo A1</li>\n            <li>10:30 - 12:00</li>\n            <li><span class=\"spec-room\">Aula 0.2</span></li>\n          </ul>\n        </article>\n      </li>\n    </ul>\n  </article>\n\n  <article class=\"calendar-day\">\n    <header class=\"calendar-day-header\">\n      <h3 class=\"at-title\">Venres</h3>\n    </header>\n    <p class=\"calendar-day-empty\">Sen docencia esta xornada.</p>\n  </article>\n</div>\n",
+        "caso": {
+          "error": "Día de la semana no reconocido: Luns de fixtures",
+          "categoria": "esquema"
+        }
+      },
+      {
+        "nombre": "dos_horas",
+        "html": "<!--\n  Fixture SINTÉTICO: una semana lectiva tal y como la devuelve el AJAX del horario (el\n  fragmento que `extract_timetable_insert` saca de la respuesta y que lee\n  `parse_timetable_html`). Materias, aulas y grupos inventados.\n\n  Trae a propósito:\n    - cuatro días, uno de ellos (`Venres`) sin ninguna sesión: la fila vacía;\n    - un rango de horas partido en tres trozos (`16:00`, `-`, `17:30`), que solo casa\n      cuando el texto se une con espacios;\n    - un grupo con letra y barra (`Grupo /CLE_01`), que se normaliza a `/CLE_01`;\n    - un grupo escrito en minúsculas (`grupo b`), que se normaliza a `/B`;\n    - una celda de especificaciones vacía, que produce una sesión sin grupo ni aula;\n    - un tipo de actividad conocido (`laboratory-group`), uno desconocido (`clinical-group`),\n      uno ausente (`is-group-tutorship` a secas) y dos a la vez (expository + seminar).\n-->\n<div id=\"course-detail-controller\" class=\"course-detail-controller\">\n  <h2 class=\"at-title\">Horario semanal · fixture sintético</h2>\n\n  <article class=\"calendar-day\">\n    <header class=\"calendar-day-header\">\n      <h3 class=\"at-title\">Luns</h3>\n    </header>\n    <ul class=\"academic-subject-list\">\n      <li class=\"is-group-laboratory laboratory-group\">\n        <article class=\"ml-academic-subject\">\n          <h3 class=\"at-title\"><a href=\"/gl/plan/614/course/1/subject/redes-sinteticas\">Redes Sintéticas</a></h3>\n          <ul class=\"academic-subject-specs-list\">\n            <li>09:00 - 10:30</li>\n            <li><span class=\"spec-group\">Grupo A</span><span class=\"spec-room\">Aula 2.4</span></li>\n          </ul>\n        </article>\n      </li>\n      <li class=\"is-group-clinical clinical-group\">\n        <article class=\"ml-academic-subject\">\n          <h3 class=\"at-title\">Prácticas Clínicas</h3>\n          <ul class=\"academic-subject-specs-list\">\n            <li>11:00 - 12:30</li>\n            <li><span class=\"spec-group\">grupo b</span><span class=\"spec-room\">Laboratorio 3</span></li>\n          </ul>\n        </article>\n      </li>\n    </ul>\n  </article>\n\n  <article class=\"calendar-day\">\n    <header class=\"calendar-day-header\">\n      <h3 class=\"at-title\">Martes</h3>\n    </header>\n    <ul class=\"academic-subject-list\">\n      <li class=\"is-group-tutorship\">\n        <article class=\"ml-academic-subject\">\n          <h3 class=\"at-title\"><a href=\"/gl/plan/614/course/1/subject/estatistica-sintetica\">Estatística Sintética</a></h3>\n          <ul class=\"academic-subject-specs-list\">\n            <li><span>16:00</span> <span>-</span> <span>17:30</span></li>\n            <li>Grupo /CLE_01</li>\n            <li> </li>\n          </ul>\n        </article>\n      </li>\n    </ul>\n  </article>\n\n  <article class=\"calendar-day\">\n    <header class=\"calendar-day-header\">\n      <h3 class=\"at-title\">Mércores</h3>\n    </header>\n    <ul class=\"academic-subject-list\">\n      <li class=\"is-group-expository expository-group seminar-group\">\n        <article class=\"ml-academic-subject\">\n          <h3 class=\"at-title\"><a href=\"/gl/plan/614/course/2/subject/analise-sintetica\">Análise Sintética II</a></h3>\n          <ul class=\"academic-subject-specs-list\">\n            <li>13:00 - 14:00</li>\n            <li>10:30 - 12:00</li>\n            <li><span class=\"spec-room\">Aula 0.2</span></li>\n          </ul>\n        </article>\n      </li>\n    </ul>\n  </article>\n\n  <article class=\"calendar-day\">\n    <header class=\"calendar-day-header\">\n      <h3 class=\"at-title\">Venres</h3>\n    </header>\n    <p class=\"calendar-day-empty\">Sen docencia esta xornada.</p>\n  </article>\n</div>\n",
+        "caso": {
+          "error": "Una sesión no contiene un horario único",
+          "categoria": "esquema"
+        }
+      },
+      {
+        "nombre": "sin_materia",
+        "html": "<!--\n  Fixture SINTÉTICO: una semana lectiva tal y como la devuelve el AJAX del horario (el\n  fragmento que `extract_timetable_insert` saca de la respuesta y que lee\n  `parse_timetable_html`). Materias, aulas y grupos inventados.\n\n  Trae a propósito:\n    - cuatro días, uno de ellos (`Venres`) sin ninguna sesión: la fila vacía;\n    - un rango de horas partido en tres trozos (`16:00`, `-`, `17:30`), que solo casa\n      cuando el texto se une con espacios;\n    - un grupo con letra y barra (`Grupo /CLE_01`), que se normaliza a `/CLE_01`;\n    - un grupo escrito en minúsculas (`grupo b`), que se normaliza a `/B`;\n    - una celda de especificaciones vacía, que produce una sesión sin grupo ni aula;\n    - un tipo de actividad conocido (`laboratory-group`), uno desconocido (`clinical-group`),\n      uno ausente (`is-group-tutorship` a secas) y dos a la vez (expository + seminar).\n-->\n<div id=\"course-detail-controller\" class=\"course-detail-controller\">\n  <h2 class=\"at-title\">Horario semanal · fixture sintético</h2>\n\n  <article class=\"calendar-day\">\n    <header class=\"calendar-day-header\">\n      <h3 class=\"at-title\">Luns</h3>\n    </header>\n    <ul class=\"academic-subject-list\">\n      <li class=\"is-group-laboratory laboratory-group\">\n        <article class=\"ml-academic-subject\">\n          <h3 class=\"at-title\"><a href=\"/gl/plan/614/course/1/subject/redes-sinteticas\">Redes Sintéticas</a></h3>\n          <ul class=\"academic-subject-specs-list\">\n            <li>09:00 - 10:30</li>\n            <li><span class=\"spec-group\">Grupo A</span><span class=\"spec-room\">Aula 2.4</span></li>\n          </ul>\n        </article>\n      </li>\n      <li class=\"is-group-clinical clinical-group\">\n        <article class=\"ml-academic-subject\">\n          <h3 class=\"at-title\">Prácticas Clínicas</h3>\n          <ul class=\"academic-subject-specs-list\">\n            <li>11:00 - 12:30</li>\n            <li><span class=\"spec-group\">grupo b</span><span class=\"spec-room\">Laboratorio 3</span></li>\n          </ul>\n        </article>\n      </li>\n    </ul>\n  </article>\n\n  <article class=\"calendar-day\">\n    <header class=\"calendar-day-header\">\n      <h3 class=\"at-title\">Martes</h3>\n    </header>\n    <ul class=\"academic-subject-list\">\n      <li class=\"is-group-tutorship\">\n        <article class=\"ml-academic-subject\">\n          <h3 class=\"at-title\"><a href=\"/gl/plan/614/course/1/subject/estatistica-sintetica\">Estatística Sintética</a></h3>\n          <ul class=\"academic-subject-specs-list\">\n            <li><span>16:00</span> <span>-</span> <span>17:30</span></li>\n            <li>Grupo /CLE_01</li>\n            <li> </li>\n          </ul>\n        </article>\n      </li>\n    </ul>\n  </article>\n\n  <article class=\"calendar-day\">\n    <header class=\"calendar-day-header\">\n      <h3 class=\"at-title\">Mércores</h3>\n    </header>\n    <ul class=\"academic-subject-list\">\n      <li class=\"is-group-expository expository-group seminar-group\">\n        <article class=\"ml-academic-subject\">\n          <h3 class=\"at-title\"></h3>\n          <ul class=\"academic-subject-specs-list\">\n            <li>Grupo A1</li>\n            <li>10:30 - 12:00</li>\n            <li><span class=\"spec-room\">Aula 0.2</span></li>\n          </ul>\n        </article>\n      </li>\n    </ul>\n  </article>\n\n  <article class=\"calendar-day\">\n    <header class=\"calendar-day-header\">\n      <h3 class=\"at-title\">Venres</h3>\n    </header>\n    <p class=\"calendar-day-empty\">Sen docencia esta xornada.</p>\n  </article>\n</div>\n",
+        "caso": {
+          "error": "Una sesión no contiene una materia válida",
+          "categoria": "esquema"
+        }
+      },
+      {
+        "nombre": "materia_fuera",
+        "html": "<!--\n  Fixture SINTÉTICO: una semana lectiva tal y como la devuelve el AJAX del horario (el\n  fragmento que `extract_timetable_insert` saca de la respuesta y que lee\n  `parse_timetable_html`). Materias, aulas y grupos inventados.\n\n  Trae a propósito:\n    - cuatro días, uno de ellos (`Venres`) sin ninguna sesión: la fila vacía;\n    - un rango de horas partido en tres trozos (`16:00`, `-`, `17:30`), que solo casa\n      cuando el texto se une con espacios;\n    - un grupo con letra y barra (`Grupo /CLE_01`), que se normaliza a `/CLE_01`;\n    - un grupo escrito en minúsculas (`grupo b`), que se normaliza a `/B`;\n    - una celda de especificaciones vacía, que produce una sesión sin grupo ni aula;\n    - un tipo de actividad conocido (`laboratory-group`), uno desconocido (`clinical-group`),\n      uno ausente (`is-group-tutorship` a secas) y dos a la vez (expository + seminar).\n-->\n<div id=\"course-detail-controller\" class=\"course-detail-controller\">\n  <h2 class=\"at-title\">Horario semanal · fixture sintético</h2>\n\n  <article class=\"calendar-day\">\n    <header class=\"calendar-day-header\">\n      <h3 class=\"at-title\">Luns</h3>\n    </header>\n    <ul class=\"academic-subject-list\">\n      <li class=\"is-group-laboratory laboratory-group\">\n        <article class=\"ml-academic-subject\">\n          <h3 class=\"at-title\"><a href=\"/gl/plan/614/course/1/subject/redes-sinteticas\">Redes Sintéticas</a></h3>\n          <ul class=\"academic-subject-specs-list\">\n            <li>09:00 - 10:30</li>\n            <li><span class=\"spec-group\">Grupo A</span><span class=\"spec-room\">Aula 2.4</span></li>\n          </ul>\n        </article>\n      </li>\n      <li class=\"is-group-clinical clinical-group\">\n        <article class=\"ml-academic-subject\">\n          <h3 class=\"at-title\">Prácticas Clínicas</h3>\n          <ul class=\"academic-subject-specs-list\">\n            <li>11:00 - 12:30</li>\n            <li><span class=\"spec-group\">grupo b</span><span class=\"spec-room\">Laboratorio 3</span></li>\n          </ul>\n        </article>\n      </li>\n    </ul>\n  </article>\n\n  <article class=\"calendar-day\">\n    <header class=\"calendar-day-header\">\n      <h3 class=\"at-title\">Martes</h3>\n    </header>\n    <ul class=\"academic-subject-list\">\n      <li class=\"is-group-tutorship\">\n        <article class=\"ml-academic-subject\">\n          <h3 class=\"at-title\"><a href=\"/gl/plan/614/course/1/subject/estatistica-sintetica\">Estatística Sintética</a></h3>\n          <ul class=\"academic-subject-specs-list\">\n            <li><span>16:00</span> <span>-</span> <span>17:30</span></li>\n            <li>Grupo /CLE_01</li>\n            <li> </li>\n          </ul>\n        </article>\n      </li>\n    </ul>\n  </article>\n\n  <article class=\"calendar-day\">\n    <header class=\"calendar-day-header\">\n      <h3 class=\"at-title\">Mércores</h3>\n    </header>\n    <ul class=\"academic-subject-list\">\n      <li class=\"is-group-expository expository-group seminar-group\">\n        <article class=\"ml-academic-subject\">\n          <h3 class=\"at-title\"><a href=\"https://ejemplo.test/materia\">Análise Sintética II</a></h3>\n          <ul class=\"academic-subject-specs-list\">\n            <li>Grupo A1</li>\n            <li>10:30 - 12:00</li>\n            <li><span class=\"spec-room\">Aula 0.2</span></li>\n          </ul>\n        </article>\n      </li>\n    </ul>\n  </article>\n\n  <article class=\"calendar-day\">\n    <header class=\"calendar-day-header\">\n      <h3 class=\"at-title\">Venres</h3>\n    </header>\n    <p class=\"calendar-day-empty\">Sen docencia esta xornada.</p>\n  </article>\n</div>\n",
+        "caso": {
+          "error": "URL no permitida por la política de destinos USC",
+          "categoria": "url"
+        }
+      },
+      {
+        "nombre": "ocho_dias",
+        "html": "<div id=\"course-detail-controller\"><article class=\"calendar-day\"><header class=\"calendar-day-header\"><h3 class=\"at-title\">Luns</h3></header></article><article class=\"calendar-day\"><header class=\"calendar-day-header\"><h3 class=\"at-title\">Martes</h3></header></article><article class=\"calendar-day\"><header class=\"calendar-day-header\"><h3 class=\"at-title\">Mércores</h3></header></article><article class=\"calendar-day\"><header class=\"calendar-day-header\"><h3 class=\"at-title\">Xoves</h3></header></article><article class=\"calendar-day\"><header class=\"calendar-day-header\"><h3 class=\"at-title\">Venres</h3></header></article><article class=\"calendar-day\"><header class=\"calendar-day-header\"><h3 class=\"at-title\">Sábado</h3></header></article><article class=\"calendar-day\"><header class=\"calendar-day-header\"><h3 class=\"at-title\">Domingo</h3></header></article><article class=\"calendar-day\"><header class=\"calendar-day-header\"><h3 class=\"at-title\">Luns</h3></header></article></div>",
+        "caso": {
+          "error": "El horario contiene más de siete días",
+          "categoria": "esquema"
+        }
+      }
+    ],
+    "fuera_de_semana": {
+      "semana": {
+        "label": "Do 9 ao 11 de febreiro",
+        "start_date": "2026-02-09",
+        "end_date": "2026-02-11",
+        "endpoint_url": "https://www.usc.gal/gl/course/widget/2025/course-detail-controller-call-filter/33/614-1/2",
+        "content_is_untrusted": true
+      },
+      "caso": {
+        "error": "Un día cae fuera del intervalo semanal anunciado",
+        "categoria": "esquema"
+      }
+    },
+    "url_incorrecta": {
+      "url": "https://www.usc.gal/gl/centro/escola-sintetica-de-enxenaria/horarios/cursos",
+      "caso": {
+        "error": "Se esperaba un endpoint AJAX oficial de horario",
+        "categoria": "url"
+      }
+    }
+  },
+  "comandos": [
+    {
+      "entrada": "[{\"command\": \"insert\", \"method\": \"replaceWith\", \"selector\": \"#course-detail-controller\", \"data\": \"<p>uno</p>\"}]",
+      "esperado": [
+        {
+          "command": "insert",
+          "method": "replaceWith",
+          "selector": "#course-detail-controller",
+          "data": "<p>uno</p>"
+        }
+      ]
+    },
+    {
+      "entrada": "[{\"command\": \"UpdateAcademicCourse\", \"value\": \"2025/2026\"}]",
+      "esperado": [
+        {
+          "command": "UpdateAcademicCourse",
+          "value": "2025/2026"
+        }
+      ]
+    },
+    {
+      "entrada": "[]",
+      "esperado": []
+    },
+    {
+      "entrada": "no es json",
+      "error": "La respuesta AJAX del horario no es JSON válido",
+      "categoria": "esquema"
+    },
+    {
+      "entrada": "{}",
+      "error": "La respuesta AJAX no contiene una lista válida",
+      "categoria": "esquema"
+    },
+    {
+      "entrada": "[\"texto\"]",
+      "error": "La respuesta AJAX contiene comandos no válidos",
+      "categoria": "esquema"
+    },
+    {
+      "entrada": "[{\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}, {\"command\": \"insert\", \"method\": \"replaceWith\"}]",
+      "error": "La respuesta AJAX no contiene una lista válida",
+      "categoria": "esquema"
+    }
+  ],
+  "inserciones": [
+    {
+      "entrada": "[{\"command\": \"insert\", \"method\": \"replaceWith\", \"selector\": \"#course-detail-controller\", \"data\": \"<p>uno</p>\"}]",
+      "esperado": "<p>uno</p>"
+    },
+    {
+      "entrada": "[{\"command\": \"insert\", \"method\": \"replaceWith\", \"selector\": \"#otro\", \"data\": \"<p>uno</p>\"}]",
+      "error": "La respuesta AJAX no contiene una única inserción #course-detail-controller",
+      "categoria": "esquema"
+    },
+    {
+      "entrada": "[{\"command\": \"insert\", \"method\": \"replaceWith\", \"selector\": \"#course-detail-controller\", \"data\": \"<p>uno</p>\"}, {\"command\": \"insert\", \"method\": \"replaceWith\", \"selector\": \"#course-detail-controller\", \"data\": \"<p>dos</p>\"}]",
+      "error": "La respuesta AJAX no contiene una única inserción #course-detail-controller",
+      "categoria": "esquema"
+    },
+    {
+      "entrada": "[{\"command\": \"insert\", \"method\": \"append\", \"selector\": \"#course-detail-controller\", \"data\": \"<p>uno</p>\"}]",
+      "error": "La respuesta AJAX no contiene una única inserción #course-detail-controller",
+      "categoria": "esquema"
+    },
+    {
+      "entrada": "[{\"command\": \"insert\", \"method\": \"replaceWith\", \"selector\": \"#x\", \"data\": 1}]",
+      "error": "La respuesta AJAX no contiene una única inserción #course-detail-controller",
+      "categoria": "esquema"
+    },
+    {
+      "entrada": "no es json",
+      "error": "La respuesta AJAX del horario no es JSON válido",
+      "categoria": "esquema"
+    }
+  ],
+  "inserciones_horario": [
+    {
+      "entrada": "[{\"command\": \"insert\", \"method\": \"replaceWith\", \"selector\": \"#course-detail-controller\", \"data\": \"<p>uno</p>\"}]",
+      "esperado": "<p>uno</p>"
+    },
+    {
+      "entrada": "[{\"command\": \"insert\", \"method\": \"replaceWith\", \"selector\": \"#otro\", \"data\": \"<p>uno</p>\"}]",
+      "error": "La respuesta AJAX no contiene una única inserción #course-detail-controller",
+      "categoria": "esquema"
+    },
+    {
+      "entrada": "[{\"command\": \"insert\", \"method\": \"replaceWith\", \"selector\": \"#course-detail-controller\", \"data\": \"<p>uno</p>\"}, {\"command\": \"insert\", \"method\": \"replaceWith\", \"selector\": \"#course-detail-controller\", \"data\": \"<p>dos</p>\"}]",
+      "error": "La respuesta AJAX no contiene una única inserción #course-detail-controller",
+      "categoria": "esquema"
+    },
+    {
+      "entrada": "[{\"command\": \"insert\", \"method\": \"append\", \"selector\": \"#course-detail-controller\", \"data\": \"<p>uno</p>\"}]",
+      "error": "La respuesta AJAX no contiene una única inserción #course-detail-controller",
+      "categoria": "esquema"
+    },
+    {
+      "entrada": "[{\"command\": \"insert\", \"method\": \"replaceWith\", \"selector\": \"#x\", \"data\": 1}]",
+      "error": "La respuesta AJAX no contiene una única inserción #course-detail-controller",
+      "categoria": "esquema"
+    },
+    {
+      "entrada": "no es json",
+      "error": "La respuesta AJAX del horario no es JSON válido",
+      "categoria": "esquema"
+    }
+  ],
+  "cursos_ajax": [
+    {
+      "entrada": "[{\"command\": \"insert\", \"method\": \"replaceWith\", \"selector\": \"#course-detail-controller-call-filter\", \"data\": \"<div id=\\\"course-detail-controller-call-filter\\\"><a href=\\\"https://www.usc.gal/gl/course/widget/2025/course-detail-controller-call-filter/33/614-1/1\\\">1º semestre</a><a href=\\\"https://www.usc.gal/gl/course/widget/2025/course-detail-controller-call-filter/33/614-1/2\\\">2º semestre</a><a href=\\\"https://www.usc.gal/gl/course/widget/2025/course-detail-controller-call-filter/33/614-1/3\\\">Anual</a></div>\"}, {\"command\": \"insert\", \"method\": \"replaceWith\", \"selector\": \"#course-detail-controller\", \"data\": \"<!--\\n  Fixture SINTÉTICO: una semana lectiva tal y como la devuelve el AJAX del horario (el\\n  fragmento que `extract_timetable_insert` saca de la respuesta y que lee\\n  `parse_timetable_html`). Materias, aulas y grupos inventados.\\n\\n  Trae a propósito:\\n    - cuatro días, uno de ellos (`Venres`) sin ninguna sesión: la fila vacía;\\n    - un rango de horas partido en tres trozos (`16:00`, `-`, `17:30`), que solo casa\\n      cuando el texto se une con espacios;\\n    - un grupo con letra y barra (`Grupo /CLE_01`), que se normaliza a `/CLE_01`;\\n    - un grupo escrito en minúsculas (`grupo b`), que se normaliza a `/B`;\\n    - una celda de especificaciones vacía, que produce una sesión sin grupo ni aula;\\n    - un tipo de actividad conocido (`laboratory-group`), uno desconocido (`clinical-group`),\\n      uno ausente (`is-group-tutorship` a secas) y dos a la vez (expository + seminar).\\n-->\\n<div id=\\\"course-detail-controller\\\" class=\\\"course-detail-controller\\\">\\n  <h2 class=\\\"at-title\\\">Horario semanal · fixture sintético</h2>\\n\\n  <article class=\\\"calendar-day\\\">\\n    <header class=\\\"calendar-day-header\\\">\\n      <h3 class=\\\"at-title\\\">Luns</h3>\\n    </header>\\n    <ul class=\\\"academic-subject-list\\\">\\n      <li class=\\\"is-group-laboratory laboratory-group\\\">\\n        <article class=\\\"ml-academic-subject\\\">\\n          <h3 class=\\\"at-title\\\"><a href=\\\"/gl/plan/614/course/1/subject/redes-sinteticas\\\">Redes Sintéticas</a></h3>\\n          <ul class=\\\"academic-subject-specs-list\\\">\\n            <li>09:00 - 10:30</li>\\n            <li><span class=\\\"spec-group\\\">Grupo A</span><span class=\\\"spec-room\\\">Aula 2.4</span></li>\\n          </ul>\\n        </article>\\n      </li>\\n      <li class=\\\"is-group-clinical clinical-group\\\">\\n        <article class=\\\"ml-academic-subject\\\">\\n          <h3 class=\\\"at-title\\\">Prácticas Clínicas</h3>\\n          <ul class=\\\"academic-subject-specs-list\\\">\\n            <li>11:00 - 12:30</li>\\n            <li><span class=\\\"spec-group\\\">grupo b</span><span class=\\\"spec-room\\\">Laboratorio 3</span></li>\\n          </ul>\\n        </article>\\n      </li>\\n    </ul>\\n  </article>\\n\\n  <article class=\\\"calendar-day\\\">\\n    <header class=\\\"calendar-day-header\\\">\\n      <h3 class=\\\"at-title\\\">Martes</h3>\\n    </header>\\n    <ul class=\\\"academic-subject-list\\\">\\n      <li class=\\\"is-group-tutorship\\\">\\n        <article class=\\\"ml-academic-subject\\\">\\n          <h3 class=\\\"at-title\\\"><a href=\\\"/gl/plan/614/course/1/subject/estatistica-sintetica\\\">Estatística Sintética</a></h3>\\n          <ul class=\\\"academic-subject-specs-list\\\">\\n            <li><span>16:00</span> <span>-</span> <span>17:30</span></li>\\n            <li>Grupo /CLE_01</li>\\n            <li> </li>\\n          </ul>\\n        </article>\\n      </li>\\n    </ul>\\n  </article>\\n\\n  <article class=\\\"calendar-day\\\">\\n    <header class=\\\"calendar-day-header\\\">\\n      <h3 class=\\\"at-title\\\">Mércores</h3>\\n    </header>\\n    <ul class=\\\"academic-subject-list\\\">\\n      <li class=\\\"is-group-expository expository-group seminar-group\\\">\\n        <article class=\\\"ml-academic-subject\\\">\\n          <h3 class=\\\"at-title\\\"><a href=\\\"/gl/plan/614/course/2/subject/analise-sintetica\\\">Análise Sintética II</a></h3>\\n          <ul class=\\\"academic-subject-specs-list\\\">\\n            <li>Grupo A1</li>\\n            <li>10:30 - 12:00</li>\\n            <li><span class=\\\"spec-room\\\">Aula 0.2</span></li>\\n          </ul>\\n        </article>\\n      </li>\\n    </ul>\\n  </article>\\n\\n  <article class=\\\"calendar-day\\\">\\n    <header class=\\\"calendar-day-header\\\">\\n      <h3 class=\\\"at-title\\\">Venres</h3>\\n    </header>\\n    <p class=\\\"calendar-day-empty\\\">Sen docencia esta xornada.</p>\\n  </article>\\n</div>\\n\"}, {\"command\": \"UpdateAcademicCourse\", \"value\": \"Curso académico 2025/2026\"}]",
+      "esperado": "2025/2026"
+    },
+    {
+      "entrada": "[{\"command\": \"insert\", \"method\": \"replaceWith\", \"selector\": \"#course-detail-controller-week-filter\", \"data\": \"<div id=\\\"course-detail-controller-week-filter\\\"><a href=\\\"https://www.usc.gal/gl/course/widget/2025/course-detail-controller-week-filter/33/614-1/2/9\\\">Do 9 ao 13 de febreiro</a><a href=\\\"https://www.usc.gal/gl/course/widget/2025/course-detail-controller-week-filter/33/614-1/2/10\\\">Do 16 ao 20 de febreiro</a></div>\"}, {\"command\": \"insert\", \"method\": \"replaceWith\", \"selector\": \"#course-detail-controller\", \"data\": \"<!--\\n  Fixture SINTÉTICO: una semana lectiva tal y como la devuelve el AJAX del horario (el\\n  fragmento que `extract_timetable_insert` saca de la respuesta y que lee\\n  `parse_timetable_html`). Materias, aulas y grupos inventados.\\n\\n  Trae a propósito:\\n    - cuatro días, uno de ellos (`Venres`) sin ninguna sesión: la fila vacía;\\n    - un rango de horas partido en tres trozos (`16:00`, `-`, `17:30`), que solo casa\\n      cuando el texto se une con espacios;\\n    - un grupo con letra y barra (`Grupo /CLE_01`), que se normaliza a `/CLE_01`;\\n    - un grupo escrito en minúsculas (`grupo b`), que se normaliza a `/B`;\\n    - una celda de especificaciones vacía, que produce una sesión sin grupo ni aula;\\n    - un tipo de actividad conocido (`laboratory-group`), uno desconocido (`clinical-group`),\\n      uno ausente (`is-group-tutorship` a secas) y dos a la vez (expository + seminar).\\n-->\\n<div id=\\\"course-detail-controller\\\" class=\\\"course-detail-controller\\\">\\n  <h2 class=\\\"at-title\\\">Horario semanal · fixture sintético</h2>\\n\\n  <article class=\\\"calendar-day\\\">\\n    <header class=\\\"calendar-day-header\\\">\\n      <h3 class=\\\"at-title\\\">Luns</h3>\\n    </header>\\n    <ul class=\\\"academic-subject-list\\\">\\n      <li class=\\\"is-group-laboratory laboratory-group\\\">\\n        <article class=\\\"ml-academic-subject\\\">\\n          <h3 class=\\\"at-title\\\"><a href=\\\"/gl/plan/614/course/1/subject/redes-sinteticas\\\">Redes Sintéticas</a></h3>\\n          <ul class=\\\"academic-subject-specs-list\\\">\\n            <li>09:00 - 10:30</li>\\n            <li><span class=\\\"spec-group\\\">Grupo A</span><span class=\\\"spec-room\\\">Aula 2.4</span></li>\\n          </ul>\\n        </article>\\n      </li>\\n      <li class=\\\"is-group-clinical clinical-group\\\">\\n        <article class=\\\"ml-academic-subject\\\">\\n          <h3 class=\\\"at-title\\\">Prácticas Clínicas</h3>\\n          <ul class=\\\"academic-subject-specs-list\\\">\\n            <li>11:00 - 12:30</li>\\n            <li><span class=\\\"spec-group\\\">grupo b</span><span class=\\\"spec-room\\\">Laboratorio 3</span></li>\\n          </ul>\\n        </article>\\n      </li>\\n    </ul>\\n  </article>\\n\\n  <article class=\\\"calendar-day\\\">\\n    <header class=\\\"calendar-day-header\\\">\\n      <h3 class=\\\"at-title\\\">Martes</h3>\\n    </header>\\n    <ul class=\\\"academic-subject-list\\\">\\n      <li class=\\\"is-group-tutorship\\\">\\n        <article class=\\\"ml-academic-subject\\\">\\n          <h3 class=\\\"at-title\\\"><a href=\\\"/gl/plan/614/course/1/subject/estatistica-sintetica\\\">Estatística Sintética</a></h3>\\n          <ul class=\\\"academic-subject-specs-list\\\">\\n            <li><span>16:00</span> <span>-</span> <span>17:30</span></li>\\n            <li>Grupo /CLE_01</li>\\n            <li> </li>\\n          </ul>\\n        </article>\\n      </li>\\n    </ul>\\n  </article>\\n\\n  <article class=\\\"calendar-day\\\">\\n    <header class=\\\"calendar-day-header\\\">\\n      <h3 class=\\\"at-title\\\">Mércores</h3>\\n    </header>\\n    <ul class=\\\"academic-subject-list\\\">\\n      <li class=\\\"is-group-expository expository-group seminar-group\\\">\\n        <article class=\\\"ml-academic-subject\\\">\\n          <h3 class=\\\"at-title\\\"><a href=\\\"/gl/plan/614/course/2/subject/analise-sintetica\\\">Análise Sintética II</a></h3>\\n          <ul class=\\\"academic-subject-specs-list\\\">\\n            <li>Grupo A1</li>\\n            <li>10:30 - 12:00</li>\\n            <li><span class=\\\"spec-room\\\">Aula 0.2</span></li>\\n          </ul>\\n        </article>\\n      </li>\\n    </ul>\\n  </article>\\n\\n  <article class=\\\"calendar-day\\\">\\n    <header class=\\\"calendar-day-header\\\">\\n      <h3 class=\\\"at-title\\\">Venres</h3>\\n    </header>\\n    <p class=\\\"calendar-day-empty\\\">Sen docencia esta xornada.</p>\\n  </article>\\n</div>\\n\"}]",
+      "esperado": null
+    },
+    {
+      "entrada": "[{\"command\": \"UpdateAcademicCourse\", \"value\": \"Curso 2024/2025\"}]",
+      "esperado": "2024/2025"
+    },
+    {
+      "entrada": "[{\"command\": \"UpdateAcademicCourse\", \"value\": \"Curso 2024/2025\"}, {\"command\": \"UpdateAcademicCourse\", \"value\": \"Curso 2025/2026\"}]",
+      "error": "Drupal devolvió varios cursos académicos",
+      "categoria": "esquema"
+    },
+    {
+      "entrada": "[{\"command\": \"UpdateAcademicCourse\", \"value\": \"sen curso\"}]",
+      "esperado": null
+    },
+    {
+      "entrada": "[{\"command\": \"UpdateAcademicCourse\", \"value\": null}]",
+      "esperado": null
+    },
+    {
+      "entrada": "[{\"command\": \"UpdateAcademicCourse\", \"value\": \"Curso 2025/2026\"}, {\"command\": \"UpdateAcademicCourse\", \"value\": \"Curso 2025/2026\"}]",
+      "esperado": "2025/2026"
+    }
+  ],
+  "ausencias_explicitas": [
+    {
+      "entrada": "[{\"command\": \"insert\", \"method\": \"replaceWith\", \"selector\": \"#course-detail-controller\", \"data\": \"<div id=\\\"course-detail-controller\\\"><p>Non hai datos dispoñibles para este curso académico.</p></div>\"}]",
+      "esperado": true
+    },
+    {
+      "entrada": "[{\"command\": \"insert\", \"method\": \"replaceWith\", \"selector\": \"#course-detail-controller\", \"data\": \"<div id=\\\"course-detail-controller\\\"><p>No hay datos disponibles.</p></div>\"}]",
+      "esperado": true
+    },
+    {
+      "entrada": "[{\"command\": \"insert\", \"method\": \"replaceWith\", \"selector\": \"#course-detail-controller\", \"data\": \"<!--\\n  Fixture SINTÉTICO: una semana lectiva tal y como la devuelve el AJAX del horario (el\\n  fragmento que `extract_timetable_insert` saca de la respuesta y que lee\\n  `parse_timetable_html`). Materias, aulas y grupos inventados.\\n\\n  Trae a propósito:\\n    - cuatro días, uno de ellos (`Venres`) sin ninguna sesión: la fila vacía;\\n    - un rango de horas partido en tres trozos (`16:00`, `-`, `17:30`), que solo casa\\n      cuando el texto se une con espacios;\\n    - un grupo con letra y barra (`Grupo /CLE_01`), que se normaliza a `/CLE_01`;\\n    - un grupo escrito en minúsculas (`grupo b`), que se normaliza a `/B`;\\n    - una celda de especificaciones vacía, que produce una sesión sin grupo ni aula;\\n    - un tipo de actividad conocido (`laboratory-group`), uno desconocido (`clinical-group`),\\n      uno ausente (`is-group-tutorship` a secas) y dos a la vez (expository + seminar).\\n-->\\n<div id=\\\"course-detail-controller\\\" class=\\\"course-detail-controller\\\">\\n  <h2 class=\\\"at-title\\\">Horario semanal · fixture sintético</h2>\\n\\n  <article class=\\\"calendar-day\\\">\\n    <header class=\\\"calendar-day-header\\\">\\n      <h3 class=\\\"at-title\\\">Luns</h3>\\n    </header>\\n    <ul class=\\\"academic-subject-list\\\">\\n      <li class=\\\"is-group-laboratory laboratory-group\\\">\\n        <article class=\\\"ml-academic-subject\\\">\\n          <h3 class=\\\"at-title\\\"><a href=\\\"/gl/plan/614/course/1/subject/redes-sinteticas\\\">Redes Sintéticas</a></h3>\\n          <ul class=\\\"academic-subject-specs-list\\\">\\n            <li>09:00 - 10:30</li>\\n            <li><span class=\\\"spec-group\\\">Grupo A</span><span class=\\\"spec-room\\\">Aula 2.4</span></li>\\n          </ul>\\n        </article>\\n      </li>\\n      <li class=\\\"is-group-clinical clinical-group\\\">\\n        <article class=\\\"ml-academic-subject\\\">\\n          <h3 class=\\\"at-title\\\">Prácticas Clínicas</h3>\\n          <ul class=\\\"academic-subject-specs-list\\\">\\n            <li>11:00 - 12:30</li>\\n            <li><span class=\\\"spec-group\\\">grupo b</span><span class=\\\"spec-room\\\">Laboratorio 3</span></li>\\n          </ul>\\n        </article>\\n      </li>\\n    </ul>\\n  </article>\\n\\n  <article class=\\\"calendar-day\\\">\\n    <header class=\\\"calendar-day-header\\\">\\n      <h3 class=\\\"at-title\\\">Martes</h3>\\n    </header>\\n    <ul class=\\\"academic-subject-list\\\">\\n      <li class=\\\"is-group-tutorship\\\">\\n        <article class=\\\"ml-academic-subject\\\">\\n          <h3 class=\\\"at-title\\\"><a href=\\\"/gl/plan/614/course/1/subject/estatistica-sintetica\\\">Estatística Sintética</a></h3>\\n          <ul class=\\\"academic-subject-specs-list\\\">\\n            <li><span>16:00</span> <span>-</span> <span>17:30</span></li>\\n            <li>Grupo /CLE_01</li>\\n            <li> </li>\\n          </ul>\\n        </article>\\n      </li>\\n    </ul>\\n  </article>\\n\\n  <article class=\\\"calendar-day\\\">\\n    <header class=\\\"calendar-day-header\\\">\\n      <h3 class=\\\"at-title\\\">Mércores</h3>\\n    </header>\\n    <ul class=\\\"academic-subject-list\\\">\\n      <li class=\\\"is-group-expository expository-group seminar-group\\\">\\n        <article class=\\\"ml-academic-subject\\\">\\n          <h3 class=\\\"at-title\\\"><a href=\\\"/gl/plan/614/course/2/subject/analise-sintetica\\\">Análise Sintética II</a></h3>\\n          <ul class=\\\"academic-subject-specs-list\\\">\\n            <li>Grupo A1</li>\\n            <li>10:30 - 12:00</li>\\n            <li><span class=\\\"spec-room\\\">Aula 0.2</span></li>\\n          </ul>\\n        </article>\\n      </li>\\n    </ul>\\n  </article>\\n\\n  <article class=\\\"calendar-day\\\">\\n    <header class=\\\"calendar-day-header\\\">\\n      <h3 class=\\\"at-title\\\">Venres</h3>\\n    </header>\\n    <p class=\\\"calendar-day-empty\\\">Sen docencia esta xornada.</p>\\n  </article>\\n</div>\\n\"}]",
+      "esperado": false
+    },
+    {
+      "entrada": "[{\"command\": \"insert\", \"method\": \"replaceWith\", \"selector\": \"#otro\", \"data\": \"<div id=\\\"course-detail-controller\\\"><p>Non hai datos dispoñibles para este curso académico.</p></div>\"}]",
+      "error": "La respuesta AJAX no contiene una única inserción #course-detail-controller",
+      "categoria": "esquema"
+    }
+  ],
+  "semestres": [
+    {
+      "entrada": "[{\"command\": \"insert\", \"method\": \"replaceWith\", \"selector\": \"#course-detail-controller-call-filter\", \"data\": \"<div id=\\\"course-detail-controller-call-filter\\\"><a href=\\\"https://www.usc.gal/gl/course/widget/2025/course-detail-controller-call-filter/33/614-1/1\\\">1º semestre</a><a href=\\\"https://www.usc.gal/gl/course/widget/2025/course-detail-controller-call-filter/33/614-1/2\\\">2º semestre</a><a href=\\\"https://www.usc.gal/gl/course/widget/2025/course-detail-controller-call-filter/33/614-1/3\\\">Anual</a></div>\"}, {\"command\": \"insert\", \"method\": \"replaceWith\", \"selector\": \"#course-detail-controller\", \"data\": \"<!--\\n  Fixture SINTÉTICO: una semana lectiva tal y como la devuelve el AJAX del horario (el\\n  fragmento que `extract_timetable_insert` saca de la respuesta y que lee\\n  `parse_timetable_html`). Materias, aulas y grupos inventados.\\n\\n  Trae a propósito:\\n    - cuatro días, uno de ellos (`Venres`) sin ninguna sesión: la fila vacía;\\n    - un rango de horas partido en tres trozos (`16:00`, `-`, `17:30`), que solo casa\\n      cuando el texto se une con espacios;\\n    - un grupo con letra y barra (`Grupo /CLE_01`), que se normaliza a `/CLE_01`;\\n    - un grupo escrito en minúsculas (`grupo b`), que se normaliza a `/B`;\\n    - una celda de especificaciones vacía, que produce una sesión sin grupo ni aula;\\n    - un tipo de actividad conocido (`laboratory-group`), uno desconocido (`clinical-group`),\\n      uno ausente (`is-group-tutorship` a secas) y dos a la vez (expository + seminar).\\n-->\\n<div id=\\\"course-detail-controller\\\" class=\\\"course-detail-controller\\\">\\n  <h2 class=\\\"at-title\\\">Horario semanal · fixture sintético</h2>\\n\\n  <article class=\\\"calendar-day\\\">\\n    <header class=\\\"calendar-day-header\\\">\\n      <h3 class=\\\"at-title\\\">Luns</h3>\\n    </header>\\n    <ul class=\\\"academic-subject-list\\\">\\n      <li class=\\\"is-group-laboratory laboratory-group\\\">\\n        <article class=\\\"ml-academic-subject\\\">\\n          <h3 class=\\\"at-title\\\"><a href=\\\"/gl/plan/614/course/1/subject/redes-sinteticas\\\">Redes Sintéticas</a></h3>\\n          <ul class=\\\"academic-subject-specs-list\\\">\\n            <li>09:00 - 10:30</li>\\n            <li><span class=\\\"spec-group\\\">Grupo A</span><span class=\\\"spec-room\\\">Aula 2.4</span></li>\\n          </ul>\\n        </article>\\n      </li>\\n      <li class=\\\"is-group-clinical clinical-group\\\">\\n        <article class=\\\"ml-academic-subject\\\">\\n          <h3 class=\\\"at-title\\\">Prácticas Clínicas</h3>\\n          <ul class=\\\"academic-subject-specs-list\\\">\\n            <li>11:00 - 12:30</li>\\n            <li><span class=\\\"spec-group\\\">grupo b</span><span class=\\\"spec-room\\\">Laboratorio 3</span></li>\\n          </ul>\\n        </article>\\n      </li>\\n    </ul>\\n  </article>\\n\\n  <article class=\\\"calendar-day\\\">\\n    <header class=\\\"calendar-day-header\\\">\\n      <h3 class=\\\"at-title\\\">Martes</h3>\\n    </header>\\n    <ul class=\\\"academic-subject-list\\\">\\n      <li class=\\\"is-group-tutorship\\\">\\n        <article class=\\\"ml-academic-subject\\\">\\n          <h3 class=\\\"at-title\\\"><a href=\\\"/gl/plan/614/course/1/subject/estatistica-sintetica\\\">Estatística Sintética</a></h3>\\n          <ul class=\\\"academic-subject-specs-list\\\">\\n            <li><span>16:00</span> <span>-</span> <span>17:30</span></li>\\n            <li>Grupo /CLE_01</li>\\n            <li> </li>\\n          </ul>\\n        </article>\\n      </li>\\n    </ul>\\n  </article>\\n\\n  <article class=\\\"calendar-day\\\">\\n    <header class=\\\"calendar-day-header\\\">\\n      <h3 class=\\\"at-title\\\">Mércores</h3>\\n    </header>\\n    <ul class=\\\"academic-subject-list\\\">\\n      <li class=\\\"is-group-expository expository-group seminar-group\\\">\\n        <article class=\\\"ml-academic-subject\\\">\\n          <h3 class=\\\"at-title\\\"><a href=\\\"/gl/plan/614/course/2/subject/analise-sintetica\\\">Análise Sintética II</a></h3>\\n          <ul class=\\\"academic-subject-specs-list\\\">\\n            <li>Grupo A1</li>\\n            <li>10:30 - 12:00</li>\\n            <li><span class=\\\"spec-room\\\">Aula 0.2</span></li>\\n          </ul>\\n        </article>\\n      </li>\\n    </ul>\\n  </article>\\n\\n  <article class=\\\"calendar-day\\\">\\n    <header class=\\\"calendar-day-header\\\">\\n      <h3 class=\\\"at-title\\\">Venres</h3>\\n    </header>\\n    <p class=\\\"calendar-day-empty\\\">Sen docencia esta xornada.</p>\\n  </article>\\n</div>\\n\"}, {\"command\": \"UpdateAcademicCourse\", \"value\": \"Curso académico 2025/2026\"}]",
+      "base": "https://www.usc.gal/gl/course/2025/course-detail-controller/33/614-1",
+      "esperado": {
+        "1": {
+          "etiqueta": "1º semestre",
+          "endpoint": "https://www.usc.gal/gl/course/widget/2025/course-detail-controller-call-filter/33/614-1/1"
+        },
+        "2": {
+          "etiqueta": "2º semestre",
+          "endpoint": "https://www.usc.gal/gl/course/widget/2025/course-detail-controller-call-filter/33/614-1/2"
+        }
+      }
+    },
+    {
+      "entrada": "[{\"command\": \"insert\", \"method\": \"replaceWith\", \"selector\": \"#course-detail-controller-week-filter\", \"data\": \"<div id=\\\"course-detail-controller-week-filter\\\"><a href=\\\"https://www.usc.gal/gl/course/widget/2025/course-detail-controller-week-filter/33/614-1/2/9\\\">Do 9 ao 13 de febreiro</a><a href=\\\"https://www.usc.gal/gl/course/widget/2025/course-detail-controller-week-filter/33/614-1/2/10\\\">Do 16 ao 20 de febreiro</a></div>\"}, {\"command\": \"insert\", \"method\": \"replaceWith\", \"selector\": \"#course-detail-controller\", \"data\": \"<!--\\n  Fixture SINTÉTICO: una semana lectiva tal y como la devuelve el AJAX del horario (el\\n  fragmento que `extract_timetable_insert` saca de la respuesta y que lee\\n  `parse_timetable_html`). Materias, aulas y grupos inventados.\\n\\n  Trae a propósito:\\n    - cuatro días, uno de ellos (`Venres`) sin ninguna sesión: la fila vacía;\\n    - un rango de horas partido en tres trozos (`16:00`, `-`, `17:30`), que solo casa\\n      cuando el texto se une con espacios;\\n    - un grupo con letra y barra (`Grupo /CLE_01`), que se normaliza a `/CLE_01`;\\n    - un grupo escrito en minúsculas (`grupo b`), que se normaliza a `/B`;\\n    - una celda de especificaciones vacía, que produce una sesión sin grupo ni aula;\\n    - un tipo de actividad conocido (`laboratory-group`), uno desconocido (`clinical-group`),\\n      uno ausente (`is-group-tutorship` a secas) y dos a la vez (expository + seminar).\\n-->\\n<div id=\\\"course-detail-controller\\\" class=\\\"course-detail-controller\\\">\\n  <h2 class=\\\"at-title\\\">Horario semanal · fixture sintético</h2>\\n\\n  <article class=\\\"calendar-day\\\">\\n    <header class=\\\"calendar-day-header\\\">\\n      <h3 class=\\\"at-title\\\">Luns</h3>\\n    </header>\\n    <ul class=\\\"academic-subject-list\\\">\\n      <li class=\\\"is-group-laboratory laboratory-group\\\">\\n        <article class=\\\"ml-academic-subject\\\">\\n          <h3 class=\\\"at-title\\\"><a href=\\\"/gl/plan/614/course/1/subject/redes-sinteticas\\\">Redes Sintéticas</a></h3>\\n          <ul class=\\\"academic-subject-specs-list\\\">\\n            <li>09:00 - 10:30</li>\\n            <li><span class=\\\"spec-group\\\">Grupo A</span><span class=\\\"spec-room\\\">Aula 2.4</span></li>\\n          </ul>\\n        </article>\\n      </li>\\n      <li class=\\\"is-group-clinical clinical-group\\\">\\n        <article class=\\\"ml-academic-subject\\\">\\n          <h3 class=\\\"at-title\\\">Prácticas Clínicas</h3>\\n          <ul class=\\\"academic-subject-specs-list\\\">\\n            <li>11:00 - 12:30</li>\\n            <li><span class=\\\"spec-group\\\">grupo b</span><span class=\\\"spec-room\\\">Laboratorio 3</span></li>\\n          </ul>\\n        </article>\\n      </li>\\n    </ul>\\n  </article>\\n\\n  <article class=\\\"calendar-day\\\">\\n    <header class=\\\"calendar-day-header\\\">\\n      <h3 class=\\\"at-title\\\">Martes</h3>\\n    </header>\\n    <ul class=\\\"academic-subject-list\\\">\\n      <li class=\\\"is-group-tutorship\\\">\\n        <article class=\\\"ml-academic-subject\\\">\\n          <h3 class=\\\"at-title\\\"><a href=\\\"/gl/plan/614/course/1/subject/estatistica-sintetica\\\">Estatística Sintética</a></h3>\\n          <ul class=\\\"academic-subject-specs-list\\\">\\n            <li><span>16:00</span> <span>-</span> <span>17:30</span></li>\\n            <li>Grupo /CLE_01</li>\\n            <li> </li>\\n          </ul>\\n        </article>\\n      </li>\\n    </ul>\\n  </article>\\n\\n  <article class=\\\"calendar-day\\\">\\n    <header class=\\\"calendar-day-header\\\">\\n      <h3 class=\\\"at-title\\\">Mércores</h3>\\n    </header>\\n    <ul class=\\\"academic-subject-list\\\">\\n      <li class=\\\"is-group-expository expository-group seminar-group\\\">\\n        <article class=\\\"ml-academic-subject\\\">\\n          <h3 class=\\\"at-title\\\"><a href=\\\"/gl/plan/614/course/2/subject/analise-sintetica\\\">Análise Sintética II</a></h3>\\n          <ul class=\\\"academic-subject-specs-list\\\">\\n            <li>Grupo A1</li>\\n            <li>10:30 - 12:00</li>\\n            <li><span class=\\\"spec-room\\\">Aula 0.2</span></li>\\n          </ul>\\n        </article>\\n      </li>\\n    </ul>\\n  </article>\\n\\n  <article class=\\\"calendar-day\\\">\\n    <header class=\\\"calendar-day-header\\\">\\n      <h3 class=\\\"at-title\\\">Venres</h3>\\n    </header>\\n    <p class=\\\"calendar-day-empty\\\">Sen docencia esta xornada.</p>\\n  </article>\\n</div>\\n\"}]",
+      "base": "https://www.usc.gal/gl/course/2025/course-detail-controller/33/614-1",
+      "error": "La respuesta AJAX no contiene una única inserción #course-detail-controller-call-filter",
+      "categoria": "esquema"
+    },
+    {
+      "entrada": "[{\"command\": \"insert\", \"method\": \"replaceWith\", \"selector\": \"#course-detail-controller-call-filter\", \"data\": \"<div id=\\\"course-detail-controller-call-filter\\\"><a href=\\\"https://www.usc.gal/gl/course/widget/2025/course-detail-controller-call-filter/33/614-1/1\\\">1</a><a href=\\\"https://www.usc.gal/gl/course/widget/2025/course-detail-controller-call-filter/33/614-1/2\\\">2</a></div>\"}]",
+      "base": "https://www.usc.gal/gl/course/2025/course-detail-controller/33/614-1",
+      "esperado": {
+        "1": {
+          "etiqueta": "1",
+          "endpoint": "https://www.usc.gal/gl/course/widget/2025/course-detail-controller-call-filter/33/614-1/1"
+        },
+        "2": {
+          "etiqueta": "2",
+          "endpoint": "https://www.usc.gal/gl/course/widget/2025/course-detail-controller-call-filter/33/614-1/2"
+        }
+      }
+    },
+    {
+      "entrada": "[{\"command\": \"insert\", \"method\": \"replaceWith\", \"selector\": \"#course-detail-controller-call-filter\", \"data\": \"<div id=\\\"course-detail-controller-call-filter\\\"><a href=\\\"https://www.usc.gal/gl/course/widget/2025/course-detail-controller-call-filter/33/614-1/1\\\">1</a><a href=\\\"https://www.usc.gal/gl/course/widget/2025/course-detail-controller-call-filter/33/614-1/2\\\">2</a><a href=\\\"https://www.usc.gal/gl/course/widget/2025/course-detail-controller-call-filter/33/614-1/3\\\">3</a></div>\"}]",
+      "base": "https://www.usc.gal/gl/course/2025/course-detail-controller/33/614-1",
+      "error": "El filtro de semestres es ambiguo",
+      "categoria": "esquema"
+    },
+    {
+      "entrada": "[{\"command\": \"insert\", \"method\": \"replaceWith\", \"selector\": \"#course-detail-controller-call-filter\", \"data\": \"<div id=\\\"course-detail-controller-call-filter\\\"><a href=\\\"https://www.usc.gal/gl/course/widget/2025/course-detail-controller-call-filter/33/614-1/1\\\">1º semestre</a><a href=\\\"https://www.usc.gal/gl/course/widget/2025/course-detail-controller-call-filter/33/614-1/2\\\">primeiro semestre</a></div>\"}]",
+      "base": "https://www.usc.gal/gl/course/2025/course-detail-controller/33/614-1",
+      "error": "El filtro de semestres es ambiguo",
+      "categoria": "esquema"
+    },
+    {
+      "entrada": "[{\"command\": \"insert\", \"method\": \"replaceWith\", \"selector\": \"#course-detail-controller-call-filter\", \"data\": \"<div id=\\\"course-detail-controller-call-filter\\\"><a href=\\\"https://www.usc.gal/gl/course/widget/2025/course-detail-controller-call-filter/33/614-1/1\\\">1º semestre</a><a href=\\\"https://www.usc.gal/gl/course/widget/2025/course-detail-controller-call-filter/33/614-1/2\\\">2º semestre</a><a href=\\\"https://www.usc.gal/gl/course/widget/2025/course-detail-controller-call-filter/33/614-1/3\\\">Anual</a></div>\"}, {\"command\": \"insert\", \"method\": \"replaceWith\", \"selector\": \"#course-detail-controller\", \"data\": \"<!--\\n  Fixture SINTÉTICO: una semana lectiva tal y como la devuelve el AJAX del horario (el\\n  fragmento que `extract_timetable_insert` saca de la respuesta y que lee\\n  `parse_timetable_html`). Materias, aulas y grupos inventados.\\n\\n  Trae a propósito:\\n    - cuatro días, uno de ellos (`Venres`) sin ninguna sesión: la fila vacía;\\n    - un rango de horas partido en tres trozos (`16:00`, `-`, `17:30`), que solo casa\\n      cuando el texto se une con espacios;\\n    - un grupo con letra y barra (`Grupo /CLE_01`), que se normaliza a `/CLE_01`;\\n    - un grupo escrito en minúsculas (`grupo b`), que se normaliza a `/B`;\\n    - una celda de especificaciones vacía, que produce una sesión sin grupo ni aula;\\n    - un tipo de actividad conocido (`laboratory-group`), uno desconocido (`clinical-group`),\\n      uno ausente (`is-group-tutorship` a secas) y dos a la vez (expository + seminar).\\n-->\\n<div id=\\\"course-detail-controller\\\" class=\\\"course-detail-controller\\\">\\n  <h2 class=\\\"at-title\\\">Horario semanal · fixture sintético</h2>\\n\\n  <article class=\\\"calendar-day\\\">\\n    <header class=\\\"calendar-day-header\\\">\\n      <h3 class=\\\"at-title\\\">Luns</h3>\\n    </header>\\n    <ul class=\\\"academic-subject-list\\\">\\n      <li class=\\\"is-group-laboratory laboratory-group\\\">\\n        <article class=\\\"ml-academic-subject\\\">\\n          <h3 class=\\\"at-title\\\"><a href=\\\"/gl/plan/614/course/1/subject/redes-sinteticas\\\">Redes Sintéticas</a></h3>\\n          <ul class=\\\"academic-subject-specs-list\\\">\\n            <li>09:00 - 10:30</li>\\n            <li><span class=\\\"spec-group\\\">Grupo A</span><span class=\\\"spec-room\\\">Aula 2.4</span></li>\\n          </ul>\\n        </article>\\n      </li>\\n      <li class=\\\"is-group-clinical clinical-group\\\">\\n        <article class=\\\"ml-academic-subject\\\">\\n          <h3 class=\\\"at-title\\\">Prácticas Clínicas</h3>\\n          <ul class=\\\"academic-subject-specs-list\\\">\\n            <li>11:00 - 12:30</li>\\n            <li><span class=\\\"spec-group\\\">grupo b</span><span class=\\\"spec-room\\\">Laboratorio 3</span></li>\\n          </ul>\\n        </article>\\n      </li>\\n    </ul>\\n  </article>\\n\\n  <article class=\\\"calendar-day\\\">\\n    <header class=\\\"calendar-day-header\\\">\\n      <h3 class=\\\"at-title\\\">Martes</h3>\\n    </header>\\n    <ul class=\\\"academic-subject-list\\\">\\n      <li class=\\\"is-group-tutorship\\\">\\n        <article class=\\\"ml-academic-subject\\\">\\n          <h3 class=\\\"at-title\\\"><a href=\\\"/gl/plan/614/course/1/subject/estatistica-sintetica\\\">Estatística Sintética</a></h3>\\n          <ul class=\\\"academic-subject-specs-list\\\">\\n            <li><span>16:00</span> <span>-</span> <span>17:30</span></li>\\n            <li>Grupo /CLE_01</li>\\n            <li> </li>\\n          </ul>\\n        </article>\\n      </li>\\n    </ul>\\n  </article>\\n\\n  <article class=\\\"calendar-day\\\">\\n    <header class=\\\"calendar-day-header\\\">\\n      <h3 class=\\\"at-title\\\">Mércores</h3>\\n    </header>\\n    <ul class=\\\"academic-subject-list\\\">\\n      <li class=\\\"is-group-expository expository-group seminar-group\\\">\\n        <article class=\\\"ml-academic-subject\\\">\\n          <h3 class=\\\"at-title\\\"><a href=\\\"/gl/plan/614/course/2/subject/analise-sintetica\\\">Análise Sintética II</a></h3>\\n          <ul class=\\\"academic-subject-specs-list\\\">\\n            <li>Grupo A1</li>\\n            <li>10:30 - 12:00</li>\\n            <li><span class=\\\"spec-room\\\">Aula 0.2</span></li>\\n          </ul>\\n        </article>\\n      </li>\\n    </ul>\\n  </article>\\n\\n  <article class=\\\"calendar-day\\\">\\n    <header class=\\\"calendar-day-header\\\">\\n      <h3 class=\\\"at-title\\\">Venres</h3>\\n    </header>\\n    <p class=\\\"calendar-day-empty\\\">Sen docencia esta xornada.</p>\\n  </article>\\n</div>\\n\"}, {\"command\": \"UpdateAcademicCourse\", \"value\": \"Curso académico 2025/2026\"}]",
+      "base": "https://www.usc.gal/gl/centro/escola-sintetica-de-enxenaria/horarios/cursos",
+      "error": "Se esperaba un endpoint anual de horario",
+      "categoria": "url"
+    },
+    {
+      "entrada": "[{\"command\": \"insert\", \"method\": \"replaceWith\", \"selector\": \"#course-detail-controller-call-filter\", \"data\": \"<div id=\\\"course-detail-controller-call-filter\\\"><a href=\\\"https://www.usc.gal/gl/course/widget/2025/course-detail-controller-call-filter/33/614-1/1\\\">1º semestre</a><a href=\\\"https://www.usc.gal/gl/course/widget/2025/course-detail-controller-call-filter/33/614-1/2\\\">2º semestre</a><a href=\\\"https://www.usc.gal/gl/course/widget/2025/course-detail-controller-call-filter/33/614-1/3\\\">Anual</a></div>\"}, {\"command\": \"insert\", \"method\": \"replaceWith\", \"selector\": \"#course-detail-controller\", \"data\": \"<!--\\n  Fixture SINTÉTICO: una semana lectiva tal y como la devuelve el AJAX del horario (el\\n  fragmento que `extract_timetable_insert` saca de la respuesta y que lee\\n  `parse_timetable_html`). Materias, aulas y grupos inventados.\\n\\n  Trae a propósito:\\n    - cuatro días, uno de ellos (`Venres`) sin ninguna sesión: la fila vacía;\\n    - un rango de horas partido en tres trozos (`16:00`, `-`, `17:30`), que solo casa\\n      cuando el texto se une con espacios;\\n    - un grupo con letra y barra (`Grupo /CLE_01`), que se normaliza a `/CLE_01`;\\n    - un grupo escrito en minúsculas (`grupo b`), que se normaliza a `/B`;\\n    - una celda de especificaciones vacía, que produce una sesión sin grupo ni aula;\\n    - un tipo de actividad conocido (`laboratory-group`), uno desconocido (`clinical-group`),\\n      uno ausente (`is-group-tutorship` a secas) y dos a la vez (expository + seminar).\\n-->\\n<div id=\\\"course-detail-controller\\\" class=\\\"course-detail-controller\\\">\\n  <h2 class=\\\"at-title\\\">Horario semanal · fixture sintético</h2>\\n\\n  <article class=\\\"calendar-day\\\">\\n    <header class=\\\"calendar-day-header\\\">\\n      <h3 class=\\\"at-title\\\">Luns</h3>\\n    </header>\\n    <ul class=\\\"academic-subject-list\\\">\\n      <li class=\\\"is-group-laboratory laboratory-group\\\">\\n        <article class=\\\"ml-academic-subject\\\">\\n          <h3 class=\\\"at-title\\\"><a href=\\\"/gl/plan/614/course/1/subject/redes-sinteticas\\\">Redes Sintéticas</a></h3>\\n          <ul class=\\\"academic-subject-specs-list\\\">\\n            <li>09:00 - 10:30</li>\\n            <li><span class=\\\"spec-group\\\">Grupo A</span><span class=\\\"spec-room\\\">Aula 2.4</span></li>\\n          </ul>\\n        </article>\\n      </li>\\n      <li class=\\\"is-group-clinical clinical-group\\\">\\n        <article class=\\\"ml-academic-subject\\\">\\n          <h3 class=\\\"at-title\\\">Prácticas Clínicas</h3>\\n          <ul class=\\\"academic-subject-specs-list\\\">\\n            <li>11:00 - 12:30</li>\\n            <li><span class=\\\"spec-group\\\">grupo b</span><span class=\\\"spec-room\\\">Laboratorio 3</span></li>\\n          </ul>\\n        </article>\\n      </li>\\n    </ul>\\n  </article>\\n\\n  <article class=\\\"calendar-day\\\">\\n    <header class=\\\"calendar-day-header\\\">\\n      <h3 class=\\\"at-title\\\">Martes</h3>\\n    </header>\\n    <ul class=\\\"academic-subject-list\\\">\\n      <li class=\\\"is-group-tutorship\\\">\\n        <article class=\\\"ml-academic-subject\\\">\\n          <h3 class=\\\"at-title\\\"><a href=\\\"/gl/plan/614/course/1/subject/estatistica-sintetica\\\">Estatística Sintética</a></h3>\\n          <ul class=\\\"academic-subject-specs-list\\\">\\n            <li><span>16:00</span> <span>-</span> <span>17:30</span></li>\\n            <li>Grupo /CLE_01</li>\\n            <li> </li>\\n          </ul>\\n        </article>\\n      </li>\\n    </ul>\\n  </article>\\n\\n  <article class=\\\"calendar-day\\\">\\n    <header class=\\\"calendar-day-header\\\">\\n      <h3 class=\\\"at-title\\\">Mércores</h3>\\n    </header>\\n    <ul class=\\\"academic-subject-list\\\">\\n      <li class=\\\"is-group-expository expository-group seminar-group\\\">\\n        <article class=\\\"ml-academic-subject\\\">\\n          <h3 class=\\\"at-title\\\"><a href=\\\"/gl/plan/614/course/2/subject/analise-sintetica\\\">Análise Sintética II</a></h3>\\n          <ul class=\\\"academic-subject-specs-list\\\">\\n            <li>Grupo A1</li>\\n            <li>10:30 - 12:00</li>\\n            <li><span class=\\\"spec-room\\\">Aula 0.2</span></li>\\n          </ul>\\n        </article>\\n      </li>\\n    </ul>\\n  </article>\\n\\n  <article class=\\\"calendar-day\\\">\\n    <header class=\\\"calendar-day-header\\\">\\n      <h3 class=\\\"at-title\\\">Venres</h3>\\n    </header>\\n    <p class=\\\"calendar-day-empty\\\">Sen docencia esta xornada.</p>\\n  </article>\\n</div>\\n\"}, {\"command\": \"UpdateAcademicCourse\", \"value\": \"Curso académico 2025/2026\"}]",
+      "base": "https://www.usc.gal/gl/course/widget/2025/course-detail-controller-call-filter/33/614-1/2",
+      "error": "Se esperaba un endpoint anual de horario",
+      "categoria": "url"
+    }
+  ],
+  "semanas": [
+    {
+      "entrada": "[{\"command\": \"insert\", \"method\": \"replaceWith\", \"selector\": \"#course-detail-controller-week-filter\", \"data\": \"<div id=\\\"course-detail-controller-week-filter\\\"><a href=\\\"https://www.usc.gal/gl/course/widget/2025/course-detail-controller-week-filter/33/614-1/2/9\\\">Do 9 ao 13 de febreiro</a><a href=\\\"https://www.usc.gal/gl/course/widget/2025/course-detail-controller-week-filter/33/614-1/2/10\\\">Do 16 ao 20 de febreiro</a></div>\"}, {\"command\": \"insert\", \"method\": \"replaceWith\", \"selector\": \"#course-detail-controller\", \"data\": \"<!--\\n  Fixture SINTÉTICO: una semana lectiva tal y como la devuelve el AJAX del horario (el\\n  fragmento que `extract_timetable_insert` saca de la respuesta y que lee\\n  `parse_timetable_html`). Materias, aulas y grupos inventados.\\n\\n  Trae a propósito:\\n    - cuatro días, uno de ellos (`Venres`) sin ninguna sesión: la fila vacía;\\n    - un rango de horas partido en tres trozos (`16:00`, `-`, `17:30`), que solo casa\\n      cuando el texto se une con espacios;\\n    - un grupo con letra y barra (`Grupo /CLE_01`), que se normaliza a `/CLE_01`;\\n    - un grupo escrito en minúsculas (`grupo b`), que se normaliza a `/B`;\\n    - una celda de especificaciones vacía, que produce una sesión sin grupo ni aula;\\n    - un tipo de actividad conocido (`laboratory-group`), uno desconocido (`clinical-group`),\\n      uno ausente (`is-group-tutorship` a secas) y dos a la vez (expository + seminar).\\n-->\\n<div id=\\\"course-detail-controller\\\" class=\\\"course-detail-controller\\\">\\n  <h2 class=\\\"at-title\\\">Horario semanal · fixture sintético</h2>\\n\\n  <article class=\\\"calendar-day\\\">\\n    <header class=\\\"calendar-day-header\\\">\\n      <h3 class=\\\"at-title\\\">Luns</h3>\\n    </header>\\n    <ul class=\\\"academic-subject-list\\\">\\n      <li class=\\\"is-group-laboratory laboratory-group\\\">\\n        <article class=\\\"ml-academic-subject\\\">\\n          <h3 class=\\\"at-title\\\"><a href=\\\"/gl/plan/614/course/1/subject/redes-sinteticas\\\">Redes Sintéticas</a></h3>\\n          <ul class=\\\"academic-subject-specs-list\\\">\\n            <li>09:00 - 10:30</li>\\n            <li><span class=\\\"spec-group\\\">Grupo A</span><span class=\\\"spec-room\\\">Aula 2.4</span></li>\\n          </ul>\\n        </article>\\n      </li>\\n      <li class=\\\"is-group-clinical clinical-group\\\">\\n        <article class=\\\"ml-academic-subject\\\">\\n          <h3 class=\\\"at-title\\\">Prácticas Clínicas</h3>\\n          <ul class=\\\"academic-subject-specs-list\\\">\\n            <li>11:00 - 12:30</li>\\n            <li><span class=\\\"spec-group\\\">grupo b</span><span class=\\\"spec-room\\\">Laboratorio 3</span></li>\\n          </ul>\\n        </article>\\n      </li>\\n    </ul>\\n  </article>\\n\\n  <article class=\\\"calendar-day\\\">\\n    <header class=\\\"calendar-day-header\\\">\\n      <h3 class=\\\"at-title\\\">Martes</h3>\\n    </header>\\n    <ul class=\\\"academic-subject-list\\\">\\n      <li class=\\\"is-group-tutorship\\\">\\n        <article class=\\\"ml-academic-subject\\\">\\n          <h3 class=\\\"at-title\\\"><a href=\\\"/gl/plan/614/course/1/subject/estatistica-sintetica\\\">Estatística Sintética</a></h3>\\n          <ul class=\\\"academic-subject-specs-list\\\">\\n            <li><span>16:00</span> <span>-</span> <span>17:30</span></li>\\n            <li>Grupo /CLE_01</li>\\n            <li> </li>\\n          </ul>\\n        </article>\\n      </li>\\n    </ul>\\n  </article>\\n\\n  <article class=\\\"calendar-day\\\">\\n    <header class=\\\"calendar-day-header\\\">\\n      <h3 class=\\\"at-title\\\">Mércores</h3>\\n    </header>\\n    <ul class=\\\"academic-subject-list\\\">\\n      <li class=\\\"is-group-expository expository-group seminar-group\\\">\\n        <article class=\\\"ml-academic-subject\\\">\\n          <h3 class=\\\"at-title\\\"><a href=\\\"/gl/plan/614/course/2/subject/analise-sintetica\\\">Análise Sintética II</a></h3>\\n          <ul class=\\\"academic-subject-specs-list\\\">\\n            <li>Grupo A1</li>\\n            <li>10:30 - 12:00</li>\\n            <li><span class=\\\"spec-room\\\">Aula 0.2</span></li>\\n          </ul>\\n        </article>\\n      </li>\\n    </ul>\\n  </article>\\n\\n  <article class=\\\"calendar-day\\\">\\n    <header class=\\\"calendar-day-header\\\">\\n      <h3 class=\\\"at-title\\\">Venres</h3>\\n    </header>\\n    <p class=\\\"calendar-day-empty\\\">Sen docencia esta xornada.</p>\\n  </article>\\n</div>\\n\"}]",
+      "base": "https://www.usc.gal/gl/course/widget/2025/course-detail-controller-call-filter/33/614-1/2",
+      "semestre": 2,
+      "esperado": [
+        {
+          "label": "Do 9 ao 13 de febreiro",
+          "start_date": "2026-02-09",
+          "end_date": "2026-02-13",
+          "endpoint_url": "https://www.usc.gal/gl/course/widget/2025/course-detail-controller-week-filter/33/614-1/2/9",
+          "content_is_untrusted": true
+        },
+        {
+          "label": "Do 16 ao 20 de febreiro",
+          "start_date": "2026-02-16",
+          "end_date": "2026-02-20",
+          "endpoint_url": "https://www.usc.gal/gl/course/widget/2025/course-detail-controller-week-filter/33/614-1/2/10",
+          "content_is_untrusted": true
+        }
+      ]
+    },
+    {
+      "entrada": "[{\"command\": \"insert\", \"method\": \"replaceWith\", \"selector\": \"#course-detail-controller-call-filter\", \"data\": \"<div id=\\\"course-detail-controller-call-filter\\\"><a href=\\\"https://www.usc.gal/gl/course/widget/2025/course-detail-controller-call-filter/33/614-1/1\\\">1º semestre</a><a href=\\\"https://www.usc.gal/gl/course/widget/2025/course-detail-controller-call-filter/33/614-1/2\\\">2º semestre</a><a href=\\\"https://www.usc.gal/gl/course/widget/2025/course-detail-controller-call-filter/33/614-1/3\\\">Anual</a></div>\"}, {\"command\": \"insert\", \"method\": \"replaceWith\", \"selector\": \"#course-detail-controller\", \"data\": \"<!--\\n  Fixture SINTÉTICO: una semana lectiva tal y como la devuelve el AJAX del horario (el\\n  fragmento que `extract_timetable_insert` saca de la respuesta y que lee\\n  `parse_timetable_html`). Materias, aulas y grupos inventados.\\n\\n  Trae a propósito:\\n    - cuatro días, uno de ellos (`Venres`) sin ninguna sesión: la fila vacía;\\n    - un rango de horas partido en tres trozos (`16:00`, `-`, `17:30`), que solo casa\\n      cuando el texto se une con espacios;\\n    - un grupo con letra y barra (`Grupo /CLE_01`), que se normaliza a `/CLE_01`;\\n    - un grupo escrito en minúsculas (`grupo b`), que se normaliza a `/B`;\\n    - una celda de especificaciones vacía, que produce una sesión sin grupo ni aula;\\n    - un tipo de actividad conocido (`laboratory-group`), uno desconocido (`clinical-group`),\\n      uno ausente (`is-group-tutorship` a secas) y dos a la vez (expository + seminar).\\n-->\\n<div id=\\\"course-detail-controller\\\" class=\\\"course-detail-controller\\\">\\n  <h2 class=\\\"at-title\\\">Horario semanal · fixture sintético</h2>\\n\\n  <article class=\\\"calendar-day\\\">\\n    <header class=\\\"calendar-day-header\\\">\\n      <h3 class=\\\"at-title\\\">Luns</h3>\\n    </header>\\n    <ul class=\\\"academic-subject-list\\\">\\n      <li class=\\\"is-group-laboratory laboratory-group\\\">\\n        <article class=\\\"ml-academic-subject\\\">\\n          <h3 class=\\\"at-title\\\"><a href=\\\"/gl/plan/614/course/1/subject/redes-sinteticas\\\">Redes Sintéticas</a></h3>\\n          <ul class=\\\"academic-subject-specs-list\\\">\\n            <li>09:00 - 10:30</li>\\n            <li><span class=\\\"spec-group\\\">Grupo A</span><span class=\\\"spec-room\\\">Aula 2.4</span></li>\\n          </ul>\\n        </article>\\n      </li>\\n      <li class=\\\"is-group-clinical clinical-group\\\">\\n        <article class=\\\"ml-academic-subject\\\">\\n          <h3 class=\\\"at-title\\\">Prácticas Clínicas</h3>\\n          <ul class=\\\"academic-subject-specs-list\\\">\\n            <li>11:00 - 12:30</li>\\n            <li><span class=\\\"spec-group\\\">grupo b</span><span class=\\\"spec-room\\\">Laboratorio 3</span></li>\\n          </ul>\\n        </article>\\n      </li>\\n    </ul>\\n  </article>\\n\\n  <article class=\\\"calendar-day\\\">\\n    <header class=\\\"calendar-day-header\\\">\\n      <h3 class=\\\"at-title\\\">Martes</h3>\\n    </header>\\n    <ul class=\\\"academic-subject-list\\\">\\n      <li class=\\\"is-group-tutorship\\\">\\n        <article class=\\\"ml-academic-subject\\\">\\n          <h3 class=\\\"at-title\\\"><a href=\\\"/gl/plan/614/course/1/subject/estatistica-sintetica\\\">Estatística Sintética</a></h3>\\n          <ul class=\\\"academic-subject-specs-list\\\">\\n            <li><span>16:00</span> <span>-</span> <span>17:30</span></li>\\n            <li>Grupo /CLE_01</li>\\n            <li> </li>\\n          </ul>\\n        </article>\\n      </li>\\n    </ul>\\n  </article>\\n\\n  <article class=\\\"calendar-day\\\">\\n    <header class=\\\"calendar-day-header\\\">\\n      <h3 class=\\\"at-title\\\">Mércores</h3>\\n    </header>\\n    <ul class=\\\"academic-subject-list\\\">\\n      <li class=\\\"is-group-expository expository-group seminar-group\\\">\\n        <article class=\\\"ml-academic-subject\\\">\\n          <h3 class=\\\"at-title\\\"><a href=\\\"/gl/plan/614/course/2/subject/analise-sintetica\\\">Análise Sintética II</a></h3>\\n          <ul class=\\\"academic-subject-specs-list\\\">\\n            <li>Grupo A1</li>\\n            <li>10:30 - 12:00</li>\\n            <li><span class=\\\"spec-room\\\">Aula 0.2</span></li>\\n          </ul>\\n        </article>\\n      </li>\\n    </ul>\\n  </article>\\n\\n  <article class=\\\"calendar-day\\\">\\n    <header class=\\\"calendar-day-header\\\">\\n      <h3 class=\\\"at-title\\\">Venres</h3>\\n    </header>\\n    <p class=\\\"calendar-day-empty\\\">Sen docencia esta xornada.</p>\\n  </article>\\n</div>\\n\"}, {\"command\": \"UpdateAcademicCourse\", \"value\": \"Curso académico 2025/2026\"}]",
+      "base": "https://www.usc.gal/gl/course/widget/2025/course-detail-controller-call-filter/33/614-1/2",
+      "semestre": 2,
+      "error": "La respuesta AJAX no contiene una única inserción #course-detail-controller-week-filter",
+      "categoria": "esquema"
+    },
+    {
+      "entrada": "[{\"command\": \"insert\", \"method\": \"replaceWith\", \"selector\": \"#course-detail-controller-week-filter\", \"data\": \"<div id=\\\"course-detail-controller-week-filter\\\"><a href=\\\"https://www.usc.gal/gl/course/widget/2025/course-detail-controller-week-filter/33/614-1/2/9\\\">Do 9 ao 13 de febreiro</a><a href=\\\"https://www.usc.gal/gl/course/widget/2025/course-detail-controller-week-filter/33/614-1/2/10\\\">Do 16 ao 20 de febreiro</a></div>\"}, {\"command\": \"insert\", \"method\": \"replaceWith\", \"selector\": \"#course-detail-controller\", \"data\": \"<!--\\n  Fixture SINTÉTICO: una semana lectiva tal y como la devuelve el AJAX del horario (el\\n  fragmento que `extract_timetable_insert` saca de la respuesta y que lee\\n  `parse_timetable_html`). Materias, aulas y grupos inventados.\\n\\n  Trae a propósito:\\n    - cuatro días, uno de ellos (`Venres`) sin ninguna sesión: la fila vacía;\\n    - un rango de horas partido en tres trozos (`16:00`, `-`, `17:30`), que solo casa\\n      cuando el texto se une con espacios;\\n    - un grupo con letra y barra (`Grupo /CLE_01`), que se normaliza a `/CLE_01`;\\n    - un grupo escrito en minúsculas (`grupo b`), que se normaliza a `/B`;\\n    - una celda de especificaciones vacía, que produce una sesión sin grupo ni aula;\\n    - un tipo de actividad conocido (`laboratory-group`), uno desconocido (`clinical-group`),\\n      uno ausente (`is-group-tutorship` a secas) y dos a la vez (expository + seminar).\\n-->\\n<div id=\\\"course-detail-controller\\\" class=\\\"course-detail-controller\\\">\\n  <h2 class=\\\"at-title\\\">Horario semanal · fixture sintético</h2>\\n\\n  <article class=\\\"calendar-day\\\">\\n    <header class=\\\"calendar-day-header\\\">\\n      <h3 class=\\\"at-title\\\">Luns</h3>\\n    </header>\\n    <ul class=\\\"academic-subject-list\\\">\\n      <li class=\\\"is-group-laboratory laboratory-group\\\">\\n        <article class=\\\"ml-academic-subject\\\">\\n          <h3 class=\\\"at-title\\\"><a href=\\\"/gl/plan/614/course/1/subject/redes-sinteticas\\\">Redes Sintéticas</a></h3>\\n          <ul class=\\\"academic-subject-specs-list\\\">\\n            <li>09:00 - 10:30</li>\\n            <li><span class=\\\"spec-group\\\">Grupo A</span><span class=\\\"spec-room\\\">Aula 2.4</span></li>\\n          </ul>\\n        </article>\\n      </li>\\n      <li class=\\\"is-group-clinical clinical-group\\\">\\n        <article class=\\\"ml-academic-subject\\\">\\n          <h3 class=\\\"at-title\\\">Prácticas Clínicas</h3>\\n          <ul class=\\\"academic-subject-specs-list\\\">\\n            <li>11:00 - 12:30</li>\\n            <li><span class=\\\"spec-group\\\">grupo b</span><span class=\\\"spec-room\\\">Laboratorio 3</span></li>\\n          </ul>\\n        </article>\\n      </li>\\n    </ul>\\n  </article>\\n\\n  <article class=\\\"calendar-day\\\">\\n    <header class=\\\"calendar-day-header\\\">\\n      <h3 class=\\\"at-title\\\">Martes</h3>\\n    </header>\\n    <ul class=\\\"academic-subject-list\\\">\\n      <li class=\\\"is-group-tutorship\\\">\\n        <article class=\\\"ml-academic-subject\\\">\\n          <h3 class=\\\"at-title\\\"><a href=\\\"/gl/plan/614/course/1/subject/estatistica-sintetica\\\">Estatística Sintética</a></h3>\\n          <ul class=\\\"academic-subject-specs-list\\\">\\n            <li><span>16:00</span> <span>-</span> <span>17:30</span></li>\\n            <li>Grupo /CLE_01</li>\\n            <li> </li>\\n          </ul>\\n        </article>\\n      </li>\\n    </ul>\\n  </article>\\n\\n  <article class=\\\"calendar-day\\\">\\n    <header class=\\\"calendar-day-header\\\">\\n      <h3 class=\\\"at-title\\\">Mércores</h3>\\n    </header>\\n    <ul class=\\\"academic-subject-list\\\">\\n      <li class=\\\"is-group-expository expository-group seminar-group\\\">\\n        <article class=\\\"ml-academic-subject\\\">\\n          <h3 class=\\\"at-title\\\"><a href=\\\"/gl/plan/614/course/2/subject/analise-sintetica\\\">Análise Sintética II</a></h3>\\n          <ul class=\\\"academic-subject-specs-list\\\">\\n            <li>Grupo A1</li>\\n            <li>10:30 - 12:00</li>\\n            <li><span class=\\\"spec-room\\\">Aula 0.2</span></li>\\n          </ul>\\n        </article>\\n      </li>\\n    </ul>\\n  </article>\\n\\n  <article class=\\\"calendar-day\\\">\\n    <header class=\\\"calendar-day-header\\\">\\n      <h3 class=\\\"at-title\\\">Venres</h3>\\n    </header>\\n    <p class=\\\"calendar-day-empty\\\">Sen docencia esta xornada.</p>\\n  </article>\\n</div>\\n\"}]",
+      "base": "https://www.usc.gal/gl/course/2025/course-detail-controller/33/614-1",
+      "semestre": 2,
+      "error": "Se esperaba un endpoint semestral de horario",
+      "categoria": "url"
+    },
+    {
+      "entrada": "[{\"command\": \"insert\", \"method\": \"replaceWith\", \"selector\": \"#course-detail-controller-week-filter\", \"data\": \"<div id=\\\"course-detail-controller-week-filter\\\"><a href=\\\"https://www.usc.gal/gl/course/widget/2025/course-detail-controller-week-filter/33/614-1/2/9\\\">Do 9 ao 13 de febreiro</a><a href=\\\"https://www.usc.gal/gl/course/widget/2025/course-detail-controller-week-filter/33/614-1/2/10\\\">Do 16 ao 20 de febreiro</a></div>\"}, {\"command\": \"insert\", \"method\": \"replaceWith\", \"selector\": \"#course-detail-controller\", \"data\": \"<!--\\n  Fixture SINTÉTICO: una semana lectiva tal y como la devuelve el AJAX del horario (el\\n  fragmento que `extract_timetable_insert` saca de la respuesta y que lee\\n  `parse_timetable_html`). Materias, aulas y grupos inventados.\\n\\n  Trae a propósito:\\n    - cuatro días, uno de ellos (`Venres`) sin ninguna sesión: la fila vacía;\\n    - un rango de horas partido en tres trozos (`16:00`, `-`, `17:30`), que solo casa\\n      cuando el texto se une con espacios;\\n    - un grupo con letra y barra (`Grupo /CLE_01`), que se normaliza a `/CLE_01`;\\n    - un grupo escrito en minúsculas (`grupo b`), que se normaliza a `/B`;\\n    - una celda de especificaciones vacía, que produce una sesión sin grupo ni aula;\\n    - un tipo de actividad conocido (`laboratory-group`), uno desconocido (`clinical-group`),\\n      uno ausente (`is-group-tutorship` a secas) y dos a la vez (expository + seminar).\\n-->\\n<div id=\\\"course-detail-controller\\\" class=\\\"course-detail-controller\\\">\\n  <h2 class=\\\"at-title\\\">Horario semanal · fixture sintético</h2>\\n\\n  <article class=\\\"calendar-day\\\">\\n    <header class=\\\"calendar-day-header\\\">\\n      <h3 class=\\\"at-title\\\">Luns</h3>\\n    </header>\\n    <ul class=\\\"academic-subject-list\\\">\\n      <li class=\\\"is-group-laboratory laboratory-group\\\">\\n        <article class=\\\"ml-academic-subject\\\">\\n          <h3 class=\\\"at-title\\\"><a href=\\\"/gl/plan/614/course/1/subject/redes-sinteticas\\\">Redes Sintéticas</a></h3>\\n          <ul class=\\\"academic-subject-specs-list\\\">\\n            <li>09:00 - 10:30</li>\\n            <li><span class=\\\"spec-group\\\">Grupo A</span><span class=\\\"spec-room\\\">Aula 2.4</span></li>\\n          </ul>\\n        </article>\\n      </li>\\n      <li class=\\\"is-group-clinical clinical-group\\\">\\n        <article class=\\\"ml-academic-subject\\\">\\n          <h3 class=\\\"at-title\\\">Prácticas Clínicas</h3>\\n          <ul class=\\\"academic-subject-specs-list\\\">\\n            <li>11:00 - 12:30</li>\\n            <li><span class=\\\"spec-group\\\">grupo b</span><span class=\\\"spec-room\\\">Laboratorio 3</span></li>\\n          </ul>\\n        </article>\\n      </li>\\n    </ul>\\n  </article>\\n\\n  <article class=\\\"calendar-day\\\">\\n    <header class=\\\"calendar-day-header\\\">\\n      <h3 class=\\\"at-title\\\">Martes</h3>\\n    </header>\\n    <ul class=\\\"academic-subject-list\\\">\\n      <li class=\\\"is-group-tutorship\\\">\\n        <article class=\\\"ml-academic-subject\\\">\\n          <h3 class=\\\"at-title\\\"><a href=\\\"/gl/plan/614/course/1/subject/estatistica-sintetica\\\">Estatística Sintética</a></h3>\\n          <ul class=\\\"academic-subject-specs-list\\\">\\n            <li><span>16:00</span> <span>-</span> <span>17:30</span></li>\\n            <li>Grupo /CLE_01</li>\\n            <li> </li>\\n          </ul>\\n        </article>\\n      </li>\\n    </ul>\\n  </article>\\n\\n  <article class=\\\"calendar-day\\\">\\n    <header class=\\\"calendar-day-header\\\">\\n      <h3 class=\\\"at-title\\\">Mércores</h3>\\n    </header>\\n    <ul class=\\\"academic-subject-list\\\">\\n      <li class=\\\"is-group-expository expository-group seminar-group\\\">\\n        <article class=\\\"ml-academic-subject\\\">\\n          <h3 class=\\\"at-title\\\"><a href=\\\"/gl/plan/614/course/2/subject/analise-sintetica\\\">Análise Sintética II</a></h3>\\n          <ul class=\\\"academic-subject-specs-list\\\">\\n            <li>Grupo A1</li>\\n            <li>10:30 - 12:00</li>\\n            <li><span class=\\\"spec-room\\\">Aula 0.2</span></li>\\n          </ul>\\n        </article>\\n      </li>\\n    </ul>\\n  </article>\\n\\n  <article class=\\\"calendar-day\\\">\\n    <header class=\\\"calendar-day-header\\\">\\n      <h3 class=\\\"at-title\\\">Venres</h3>\\n    </header>\\n    <p class=\\\"calendar-day-empty\\\">Sen docencia esta xornada.</p>\\n  </article>\\n</div>\\n\"}]",
+      "base": "https://www.usc.gal/gl/course/widget/2025/course-detail-controller-call-filter/33/614-1/2",
+      "semestre": 1,
+      "esperado": [
+        {
+          "label": "Do 9 ao 13 de febreiro",
+          "start_date": "2026-02-09",
+          "end_date": "2026-02-13",
+          "endpoint_url": "https://www.usc.gal/gl/course/widget/2025/course-detail-controller-week-filter/33/614-1/2/9",
+          "content_is_untrusted": true
+        },
+        {
+          "label": "Do 16 ao 20 de febreiro",
+          "start_date": "2026-02-16",
+          "end_date": "2026-02-20",
+          "endpoint_url": "https://www.usc.gal/gl/course/widget/2025/course-detail-controller-week-filter/33/614-1/2/10",
+          "content_is_untrusted": true
+        }
+      ]
+    }
+  ],
+  "rangos_semana": [
+    {
+      "etiqueta": "Do 9 ao 13 de febreiro",
+      "curso": "2025/2026",
+      "semestre": 2,
+      "esperado": [
+        "2026-02-09",
+        "2026-02-13"
+      ]
+    },
+    {
+      "etiqueta": "Do 14 ao 18 de setembro",
+      "curso": "2025/2026",
+      "semestre": 1,
+      "esperado": [
+        "2025-09-14",
+        "2025-09-18"
+      ]
+    },
+    {
+      "etiqueta": "Del 20 de diciembre al 8 de enero",
+      "curso": "2025/2026",
+      "semestre": 1,
+      "error": "Intervalo semanal no válido: Del 20 de diciembre al 8 de enero",
+      "categoria": "esquema"
+    },
+    {
+      "etiqueta": "Do 28 de decembro ao 3 de xaneiro",
+      "curso": "2025/2026",
+      "semestre": 1,
+      "esperado": [
+        "2025-12-28",
+        "2026-01-03"
+      ]
+    },
+    {
+      "etiqueta": "Do 30 de febreiro ao 3 de marzo",
+      "curso": "2025/2026",
+      "semestre": 2,
+      "error": "Semana con fecha no válida: Do 30 de febreiro ao 3 de marzo",
+      "categoria": "esquema"
+    },
+    {
+      "etiqueta": "Semana 9",
+      "curso": "2025/2026",
+      "semestre": 2,
+      "error": "Semana no reconocida: Semana 9",
+      "categoria": "esquema"
+    },
+    {
+      "etiqueta": "Do 18 ao 25 de febreiro",
+      "curso": "2025/2026",
+      "semestre": 2,
+      "esperado": [
+        "2026-02-18",
+        "2026-02-25"
+      ]
+    },
+    {
+      "etiqueta": "Do 1 ao 5 de febreiro de 2026",
+      "curso": "2025/2026",
+      "semestre": 2,
+      "esperado": [
+        "2026-02-01",
+        "2026-02-05"
+      ]
+    }
+  ]
+}

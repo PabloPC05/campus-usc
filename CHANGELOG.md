@@ -1,5 +1,45 @@
 # Cambios
 
+## Piloto Rust — consolidación, fase 1 (sin publicar)
+
+Base integrada de las ocho entregas del piloto Rust sobre `#43`, en
+`integration/rust-base` y con PR draft contra `rust/pilot-core`. Diez crates en
+`rust/`, 493 pruebas verdes en macOS arm64.
+
+### Unido
+
+- **Un solo registro de herramientas.** El despacho y el anuncio salen de la misma
+  tabla (`campus-protocol::registro`). El correo entra como una herramienta más,
+  opt-in, en vez de como una rama previa al `match`.
+- **Un solo tipo para lo que no se imprime.** `secreto::Secreto` con `Display`
+  redactado, `huella` y `redactar`; `redaccion` queda como fachada.
+- **Un solo `TransporteCampus`** con dos implementaciones de producción (sintético y
+  HTTP) más el cerrado, y la sesión opaca de `#45` encima de la costura de credencial
+  de `#47`.
+
+### Corregido
+
+- **Producción falla cerrada.** Sin `CAMPUS_USC_RS_FIXTURES` el binario no contesta
+  datos: todas las llamadas devuelven la falta de sesión del oráculo. No hay caída a
+  datos sintéticos.
+- **`structuredContent`** cuando la herramienta declara `outputSchema`
+  (`list_courses`, `list_pending_work`), con el texto de `content[0].text` intacto.
+- **Reloj de Madrid**: el último domingo de marzo y octubre se calculaba seis días
+  antes, así que los dos cambios de hora salían desplazados.
+- **Clasificación de errores de escritura**: `TransporteError` ganó siete variantes y
+  el motor de escrituras las clasifica todas; un rechazo local es `Rechazado` y un
+  fallo después de enviar es `Incierto` y no se reintenta.
+- **`exclude` del workspace**: fuera el `parity-harness` fantasma.
+
+### Pendiente, y por qué
+
+- Recursos y prompts MCP (el oráculo tiene 4 + 4): el cuerpo vive en `campus_usc_core`
+  y portarlo es una línea de continuación.
+- Empaquetado del texto de una lista y orden de `events.json` por `timesort`: hace
+  falta una captura del oráculo por MCP y regenerar los dorados.
+- Cliente académico completo y móviles: aplazados por decisión de Pablo.
+
+
 ## [0.11.0] - Sin publicar
 
 Primera versión, separada de mcp-usc en su propio repositorio. Las cuatro piezas —el CLI, el motor
@@ -58,6 +98,32 @@ se publican juntas y se piden entre sí con `==0.11.0`.
   sin token (medio), y la web publica una instalación `curl … | sh` desde `main` (medio).
 - **Nada de certificar sin pruebas integradas.** El arnés no sustituye a una revisión externa:
   no hay Campus real, ni MFA, ni Vercel/Workers en estas pruebas, y el documento lo dice.
+
+### Recursos del MCP local, medidos en macOS, Windows y Linux
+
+- **El PDF ya no se paga al arrancar.** `pypdf` se importa cuando hay que leer un PDF, no al
+  cargar el servidor: arrastraba `cryptography` (su backend Rust) y eran 13,3 MB de RSS y
+  medio segundo de import para una herramienta que casi nunca se llama antes de que alguien
+  pida un documento. Medido con el banco de proceso completo, en el mismo Mac y seguido:
+  memoria en reposo 91,6 → 80,5 MB (−12,1 %), import 283,1 → 225,2 ms (−20,5 %), arranque
+  hasta `tools/list` 276,0 → 245,9 ms (−10,9 %), dos clientes 183,1 → 161,0 MB. La extracción
+  de PDF y su camino de error siguen igual (`PdfStreamError` incluido).
+- **Un banco que mide el proceso, no una llamada.** `benchmarks/mcp_proceso.py` lanza el
+  servidor por stdio como un cliente real, habla `initialize` y `tools/list` de verdad y mide
+  arranque en frío, memoria y CPU en reposo, árbol de procesos, consultas contra el Campus
+  sintético, descarga de 20 MB, token revocado, cancelación, cierre y dos clientes. Informa la
+  magnitud que cada sistema tiene —RSS y PSS en Linux, RSS en macOS, working set en Windows—,
+  dice cuál no está disponible en vez de inventarla, y registra la carga de la máquina:
+  `--comparar` se niega a cruzar sistemas, niveles o superficies distintas.
+- **CI de los tres sistemas con presupuestos por plataforma.** `.github/workflows/recursos.yml`
+  mide macOS arm64, macOS x64, Linux x64 y Windows x64, con topes propios en
+  `LIMITES_POR_SISTEMA` y el informe JSON como artefacto, para que un antes/después se haga con
+  datos. Los de Linux y Windows son la primera calibración, holgada a propósito.
+- **Los números y lo que no se alcanza, escritos.** `docs/RECURSOS-MCP-LOCAL.md` recoge los
+  resultados reales, el desglose de los 80,5 MB, y lo que queda lejos: el objetivo de 30–60 MB
+  no se cumple porque el suelo medido del intérprete más el SDK oficial es 68,2 MB. También
+  `docs/PROTOCOLO-PARIDAD.md`, el contrato para que un piloto de otra implementación se compare
+  con las mismas herramientas y cargas, y no con cuatro herramientas contra cien.
 
 ### Corregido tras la auditoría (seguridad, compatibilidad y velocidad)
 
