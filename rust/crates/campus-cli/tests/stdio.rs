@@ -15,6 +15,9 @@ use serde_json::{Value, json};
 /// El reloj congelado que usan los dorados del oráculo.
 const AHORA: &str = "1765000000";
 
+/// El token del Campus sintético, el único que el piloto acepta.
+const TOKEN_SINTETICO: &str = "fixture-token-piloto-0001";
+
 struct Cliente {
     hijo: Child,
     entrada: Option<ChildStdin>,
@@ -24,8 +27,22 @@ struct Cliente {
 
 impl Cliente {
     fn arrancar() -> Self {
-        let mut hijo = Command::new(env!("CARGO_BIN_EXE_campus-mcp-rs"))
-            .env("CAMPUS_USC_RS_AHORA", AHORA)
+        Self::con_token(Some(TOKEN_SINTETICO))
+    }
+
+    /// Arranca el servidor con el estado de sesión que se pida: `None` es «sin sesión».
+    fn con_token(token: Option<&str>) -> Self {
+        let mut comando = Command::new(env!("CARGO_BIN_EXE_campus-mcp-rs"));
+        comando.env("CAMPUS_USC_RS_AHORA", AHORA);
+        match token {
+            Some(token) => {
+                comando.env("USC_MOODLE_TOKEN", token);
+            }
+            None => {
+                comando.env_remove("USC_MOODLE_TOKEN");
+            }
+        }
+        let mut hijo = comando
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -110,6 +127,15 @@ fn texto(resultado: &Value) -> &str {
         .expect("la respuesta trae un bloque de texto")
 }
 
+fn bloques(resultado: &Value) -> Vec<&str> {
+    resultado["result"]["content"]
+        .as_array()
+        .expect("la respuesta trae bloques")
+        .iter()
+        .map(|bloque| bloque["text"].as_str().expect("cada bloque es texto"))
+        .collect()
+}
+
 fn dorado() -> Value {
     let ruta =
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/golden/pilot_cases.json");
@@ -181,10 +207,20 @@ fn handshake_listado_llamada_y_cierre_ordenado() {
         &json!({"name": caso["herramienta"], "arguments": caso["argumentos"]}),
     );
     assert_eq!(llamada["result"]["isError"], false);
+    let esperados: Vec<&str> = caso["bloques"]
+        .as_array()
+        .expect("bloques del dorado")
+        .iter()
+        .map(|bloque| bloque.as_str().expect("cada bloque es texto"))
+        .collect();
     assert_eq!(
-        texto(&llamada),
-        caso["texto"].as_str().expect("texto del dorado"),
-        "la respuesta por stdio tiene que ser la del oráculo"
+        bloques(&llamada),
+        esperados,
+        "la respuesta por stdio tiene que ser la del oráculo, bloque a bloque"
+    );
+    assert_eq!(
+        llamada["result"]["structuredContent"], caso["estructurado"],
+        "el objeto no lleva structuredContent y el dorado tampoco"
     );
 
     cliente.cerrar_entrada();
@@ -324,6 +360,100 @@ fn negotiate_la_version_con_los_clientes_que_hay() {
     );
     let listado = cliente.peticion(2, "tools/list", &json!({}));
     assert_eq!(listado["result"]["tools"].as_array().map(Vec::len), Some(4));
+    cliente.cerrar_entrada();
+    assert!(cliente.esperar_salida(Duration::from_secs(10)).success());
+}
+
+#[test]
+fn una_lista_sale_en_un_bloque_por_elemento_y_con_su_estructurado() {
+    // Lo que rompe clientes no es el dato, es la forma: el oráculo manda un bloque por
+    // elemento y `structuredContent` `{"result": [...]}`. Quien lea `content[0].text`
+    // esperando la lista entera se queda con el primer curso.
+    let mut cliente = Cliente::arrancar();
+    cliente.inicializar();
+    let dorado = dorado();
+    let caso = dorado["casos"]
+        .as_array()
+        .expect("casos")
+        .iter()
+        .find(|caso| caso["nombre"] == "cursos_en_curso")
+        .expect("el caso de listado");
+    let llamada = cliente.peticion(
+        2,
+        "tools/call",
+        &json!({"name": caso["herramienta"], "arguments": caso["argumentos"]}),
+    );
+    assert_eq!(llamada["result"]["isError"], false);
+    let esperados: Vec<&str> = caso["bloques"]
+        .as_array()
+        .expect("bloques del dorado")
+        .iter()
+        .map(|bloque| bloque.as_str().expect("cada bloque es texto"))
+        .collect();
+    assert_eq!(bloques(&llamada), esperados);
+    assert!(esperados.len() > 1, "el caso tiene más de un curso");
+    assert_eq!(
+        llamada["result"]["structuredContent"], caso["estructurado"],
+        "la lista viaja también como structuredContent"
+    );
+    assert_eq!(
+        llamada["result"]["structuredContent"]["result"][0],
+        serde_json::from_str::<Value>(esperados[0]).expect("el primer bloque es JSON")
+    );
+    cliente.cerrar_entrada();
+    assert!(cliente.esperar_salida(Duration::from_secs(10)).success());
+}
+
+#[test]
+fn sin_sesion_el_servidor_falla_cerrado_como_el_oraculo() {
+    // Sin credencial no se sirven fixtures: se dice que falta la sesión. Es el caso de una
+    // instalación recién hecha, y es el que el piloto no sabía contestar.
+    let mut cliente = Cliente::con_token(None);
+    cliente.inicializar();
+    for (indice, herramienta) in ["list_courses", "list_pending_work", "get_my_grades"]
+        .into_iter()
+        .enumerate()
+    {
+        let respuesta = cliente.peticion(
+            2 + i64::try_from(indice).expect("índice"),
+            "tools/call",
+            &json!({"name": herramienta, "arguments": {}}),
+        );
+        assert_eq!(
+            respuesta["result"]["isError"], true,
+            "{herramienta} no puede contestar sin sesión"
+        );
+        assert_eq!(
+            texto(&respuesta),
+            format!(
+                "Error executing tool {herramienta}: No hay una sesión del Campus Virtual. Ejecuta `mcp-usc login`."
+            )
+        );
+        assert!(
+            respuesta["result"].get("structuredContent").is_none(),
+            "un error no lleva structuredContent"
+        );
+    }
+    cliente.cerrar_entrada();
+    assert!(cliente.esperar_salida(Duration::from_secs(10)).success());
+}
+
+#[test]
+fn una_credencial_que_el_campus_rechaza_tambien_falla_cerrada() {
+    // «No hay sesión» y «la sesión ya no vale» son dos condiciones distintas: una herramienta
+    // conectada de verdad tiene que poder distinguirlas para decidir si pide volver a entrar.
+    let mut cliente = Cliente::con_token(Some("fixture-token-que-no-existe"));
+    cliente.inicializar();
+    let respuesta = cliente.peticion(
+        2,
+        "tools/call",
+        &json!({"name": "list_courses", "arguments": {}}),
+    );
+    assert_eq!(respuesta["result"]["isError"], true);
+    assert_eq!(
+        texto(&respuesta),
+        "Error executing tool list_courses: La credencial del Campus Virtual no es válida o ha caducado. Ejecuta de nuevo `mcp-usc login` o configura un token válido."
+    );
     cliente.cerrar_entrada();
     assert!(cliente.esperar_salida(Duration::from_secs(10)).success());
 }

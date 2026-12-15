@@ -13,6 +13,7 @@ use serde_json::{Value, json};
 
 use crate::reloj;
 use crate::servidor::ServidorCampus;
+use crate::sesion;
 
 const AYUDA: &str = "\
 campus-mcp-rs — servidor MCP del piloto Rust del Campus USC (solo lectura, Campus simulado)
@@ -133,7 +134,7 @@ fn llamar(resto: &[String]) -> ExitCode {
             }
         },
     };
-    let transporte = Sintetico::nuevo();
+    let transporte = Sintetico::con_credencial(sesion::credencial_de_entorno());
     let pedido = Pedido {
         nombre,
         argumentos: &argumentos,
@@ -146,7 +147,7 @@ fn llamar(resto: &[String]) -> ExitCode {
                     println!();
                 }
             } else {
-                println!("{}", respuesta.texto);
+                println!("{}", respuesta.bloques.join("\n"));
             }
             ExitCode::SUCCESS
         }
@@ -169,7 +170,7 @@ fn bloques(nombre: &str, valor: &Value) -> Vec<campus_ui::Bloque> {
 }
 
 fn doctor() -> ExitCode {
-    let transporte = Sintetico::nuevo();
+    let transporte = Sintetico::con_credencial(sesion::credencial_de_entorno());
     let identidad = transporte.identidad();
     let mut lineas = vec![
         "transporte: sintético (sin red, sin credenciales)".to_owned(),
