@@ -26,6 +26,7 @@ campus entregar asr t1    # cómo está una entrega y, si ya está corregida, su
 campus retirar redes 3    # retira tu entrega (pregunta antes)
 campus notificaciones     # notificacións numeradas; «campus notificaciones 3» lee una entera
 campus notas              # «Cualificacións»; «campus notas asr» con cada nota y su comentario
+campus expediente         # resumen académico NO oficial: notas de Moodle y lo que falta
 campus avisos             # los anuncios del profesorado, numerados; «campus avisos 2» lee uno
 campus foros redes        # sus foros; «campus foros redes 1» sus debates; «… redes 1 4» lee uno
 campus mensajes           # mensajes privados por persona; «campus escribir 2 "…"» responde
@@ -65,8 +66,8 @@ campus entregas --plano
   no es un dato (un «hay 2 más», un aviso) va en una línea que empieza por `# `, y los problemas
   (sesión caducada…) por stderr en una línea. Lo hay en `entregas`, `pendientes`, `inicio`,
   `cursos`, `avisos`, `notificaciones` (y `notificaciones N`), `calendario`, `cuestionarios`
-  (lista y detalle) y `notas` (todas y una asignatura). En el resto de pantallas, `--plano` quita
-  al menos los colores y la barra de arriba.
+  (lista y detalle), `notas` (todas y una asignatura) y `expediente`. En el resto de pantallas,
+  `--plano` quita al menos los colores y la barra de arriba.
 - **`--json`** sale ligero y en una línea: sin las descripciones largas, el cuerpo de las
   notificaciones, los campos que ya dice otro (`action_url`, `time_left`, `starts_at`…) ni los
   vacíos. Se mantiene `content_is_untrusted: true` en cada elemento con texto de otras personas
@@ -83,6 +84,27 @@ Medido con la caché al día en `campus entregas` (16 entregas):
 | `--plano` (con su línea de aviso) | 1 498 |
 | `--json` antes | 16 405 |
 | `--json` ahora | 5 383 |
+
+### Expediente: lo que el Campus puede decir (y lo que no)
+
+```sh
+campus expediente            # resumen académico curso a curso, con su fuente y su fecha
+campus expediente --todos    # incluye materias de cursos anteriores (archivadas)
+```
+
+Junta las dos fuentes que ya usa el resto de pantallas: «Os meus cursos» y «Cualificacións» del
+Campus. Cada línea lleva la nota tal y como la publicó el profesorado, su curso académico y la
+fecha del dato; `--plano` y `--json` añaden la fuente (`moodle_cualificacions`) y marcan
+`no_oficial: true`. **No es el expediente oficial**: una nota de Moodle no es un acta cerrada ni
+prueba de que una materia esté superada, así que no se calcula nota media ni créditos aprobados.
+Tampoco se muestran créditos ECTS: el plan de estudios publica código, nombre, curso y
+cuatrimestre, pero no los créditos, así que no hay correspondencia fiable y no se inventa. Lo que
+falta se dice: materias sin cualificación publicada, notas de cursos que no están en «Os meus
+cursos», dos matrículas con el mismo nombre (las distingue su curso académico) y un aviso cuando
+no se pudo leer una de las dos fuentes (una nota vacía entonces no
+prueba nada). El expediente oficial —actas y créditos— se pide en la Secretaría de tu facultad o
+escuela: `campus` no automatiza ese portal ni recoge credenciales para él. No guarda nada nuevo:
+usa la misma caché privada y `campus salir` la borra.
 
 ### Módulo opcional: horario y exámenes
 
