@@ -202,11 +202,43 @@ fn las_fixtures_vendidas_son_las_de_la_rama_y_declaran_su_formato() {
     }
 }
 
+/// Comprueba que una copia de las fixtures, con los finales de línea que traiga, da el sha1
+/// registrado.
+///
+/// Recibe **bytes** y no un `String` porque el caso que hay que cubrir es el del checkout de
+/// Windows (`core.autocrlf=true`), donde el mismo fichero llega con CRLF. La primera versión de
+/// esta prueba derivaba la variante CRLF de la copia que git ya había convertido, y `\n` → `\r\n`
+/// sobre un `\r\n` da `\r\r\n`, que [`a_lf`] no deshace: el trabajo de Windows se puso en rojo con
+/// el contenido correcto. La forma LF se calcula **primero** y de ella sale la variante CRLF, así
+/// que el orden de las conversiones no depende de cómo esté configurado el clon.
+fn procedencia_cuadra(bytes: &[u8]) -> Result<(), String> {
+    let procedencia = leer_json("PROCEDENCIA.json");
+    let esperado = procedencia["sha1_de_las_copias"]["docs/correo/fixtures/correo_sintetico.json"]
+        .as_str()
+        .ok_or("la procedencia no declara el sha1 de las fixtures")?;
+    let en_lf = a_lf(bytes);
+    let con_crlf = String::from_utf8(en_lf.clone())
+        .map_err(|fallo| format!("las fixtures no son UTF-8: {fallo}"))?
+        .replace('\n', "\r\n");
+    for (finales, forma) in [("LF", en_lf.as_slice()), ("CRLF", con_crlf.as_bytes())] {
+        let obtenido = campus_mail::huella::sha1_hex(&a_lf(forma));
+        if obtenido != esperado {
+            return Err(format!(
+                "la copia de las fixtures no es la que se registró (checkout con {finales}): \
+                 registrado {esperado}, obtenido {obtenido}. Regenera con make_golden.py"
+            ));
+        }
+    }
+    Ok(())
+}
+
 #[test]
 fn la_procedencia_de_las_fixtures_se_puede_comprobar_sin_la_rama() {
     // El sha256 lo guarda el script para quien lo quiera cotejar con `sha256sum`; el sha1 lo
     // comprueba esta prueba con el SHA-1 del propio crate, y así la procedencia no depende de que
     // la rama de #39 esté en el árbol.
+    let copia = std::fs::read(fixtures().join("correo_sintetico.json")).expect("la copia se lee");
+    procedencia_cuadra(&copia).unwrap_or_else(|fallo| panic!("{fallo}"));
     let procedencia = leer_json("PROCEDENCIA.json");
     let esperado = procedencia["sha1_de_las_copias"]["docs/correo/fixtures/correo_sintetico.json"]
         .as_str()
@@ -233,6 +265,30 @@ fn la_procedencia_de_las_fixtures_se_puede_comprobar_sin_la_rama() {
         );
     }
     assert_eq!(procedencia["commit"].as_str().map(str::len), Some(40));
+}
+
+#[test]
+fn un_checkout_con_crlf_tiene_la_misma_procedencia() {
+    // Regresión del fallo real de la CI en Windows: el contenido es el mismo, pero el checkout
+    // llega con CRLF y la prueba calculaba la variante CRLF sobre ese texto ya convertido.
+    let en_lf = std::fs::read(fixtures().join("correo_sintetico.json")).expect("la copia se lee");
+    let con_crlf = String::from_utf8(a_lf(&en_lf))
+        .expect("las fixtures son UTF-8")
+        .replace('\n', "\r\n");
+    assert!(
+        con_crlf.contains("\r\n"),
+        "la variante tiene que tener finales CRLF de verdad"
+    );
+    procedencia_cuadra(con_crlf.as_bytes())
+        .unwrap_or_else(|fallo| panic!("checkout con CRLF: {fallo}"));
+    // Y la vuelta CRLF → LF → CRLF es la identidad: convertir dos veces produce `\r\r\n`, que ya
+    // no son las mismas fixtures. Es exactamente lo que hacía la versión que falló.
+    let dos_veces = con_crlf.replace('\n', "\r\n");
+    assert_ne!(
+        a_lf(dos_veces.as_bytes()),
+        a_lf(con_crlf.as_bytes()),
+        "la doble conversión no puede pasar por LF: por eso se normaliza antes de convertir"
+    );
 }
 
 #[test]

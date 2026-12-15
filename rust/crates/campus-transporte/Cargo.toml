@@ -1,0 +1,18 @@
+[package]
+name = "campus-transporte"
+description = "Contrato de transporte TLS del correo: proveedor propio, token delegado y adaptadores sintéticos, sin red"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+campus-mail = { path = "../campus-mail" }
+serde_json.workspace = true
+thiserror.workspace = true

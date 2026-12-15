@@ -751,3 +751,25 @@ fn el_manifiesto_publica_recursos_y_prompts_servidos() {
     assert!(!serializado.contains("usc://compatibility"));
     assert!(!serializado.contains("send_message"));
 }
+
+#[test]
+fn la_pantalla_de_acceso_sale_del_binario_y_no_de_una_prueba() {
+    // La pantalla de acceso y configuración es la única interfaz de esta fase: tiene que poder
+    // pedirse al binario, no solo desde una prueba de `campus-ui`.
+    let salida = Command::new(env!("CARGO_BIN_EXE_campus-mcp-rs"))
+        .args(["call", "correo_motor_estado", "--humano", "--acceso"])
+        .env("CAMPUS_USC_RS_AHORA", AHORA)
+        .env(CORREO, "1")
+        .output()
+        .expect("no se pudo ejecutar la orden");
+    assert!(salida.status.success());
+    let texto = String::from_utf8_lossy(&salida.stdout);
+    assert!(texto.contains("Estado del módulo"), "{texto}");
+    assert!(texto.contains("Acceso y configuración"), "{texto}");
+    // Y lo que no hay se dice que no hay: ni una vía elegida, ni una dirección, ni un token.
+    assert!(texto.contains("no configurado"), "{texto}");
+    assert!(
+        !texto.contains('@'),
+        "la pantalla no puede enseñar direcciones: {texto}"
+    );
+}

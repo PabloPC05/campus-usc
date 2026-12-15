@@ -8,8 +8,14 @@
 //! La razón de separarlo ahora y no después es que el piloto tiene que demostrar que la
 //! distribución gráfica es posible sin arrastrar el dominio: si la presentación necesitara el
 //! transporte o el SDK, esa frontera ya estaría rota en la fase 1.
+//!
+//! El módulo [`correo`] va por el mismo camino: el estado del motor de correo y la pantalla de
+//! acceso, con una regla propia que no tiene el resto del crate —una fila nunca rellena un hueco;
+//! si el JSON no trae el dato, dice «no configurado»—.
 
 #![forbid(unsafe_code)]
+
+pub mod correo;
 
 use serde_json::Value;
 

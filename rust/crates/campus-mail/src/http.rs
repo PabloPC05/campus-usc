@@ -48,8 +48,12 @@ impl Metodo {
 
 /// Un token de acceso delegado, que no se imprime nunca.
 ///
-/// Se crea desde un `String` y no hay forma de recuperar el valor salvo para construir la cabecera
-/// del pedido. Es deliberado: el motor recibe el token de la interfaz, lo usa y no lo devuelve.
+/// No tiene getter del valor y su `Debug` es `[redactado]`: lo que se evita es que el token acabe en
+/// un registro, en un mensaje de error o en la respuesta de una herramienta. **No es una caja
+/// fuerte**: [`TokenAcceso::cabecera_autorizacion`] devuelve la cabecera completa y de ahí se puede
+/// leer el valor, porque construir esa cabecera es justo lo que hay que hacer con él. Quien tenga el
+/// token en memoria ya lo tiene; la frontera que se defiende es el disco y el registro, y eso hay
+/// que decirlo con estas palabras para que nadie crea que este tipo es más de lo que es.
 #[derive(Clone)]
 pub struct TokenAcceso(String);
 

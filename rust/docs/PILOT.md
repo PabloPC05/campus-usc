@@ -117,7 +117,7 @@ El piloto merece la pena si, y solo si:
    protocolo con las que hablan los clientes actuales.
 3. **Coste medido**: arranque, latencia, memoria y tamaño, comparados con el Python.
    Ver `docs/BENCHMARKS.md`: 2,29 ms frente a 257 ms de arranque, 4 MiB frente a 91 MiB de memoria.
-4. **Riesgo acotado**: `#![forbid(unsafe_code)]` en los seis crates, dependencias fijadas y
+4. **Riesgo acotado**: `#![forbid(unsafe_code)]` en los once crates, dependencias fijadas y
    contadas, sin red y sin credenciales. Ver `docs/CRATE-BOUNDARIES.md`.
 
 Lo que el piloto **no** puede demostrar todavía: que la autenticación real, las sesiones y las

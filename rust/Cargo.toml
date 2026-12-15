@@ -11,6 +11,7 @@ members = [
   "crates/campus-writes",
   "crates/campus-public",
   "crates/campus-mail",
+  "crates/campus-transporte",
 ]
 # `empaquetado` is the distribution tool: it has its own workspace and its own lock, so this file
 # and its Cargo.lock stay exactly as the product left them. See docs/DISTRIBUTION.md § «Contrato de

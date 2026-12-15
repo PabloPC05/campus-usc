@@ -632,6 +632,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "campus-transporte"
+version = "0.1.0"
+dependencies = [
+ "campus-mail",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
 name = "campus-ui"
 version = "0.1.0"
 dependencies = [

@@ -20,15 +20,18 @@ Uso:
   campus-mcp-rs                 arranca el servidor MCP por stdio
   campus-mcp-rs serve           lo mismo, explícito
   campus-mcp-rs manifest        imprime las herramientas que se anuncian, en JSON
-  campus-mcp-rs call <tool> [json] [--humano]
+  campus-mcp-rs call <tool> [json] [--humano] [--acceso]
                                 ejecuta una herramienta y escribe su respuesta
-                                (`--humano` la pinta como texto de terminal)
+                                (`--humano` la pinta como texto de terminal; `--acceso` añade la
+                                pantalla de acceso y configuración, solo con la herramienta del
+                                correo)
   campus-mcp-rs doctor          dice con qué transporte y qué reloj arranca
   campus-mcp-rs --help          esta ayuda
 
 Variables de entorno:
   CAMPUS_USC_RS_FIXTURES=1        sirve el Campus sintético de las fixtures (por defecto: cerrado)
   CAMPUS_USC_RS_AHORA=<segundos>  congela el reloj (pruebas y arnés de paridad)
+  CAMPUS_USC_RS_CORREO=1          enciende la herramienta de estado del correo
 
 Por defecto **no hay sesión y no hay datos**: toda llamada falla cerrada con el mensaje del
 oráculo. El Campus inventado solo se sirve en modo fixtures, y hay que pedirlo. No hace red, no
@@ -129,6 +132,9 @@ fn manifiesto() -> ExitCode {
 
 fn llamar(resto: &[String]) -> ExitCode {
     let humano = resto.iter().any(|argumento| argumento == "--humano");
+    // La pantalla de acceso y configuración es la única interfaz de esta fase, y sin esta bandera
+    // solo la verían las pruebas. No inventa nada: se pinta con lo que el estado ya publica.
+    let acceso = resto.iter().any(|argumento| argumento == "--acceso");
     let posicionales: Vec<&String> = resto
         .iter()
         .filter(|argumento| !argumento.starts_with("--"))
@@ -159,6 +165,14 @@ fn llamar(resto: &[String]) -> ExitCode {
                     println!("{}", bloque.texto());
                     println!();
                 }
+                // `--acceso` es la pantalla del correo: con otra herramienta no se pinta, porque
+                // pintaría siete filas de «no configurado» que no significan nada.
+                if acceso && nombre == "correo_motor_estado" {
+                    for bloque in campus_ui::correo::acceso(&respuesta.valor) {
+                        println!("{}", bloque.texto());
+                        println!();
+                    }
+                }
             } else {
                 println!("{}", respuesta.texto);
             }
@@ -178,6 +192,9 @@ fn bloques(nombre: &str, valor: &Value) -> Vec<campus_ui::Bloque> {
         "list_pending_work" => campus_ui::pendientes(valor),
         "get_my_grades" => campus_ui::notas(valor),
         "simulate_grade" => campus_ui::simulacion(valor),
+        // La herramienta del correo solo existe con el módulo encendido, pero cuando llega aquí
+        // llega como cualquier otra: el binario no sabe nada del motor, solo pinta sus bloques.
+        "correo_motor_estado" => campus_ui::correo::correo_estado(valor),
         _ => Vec::new(),
     }
 }
