@@ -6,12 +6,19 @@ El ZIP no es el instalador: el instalador privado es una carpeta y un catálogo 
 completo en un solo fichero y, si algún día un partner aprobado lo envía al portal de
 OpenAI, tener exactamente el mismo contenido que se validó.
 
-Determinismo: entradas ordenadas, fechas fijas, permisos fijos, `create_system` a 3 (Unix) y
-**sin compresión**. Lo último no es pereza: el deflate de cada sistema sale de su propia zlib y
-da bytes distintos, así que con `ZIP_DEFLATED` el mismo árbol producía
-`ac71baa…` en macOS y `9054be6…` en Windows (medido en la CI de la PR #38). Guardado sin
-comprimir, el ZIP depende solo del contenido y de las cabeceras que escribe Python, y son 14 KB:
-comparar dos builds vuelve a probar algo.
+Determinismo, medido en la CI de la PR #38, no supuesto:
+
+- **Los finales de línea se normalizan a LF.** El checkout de Windows trae los ficheros de texto
+  con CRLF, así que el mismo commit daba `f48635c3…` en macOS y `f556eace…` en Windows. Se
+  comprobó convirtiendo un árbol a CRLF a mano: sale exactamente `f556eace…`. Por eso el ZIP
+  guarda los ficheros de texto con LF, y el hash deja de depender de cómo se hizo el checkout.
+- **Nada se comprime.** Sin deflate no hay zlib en el camino y el ZIP depende solo del contenido y
+  de las cabeceras que escribe Python. Cuesta 34 KB en vez de 14: a este tamaño no hay nada que
+  ganar comprimiendo.
+- Fechas, permisos, orden de entradas y `create_system` van fijos.
+
+Con eso, dos builds del mismo árbol dan el mismo sha256 en macOS y en Windows, que es lo que
+hace que comparar dos builds pruebe algo.
 
     python3 packaging/chatgpt/empaquetar.py
     python3 packaging/chatgpt/empaquetar.py --json
@@ -34,6 +41,16 @@ AQUI = Path(__file__).resolve().parent
 DESTINO = AQUI / "dist"
 FECHA = (1980, 1, 1, 0, 0, 0)
 EJECUTABLES = frozenset({"runtime/arranque.py"})
+TEXTO = frozenset({".py", ".json", ".md", ".txt", ".toml"})
+
+
+def _contenido(ruta: Path) -> bytes:
+    """Los ficheros de texto viajan con LF, venga el checkout como venga."""
+
+    datos = ruta.read_bytes()
+    if ruta.suffix in TEXTO:
+        return datos.replace(b"\r\n", b"\n")
+    return datos
 
 
 def _entradas(paquete: Path) -> list[tuple[str, Path]]:
@@ -56,7 +73,7 @@ def construir(paquete: Path, destino: Path) -> tuple[Path, str]:
             info.create_system = 3  # Unix, para que Windows produzca los mismos bytes
             info.external_attr = (0o755 if arcname in EJECUTABLES else 0o644) << 16
             info.compress_type = zipfile.ZIP_STORED
-            zipf.writestr(info, ruta.read_bytes())
+            zipf.writestr(info, _contenido(ruta))
 
     resumen = hashlib.sha256(zip_ruta.read_bytes()).hexdigest()
     return zip_ruta, resumen

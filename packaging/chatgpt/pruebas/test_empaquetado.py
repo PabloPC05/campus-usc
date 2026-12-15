@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import shutil
 import tempfile
 import unittest
 import zipfile
@@ -82,6 +83,30 @@ class Empaquetado(unittest.TestCase):
 
         for nombre, info in self.infos.items():
             self.assertEqual(info.compress_type, zipfile.ZIP_STORED, nombre)
+
+    def test_un_checkout_con_crlf_da_el_mismo_zip(self) -> None:
+        """El checkout de Windows trae CRLF; el ZIP no puede cambiar por eso.
+
+        Medido en la CI de la PR #38: el mismo commit daba `f48635c3…` en macOS y `f556eace…`
+        en Windows, y convertir un árbol a CRLF a mano reproducía exactamente `f556eace…`. Ahora
+        los ficheros de texto viajan con LF y el hash no depende de cómo se hizo el checkout.
+        """
+
+        destino = self.tmp / "crlf"
+        copia = destino / "pkg"
+        shutil.copytree(RAIZ, copia, ignore=shutil.ignore_patterns("dist", "__pycache__"))
+        for ruta in copia.rglob("*"):
+            if ruta.is_file() and ruta.suffix in {".py", ".json", ".md", ".txt", ".toml"}:
+                crudo = ruta.read_bytes().replace(b"\r\n", b"\n")
+                ruta.write_bytes(crudo.replace(b"\n", b"\r\n"))
+        _, sha_con_crlf = empaquetar.construir(copia, destino / "salida")
+        self.assertEqual(sha_con_crlf, self.sha)
+
+    def test_ningun_fichero_de_texto_viaja_con_crlf(self) -> None:
+        for nombre, texto in self.contenido.items():
+            if not self.infos[nombre].filename.endswith((".py", ".json", ".md", ".txt", ".toml")):
+                continue
+            self.assertNotIn("\r\n", texto, nombre)
 
     def test_el_zip_se_valida_solo(self) -> None:
         """Lo que viaja pasa el validador otra vez, ya fuera del árbol de trabajo."""
